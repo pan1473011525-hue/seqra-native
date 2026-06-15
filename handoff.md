@@ -70,6 +70,37 @@ Electron-side groundwork already added:
   - `workplanner://task/<id>` focuses the matching task.
   - The renderer highlights the opened task briefly with `.work-card.spotlight`.
 
+## Current Feedback Fixes
+
+- The app now has Electron drag regions:
+  - `.workspace-head` is draggable.
+  - `.brand` is draggable.
+  - Interactive controls remain `no-drag`.
+- 回收站 now lives in the bottom personal data group with 导出 and 导入.
+- Task note colors now tint the full `.work-card` background with low-saturation colors.
+- The add-task start date field now calls `syncEndDateWithStart`; if start is later than due date, the due date is immediately set to the start date.
+- Browser preview verification:
+  - Data buttons showed `回收站`, `导出`, `导入`.
+  - Utility buttons showed `当前周期`, `过往任务`, `已完成`.
+  - A sage-colored task card rendered as `rgb(237, 245, 237)`.
+  - Changing start date to `2026-06-30` synced due date and due-date min to `2026-06-30`.
+
+## Xcode Status
+
+- `xcodebuild -version` reported Xcode 26.5 build 17F42.
+- The system then reported that the Xcode license has not been accepted:
+
+```text
+You have not agreed to the Xcode license agreements.
+```
+
+- Git and some developer tools are currently blocked until the license is accepted.
+- User should run this in Terminal before the next commit / WidgetKit work:
+
+```bash
+sudo xcodebuild -license
+```
+
 ## Verification Notes
 
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.

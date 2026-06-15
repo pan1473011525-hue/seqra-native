@@ -32,3 +32,9 @@
   - Registers `workplanner://task/<id>` deep links so a future WidgetKit widget can open the matching task.
   - Highlights the opened task inside the app when a deep link is received.
   - Full native WidgetKit compilation is waiting for a full Xcode install; current machine only had Command Line Tools when checked.
+- Fixed feedback items after Xcode install:
+  - Added draggable Electron window regions to the top title area and sidebar brand area while keeping controls clickable.
+  - Moved 回收站 into the weak personal data area beside 导出 and 导入.
+  - Changed note color behavior so the whole task card uses the selected low-saturation color, not only the note area.
+  - When the start date is changed later than the current due date, the due date now immediately syncs to the selected start date.
+  - Verified the date sync in the browser preview with `2026-06-30`.

@@ -128,6 +128,8 @@ document.querySelector("#todayButton").addEventListener("click", () => {
 });
 
 els.query.addEventListener("input", render);
+els.start.addEventListener("change", syncEndDateWithStart);
+els.end.addEventListener("change", syncEndDateWithStart);
 els.openAdd.addEventListener("click", openDrawer);
 els.closeAdd.addEventListener("click", closeDrawer);
 els.backdrop.addEventListener("click", closeDrawer);
@@ -160,6 +162,13 @@ document.addEventListener("keydown", (event) => {
 window.plannerBridge?.onOpenTask((taskId) => {
   focusTask(taskId);
 });
+
+function syncEndDateWithStart() {
+  els.end.min = els.start.value;
+  if (els.start.value && (!els.end.value || els.end.value < els.start.value)) {
+    els.end.value = els.start.value;
+  }
+}
 
 els.form.addEventListener("submit", (event) => {
   event.preventDefault();
@@ -538,6 +547,7 @@ function openDrawer() {
   els.backdrop.classList.add("open");
   els.openAdd.classList.add("hidden");
   window.setTimeout(() => els.title.focus(), 180);
+  syncEndDateWithStart();
 }
 
 function closeDrawer() {

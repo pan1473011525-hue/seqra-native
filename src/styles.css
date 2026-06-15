@@ -23,6 +23,7 @@ input,
 select,
 textarea {
   font: inherit;
+  -webkit-app-region: no-drag;
 }
 
 button {
@@ -53,6 +54,7 @@ button {
   gap: 12px;
   padding: 8px 8px 16px;
   border-bottom: 1px solid #ddddda;
+  -webkit-app-region: drag;
 }
 
 .brand-mark {
@@ -143,14 +145,15 @@ button {
 
 .segmented button.active,
 .module-tabs button.active,
-.utility-tabs button.active {
+.utility-tabs button.active,
+.data-actions button.active {
   color: #ffffff;
   background: #20252b;
 }
 
 .utility-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 6px;
 }
 
@@ -277,7 +280,7 @@ button {
 
 .data-actions {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 
@@ -305,6 +308,21 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: 20px;
+  padding-top: 10px;
+  -webkit-app-region: drag;
+}
+
+.head-tools,
+.head-tools *,
+.view-chip,
+.sidebar button,
+.sidebar input,
+.sidebar select,
+.sidebar textarea,
+.task-drawer,
+.task-drawer *,
+.fab {
+  -webkit-app-region: no-drag;
 }
 
 .view-chip {
@@ -507,7 +525,6 @@ h1 {
 .empty-state {
   border: 1px solid #deded9;
   border-radius: 8px;
-  background: #ffffff;
 }
 
 .work-card {
@@ -517,6 +534,7 @@ h1 {
   flex-direction: column;
   gap: 14px;
   padding: 16px;
+  background: var(--note-bg, #ffffff);
   box-shadow: 0 10px 26px rgba(32, 37, 43, 0.04);
 }
 
@@ -537,7 +555,7 @@ h1 {
 }
 
 .note-paper {
-  --note-bg: #fbfbfa;
+  --note-bg: #fbfbf8;
   --note-accent: #e4e1d8;
 }
 
@@ -705,7 +723,11 @@ textarea:focus {
 
 .note-editor textarea {
   min-height: 94px;
-  background: var(--note-bg, #fbfbfa);
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.empty-state {
+  background: #ffffff;
 }
 
 .empty-state {
