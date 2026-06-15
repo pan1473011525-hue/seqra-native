@@ -37,6 +37,16 @@
         </div>
 
         <div class="side-section">
+          <span class="side-label">快速查看</span>
+          <div class="utility-tabs">
+            <button class="active" id="showCurrent" type="button">当前周期</button>
+            <button id="showPast" type="button">过往任务</button>
+            <button id="showDone" type="button">已完成</button>
+            <button id="showTrash" type="button">回收站</button>
+          </div>
+        </div>
+
+        <div class="side-section">
           <span class="side-label">搜索</span>
           <div class="search-box">
             <span>⌕</span>
@@ -45,8 +55,20 @@
         </div>
 
         <div class="side-section grow">
-          <span class="side-label">模块</span>
+          <div class="side-label-row">
+            <span class="side-label">模块</span>
+            <button id="addModule" type="button" aria-label="新增模块">＋</button>
+          </div>
           <nav class="module-tabs" id="moduleTabs"></nav>
+        </div>
+
+        <div class="side-section data-tools">
+          <span class="side-label">个人数据</span>
+          <div class="data-actions">
+            <button id="exportData" type="button">导出</button>
+            <button id="importData" type="button">导入</button>
+            <input id="importFile" type="file" accept="application/json" hidden />
+          </div>
         </div>
       </aside>
 
@@ -56,7 +78,14 @@
             <span class="view-chip" id="viewChip">周排期</span>
             <h1 id="workspaceTitle">本周工作</h1>
           </div>
-          <div class="week-strip" id="weekStrip"></div>
+          <div class="head-tools">
+            <label class="date-jump">
+              指定日期
+              <input id="focusDate" type="date" />
+            </label>
+            <button class="clear-date" id="clearFocusDate" type="button">清除</button>
+            <div class="week-strip" id="weekStrip"></div>
+          </div>
         </header>
 
         <section class="summary-panel">
@@ -102,7 +131,8 @@
           <div class="field-grid">
             <label>
               模块
-              <input id="module" value="内容生产" />
+              <input id="module" list="moduleOptions" value="内容生产" />
+              <datalist id="moduleOptions"></datalist>
             </label>
             <label>
               负责人
@@ -139,6 +169,17 @@
             </label>
           </div>
           <label>
+            便签颜色
+            <select id="noteColor">
+              <option value="paper" selected>纸白</option>
+              <option value="sage">鼠尾草绿</option>
+              <option value="sky">浅空蓝</option>
+              <option value="lavender">淡雾紫</option>
+              <option value="peach">柔桃</option>
+              <option value="wheat">浅麦</option>
+            </select>
+          </label>
+          <label>
             便签
             <textarea id="note" placeholder="补充背景、风险、下一步动作"></textarea>
           </label>
@@ -170,7 +211,17 @@
           <span class="owner-label"></span>
         </div>
         <label class="note-editor">
-          <span>▣ 便签</span>
+          <span>
+            ▣ 便签
+            <select class="note-color-select" aria-label="便签颜色">
+              <option value="paper">纸白</option>
+              <option value="sage">鼠尾草绿</option>
+              <option value="sky">浅空蓝</option>
+              <option value="lavender">淡雾紫</option>
+              <option value="peach">柔桃</option>
+              <option value="wheat">浅麦</option>
+            </select>
+          </span>
           <textarea placeholder="给这项工作贴一条便签"></textarea>
         </label>
       </article>

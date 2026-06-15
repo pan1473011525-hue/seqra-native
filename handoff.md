@@ -5,7 +5,10 @@
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - App type: local Electron desktop app for macOS and Windows packaging.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
-- Data storage: browser `localStorage` key `work-planner-local:v1`.
+- Data storage:
+  - Tasks: browser `localStorage` key `work-planner-local:v2`.
+  - Legacy migration reads `work-planner-local:v1` when v2 is empty.
+  - Module presets: browser `localStorage` key `work-planner-local:modules`.
 - Current git branch: `main`.
 
 ## Implemented Features
@@ -13,15 +16,30 @@
 - Codex-style layout with a left sidebar and main workspace.
 - Sidebar controls:
   - Week / month / quarter switching.
-  - Gregorian calendar period navigation.
+  - Gregorian calendar period navigation with short `26-6-16` style dates.
   - Search across task title, module, owner, note, and status.
-  - Module filters.
+  - Module filters and custom module presets from the sidebar `+` button.
+  - Current cycle, past tasks, completed tasks, and recycle bin shortcuts.
+  - Weakly styled personal data import/export controls at the bottom.
 - Week view starts on Monday and ends on Sunday.
 - Main workspace:
   - Active period title and week strip.
+  - Clickable week date chips and a top date input for quickly focusing a specific date.
   - Work summary directly below period controls.
-  - Task cards with priority, module, dates, owner, status, and editable note.
+  - Task cards with priority, module, dates, owner, status, editable note, and low-saturation note colors.
 - Bottom-right floating add button opens a quick-add drawer with smooth animation.
+- Delete moves tasks to a recycle bin instead of removing them immediately.
+- Recycle bin tasks can be restored and are automatically cleaned after 15 days.
+- Quarter navigation uses exact calendar quarters, and the summary panel is allowed to expand so quarterly summaries are not clipped.
+
+## Verification Notes
+
+- `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.
+- Local date logic check:
+  - `2026-06-16` resolves to week `2026-06-15` through `2026-06-21`.
+  - `2026-06-16` resolves to quarter `2026-04-01` through `2026-06-30`.
+- Browser preview at `http://127.0.0.1:5178/src/index.html` showed no console errors.
+- Quarter summary check showed equal summary client/scroll height, meaning the summary was not clipped.
 
 ## Local Dependencies And Tooling
 

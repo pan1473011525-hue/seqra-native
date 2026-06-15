@@ -15,3 +15,14 @@
   - Verification: `hdiutil verify release/工作快速排期-0.1.0-arm64.dmg` passed.
 - Added project handoff notes and ignored large generated installer artifacts in `release/` and `安装包/`.
 - Updated mac packaging so `npm run dist:mac` copies DMG files into `安装包/` and removes the intermediate `release/mac-arm64/工作快速排期.app` to avoid duplicate Launchpad app entries.
+- Added task recycle bin behavior:
+  - Delete now moves tasks into 回收站 instead of permanently removing them.
+  - Recycle bin tasks can be restored quickly.
+  - Deleted tasks are automatically removed after 15 days.
+- Added top date tools for quickly viewing tasks on a specific date; weekly date chips are clickable.
+- Added low-saturation, high-lightness note colors: paper, sage, sky, lavender, peach, and wheat.
+- Added custom module presets from the sidebar `+` button; preset modules can be selected to filter tasks.
+- Added sidebar shortcuts for current cycle, past tasks, completed tasks, and recycle bin.
+- Added weakly styled personal data import/export controls at the bottom of the sidebar.
+- Shortened sidebar period display from full dates to `26-6-16` style.
+- Fixed quarter navigation and summary display so quarterly summaries are not clipped.

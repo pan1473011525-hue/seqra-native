@@ -1,5 +1,20 @@
-const storageKey = "work-planner-local:v1";
+const storageKey = "work-planner-local:v2";
+const legacyStorageKey = "work-planner-local:v1";
+const modulesKey = "work-planner-local:modules";
+const trashRetentionDays = 15;
 const today = new Date();
+today.setHours(0, 0, 0, 0);
+
+const defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"];
+
+const noteColors = {
+  paper: "纸白",
+  sage: "鼠尾草绿",
+  sky: "浅空蓝",
+  lavender: "淡雾紫",
+  peach: "柔桃",
+  wheat: "浅麦"
+};
 
 const seedItems = [
   {
@@ -11,6 +26,7 @@ const seedItems = [
     end: "2026-06-18",
     priority: "高",
     status: "推进中",
+    noteColor: "sage",
     note: "优先确认脚本和封面风格，周三前冻结选题。"
   },
   {
@@ -22,6 +38,7 @@ const seedItems = [
     end: "2026-06-24",
     priority: "中",
     status: "待开始",
+    noteColor: "sky",
     note: "整理过程数据，拆成问题、动作、结果三段。"
   },
   {
@@ -33,14 +50,18 @@ const seedItems = [
     end: "2026-07-12",
     priority: "高",
     status: "规划中",
+    noteColor: "lavender",
     note: "先做最小可用版，减少手工重复录入。"
   }
 ];
 
-let items = loadItems();
+let items = cleanExpiredTrash(loadItems());
+let modules = loadModules();
 let viewMode = "week";
+let activeView = "current";
 let anchorDate = new Date(today);
 let activeModule = "全部";
+let focusDate = "";
 
 const els = {
   form: document.querySelector("#quickAdd"),
@@ -51,7 +72,9 @@ const els = {
   end: document.querySelector("#end"),
   priority: document.querySelector("#priority"),
   status: document.querySelector("#status"),
+  noteColor: document.querySelector("#noteColor"),
   note: document.querySelector("#note"),
+  moduleOptions: document.querySelector("#moduleOptions"),
   query: document.querySelector("#query"),
   moduleTabs: document.querySelector("#moduleTabs"),
   board: document.querySelector("#board"),
@@ -59,6 +82,8 @@ const els = {
   workspaceTitle: document.querySelector("#workspaceTitle"),
   viewChip: document.querySelector("#viewChip"),
   weekStrip: document.querySelector("#weekStrip"),
+  focusDateInput: document.querySelector("#focusDate"),
+  clearFocusDate: document.querySelector("#clearFocusDate"),
   metricTotal: document.querySelector("#metricTotal"),
   metricActive: document.querySelector("#metricActive"),
   metricDone: document.querySelector("#metricDone"),
@@ -67,15 +92,25 @@ const els = {
   openAdd: document.querySelector("#openAdd"),
   closeAdd: document.querySelector("#closeAdd"),
   drawer: document.querySelector("#taskDrawer"),
-  backdrop: document.querySelector("#drawerBackdrop")
+  backdrop: document.querySelector("#drawerBackdrop"),
+  addModule: document.querySelector("#addModule"),
+  showCurrent: document.querySelector("#showCurrent"),
+  showPast: document.querySelector("#showPast"),
+  showDone: document.querySelector("#showDone"),
+  showTrash: document.querySelector("#showTrash"),
+  exportData: document.querySelector("#exportData"),
+  importData: document.querySelector("#importData"),
+  importFile: document.querySelector("#importFile")
 };
 
 els.start.value = formatDate(today);
 els.end.value = formatDate(addDays(today, 2));
+saveItems(items);
 
 document.querySelectorAll("[data-view]").forEach((button) => {
   button.addEventListener("click", () => {
     viewMode = button.dataset.view;
+    activeView = "current";
     document.querySelectorAll("[data-view]").forEach((item) => item.classList.remove("active"));
     button.classList.add("active");
     render();
@@ -85,13 +120,38 @@ document.querySelectorAll("[data-view]").forEach((button) => {
 document.querySelector("#prevRange").addEventListener("click", () => moveRange(-1));
 document.querySelector("#nextRange").addEventListener("click", () => moveRange(1));
 document.querySelector("#todayButton").addEventListener("click", () => {
+  activeView = "current";
+  focusDate = "";
   anchorDate = new Date(today);
   render();
 });
+
 els.query.addEventListener("input", render);
 els.openAdd.addEventListener("click", openDrawer);
 els.closeAdd.addEventListener("click", closeDrawer);
 els.backdrop.addEventListener("click", closeDrawer);
+els.addModule.addEventListener("click", addModulePreset);
+els.focusDateInput.addEventListener("change", () => {
+  focusDate = els.focusDateInput.value;
+  if (focusDate) {
+    anchorDate = parseDate(focusDate);
+    activeView = "current";
+  }
+  render();
+});
+els.clearFocusDate.addEventListener("click", () => {
+  focusDate = "";
+  render();
+});
+
+els.showCurrent.addEventListener("click", () => setActiveView("current"));
+els.showPast.addEventListener("click", () => setActiveView("past"));
+els.showDone.addEventListener("click", () => setActiveView("done"));
+els.showTrash.addEventListener("click", () => setActiveView("trash"));
+els.exportData.addEventListener("click", exportPlannerData);
+els.importData.addEventListener("click", () => els.importFile.click());
+els.importFile.addEventListener("change", importPlannerData);
+
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeDrawer();
 });
@@ -100,16 +160,21 @@ els.form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!els.title.value.trim()) return;
 
+  const moduleName = els.module.value.trim() || "未分组";
+  ensureModule(moduleName);
+
   const nextItem = {
     id: crypto.randomUUID(),
     title: els.title.value.trim(),
-    module: els.module.value.trim() || "未分组",
+    module: moduleName,
     owner: els.owner.value.trim() || "我",
     start: els.start.value,
     end: els.end.value < els.start.value ? els.start.value : els.end.value,
     priority: els.priority.value,
     status: els.status.value,
-    note: els.note.value.trim()
+    noteColor: els.noteColor.value,
+    note: els.note.value.trim(),
+    deletedAt: null
   };
 
   saveItems([nextItem, ...items]);
@@ -121,16 +186,66 @@ els.form.addEventListener("submit", (event) => {
 
 function loadItems() {
   try {
-    const raw = localStorage.getItem(storageKey);
-    return raw ? JSON.parse(raw) : seedItems;
+    const raw = localStorage.getItem(storageKey) || localStorage.getItem(legacyStorageKey);
+    const parsed = raw ? JSON.parse(raw) : seedItems;
+    return parsed.map(normalizeItem);
   } catch {
-    return seedItems;
+    return seedItems.map(normalizeItem);
+  }
+}
+
+function normalizeItem(item) {
+  return {
+    ...item,
+    id: item.id || crypto.randomUUID(),
+    module: item.module || "未分组",
+    owner: item.owner || "我",
+    start: item.start || formatDate(today),
+    end: item.end || item.start || formatDate(today),
+    priority: item.priority || "中",
+    status: item.status || "待开始",
+    noteColor: noteColors[item.noteColor] ? item.noteColor : "paper",
+    note: item.note || "",
+    deletedAt: item.deletedAt || null
+  };
+}
+
+function loadModules() {
+  try {
+    const raw = localStorage.getItem(modulesKey);
+    const stored = raw ? JSON.parse(raw) : [];
+    const fromItems = items ? items.map((item) => item.module) : [];
+    return uniqueList([...defaultModules, ...stored, ...fromItems]);
+  } catch {
+    return [...defaultModules];
   }
 }
 
 function saveItems(nextItems) {
-  items = nextItems;
+  items = cleanExpiredTrash(nextItems.map(normalizeItem));
   localStorage.setItem(storageKey, JSON.stringify(items));
+}
+
+function saveModules() {
+  modules = uniqueList(modules);
+  localStorage.setItem(modulesKey, JSON.stringify(modules));
+  renderModuleOptions();
+}
+
+function cleanExpiredTrash(nextItems) {
+  const cutoff = addDays(today, -trashRetentionDays);
+  return nextItems.filter((item) => !item.deletedAt || parseDate(item.deletedAt) >= cutoff);
+}
+
+function uniqueList(values) {
+  return [...new Set(values.map((value) => String(value).trim()).filter(Boolean))];
+}
+
+function ensureModule(moduleName) {
+  if (!modules.includes(moduleName)) {
+    modules = uniqueList([...modules, moduleName]);
+    saveModules();
+  }
 }
 
 function formatDate(date) {
@@ -140,9 +255,26 @@ function formatDate(date) {
   return `${year}-${month}-${day}`;
 }
 
+function formatShortDate(date) {
+  return `${String(date.getFullYear()).slice(-2)}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
+function parseDate(value) {
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
 function addDays(date, days) {
   const next = new Date(date);
   next.setDate(next.getDate() + days);
+  return next;
+}
+
+function addMonths(date, months) {
+  const next = new Date(date);
+  next.setMonth(next.getMonth() + months);
   return next;
 }
 
@@ -182,39 +314,65 @@ function getRange() {
 }
 
 function getRangeTitle(range) {
-  if (viewMode === "week") return `${formatDate(range.start)} - ${formatDate(range.end)}`;
-  if (viewMode === "month") return `${range.start.getFullYear()} 年 ${range.start.getMonth() + 1} 月`;
-  return `${range.start.getFullYear()} 年 Q${Math.floor(range.start.getMonth() / 3) + 1}`;
+  if (viewMode === "week") return `${formatShortDate(range.start)} - ${formatShortDate(range.end)}`;
+  if (viewMode === "month") return `${String(range.start.getFullYear()).slice(-2)} 年 ${range.start.getMonth() + 1} 月`;
+  return `${String(range.start.getFullYear()).slice(-2)} 年 Q${Math.floor(range.start.getMonth() / 3) + 1}`;
 }
 
 function getViewName() {
+  if (activeView === "trash") return "回收站";
+  if (activeView === "past") return "过往任务";
+  if (activeView === "done") return "已完成";
+  if (focusDate) return "指定日期";
   if (viewMode === "week") return "周排期";
   if (viewMode === "month") return "月排期";
   return "季度排期";
 }
 
 function getWorkspaceTitle(range) {
-  if (viewMode === "week") return `本周工作`;
+  if (activeView === "trash") return "回收站";
+  if (activeView === "past") return "过往日期任务";
+  if (activeView === "done") return "已完成任务";
+  if (focusDate) return `${formatShortDate(parseDate(focusDate))} 任务`;
+  if (viewMode === "week") return "本周工作";
   if (viewMode === "month") return `${range.start.getMonth() + 1} 月工作`;
   return `Q${Math.floor(range.start.getMonth() / 3) + 1} 工作`;
 }
 
 function inRange(item, range) {
-  const start = new Date(item.start);
-  const end = new Date(item.end);
+  const start = parseDate(item.start);
+  const end = parseDate(item.end);
   return start <= range.end && end >= range.start;
 }
 
 function moveRange(direction) {
-  const delta = viewMode === "week" ? 7 : viewMode === "month" ? 31 : 92;
-  anchorDate = addDays(anchorDate, direction * delta);
+  activeView = "current";
+  focusDate = "";
+  if (viewMode === "week") anchorDate = addDays(anchorDate, direction * 7);
+  if (viewMode === "month") anchorDate = addMonths(anchorDate, direction);
+  if (viewMode === "quarter") anchorDate = addMonths(anchorDate, direction * 3);
+  render();
+}
+
+function setActiveView(nextView) {
+  activeView = nextView;
+  focusDate = "";
   render();
 }
 
 function getVisibleItems(range) {
   const normalized = els.query.value.trim().toLowerCase();
+  const targetDate = focusDate ? parseDate(focusDate) : null;
+
   return items
-    .filter((item) => inRange(item, range))
+    .filter((item) => {
+      if (activeView === "trash") return Boolean(item.deletedAt);
+      if (item.deletedAt) return false;
+      if (activeView === "past") return parseDate(item.end) < today;
+      if (activeView === "done") return item.status === "已完成";
+      if (targetDate) return inRange(item, { start: targetDate, end: targetDate });
+      return inRange(item, range);
+    })
     .filter((item) => activeModule === "全部" || item.module === activeModule)
     .filter((item) => {
       if (!normalized) return true;
@@ -226,14 +384,29 @@ function getVisibleItems(range) {
     .sort((a, b) => a.start.localeCompare(b.start));
 }
 
-function renderModules() {
-  const modules = ["全部", ...new Set(items.map((item) => item.module))];
-  if (!modules.includes(activeModule)) activeModule = "全部";
-  els.moduleTabs.replaceChildren();
+function renderModuleOptions() {
+  els.moduleOptions.replaceChildren();
   modules.forEach((module) => {
+    const option = document.createElement("option");
+    option.value = module;
+    els.moduleOptions.append(option);
+  });
+}
+
+function renderModules() {
+  const itemModules = items.filter((item) => !item.deletedAt).map((item) => item.module);
+  modules = uniqueList([...modules, ...itemModules]);
+  const moduleList = ["全部", ...modules];
+  if (!moduleList.includes(activeModule)) activeModule = "全部";
+
+  els.moduleTabs.replaceChildren();
+  moduleList.forEach((module) => {
+    const count = module === "全部"
+      ? items.filter((item) => !item.deletedAt).length
+      : items.filter((item) => !item.deletedAt && item.module === module).length;
     const button = document.createElement("button");
     button.type = "button";
-    button.textContent = module;
+    button.innerHTML = `<span>${module}</span><em>${count}</em>`;
     if (module === activeModule) button.classList.add("active");
     button.addEventListener("click", () => {
       activeModule = module;
@@ -241,6 +414,16 @@ function renderModules() {
     });
     els.moduleTabs.append(button);
   });
+
+  renderModuleOptions();
+}
+
+function addModulePreset() {
+  const moduleName = window.prompt("新增工作模块名称");
+  if (!moduleName || !moduleName.trim()) return;
+  ensureModule(moduleName.trim());
+  activeModule = moduleName.trim();
+  render();
 }
 
 function renderBoard(visibleItems) {
@@ -248,36 +431,78 @@ function renderBoard(visibleItems) {
   if (visibleItems.length === 0) {
     const empty = document.createElement("div");
     empty.className = "empty-state";
-    empty.innerHTML = "<strong>这个周期还没有排期</strong><span>点击右下角添加任务，它会自动进入当前周期视图。</span>";
+    empty.innerHTML = getEmptyMessage();
     els.board.append(empty);
     return;
   }
 
   visibleItems.forEach((item) => {
     const card = els.cardTemplate.content.firstElementChild.cloneNode(true);
+    card.classList.add(`note-${item.noteColor}`);
     card.querySelector("h2").textContent = item.title;
     const priority = card.querySelector(".priority");
     priority.textContent = item.priority;
     priority.classList.add(`priority-${item.priority}`);
     card.querySelector(".module-label").textContent = `# ${item.module}`;
     card.querySelector(".date-label").textContent = `${item.start} / ${item.end}`;
-    card.querySelector(".owner-label").textContent = `负责人 ${item.owner}`;
+    card.querySelector(".owner-label").textContent = item.deletedAt
+      ? `删除于 ${formatShortDate(parseDate(item.deletedAt))}`
+      : `负责人 ${item.owner}`;
 
     const statusSelect = card.querySelector(".status-select");
+    const noteColorSelect = card.querySelector(".note-color-select");
+    const deleteButton = card.querySelector(".delete-button");
+    const note = card.querySelector(".note-editor textarea");
+
     statusSelect.value = item.status;
+    statusSelect.disabled = Boolean(item.deletedAt);
     statusSelect.addEventListener("change", () => updateItem(item.id, { status: statusSelect.value }));
 
-    const note = card.querySelector(".note-editor textarea");
+    noteColorSelect.value = item.noteColor;
+    noteColorSelect.disabled = Boolean(item.deletedAt);
+    noteColorSelect.addEventListener("change", () => {
+      updateItem(item.id, { noteColor: noteColorSelect.value });
+    });
+
     note.value = item.note || "";
+    note.disabled = Boolean(item.deletedAt);
     note.addEventListener("input", () => updateItem(item.id, { note: note.value }));
 
-    card.querySelector(".delete-button").addEventListener("click", () => {
-      saveItems(items.filter((candidate) => candidate.id !== item.id));
-      render();
-    });
+    if (item.deletedAt) {
+      deleteButton.textContent = "恢复";
+      deleteButton.classList.add("restore-button");
+      deleteButton.setAttribute("aria-label", "恢复任务");
+      deleteButton.addEventListener("click", () => restoreItem(item.id));
+    } else {
+      deleteButton.textContent = "⌫";
+      deleteButton.addEventListener("click", () => moveItemToTrash(item.id));
+    }
 
     els.board.append(card);
   });
+}
+
+function getEmptyMessage() {
+  if (activeView === "trash") return "<strong>回收站是空的</strong><span>删除的任务会保留 15 天，可在这里快速恢复。</span>";
+  if (activeView === "past") return "<strong>暂无过往任务</strong><span>到期时间早于今天的任务会显示在这里。</span>";
+  if (activeView === "done") return "<strong>暂无已完成任务</strong><span>把任务状态切换为已完成后会出现在这里。</span>";
+  if (focusDate) return "<strong>这一天没有任务</strong><span>换个日期，或点击右下角添加任务。</span>";
+  return "<strong>这个周期还没有排期</strong><span>点击右下角添加任务，它会自动进入当前周期视图。</span>";
+}
+
+function moveItemToTrash(id) {
+  saveItems(items.map((item) => (item.id === id ? { ...item, deletedAt: formatDate(today) } : item)));
+  render();
+}
+
+function restoreItem(id) {
+  saveItems(items.map((item) => (item.id === id ? { ...item, deletedAt: null } : item)));
+  render();
+}
+
+function updateItem(id, patch) {
+  saveItems(items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+  render();
 }
 
 function openDrawer() {
@@ -295,10 +520,18 @@ function closeDrawer() {
 
 function renderWeekStrip(range) {
   els.weekStrip.replaceChildren();
-  if (viewMode !== "week") {
+  if (viewMode !== "week" || activeView !== "current") {
     els.weekStrip.classList.add("muted");
     const span = document.createElement("span");
-    span.textContent = viewMode === "month" ? "按国历自然月统计" : "按国历自然季度统计";
+    span.textContent = activeView === "trash"
+      ? "删除任务保留 15 天"
+      : activeView === "past"
+        ? "查看已过截止日期"
+        : activeView === "done"
+          ? "查看完成记录"
+          : viewMode === "month"
+            ? "按国历自然月统计"
+            : "按国历自然季度统计";
     els.weekStrip.append(span);
     return;
   }
@@ -307,16 +540,21 @@ function renderWeekStrip(range) {
   const labels = ["一", "二", "三", "四", "五", "六", "日"];
   labels.forEach((label, index) => {
     const day = addDays(range.start, index);
-    const item = document.createElement("span");
-    item.className = formatDate(day) === formatDate(today) ? "today" : "";
+    const dayValue = formatDate(day);
+    const item = document.createElement("button");
+    item.type = "button";
+    item.className = [
+      dayValue === formatDate(today) ? "today" : "",
+      dayValue === focusDate ? "selected" : ""
+    ].filter(Boolean).join(" ");
     item.innerHTML = `<strong>周${label}</strong><em>${day.getMonth() + 1}/${day.getDate()}</em>`;
+    item.addEventListener("click", () => {
+      focusDate = dayValue;
+      activeView = "current";
+      render();
+    });
     els.weekStrip.append(item);
   });
-}
-
-function updateItem(id, patch) {
-  saveItems(items.map((item) => (item.id === id ? { ...item, ...patch } : item)));
-  renderSummary(getVisibleItems(getRange()));
 }
 
 function renderSummary(visibleItems) {
@@ -328,10 +566,72 @@ function renderSummary(visibleItems) {
   els.metricTotal.textContent = visibleItems.length;
   els.metricActive.textContent = active;
   els.metricDone.textContent = done;
+
+  if (activeView === "trash") {
+    els.summaryText.textContent = visibleItems.length === 0
+      ? "回收站暂无任务。误删的任务会在这里保留 15 天。"
+      : `回收站中有 ${visibleItems.length} 项任务，可点击任务右上角恢复；超过 15 天的删除任务会自动清理。`;
+    return;
+  }
+
+  const scope = focusDate ? `${formatShortDate(parseDate(focusDate))}` : getViewName();
   els.summaryText.textContent =
     visibleItems.length === 0
-      ? "当前周期暂无排期。可以先添加关键工作，再基于模块生成总结。"
-      : `本周期共安排 ${visibleItems.length} 项工作，覆盖 ${modulesInView.join("、")}。其中 ${active} 项正在推进，${done} 项已完成。重点关注 ${high.map((item) => item.title).join("、") || "常规事项"}。`;
+      ? "当前范围暂无任务。可以切换模块、日期或添加新的工作。"
+      : `${scope} 共 ${visibleItems.length} 项任务，覆盖 ${modulesInView.join("、")}。推进中 ${active} 项，已完成 ${done} 项。重点关注 ${high.map((item) => item.title).join("、") || "常规事项"}。`;
+}
+
+function renderViewButtons() {
+  const map = {
+    current: els.showCurrent,
+    past: els.showPast,
+    done: els.showDone,
+    trash: els.showTrash
+  };
+  Object.entries(map).forEach(([key, button]) => {
+    button.classList.toggle("active", key === activeView);
+  });
+}
+
+function exportPlannerData() {
+  const payload = {
+    exportedAt: new Date().toISOString(),
+    items,
+    modules
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `工作快速排期-${formatDate(today)}.json`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function importPlannerData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const payload = JSON.parse(reader.result);
+      const nextItems = Array.isArray(payload.items) ? payload.items : [];
+      const nextModules = Array.isArray(payload.modules) ? payload.modules : [];
+      saveItems(nextItems.map(normalizeItem));
+      modules = uniqueList([...defaultModules, ...nextModules, ...items.map((item) => item.module)]);
+      saveModules();
+      activeView = "current";
+      activeModule = "全部";
+      focusDate = "";
+      render();
+    } catch {
+      window.alert("导入失败：请选择有效的工作快速排期 JSON 文件。");
+    } finally {
+      els.importFile.value = "";
+    }
+  };
+  reader.readAsText(file);
 }
 
 function render() {
@@ -340,10 +640,14 @@ function render() {
   els.rangeTitle.textContent = getRangeTitle(range);
   els.workspaceTitle.textContent = getWorkspaceTitle(range);
   els.viewChip.textContent = getViewName();
+  els.focusDateInput.value = focusDate;
+  els.clearFocusDate.classList.toggle("visible", Boolean(focusDate));
+  renderViewButtons();
   renderWeekStrip(range);
   renderModules();
   renderSummary(visibleItems);
   renderBoard(visibleItems);
+  saveModules();
 }
 
 render();
