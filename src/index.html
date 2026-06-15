@@ -196,31 +196,32 @@
           <div>
             <span class="priority"></span>
             <h2></h2>
+            <span class="date-label"></span>
           </div>
           <button class="delete-button" type="button" aria-label="删除排期">⌫</button>
         </div>
-        <div class="meta-line">
+        <div class="card-field-row">
           <label class="inline-field module-field">
             模块
             <select class="module-select"></select>
           </label>
-          <span class="date-label"></span>
-        </div>
-        <div class="card-actions">
-          <select class="status-select">
-            <option>待开始</option>
-            <option>规划中</option>
-            <option>推进中</option>
-            <option>已完成</option>
-          </select>
           <label class="inline-field owner-field">
             负责人
             <input class="owner-input" />
           </label>
         </div>
-        <label class="note-editor">
-          <span>
-            ▣ 便签
+        <div class="card-field-row">
+          <label class="inline-field status-field">
+            状态
+            <select class="status-select">
+              <option>待开始</option>
+              <option>规划中</option>
+              <option>推进中</option>
+              <option>已完成</option>
+            </select>
+          </label>
+          <label class="inline-field color-field">
+            颜色
             <select class="note-color-select" aria-label="便签颜色">
               <option value="paper">纸白</option>
               <option value="sage">鼠尾草绿</option>
@@ -229,7 +230,10 @@
               <option value="peach">柔桃</option>
               <option value="wheat">浅麦</option>
             </select>
-          </span>
+          </label>
+        </div>
+        <label class="note-editor">
+          <span>▣ 便签</span>
           <textarea placeholder="给这项工作贴一条便签"></textarea>
         </label>
       </article>

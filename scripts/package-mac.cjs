@@ -7,6 +7,8 @@ const builder = "/Users/monarch/Documents/小马可表情包项目/node_modules/
 const releaseDir = join(root, "release");
 const installerDir = join(root, "安装包");
 const productName = "小马排期";
+const packageJson = require(join(root, "package.json"));
+const productDmgPrefix = `${productName}-${packageJson.version}`;
 const intermediateApps = [
   join(releaseDir, "mac-arm64", "工作快速排期.app"),
   join(releaseDir, "mac-arm64", "小马排期.app")
@@ -33,7 +35,7 @@ if (result.status !== 0) {
 
 mkdirSync(installerDir, { recursive: true });
 
-const dmgFiles = readdirSync(releaseDir).filter((file) => file.endsWith(".dmg") && file.startsWith(productName));
+const dmgFiles = readdirSync(releaseDir).filter((file) => file.endsWith(".dmg") && file.startsWith(productDmgPrefix));
 for (const file of dmgFiles) {
   copyFileSync(join(releaseDir, file), join(installerDir, file));
 }

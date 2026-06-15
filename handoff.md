@@ -5,6 +5,7 @@
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - App type: local Electron desktop app for macOS and Windows packaging.
 - App display name/product name: `小马排期`.
+- Current package version: `0.1.1`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
   - Tasks: browser `localStorage` key `work-planner-local:v2`.
@@ -28,7 +29,8 @@
   - Clickable week date chips and a top date input for quickly focusing a specific date.
   - Work summary directly below period controls.
   - Task cards with priority, editable module, dates, editable owner, status, editable note, and low-saturation note colors.
-  - Task cards can be reordered by dragging the top edge; visible boards sort by start date first and use the persisted `order` field as a same-date tiebreaker.
+  - Task cards can be reordered by dragging the top edge; cards shift live while dragging, and releasing the drag persists the current visual order.
+  - Existing task order is initialized by start date once through `work-planner-local:order-version = date-default-v1`; after that, manual drag order is authoritative.
 - Bottom-right floating add button opens a quick-add drawer with smooth animation.
 - Delete moves tasks to a recycle bin instead of removing them immediately.
 - Recycle bin tasks can be restored and are automatically cleaned after 15 days.
@@ -146,6 +148,10 @@ CFBundleURLSchemes: workplanner
 - Task cards now support editing module and owner directly from the card.
 - The quick-add module field is a select populated from the module list, fixing the one-option/stuck module behavior.
 - Card layout has been tightened into aligned fields with fixed note editor height.
+- Latest card layout pass:
+  - date range sits directly under the task title,
+  - module and owner are a symmetric two-column row,
+  - status and card color are a symmetric two-column row.
 - Cross-boundary visibility was verified with a `2026-06-29` to `2026-07-05` task:
   - June: visible
   - July: visible
@@ -163,6 +169,8 @@ CFBundleURLSchemes: workplanner
   - Runtime sidebar icon: `src/assets/app-icon.png` at 256x256.
 - macOS widget registration:
   - `electron/main.cjs` now calls `/usr/bin/pluginkit -a <embedded appex>` and `/usr/bin/pluginkit -e use -i com.local.workplanner.widget` on packaged mac app startup.
+  - Version was bumped to `0.1.1`, Widget extension `CFBundleVersion` to `2`, and mac `extendInfo` now explicitly sets `CFBundleDisplayName`/`CFBundleName` to `小马排期` to refresh the widget gallery name.
+  - Widget sample data now contains multiple tasks; the large widget lays tasks out as two columns of smaller cards.
   - If the widget still does not appear after installing the DMG into `/Applications` and launching the app once, the remaining likely blockers are macOS extension registration cache or the need for proper Developer ID signing/App Group configuration.
 - Browser preview verification:
   - Data buttons showed `回收站`, `导出`, `导入`.
@@ -226,22 +234,24 @@ The first sandboxed packaging run reached DMG creation but failed because electr
 
 Rerunning `npm run dist:mac` with elevated filesystem permission succeeded.
 
-Current expected macOS installer deliverable after the rename:
+Current expected macOS installer deliverable:
 
 ```text
-/Users/monarch/Documents/工作快速排期/安装包/小马排期-0.1.0-arm64.dmg
+/Users/monarch/Documents/工作快速排期/安装包/小马排期-0.1.1-arm64.dmg
 ```
 
 Latest verification result:
 
-- `hdiutil verify 安装包/小马排期-0.1.0-arm64.dmg`: valid checksum.
+- `hdiutil verify 安装包/小马排期-0.1.1-arm64.dmg`: valid checksum.
 - Extracted zip app path: `/tmp/xiaoma-planner-zip-check/小马排期.app`.
 - Extracted app contains `Contents/PlugIns/WorkPlannerWidget.appex`.
 - Extracted app contains `Contents/Resources/icon.icns`.
 - Extracted `app.asar` contains `src/assets/app-icon.png`.
+- Extracted host app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleShortVersionString = 0.1.1`.
+- Extracted widget extension Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleShortVersionString = 0.1.1`, `CFBundleVersion = 2`.
 - `codesign --verify --deep --strict --verbose=2 /tmp/xiaoma-planner-zip-check/小马排期.app`: valid on disk and satisfies its Designated Requirement.
 - `release/mac-arm64` contains no `.app` after packaging.
-- `安装包/` currently contains only `小马排期-0.1.0-arm64.dmg`.
+- `安装包/` currently contains only `小马排期-0.1.1-arm64.dmg`.
 
 Previous macOS installer deliverable:
 

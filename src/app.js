@@ -1,6 +1,8 @@
 const storageKey = "work-planner-local:v2";
 const legacyStorageKey = "work-planner-local:v1";
 const modulesKey = "work-planner-local:modules";
+const orderVersionKey = "work-planner-local:order-version";
+const currentOrderVersion = "date-default-v1";
 const trashRetentionDays = 15;
 const today = new Date();
 today.setHours(0, 0, 0, 0);
@@ -67,6 +69,7 @@ let activeModule = "全部";
 let focusDate = "";
 let spotlightTaskId = "";
 let draggedTaskId = "";
+let draggedCard = null;
 
 const els = {
   form: document.querySelector("#quickAdd"),
@@ -109,6 +112,7 @@ const els = {
 
 els.start.value = formatDate(today);
 els.end.value = formatDate(addDays(today, 2));
+initializeItemOrdering();
 saveItems(items);
 
 document.querySelectorAll("[data-view]").forEach((button) => {
@@ -157,6 +161,8 @@ els.showTrash.addEventListener("click", () => setActiveView("trash"));
 els.exportData.addEventListener("click", exportPlannerData);
 els.importData.addEventListener("click", () => els.importFile.click());
 els.importFile.addEventListener("change", importPlannerData);
+els.board.addEventListener("dragover", handleBoardDragOver);
+els.board.addEventListener("drop", (event) => event.preventDefault());
 
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeDrawer();
@@ -193,7 +199,7 @@ els.form.addEventListener("submit", (event) => {
     owner: els.owner.value.trim() || "我",
     start: els.start.value,
     end: els.end.value < els.start.value ? els.start.value : els.end.value,
-    order: getNextOrder(),
+    order: getOrderForNewItem(els.start.value, els.end.value < els.start.value ? els.start.value : els.end.value),
     priority: els.priority.value,
     status: els.status.value,
     noteColor: els.noteColor.value,
@@ -411,19 +417,50 @@ function getVisibleItems(range) {
         .toLowerCase()
         .includes(normalized);
     })
-    .sort(compareItemsByTime);
+    .sort(compareItems);
 }
 
 function compareItems(a, b) {
-  return (a.order - b.order) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
+  return (a.order - b.order) || a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title);
 }
 
 function compareItemsByTime(a, b) {
   return a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || compareItems(a, b);
 }
 
-function getNextOrder() {
-  return Math.max(0, ...items.map((item) => Number(item.order) || 0)) + 10;
+function initializeItemOrdering() {
+  if (localStorage.getItem(orderVersionKey) === currentOrderVersion) return;
+  items = applyDateOrder(items);
+  localStorage.setItem(orderVersionKey, currentOrderVersion);
+}
+
+function applyDateOrder(nextItems) {
+  const orderMap = new Map(
+    [...nextItems]
+      .sort(compareItemsByTime)
+      .map((item, index) => [item.id, (index + 1) * 10])
+  );
+  return nextItems.map((item) => ({ ...item, order: orderMap.get(item.id) || item.order }));
+}
+
+function getOrderForNewItem(start, end) {
+  const draft = {
+    id: "__draft__",
+    title: "",
+    start,
+    end,
+    order: Number.MAX_SAFE_INTEGER
+  };
+  const ordered = [...items.filter((item) => !item.deletedAt), draft].sort(compareItemsByTime);
+  const index = ordered.findIndex((item) => item.id === draft.id);
+  const prev = ordered[index - 1]?.order;
+  const next = ordered[index + 1]?.order;
+  if (Number.isFinite(prev) && Number.isFinite(next) && next - prev > 1) {
+    return prev + (next - prev) / 2;
+  }
+  if (Number.isFinite(prev)) return prev + 10;
+  if (Number.isFinite(next)) return next - 10;
+  return 10;
 }
 
 function renderModuleOptions() {
@@ -562,30 +599,17 @@ function renderBoard(visibleItems) {
     if (!item.deletedAt) {
       dragHandle.addEventListener("dragstart", (event) => {
         draggedTaskId = item.id;
+        draggedCard = card;
         card.classList.add("dragging");
         event.dataTransfer.effectAllowed = "move";
         event.dataTransfer.setData("text/plain", item.id);
       });
       dragHandle.addEventListener("dragend", () => {
+        persistBoardOrder();
         draggedTaskId = "";
+        draggedCard = null;
         clearDropMarks();
-        card.classList.remove("dragging");
-      });
-      card.addEventListener("dragover", (event) => {
-        if (!draggedTaskId || draggedTaskId === item.id) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
-        markDropTarget(card, getDropPlacement(event, card));
-      });
-      card.addEventListener("dragleave", (event) => {
-        if (!card.contains(event.relatedTarget)) {
-          card.classList.remove("drop-before", "drop-after");
-        }
-      });
-      card.addEventListener("drop", (event) => {
-        if (!draggedTaskId || draggedTaskId === item.id) return;
-        event.preventDefault();
-        reorderTask(draggedTaskId, item.id, getDropPlacement(event, card) === "after");
+        document.querySelectorAll(".work-card.dragging").forEach((node) => node.classList.remove("dragging"));
       });
     }
 
@@ -640,28 +664,38 @@ function getDropPlacement(event, card) {
   return event.clientY > rect.top + rect.height / 2 ? "after" : "before";
 }
 
-function markDropTarget(card, placement) {
-  clearDropMarks();
-  card.classList.add(placement === "after" ? "drop-after" : "drop-before");
-}
-
 function clearDropMarks() {
   document.querySelectorAll(".drop-before, .drop-after").forEach((card) => {
     card.classList.remove("drop-before", "drop-after");
   });
 }
 
-function reorderTask(sourceId, targetId, placeAfter) {
-  const range = getRange();
-  const orderedIds = getVisibleItems(range)
-    .filter((item) => !item.deletedAt)
-    .map((item) => item.id)
-    .filter((id) => id !== sourceId);
-  const targetIndex = orderedIds.indexOf(targetId);
-  if (targetIndex === -1) return;
+function handleBoardDragOver(event) {
+  if (!draggedTaskId || !draggedCard) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
 
-  orderedIds.splice(targetIndex + (placeAfter ? 1 : 0), 0, sourceId);
-  const orderMap = new Map(orderedIds.map((id, index) => [id, (index + 1) * 10]));
+  const target = event.target.closest(".work-card");
+  if (!target || target === draggedCard || !els.board.contains(target)) {
+    if (!target) els.board.append(draggedCard);
+    return;
+  }
+
+  const placement = getDropPlacement(event, target);
+  if (placement === "after") {
+    target.after(draggedCard);
+  } else {
+    target.before(draggedCard);
+  }
+}
+
+function persistBoardOrder() {
+  if (!draggedTaskId) return;
+  const visibleIds = [...els.board.querySelectorAll(".work-card[data-task-id]")]
+    .map((card) => card.dataset.taskId)
+    .filter(Boolean);
+  if (visibleIds.length === 0 || !visibleIds.includes(draggedTaskId)) return;
+  const orderMap = new Map(visibleIds.map((id, index) => [id, (index + 1) * 10]));
   saveItems(items.map((item) => (
     orderMap.has(item.id) ? { ...item, order: orderMap.get(item.id) } : item
   )));
@@ -816,7 +850,7 @@ function getWidgetWeekNotes() {
   return items
     .filter((item) => !item.deletedAt)
     .filter((item) => inRange(item, { start: weekStart, end: weekEnd }))
-    .sort(compareItemsByTime)
+    .sort(compareItems)
     .slice(0, 8)
     .map((item) => ({
       id: item.id,

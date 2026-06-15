@@ -755,36 +755,6 @@ h1 {
   background: #53866f;
 }
 
-.meta-line,
-.card-actions,
-.note-editor span {
-  display: grid;
-  align-items: center;
-  gap: 10px;
-}
-
-.meta-line {
-  grid-template-columns: minmax(132px, 1fr) minmax(132px, auto);
-  color: #69706b;
-  font-size: 13px;
-}
-
-.meta-line span,
-.card-actions span,
-.note-editor span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.card-actions {
-  grid-template-columns: minmax(132px, 1fr) minmax(132px, 1fr);
-}
-
-.card-actions select {
-  width: 100%;
-}
-
 .inline-field {
   display: grid;
   gap: 6px;
@@ -792,6 +762,13 @@ h1 {
   color: #69706b;
   font-size: 12px;
   font-weight: 800;
+}
+
+.card-field-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+  align-items: end;
 }
 
 .inline-field select,
@@ -803,12 +780,13 @@ h1 {
 }
 
 .date-label {
-  min-height: 38px;
-  justify-content: flex-end;
+  display: block;
+  margin-top: 8px;
   color: #69706b;
   font-size: 13px;
   font-weight: 700;
-  text-align: right;
+  line-height: 1.35;
+  text-align: left;
 }
 
 label {
@@ -855,14 +833,13 @@ textarea:focus {
 }
 
 .note-editor span {
-  justify-content: space-between;
+  display: block;
+  color: #555b60;
+  font-weight: 800;
 }
 
 .note-color-select {
-  width: 110px;
-  height: 30px;
-  padding: 0 8px;
-  font-size: 12px;
+  width: 100%;
 }
 
 .note-editor textarea {

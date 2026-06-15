@@ -2,6 +2,13 @@
 
 ## 0.1.0 - 2026-06-15
 
+- Released bugfix package version `0.1.1`:
+  - Widget extension `CFBundleName`, `CFBundleDisplayName`, and package mac `extendInfo` now explicitly use `小马排期` to stop the widget gallery from showing the old app name after reinstall.
+  - Widget sample data now includes multiple tasks, and the large widget uses a two-column grid of smaller task cards instead of stretching one card.
+  - Task-card drag sorting now reorders the visible board live while dragging, with neighboring cards shifting out of the way like desktop icons; releasing the drag writes the current visual order to task `order`.
+  - Default task `order` is initialized by start date once, so untouched boards are chronological while manual drag order remains persistent afterward.
+  - Card layout was refined again: date range moved under the task title, module/owner are centered as a symmetric row, and status/color are centered as a second symmetric row.
+  - Rebuilt `安装包/小马排期-0.1.1-arm64.dmg`; `hdiutil verify` passed, extracted host and widget Info.plist both report `小马排期`, `codesign --verify --deep --strict` passed, and `release/mac-arm64` contains no intermediate `.app`.
 - Fixed the second feedback pass:
   - Top header dragging now treats only real controls as `no-drag`, so blank header areas remain draggable.
   - Month/quarter visibility continues to use date overlap; verified a `2026-06-29` to `2026-07-05` task appears in June, July, Q2, and Q3.

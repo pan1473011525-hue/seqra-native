@@ -76,9 +76,19 @@ struct WorkPlannerWidgetEntryView: View {
     }
 
     private var notesList: some View {
-        VStack(spacing: family == .systemSmall ? 6 : 8) {
-            ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
-                noteLink(note)
+        Group {
+            if family == .systemLarge {
+                LazyVGrid(columns: largeColumns, spacing: 8) {
+                    ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
+                        noteLink(note)
+                    }
+                }
+            } else {
+                VStack(spacing: family == .systemSmall ? 6 : 8) {
+                    ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
+                        noteLink(note)
+                    }
+                }
             }
         }
     }
@@ -146,6 +156,13 @@ struct WorkPlannerWidgetEntryView: View {
         }
     }
 
+    private var largeColumns: [GridItem] {
+        [
+            GridItem(.flexible(), spacing: 8),
+            GridItem(.flexible(), spacing: 8)
+        ]
+    }
+
     private func noteColor(_ key: String) -> Color {
         switch key {
         case "sage":
@@ -198,6 +215,42 @@ extension PlannerWidgetPayload {
                     end: "2026-06-18",
                     dateLabel: "2026-06-15 / 2026-06-18",
                     openUrl: "workplanner://task/sample-1"
+                ),
+                PlannerNote(
+                    id: "sample-2",
+                    title: "抖音官号拍摄",
+                    module: "内容生产",
+                    status: "推进中",
+                    note: "下午拍摄，上午确认场地。",
+                    noteColor: "sage",
+                    start: "2026-06-17",
+                    end: "2026-06-17",
+                    dateLabel: "2026-06-17",
+                    openUrl: "workplanner://task/sample-2"
+                ),
+                PlannerNote(
+                    id: "sample-3",
+                    title: "客户复盘报告",
+                    module: "客户交付",
+                    status: "待开始",
+                    note: "整理过程数据和结论。",
+                    noteColor: "sky",
+                    start: "2026-06-19",
+                    end: "2026-06-21",
+                    dateLabel: "2026-06-19 / 2026-06-21",
+                    openUrl: "workplanner://task/sample-3"
+                ),
+                PlannerNote(
+                    id: "sample-4",
+                    title: "自动化表格模板",
+                    module: "效率工具",
+                    status: "规划中",
+                    note: "先做最小可用版。",
+                    noteColor: "lavender",
+                    start: "2026-06-20",
+                    end: "2026-06-21",
+                    dateLabel: "2026-06-20 / 2026-06-21",
+                    openUrl: "workplanner://task/sample-4"
                 )
             ]
         )
