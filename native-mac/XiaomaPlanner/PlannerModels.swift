@@ -39,6 +39,17 @@ enum TaskPriority: String, CaseIterable, Codable, Identifiable {
     var foreground: Color {
         self == .medium ? Color(red: 0.20, green: 0.16, blue: 0.06) : .white
     }
+
+    var stripColor: Color {
+        switch self {
+        case .high:
+            return Color(red: 0.88, green: 0.19, blue: 0.16)
+        case .medium:
+            return Color(red: 0.93, green: 0.68, blue: 0.18)
+        case .low:
+            return Color(red: 0.22, green: 0.64, blue: 0.39)
+        }
+    }
 }
 
 enum TaskStatus: String, CaseIterable, Codable, Identifiable {

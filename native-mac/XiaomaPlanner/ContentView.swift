@@ -11,7 +11,6 @@ struct ContentView: View {
     @State private var activeModule = "全部"
     @State private var query = ""
     @State private var isAddingTask = false
-    @State private var newModuleName = ""
 
     var body: some View {
         NavigationSplitView {
@@ -153,19 +152,13 @@ struct ContentView: View {
                 SectionLabel("模块")
                 Spacer()
                 Button {
-                    let next = newModuleName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    store.ensureModule(next.isEmpty ? "新模块" : next)
-                    newModuleName = ""
+                    store.ensureModule(nextModuleName())
                 } label: {
                     Image(systemName: "plus")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
             }
-
-            TextField("新增模块名称", text: $newModuleName)
-                .textFieldStyle(.roundedBorder)
-                .controlSize(.small)
 
             ScrollView {
                 VStack(spacing: 5) {
@@ -194,6 +187,19 @@ struct ContentView: View {
             }
         }
         .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+    }
+
+    private func nextModuleName() -> String {
+        let base = "新模块"
+        if !store.modules.contains(base) {
+            return base
+        }
+
+        var index = 2
+        while store.modules.contains("\(base) \(index)") {
+            index += 1
+        }
+        return "\(base) \(index)"
     }
 
     private var dataTools: some View {

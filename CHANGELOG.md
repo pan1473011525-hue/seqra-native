@@ -1,5 +1,22 @@
 # Changelog
 
+## Native macOS Sticky Note Interaction Pass - 2026-06-16
+
+- Reworked native task-card priority back into a sticky-note style:
+  - Removed the separate left priority control panel.
+  - Added a clickable high-saturation left color strip for priority.
+  - Priority colors now map to low/medium/high as green/yellow/red and remain stronger than the card note color.
+- Cleaned the native sidebar module area:
+  - Removed the always-visible `新增模块名称` input field.
+  - The sidebar `+` button now creates a unique `新模块`, `新模块 2`, etc.
+- Redesigned the native add-task sheet to match the sidebar visual language:
+  - Uses the app icon in the header.
+  - Groups fields into compact 工作 / 排期 / 属性 / 便签 panels.
+  - Replaces scattered pickers with single-chevron menu fields and color priority buttons.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
 ## Native macOS Card and Icon Polish - 2026-06-15
 
 - Added the existing `小马排期` horse/calendar icon to the native SwiftUI app:

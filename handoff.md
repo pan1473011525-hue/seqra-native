@@ -247,8 +247,12 @@ native-mac/XiaomaPlanner.xcodeproj
   - `Assets.xcassets` now exists under `native-mac/XiaomaPlanner/`.
   - `AppIcon.appiconset` is generated from the prior `build/icon.png` horse/calendar icon and is wired into the Xcode project as `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
   - `SidebarIcon.imageset` is used by `ContentView.swift` to replace the sidebar `排` placeholder with the actual app icon.
-  - `TaskCardView.swift` uses a fixed-width clickable left priority panel so the priority state no longer truncates or changes size during window resizing.
   - Card menu controls hide the default system menu indicator and show only one right-side `chevron.down` symbol.
+- Current native sticky-note interaction pass:
+  - `TaskCardView.swift` no longer uses the separate left priority panel; priority is now a clickable left color strip on the card.
+  - Priority strip colors are intentionally more saturated than note colors: low green, medium yellow, high red.
+  - The sidebar module section no longer shows a permanent `新增模块名称` text field; pressing `+` creates a unique `新模块`, `新模块 2`, etc.
+  - `AddTaskView.swift` was redesigned to match the sidebar language: app-icon header, light gray background, compact grouped panels, single-chevron menus, and low/medium/high color priority buttons.
 - Native data path:
 
 ```text
