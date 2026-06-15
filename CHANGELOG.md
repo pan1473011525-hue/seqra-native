@@ -1,5 +1,17 @@
 # Changelog
 
+## Native macOS Task Card Microfix - 2026-06-16
+
+- Fixed native task-card priority strip rendering:
+  - Priority color is now drawn as a full-height pure color strip on the left edge of the card.
+  - The priority menu uses a transparent hit area over the strip, so clicking the strip still changes low/medium/high priority.
+- Refined the owner field visual state:
+  - Owner input is light gray while inactive.
+  - Owner input switches to a normal white field with accent stroke while focused.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
 ## Native macOS Sticky Note Interaction Pass - 2026-06-16
 
 - Reworked native task-card priority back into a sticky-note style:

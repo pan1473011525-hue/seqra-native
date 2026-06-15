@@ -251,6 +251,8 @@ native-mac/XiaomaPlanner.xcodeproj
 - Current native sticky-note interaction pass:
   - `TaskCardView.swift` no longer uses the separate left priority panel; priority is now a clickable left color strip on the card.
   - Priority strip colors are intentionally more saturated than note colors: low green, medium yellow, high red.
+  - The priority strip is rendered as a full-height pure color layer, with a transparent `Menu` hit area over it so the visual strip remains visible while still clickable.
+  - The owner field uses a custom focus style: inactive is light gray, focused is white with an accent stroke.
   - The sidebar module section no longer shows a permanent `新增模块名称` text field; pressing `+` creates a unique `新模块`, `新模块 2`, etc.
   - `AddTaskView.swift` was redesigned to match the sidebar language: app-icon header, light gray background, compact grouped panels, single-chevron menus, and low/medium/high color priority buttons.
 - Native data path:
