@@ -1,5 +1,26 @@
 # Changelog
 
+## Native macOS Layout Refinement - 2026-06-15
+
+- Removed the duplicated native window title by switching the SwiftUI window to a hidden title bar; the sidebar brand remains the single app identity.
+- Reworked the native main header into one compact row:
+  - title, week-strip buttons, and date selector now share the same line,
+  - the previously empty top band is reclaimed,
+  - week buttons and metrics were tightened to fit the default window better.
+- Let the sidebar module list occupy the available vertical space instead of leaving a large unused block above personal data tools.
+- Replaced the system graphical `DatePicker` with a custom large Monday-first calendar grid:
+  - day cells are larger and easier to click,
+  - clicking a date immediately applies it and closes the popover,
+  - the same control is reused by the top date selector and add-task start/end dates.
+- Redesigned native task cards for readability:
+  - date range stays directly under the task title,
+  - module/status/color are shown through full-width menu fields instead of narrow truncated pickers,
+  - owner remains editable inline,
+  - note area is more compact so the board can show more work at once.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
 ## Native macOS Density Pass - 2026-06-15
 
 - Improved the native SwiftUI app's default-window information density:

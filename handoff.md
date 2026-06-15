@@ -237,6 +237,12 @@ native-mac/XiaomaPlanner.xcodeproj
   - add-task sheet,
   - recycle/restore behavior,
   - local JSON persistence.
+- Current native layout refinement:
+  - `XiaomaPlannerApp.swift` uses `.windowStyle(.hiddenTitleBar)` so the native title bar no longer repeats `小马排期` above the sidebar brand.
+  - `ContentView.swift` keeps the main header in one compact row: workspace title, weekly day strip, and the date selector share the same horizontal band.
+  - The sidebar module section now expands vertically, reducing the unused blank area above the personal data icon tools.
+  - The native date selector is now a custom large Monday-first grid instead of the small system graphical `DatePicker`; selecting a day immediately applies and closes the popover.
+  - `TaskCardView.swift` uses readable menu fields for module/status/color instead of narrow truncated pickers, keeps owner inline-editable, and reduces note/card height for denser scanning.
 - Native data path:
 
 ```text

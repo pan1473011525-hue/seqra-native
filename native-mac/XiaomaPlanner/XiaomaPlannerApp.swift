@@ -10,7 +10,7 @@ struct XiaomaPlannerApp: App {
                 .environmentObject(store)
                 .frame(minWidth: 1120, minHeight: 720)
         }
-        .windowStyle(.titleBar)
+        .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {

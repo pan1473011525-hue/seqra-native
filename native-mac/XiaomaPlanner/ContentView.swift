@@ -36,7 +36,6 @@ struct ContentView: View {
             quickViewControls
             searchField
             moduleSection
-            Spacer(minLength: 12)
             dataTools
         }
         .padding(14)
@@ -174,7 +173,9 @@ struct ContentView: View {
                     }
                 }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func moduleButton(_ module: String, count: Int) -> some View {
@@ -226,12 +227,14 @@ struct ContentView: View {
 
         return ZStack(alignment: .bottomTrailing) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 12) {
                     header
                     summaryPanel(tasks)
                     taskGrid(tasks)
                 }
-                .padding(20)
+                .padding(.horizontal, 20)
+                .padding(.top, 14)
+                .padding(.bottom, 20)
             }
             .background(Color(red: 0.96, green: 0.96, blue: 0.95))
 
@@ -251,31 +254,30 @@ struct ContentView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 14) {
-                HStack(spacing: 10) {
-                    if quickView != .current {
-                        Button {
-                            quickView = .current
-                        } label: {
-                            Label("返回当前周期", systemImage: "chevron.left")
-                        }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+        HStack(alignment: .center, spacing: 12) {
+            HStack(spacing: 8) {
+                if quickView != .current {
+                    Button {
+                        quickView = .current
+                    } label: {
+                        Image(systemName: "chevron.left")
                     }
-
-                    Text(workspaceTitle)
-                        .font(.system(size: 24, weight: .bold))
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
                 }
 
-                Spacer()
-
-                DateSelectorButton(title: "指定日期", date: $anchorDate)
+                Text(workspaceTitle)
+                    .font(.system(size: 24, weight: .bold))
+                    .lineLimit(1)
+                    .frame(minWidth: 92, alignment: .leading)
             }
 
             if viewMode == .week && quickView == .current {
                 weekStrip
             }
+
+            Spacer(minLength: 8)
+            DateSelectorButton(title: "指定日期", date: $anchorDate)
         }
     }
 
@@ -284,7 +286,7 @@ struct ContentView: View {
         let days = (0..<7).compactMap { Calendar.planner.date(byAdding: .day, value: $0, to: range.lowerBound) }
         let names = ["一", "二", "三", "四", "五", "六", "日"]
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: 6) {
             ForEach(Array(days.enumerated()), id: \.offset) { index, date in
                 Button {
                     anchorDate = date
@@ -295,7 +297,7 @@ struct ContentView: View {
                         Text("\(Calendar.planner.component(.month, from: date))/\(Calendar.planner.component(.day, from: date))")
                             .font(.caption)
                     }
-                    .frame(width: 66, height: 42)
+                    .frame(width: 58, height: 38)
                     .background(dayBackground(date), in: RoundedRectangle(cornerRadius: 8))
                     .foregroundStyle(Calendar.planner.isDate(date, inSameDayAs: anchorDate) ? .white : Color.primary)
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
@@ -313,7 +315,7 @@ struct ContentView: View {
     }
 
     private func summaryPanel(_ tasks: [PlannerTask]) -> some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             metric("周期工作", tasks.count)
             metric("推进中", tasks.filter { $0.status == .active }.count)
             metric("已完成", tasks.filter { $0.status == .done }.count)
@@ -331,7 +333,7 @@ struct ContentView: View {
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 90, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
             .background(Color(red: 0.92, green: 0.94, blue: 0.99), in: RoundedRectangle(cornerRadius: 8))
         }
         .padding(10)
@@ -347,14 +349,14 @@ struct ContentView: View {
             Text("\(value)")
                 .font(.system(size: 24, weight: .bold))
         }
-        .frame(width: 90, alignment: .leading)
-        .frame(minHeight: 90, alignment: .leading)
+        .frame(width: 88, alignment: .leading)
+        .frame(minHeight: 82, alignment: .leading)
         .padding(.horizontal, 10)
         .background(Color(red: 0.94, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 400), spacing: 12)], spacing: 12) {
             ForEach(tasks) { task in
                 TaskCardView(task: task)
                     .environmentObject(store)
@@ -487,9 +489,14 @@ struct DateSelectorButton: View {
     let title: String
     @Binding var date: Date
     @State private var isPresented = false
+    @State private var visibleMonth = Date().startOfDay
+
+    private let columns = Array(repeating: GridItem(.fixed(44), spacing: 8), count: 7)
+    private let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
 
     var body: some View {
         Button {
+            visibleMonth = monthStart(for: date)
             isPresented.toggle()
         } label: {
             HStack(spacing: 8) {
@@ -507,31 +514,127 @@ struct DateSelectorButton: View {
         }
         .buttonStyle(.bordered)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            VStack(spacing: 10) {
-                DatePicker(title, selection: Binding(
-                    get: { date },
-                    set: { newValue in
-                        date = newValue.startOfDay
-                        isPresented = false
-                    }
-                ), displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .frame(width: 300, height: 280)
+            calendarPopover
+        }
+    }
 
-                HStack {
-                    Button("今天") {
-                        date = Date().startOfDay
-                        isPresented = false
+    private var calendarPopover: some View {
+        VStack(spacing: 14) {
+            HStack {
+                Button {
+                    shiftMonth(-1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .buttonStyle(.bordered)
+
+                Spacer()
+
+                Text(monthTitle)
+                    .font(.title3.weight(.bold))
+
+                Spacer()
+
+                Button {
+                    shiftMonth(1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                }
+                .buttonStyle(.bordered)
+            }
+
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(weekdays, id: \.self) { weekday in
+                    Text(weekday)
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 44, height: 22)
+                }
+
+                ForEach(Array(calendarDays.enumerated()), id: \.offset) { _, item in
+                    if let day = item {
+                        Button {
+                            date = day.startOfDay
+                            isPresented = false
+                        } label: {
+                            Text("\(Calendar.planner.component(.day, from: day))")
+                                .font(.callout.weight(.bold))
+                                .foregroundStyle(dayTextColor(day))
+                                .frame(width: 44, height: 40)
+                                .background(dayBackgroundColor(day), in: RoundedRectangle(cornerRadius: 8))
+                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(dayStrokeColor(day)))
+                        }
+                        .buttonStyle(.plain)
+                    } else {
+                        Color.clear
+                            .frame(width: 44, height: 40)
                     }
-                    Spacer()
-                    Button("完成") {
-                        isPresented = false
-                    }
-                    .keyboardShortcut(.defaultAction)
                 }
             }
-            .padding(14)
-            .frame(width: 328)
+
+            HStack {
+                Button("今天") {
+                    let today = Date().startOfDay
+                    date = today
+                    visibleMonth = monthStart(for: today)
+                    isPresented = false
+                }
+                .buttonStyle(.bordered)
+
+                Spacer()
+
+                Button("关闭") {
+                    isPresented = false
+                }
+                .buttonStyle(.bordered)
+                .keyboardShortcut(.cancelAction)
+            }
         }
+        .padding(16)
+        .frame(width: 430)
+    }
+
+    private var calendarDays: [Date?] {
+        let calendar = Calendar.planner
+        let start = monthStart(for: visibleMonth)
+        let weekday = calendar.component(.weekday, from: start)
+        let leadingEmpty = (weekday + 5) % 7
+        let dayRange = calendar.range(of: .day, in: .month, for: start) ?? 1..<31
+        let days = dayRange.compactMap { day -> Date? in
+            calendar.date(byAdding: .day, value: day - 1, to: start)
+        }
+        return Array(repeating: nil, count: leadingEmpty) + days
+    }
+
+    private var monthTitle: String {
+        let calendar = Calendar.planner
+        return "\(calendar.component(.year, from: visibleMonth)) 年 \(calendar.component(.month, from: visibleMonth)) 月"
+    }
+
+    private func shiftMonth(_ value: Int) {
+        visibleMonth = Calendar.planner.date(byAdding: .month, value: value, to: visibleMonth) ?? visibleMonth
+    }
+
+    private func monthStart(for value: Date) -> Date {
+        let components = Calendar.planner.dateComponents([.year, .month], from: value)
+        return Calendar.planner.date(from: components) ?? value.startOfDay
+    }
+
+    private func dayBackgroundColor(_ value: Date) -> Color {
+        if Calendar.planner.isDate(value, inSameDayAs: date) {
+            return Color(red: 0.16, green: 0.42, blue: 0.84)
+        }
+        if Calendar.planner.isDateInToday(value) {
+            return Color(red: 0.90, green: 0.94, blue: 1.00)
+        }
+        return .white.opacity(0.75)
+    }
+
+    private func dayTextColor(_ value: Date) -> Color {
+        Calendar.planner.isDate(value, inSameDayAs: date) ? .white : .primary
+    }
+
+    private func dayStrokeColor(_ value: Date) -> Color {
+        Calendar.planner.isDateInToday(value) ? Color(red: 0.16, green: 0.42, blue: 0.84).opacity(0.35) : Color.black.opacity(0.08)
     }
 }

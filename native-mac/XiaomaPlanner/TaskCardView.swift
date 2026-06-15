@@ -5,26 +5,31 @@ struct TaskCardView: View {
     @State var task: PlannerTask
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top) {
-                Picker("优先级", selection: $task.priority) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .top, spacing: 12) {
+                Menu {
                     ForEach(TaskPriority.allCases) { priority in
-                        Text(priority.rawValue).tag(priority)
+                        Button(priority.rawValue) {
+                            task.priority = priority
+                            persist()
+                        }
                     }
+                } label: {
+                    Text(task.priority.rawValue)
+                        .font(.callout.weight(.bold))
+                        .foregroundStyle(task.priority.foreground)
+                        .frame(width: 54, height: 30)
+                        .background(task.priority.color, in: RoundedRectangle(cornerRadius: 8))
                 }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .frame(width: 64)
-                .tint(task.priority.foreground)
-                .background(task.priority.color, in: RoundedRectangle(cornerRadius: 8))
-                .onChange(of: task.priority) { _, _ in persist() }
+                .menuStyle(.borderlessButton)
+                .frame(width: 58)
 
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(task.title)
                         .font(.title3.weight(.bold))
-                        .lineLimit(2)
+                        .lineLimit(1)
                     Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.callout.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
@@ -34,21 +39,19 @@ struct TaskCardView: View {
                 } label: {
                     Image(systemName: task.isDeleted ? "arrow.uturn.backward" : "delete.left")
                         .font(.headline)
-                        .frame(width: 38, height: 38)
+                        .frame(width: 34, height: 34)
                 }
                 .buttonStyle(.bordered)
             }
 
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("模块")
-                        .fieldLabel()
-                    Picker("模块", selection: $task.module) {
-                        ForEach(store.modules, id: \.self) { module in
-                            Text(module).tag(module)
+            HStack(spacing: 8) {
+                CardMenuField(title: "模块", value: task.module, minWidth: 132) {
+                    ForEach(store.modules, id: \.self) { module in
+                        Button(module) {
+                            task.module = module
+                            persist()
                         }
                     }
-                    .onChange(of: task.module) { _, _ in persist() }
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
@@ -61,46 +64,42 @@ struct TaskCardView: View {
                 }
             }
 
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("状态")
-                        .fieldLabel()
-                    Picker("状态", selection: $task.status) {
-                        ForEach(TaskStatus.allCases) { status in
-                            Text(status.rawValue).tag(status)
+            HStack(spacing: 8) {
+                CardMenuField(title: "状态", value: task.status.rawValue, minWidth: 132) {
+                    ForEach(TaskStatus.allCases) { status in
+                        Button(status.rawValue) {
+                            task.status = status
+                            persist()
                         }
                     }
-                    .onChange(of: task.status) { _, _ in persist() }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("颜色")
-                        .fieldLabel()
-                    Picker("颜色", selection: $task.noteColor) {
-                        ForEach(NoteColor.allCases) { color in
-                            Text(color.title).tag(color)
+                CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 132) {
+                    ForEach(NoteColor.allCases) { color in
+                        Button(color.title) {
+                            task.noteColor = color
+                            persist()
                         }
                     }
-                    .onChange(of: task.noteColor) { _, _ in persist() }
                 }
             }
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("▣ 便签")
-                    .font(.subheadline.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
                 TextEditor(text: $task.note)
-                    .font(.body.weight(.semibold))
+                    .font(.callout.weight(.semibold))
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: 92, maxHeight: 92)
+                    .frame(minHeight: 70, maxHeight: 70)
                     .padding(8)
                     .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                     .onChange(of: task.note) { _, _ in persist() }
             }
         }
-        .padding(18)
-        .frame(minHeight: 320, alignment: .topLeading)
+        .padding(14)
+        .frame(minHeight: 230, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(alignment: .leading) {
             Rectangle()
@@ -122,5 +121,39 @@ private extension Text {
         self
             .font(.subheadline.weight(.bold))
             .foregroundStyle(.secondary)
+    }
+}
+
+struct CardMenuField<Content: View>: View {
+    let title: String
+    let value: String
+    let minWidth: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            Menu {
+                content
+            } label: {
+                HStack(spacing: 8) {
+                    Text(value)
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 10)
+                .frame(minWidth: minWidth, maxWidth: .infinity, minHeight: 34)
+                .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+            }
+            .menuStyle(.borderlessButton)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
