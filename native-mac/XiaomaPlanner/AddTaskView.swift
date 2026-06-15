@@ -79,9 +79,13 @@ struct AddTaskView: View {
                     }
                 }
 
-                AddTaskMenuField(title: "便签颜色", value: noteColor.title) {
+                AddTaskMenuField(title: "便签颜色", value: noteColor.title, noteColor: noteColor) {
                     ForEach(NoteColor.allCases) { item in
-                        Button(item.title) { noteColor = item }
+                        Button {
+                            noteColor = item
+                        } label: {
+                            NoteColorMenuLabel(color: item)
+                        }
                     }
                 }
             }
@@ -239,7 +243,15 @@ struct AddTaskTextField: View {
 struct AddTaskMenuField<Content: View>: View {
     let title: String
     let value: String
+    let noteColor: NoteColor?
     @ViewBuilder let content: Content
+
+    init(title: String, value: String, noteColor: NoteColor? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.value = value
+        self.noteColor = noteColor
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -250,6 +262,9 @@ struct AddTaskMenuField<Content: View>: View {
                 content
             } label: {
                 HStack(spacing: 8) {
+                    if let noteColor {
+                        NoteColorSwatch(color: noteColor)
+                    }
                     Text(value)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)

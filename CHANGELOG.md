@@ -1,5 +1,29 @@
 # Changelog
 
+## Native macOS 1.0.1 Developer Build - 2026-06-16
+
+- Refined native task-card interactions:
+  - Enlarged the priority strip click target to cover the full left side of the card.
+  - Priority selection menu now shows three color-only choices instead of text labels.
+  - Owner input returns to its inactive gray style after pressing Return or clicking away.
+- Added note-color previews:
+  - Home task-card color menu now shows a swatch next to the current color and every menu option.
+  - Add-task color menu uses the same swatch treatment.
+- Bumped project/native version metadata to `1.0.1`:
+  - Native `MARKETING_VERSION = 1.0.1`.
+  - Native product name is now `小马排期.app` instead of `小马排期 Native.app`.
+  - `package.json` and `package-lock.json` are also aligned to `1.0.1`.
+- Added `scripts/package-native-mac.sh` for native DMG packaging:
+  - Builds the Release SwiftUI app.
+  - Ad-hoc signs the app.
+  - Creates `安装包/小马排期-1.0.1-arm64.dmg`.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `./scripts/package-native-mac.sh` passed with escalated `hdiutil` access after sandboxed `hdiutil create` reported `设备未配置`.
+  - `hdiutil verify 安装包/小马排期-1.0.1-arm64.dmg` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app` passed.
+  - Release app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, and `CFBundleShortVersionString = 1.0.1`.
+
 ## Native macOS Task Card Microfix - 2026-06-16
 
 - Fixed native task-card priority strip rendering:

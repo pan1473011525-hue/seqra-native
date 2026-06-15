@@ -53,7 +53,10 @@ struct TaskCardView: View {
                             .focused($isOwnerFocused)
                             .background(ownerFieldBackground, in: RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(ownerFieldStroke))
-                            .onSubmit { persist() }
+                            .onSubmit {
+                                persist()
+                                isOwnerFocused = false
+                            }
                             .onChange(of: task.owner) { _, _ in persist() }
                     }
                 }
@@ -68,11 +71,13 @@ struct TaskCardView: View {
                         }
                     }
 
-                    CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 156) {
+                    CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 156, noteColor: task.noteColor) {
                         ForEach(NoteColor.allCases) { color in
-                            Button(color.title) {
+                            Button {
                                 task.noteColor = color
                                 persist()
+                            } label: {
+                                NoteColorMenuLabel(color: color)
                             }
                         }
                     }
@@ -95,6 +100,10 @@ struct TaskCardView: View {
             .padding(.vertical, 14)
             .padding(.leading, 24)
             .padding(.trailing, 14)
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            isOwnerFocused = false
         }
         .frame(minHeight: 230, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
@@ -125,14 +134,19 @@ struct TaskCardView: View {
     private var priorityStripHitArea: some View {
         Menu {
             ForEach(TaskPriority.allCases) { priority in
-                Button(priority.rawValue) {
+                Button {
                     task.priority = priority
                     persist()
+                } label: {
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(priority.stripColor)
+                        .frame(width: 64, height: 20)
+                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.10)))
                 }
             }
         } label: {
             Color.clear
-                .frame(width: 22)
+                .frame(width: 34)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .help("优先级：\(task.priority.rawValue)")
@@ -155,7 +169,16 @@ struct CardMenuField<Content: View>: View {
     let title: String
     let value: String
     let minWidth: CGFloat
+    let noteColor: NoteColor?
     @ViewBuilder let content: Content
+
+    init(title: String, value: String, minWidth: CGFloat, noteColor: NoteColor? = nil, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.value = value
+        self.minWidth = minWidth
+        self.noteColor = noteColor
+        self.content = content()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -166,6 +189,9 @@ struct CardMenuField<Content: View>: View {
                 content
             } label: {
                 HStack(spacing: 8) {
+                    if let noteColor {
+                        NoteColorSwatch(color: noteColor)
+                    }
                     Text(value)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
@@ -185,5 +211,27 @@ struct CardMenuField<Content: View>: View {
             .menuIndicator(.hidden)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct NoteColorSwatch: View {
+    let color: NoteColor
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 3)
+            .fill(color.background)
+            .frame(width: 14, height: 14)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(color.accent, lineWidth: 1.5))
+    }
+}
+
+struct NoteColorMenuLabel: View {
+    let color: NoteColor
+
+    var body: some View {
+        HStack(spacing: 8) {
+            NoteColorSwatch(color: color)
+            Text(color.title)
+        }
     }
 }

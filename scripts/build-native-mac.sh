@@ -22,4 +22,4 @@ codesign \
   --force \
   --deep \
   --sign - \
-  "$ROOT/native-mac/build/Debug/小马排期 Native.app"
+  "$ROOT/native-mac/build/Debug/小马排期.app"

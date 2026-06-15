@@ -3,9 +3,9 @@
 ## Current State
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
-- App type: local Electron desktop app for macOS and Windows packaging.
+- App type: native SwiftUI macOS developer build in progress, with the previous Electron app still kept in the repo.
 - App display name/product name: `小马排期`.
-- Current package version: `0.1.2`.
+- Current package version: `1.0.1`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
   - Tasks: browser `localStorage` key `work-planner-local:v2`.
@@ -269,19 +269,31 @@ native-mac/XiaomaPlanner.xcodeproj
 
 - Build script behavior:
   - uses project-local `.swift-module-cache`,
-  - builds `native-mac/build/Debug/小马排期 Native.app`,
+  - builds `native-mac/build/Debug/小马排期.app`,
   - ad-hoc signs the Debug app after build.
+- Native DMG package script:
+
+```bash
+./scripts/package-native-mac.sh
+```
+
+- Native package script behavior:
+  - builds the Release SwiftUI app,
+  - ad-hoc signs `native-mac/build/Release/小马排期.app`,
+  - creates and verifies `安装包/小马排期-1.0.1-arm64.dmg`.
 - `native-mac/build/` is ignored by git.
 - Current native verification:
   - `plutil -lint native-mac/XiaomaPlanner.xcodeproj/project.pbxproj` passed.
   - `python3 -m json.tool` passed for all native asset catalog `Contents.json` files.
   - `./scripts/build-native-mac.sh` passed.
-  - Build output contains `native-mac/build/Debug/小马排期 Native.app/Contents/Resources/AppIcon.icns` and `Assets.car`.
-  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+  - Build output contains `native-mac/build/Debug/小马排期.app/Contents/Resources/AppIcon.icns` and `Assets.car`.
+  - `./scripts/package-native-mac.sh` passed with escalated `hdiutil` access; sandboxed `hdiutil create` previously failed with `设备未配置`.
+  - `hdiutil verify 安装包/小马排期-1.0.1-arm64.dmg` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app` passed.
+  - Release app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, and `CFBundleShortVersionString = 1.0.1`.
 - Current native limitations:
   - no import from the Electron `localStorage` data yet,
   - no drag sorting yet,
-  - no native DMG packaging script yet,
   - no production Developer ID signing/notarization,
   - WidgetKit migration remains intentionally lower priority.
 - Native density/interaction pass:
@@ -296,7 +308,24 @@ native-mac/XiaomaPlanner.xcodeproj
   - Date selection closes the popover immediately after picking a date; add-task start date still pushes end date forward when needed.
 - Latest native verification:
   - `./scripts/build-native-mac.sh` passed.
-  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期.app` passed.
+  - `./scripts/package-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app` passed.
+
+## Native 1.0.1 Developer DMG
+
+Current native developer installer deliverable:
+
+```text
+/Users/monarch/Documents/工作快速排期/安装包/小马排期-1.0.1-arm64.dmg
+```
+
+Verification result:
+
+- `hdiutil verify 安装包/小马排期-1.0.1-arm64.dmg`: valid checksum.
+- `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app`: valid on disk and satisfies its Designated Requirement.
+- Release app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.0.1`.
+- DMG size at build time: about `2.7M`.
 
 ## Verification Notes
 
