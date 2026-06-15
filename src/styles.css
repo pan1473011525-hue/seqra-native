@@ -529,6 +529,13 @@ h1 {
   content: "";
 }
 
+.work-card.spotlight {
+  border-color: #2d6cdf;
+  box-shadow:
+    0 0 0 3px rgba(45, 108, 223, 0.14),
+    0 18px 42px rgba(32, 37, 43, 0.12);
+}
+
 .note-paper {
   --note-bg: #fbfbfa;
   --note-accent: #e4e1d8;

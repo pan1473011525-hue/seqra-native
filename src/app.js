@@ -62,6 +62,7 @@ let activeView = "current";
 let anchorDate = new Date(today);
 let activeModule = "全部";
 let focusDate = "";
+let spotlightTaskId = "";
 
 const els = {
   form: document.querySelector("#quickAdd"),
@@ -156,6 +157,10 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") closeDrawer();
 });
 
+window.plannerBridge?.onOpenTask((taskId) => {
+  focusTask(taskId);
+});
+
 els.form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!els.title.value.trim()) return;
@@ -224,6 +229,7 @@ function loadModules() {
 function saveItems(nextItems) {
   items = cleanExpiredTrash(nextItems.map(normalizeItem));
   localStorage.setItem(storageKey, JSON.stringify(items));
+  syncWidgetData();
 }
 
 function saveModules() {
@@ -438,7 +444,14 @@ function renderBoard(visibleItems) {
 
   visibleItems.forEach((item) => {
     const card = els.cardTemplate.content.firstElementChild.cloneNode(true);
+    card.dataset.taskId = item.id;
     card.classList.add(`note-${item.noteColor}`);
+    if (item.id === spotlightTaskId) {
+      card.classList.add("spotlight");
+      window.setTimeout(() => {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 80);
+    }
     card.querySelector("h2").textContent = item.title;
     const priority = card.querySelector(".priority");
     priority.textContent = item.priority;
@@ -480,6 +493,21 @@ function renderBoard(visibleItems) {
 
     els.board.append(card);
   });
+}
+
+function focusTask(taskId) {
+  const item = items.find((candidate) => candidate.id === taskId);
+  if (!item) return;
+  activeView = item.deletedAt ? "trash" : "current";
+  activeModule = "全部";
+  focusDate = item.deletedAt ? "" : item.start;
+  anchorDate = parseDate(item.start);
+  spotlightTaskId = taskId;
+  render();
+  window.setTimeout(() => {
+    spotlightTaskId = "";
+    document.querySelector(`[data-task-id="${CSS.escape(taskId)}"]`)?.classList.remove("spotlight");
+  }, 2600);
 }
 
 function getEmptyMessage() {
@@ -608,6 +636,42 @@ function exportPlannerData() {
   URL.revokeObjectURL(url);
 }
 
+function getWidgetWeekNotes() {
+  const weekStart = startOfWeek(today);
+  const weekEnd = addDays(weekStart, 6);
+  return items
+    .filter((item) => !item.deletedAt)
+    .filter((item) => inRange(item, { start: weekStart, end: weekEnd }))
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 8)
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      module: item.module,
+      status: item.status,
+      note: item.note,
+      noteColor: item.noteColor,
+      start: item.start,
+      end: item.end,
+      dateLabel: item.start === item.end ? item.start : `${item.start} / ${item.end}`,
+      openUrl: `workplanner://task/${item.id}`
+    }));
+}
+
+function syncWidgetData() {
+  if (!window.plannerBridge?.writeWidgetData) return;
+  const weekStart = startOfWeek(today);
+  const payload = {
+    schemaVersion: 1,
+    updatedAt: new Date().toISOString(),
+    displaySize: "medium",
+    title: "本周便签",
+    subtitle: `${formatShortDate(weekStart)} - ${formatShortDate(addDays(weekStart, 6))}`,
+    notes: getWidgetWeekNotes()
+  };
+  window.plannerBridge.writeWidgetData(payload).catch(() => {});
+}
+
 function importPlannerData(event) {
   const file = event.target.files[0];
   if (!file) return;
@@ -648,6 +712,7 @@ function render() {
   renderSummary(visibleItems);
   renderBoard(visibleItems);
   saveModules();
+  syncWidgetData();
 }
 
 render();

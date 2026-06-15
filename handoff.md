@@ -32,6 +32,44 @@
 - Recycle bin tasks can be restored and are automatically cleaned after 15 days.
 - Quarter navigation uses exact calendar quarters, and the summary panel is allowed to expand so quarterly summaries are not clipped.
 
+## macOS Desktop Widget Prep
+
+True desktop widgets require a native macOS WidgetKit extension built with full Xcode. At the time of this pass, `xcodebuild -version` failed because the active developer directory was Command Line Tools only:
+
+```text
+xcode-select: error: tool 'xcodebuild' requires Xcode
+```
+
+Electron-side groundwork already added:
+
+- `electron/preload.cjs` exposes `window.plannerBridge`.
+- `electron/main.cjs` writes widget source data through `planner:write-widget-data`.
+- Widget source JSON path at runtime:
+
+```text
+<Electron app userData>/widget/week-notes.json
+```
+
+- Verified development runtime path:
+
+```text
+/Users/monarch/Library/Application Support/work-planner-local/widget/week-notes.json
+```
+
+- Current medium widget data model:
+  - title: `本周便签`
+  - subtitle: short Monday-Sunday week range
+  - notes: up to 8 current-week non-deleted tasks
+  - each note includes task id, title, module, status, note, noteColor, start/end, `dateLabel`, and `openUrl`
+- Default widget display contract:
+  - medium size
+  - shows one week of notes
+  - visible row text should be task title plus execution date
+  - clicking a note should open `workplanner://task/<id>`
+- App deep link support:
+  - `workplanner://task/<id>` focuses the matching task.
+  - The renderer highlights the opened task briefly with `.work-card.spotlight`.
+
 ## Verification Notes
 
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.

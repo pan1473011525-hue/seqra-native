@@ -26,3 +26,9 @@
 - Added weakly styled personal data import/export controls at the bottom of the sidebar.
 - Shortened sidebar period display from full dates to `26-6-16` style.
 - Fixed quarter navigation and summary display so quarterly summaries are not clipped.
+- Added Electron-side preparation for macOS desktop widgets:
+  - Writes medium widget source data for current-week notes to the app userData widget folder.
+  - Widget data uses task title plus execution date and includes note content/color metadata.
+  - Registers `workplanner://task/<id>` deep links so a future WidgetKit widget can open the matching task.
+  - Highlights the opened task inside the app when a deep link is received.
+  - Full native WidgetKit compilation is waiting for a full Xcode install; current machine only had Command Line Tools when checked.
