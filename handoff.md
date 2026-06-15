@@ -27,8 +27,8 @@
   - Active period title and week strip.
   - Clickable week date chips and a top date input for quickly focusing a specific date.
   - Work summary directly below period controls.
-  - Task cards with priority, module, dates, owner, status, editable note, and low-saturation note colors.
-  - Task cards can be reordered by dragging the top edge; the persisted `order` field is also used for widget note ordering.
+  - Task cards with priority, editable module, dates, editable owner, status, editable note, and low-saturation note colors.
+  - Task cards can be reordered by dragging the top edge; visible boards sort by start date first and use the persisted `order` field as a same-date tiebreaker.
 - Bottom-right floating add button opens a quick-add drawer with smooth animation.
 - Delete moves tasks to a recycle bin instead of removing them immediately.
 - Recycle bin tasks can be restored and are automatically cleaned after 15 days.
@@ -136,18 +136,34 @@ CFBundleURLSchemes: workplanner
 - The app now has Electron drag regions:
   - `.workspace-head` is draggable.
   - `.brand` is draggable.
-  - Interactive controls remain `no-drag`.
+  - Interactive controls remain `no-drag`, but blank gaps inside the header are draggable.
 - Text selection is disabled globally so title/sidebar/buttons do not turn into selectable text during window dragging; `input` and `textarea` remain selectable.
 - 回收站 now lives in the bottom personal data group with 导出 and 导入.
 - Task note colors now tint the full `.work-card` background with low-saturation colors.
 - The add-task start date field now calls `syncEndDateWithStart`; if start is later than due date, the due date is immediately set to the start date.
 - Task cards now have a top-edge drag handle for smooth manual ordering within the currently visible task list.
+- Sidebar modules can be renamed or deleted. Deleting a module only removes the sidebar preset and leaves existing task cards untouched.
+- Task cards now support editing module and owner directly from the card.
+- The quick-add module field is a select populated from the module list, fixing the one-option/stuck module behavior.
+- Card layout has been tightened into aligned fields with fixed note editor height.
+- Cross-boundary visibility was verified with a `2026-06-29` to `2026-07-05` task:
+  - June: visible
+  - July: visible
+  - Q2: visible
+  - Q3: visible
 - The app has been renamed to `小马排期` in Electron/product/UI/widget display surfaces.
 - imagegen generated a Q-style horse plus symbolic calendar icon:
   - Source generated image: `/Users/monarch/.codex/generated_images/019eca1a-4743-75e2-ae73-e41375033afc/ig_0aba8f89a1107b4d016a2fbafcfb808198b43365f00ae784e9.png`
   - App asset: `src/assets/app-icon.png`
   - Build icon source: `build/icon.png`
   - `iconutil` currently returns `Invalid Iconset` even for a pure-color test iconset in this environment, so package config points to the PNG icon source and electron-builder generates `Contents/Resources/icon.icns`.
+- The latest icon replacement keeps the original icon's design elements and horse pose/action, but redraws them as a flatter illustration:
+  - Source generated image: `/Users/monarch/.codex/generated_images/019eca1a-4743-75e2-ae73-e41375033afc/ig_0471e52532ca5361016a2fc4052d3881919cc08b3773b4fb6c.png`
+  - Build icon: `build/icon.png` at 1024x1024.
+  - Runtime sidebar icon: `src/assets/app-icon.png` at 256x256.
+- macOS widget registration:
+  - `electron/main.cjs` now calls `/usr/bin/pluginkit -a <embedded appex>` and `/usr/bin/pluginkit -e use -i com.local.workplanner.widget` on packaged mac app startup.
+  - If the widget still does not appear after installing the DMG into `/Applications` and launching the app once, the remaining likely blockers are macOS extension registration cache or the need for proper Developer ID signing/App Group configuration.
 - Browser preview verification:
   - Data buttons showed `回收站`, `导出`, `导入`.
   - Utility buttons showed `当前周期`, `过往任务`, `已完成`.
@@ -163,6 +179,8 @@ CFBundleURLSchemes: workplanner
 
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.
 - `node --check src/app.js`, `node --check electron/main.cjs`, and `node --check electron/preload.cjs` passed after the rename/drag-sort/icon pass.
+- `node --check src/app.js` and `node --check electron/main.cjs` passed after the module/card/widget-registration pass.
+- Date-overlap verification confirmed a cross-month and cross-quarter task appears in both affected months and both affected quarters.
 - `./scripts/check-widget-swift.sh` passed after switching Swift module cache to project-local `.swift-module-cache`.
 - `./scripts/build-widget.sh` passed after switching Xcode DerivedData to `native/build/DerivedData` and building by the `WorkPlannerWidget` scheme.
 - Playwright UI verification was not run because the local Playwright browser binary is not installed in `/Users/monarch/Library/Caches/ms-playwright`; no browser download was performed.

@@ -79,7 +79,6 @@ const els = {
   status: document.querySelector("#status"),
   noteColor: document.querySelector("#noteColor"),
   note: document.querySelector("#note"),
-  moduleOptions: document.querySelector("#moduleOptions"),
   query: document.querySelector("#query"),
   moduleTabs: document.querySelector("#moduleTabs"),
   board: document.querySelector("#board"),
@@ -174,6 +173,12 @@ function syncEndDateWithStart() {
   }
 }
 
+els.module.addEventListener("change", () => {
+  if (!els.module.value && modules.length > 0) {
+    els.module.value = modules[0];
+  }
+});
+
 els.form.addEventListener("submit", (event) => {
   event.preventDefault();
   if (!els.title.value.trim()) return;
@@ -233,9 +238,9 @@ function normalizeItem(item, index = 0) {
 function loadModules() {
   try {
     const raw = localStorage.getItem(modulesKey);
-    const stored = raw ? JSON.parse(raw) : [];
-    const fromItems = items ? items.map((item) => item.module) : [];
-    return uniqueList([...defaultModules, ...stored, ...fromItems]);
+    if (!raw) return [...defaultModules];
+    const stored = JSON.parse(raw);
+    return uniqueList(Array.isArray(stored) ? stored : defaultModules);
   } catch {
     return [...defaultModules];
   }
@@ -267,6 +272,10 @@ function ensureModule(moduleName) {
     modules = uniqueList([...modules, moduleName]);
     saveModules();
   }
+}
+
+function getTaskModuleOptions(currentModule = "") {
+  return uniqueList([...modules, ...items.map((item) => item.module), currentModule || ""]);
 }
 
 function formatDate(date) {
@@ -402,11 +411,15 @@ function getVisibleItems(range) {
         .toLowerCase()
         .includes(normalized);
     })
-    .sort(compareItems);
+    .sort(compareItemsByTime);
 }
 
 function compareItems(a, b) {
   return (a.order - b.order) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
+}
+
+function compareItemsByTime(a, b) {
+  return a.start.localeCompare(b.start) || a.end.localeCompare(b.end) || compareItems(a, b);
 }
 
 function getNextOrder() {
@@ -414,17 +427,18 @@ function getNextOrder() {
 }
 
 function renderModuleOptions() {
-  els.moduleOptions.replaceChildren();
-  modules.forEach((module) => {
+  els.module.replaceChildren();
+  getTaskModuleOptions().forEach((module) => {
     const option = document.createElement("option");
     option.value = module;
-    els.moduleOptions.append(option);
+    option.textContent = module;
+    els.module.append(option);
   });
+  if (!els.module.value && modules.length > 0) els.module.value = modules[0];
 }
 
 function renderModules() {
-  const itemModules = items.filter((item) => !item.deletedAt).map((item) => item.module);
-  modules = uniqueList([...modules, ...itemModules]);
+  modules = uniqueList(modules);
   const moduleList = ["全部", ...modules];
   if (!moduleList.includes(activeModule)) activeModule = "全部";
 
@@ -433,15 +447,42 @@ function renderModules() {
     const count = module === "全部"
       ? items.filter((item) => !item.deletedAt).length
       : items.filter((item) => !item.deletedAt && item.module === module).length;
+    const item = document.createElement("div");
+    item.className = "module-tab";
+    if (module === activeModule) item.classList.add("active");
+
     const button = document.createElement("button");
+    button.className = "module-select-button";
     button.type = "button";
     button.innerHTML = `<span>${module}</span><em>${count}</em>`;
-    if (module === activeModule) button.classList.add("active");
     button.addEventListener("click", () => {
       activeModule = module;
       render();
     });
-    els.moduleTabs.append(button);
+
+    item.append(button);
+
+    if (module !== "全部") {
+      const tools = document.createElement("span");
+      tools.className = "module-tools";
+
+      const renameButton = document.createElement("button");
+      renameButton.type = "button";
+      renameButton.textContent = "改";
+      renameButton.setAttribute("aria-label", `重命名${module}`);
+      renameButton.addEventListener("click", () => renameModule(module));
+
+      const removeButton = document.createElement("button");
+      removeButton.type = "button";
+      removeButton.textContent = "删";
+      removeButton.setAttribute("aria-label", `删除${module}`);
+      removeButton.addEventListener("click", () => deleteModule(module));
+
+      tools.append(renameButton, removeButton);
+      item.append(tools);
+    }
+
+    els.moduleTabs.append(item);
   });
 
   renderModuleOptions();
@@ -452,6 +493,33 @@ function addModulePreset() {
   if (!moduleName || !moduleName.trim()) return;
   ensureModule(moduleName.trim());
   activeModule = moduleName.trim();
+  render();
+}
+
+function renameModule(moduleName) {
+  const nextName = window.prompt("重命名模块", moduleName);
+  const normalized = nextName?.trim();
+  if (!normalized || normalized === moduleName) return;
+  if (modules.includes(normalized)) {
+    window.alert("这个模块名称已经存在。");
+    return;
+  }
+  modules = modules.map((module) => (module === moduleName ? normalized : module));
+  saveItems(items.map((item) => (item.module === moduleName ? { ...item, module: normalized } : item)));
+  if (activeModule === moduleName) activeModule = normalized;
+  saveModules();
+  render();
+}
+
+function deleteModule(moduleName) {
+  const hasTasks = items.some((item) => item.module === moduleName && !item.deletedAt);
+  const message = hasTasks
+    ? `删除模块“${moduleName}”只会从左侧预设里移除，不会删除已有任务卡片。继续吗？`
+    : `删除模块“${moduleName}”？`;
+  if (!window.confirm(message)) return;
+  modules = modules.filter((module) => module !== moduleName);
+  if (activeModule === moduleName) activeModule = "全部";
+  saveModules();
   render();
 }
 
@@ -479,13 +547,11 @@ function renderBoard(visibleItems) {
     const priority = card.querySelector(".priority");
     priority.textContent = item.priority;
     priority.classList.add(`priority-${item.priority}`);
-    card.querySelector(".module-label").textContent = `# ${item.module}`;
     card.querySelector(".date-label").textContent = `${item.start} / ${item.end}`;
-    card.querySelector(".owner-label").textContent = item.deletedAt
-      ? `删除于 ${formatShortDate(parseDate(item.deletedAt))}`
-      : `负责人 ${item.owner}`;
 
     const statusSelect = card.querySelector(".status-select");
+    const moduleSelect = card.querySelector(".module-select");
+    const ownerInput = card.querySelector(".owner-input");
     const noteColorSelect = card.querySelector(".note-color-select");
     const deleteButton = card.querySelector(".delete-button");
     const dragHandle = card.querySelector(".drag-handle");
@@ -526,6 +592,24 @@ function renderBoard(visibleItems) {
     statusSelect.value = item.status;
     statusSelect.disabled = Boolean(item.deletedAt);
     statusSelect.addEventListener("change", () => updateItem(item.id, { status: statusSelect.value }));
+
+    moduleSelect.replaceChildren();
+    getTaskModuleOptions(item.module).forEach((module) => {
+      const option = document.createElement("option");
+      option.value = module;
+      option.textContent = module;
+      moduleSelect.append(option);
+    });
+    moduleSelect.value = item.module;
+    moduleSelect.disabled = Boolean(item.deletedAt);
+    moduleSelect.addEventListener("change", () => {
+      ensureModule(moduleSelect.value);
+      updateItem(item.id, { module: moduleSelect.value });
+    });
+
+    ownerInput.value = item.deletedAt ? `删除于 ${formatShortDate(parseDate(item.deletedAt))}` : item.owner;
+    ownerInput.disabled = Boolean(item.deletedAt);
+    ownerInput.addEventListener("change", () => updateItem(item.id, { owner: ownerInput.value.trim() || "我" }));
 
     noteColorSelect.value = item.noteColor;
     noteColorSelect.disabled = Boolean(item.deletedAt);
@@ -732,7 +816,7 @@ function getWidgetWeekNotes() {
   return items
     .filter((item) => !item.deletedAt)
     .filter((item) => inRange(item, { start: weekStart, end: weekEnd }))
-    .sort(compareItems)
+    .sort(compareItemsByTime)
     .slice(0, 8)
     .map((item) => ({
       id: item.id,

@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 let mainWindow;
 let pendingTaskId = null;
@@ -50,9 +51,28 @@ function handleDeepLink(url) {
   }
 }
 
+function runDetached(command, args) {
+  const child = spawn(command, args, {
+    detached: true,
+    stdio: "ignore"
+  });
+  child.on("error", () => {});
+  child.unref();
+}
+
+function registerWidgetExtension() {
+  if (process.platform !== "darwin" || !app.isPackaged) return;
+  const extensionPath = path.join(process.resourcesPath, "..", "PlugIns", "WorkPlannerWidget.appex");
+  if (!fs.existsSync(extensionPath)) return;
+
+  runDetached("/usr/bin/pluginkit", ["-a", extensionPath]);
+  runDetached("/usr/bin/pluginkit", ["-e", "use", "-i", "com.local.workplanner.widget"]);
+}
+
 app.whenReady().then(() => {
   app.setName("小马排期");
   app.setAsDefaultProtocolClient("workplanner");
+  registerWidgetExtension();
   createWindow();
 
   app.on("activate", () => {

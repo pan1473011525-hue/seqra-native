@@ -148,7 +148,7 @@ button {
 }
 
 .segmented button,
-.module-tabs button {
+.module-select-button {
   min-height: 36px;
   border: 0;
   border-radius: 6px;
@@ -158,7 +158,7 @@ button {
 }
 
 .segmented button.active,
-.module-tabs button.active,
+.module-tab.active .module-select-button,
 .utility-tabs button.active,
 .data-actions button.active {
   color: #ffffff;
@@ -248,8 +248,17 @@ button {
   overflow: auto;
 }
 
-.module-tabs button {
+.module-tab {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.module-select-button {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
@@ -258,13 +267,13 @@ button {
   text-align: left;
 }
 
-.module-tabs button span {
+.module-select-button span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.module-tabs button em {
+.module-select-button em {
   flex: 0 0 auto;
   color: inherit;
   font-size: 11px;
@@ -272,13 +281,37 @@ button {
   opacity: 0.68;
 }
 
-.module-tabs button:not(.active) {
+.module-tab:not(.active) .module-select-button {
   background: transparent;
 }
 
-.module-tabs button:not(.active):hover {
+.module-tab:not(.active) .module-select-button:hover {
   border-color: #dadad4;
   background: #f8f8f5;
+}
+
+.module-tools {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.module-tab:hover .module-tools,
+.module-tab.active .module-tools {
+  opacity: 1;
+}
+
+.module-tools button {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d6d6cf;
+  border-radius: 7px;
+  color: #62665f;
+  background: #fafaf8;
+  font-size: 11px;
+  font-weight: 800;
 }
 
 .data-tools {
@@ -326,9 +359,7 @@ button {
   -webkit-app-region: drag;
 }
 
-.head-tools,
 .head-tools *,
-.view-chip,
 .sidebar button,
 .sidebar input,
 .sidebar select,
@@ -544,10 +575,10 @@ h1 {
 .work-card {
   position: relative;
   display: flex;
-  min-height: 286px;
+  min-height: 318px;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
+  gap: 12px;
+  padding: 22px 16px 16px;
   background: var(--note-bg, #ffffff);
   box-shadow: 0 10px 26px rgba(32, 37, 43, 0.04);
   transition:
@@ -675,12 +706,14 @@ h1 {
   align-items: start;
   justify-content: space-between;
   gap: 12px;
+  min-height: 72px;
 }
 
 .card-head h2 {
   margin: 8px 0 0;
   font-size: 18px;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .delete-button {
@@ -725,13 +758,13 @@ h1 {
 .meta-line,
 .card-actions,
 .note-editor span {
-  display: flex;
+  display: grid;
   align-items: center;
   gap: 10px;
 }
 
 .meta-line {
-  flex-wrap: wrap;
+  grid-template-columns: minmax(132px, 1fr) minmax(132px, auto);
   color: #69706b;
   font-size: 13px;
 }
@@ -739,18 +772,43 @@ h1 {
 .meta-line span,
 .card-actions span,
 .note-editor span {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 6px;
 }
 
 .card-actions {
-  justify-content: space-between;
-  flex-wrap: wrap;
+  grid-template-columns: minmax(132px, 1fr) minmax(132px, 1fr);
 }
 
 .card-actions select {
-  max-width: 132px;
+  width: 100%;
+}
+
+.inline-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  color: #69706b;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.inline-field select,
+.inline-field input,
+.status-select {
+  height: 38px;
+  background: rgba(255, 255, 255, 0.76);
+  font-size: 13px;
+}
+
+.date-label {
+  min-height: 38px;
+  justify-content: flex-end;
+  color: #69706b;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
 }
 
 label {
@@ -780,7 +838,7 @@ select {
 
 textarea {
   min-height: 82px;
-  resize: vertical;
+  resize: none;
   padding: 10px 11px;
   line-height: 1.45;
 }
@@ -808,7 +866,8 @@ textarea:focus {
 }
 
 .note-editor textarea {
-  min-height: 94px;
+  min-height: 92px;
+  max-height: 92px;
   background: rgba(255, 255, 255, 0.62);
 }
 

@@ -2,6 +2,17 @@
 
 ## 0.1.0 - 2026-06-15
 
+- Fixed the second feedback pass:
+  - Top header dragging now treats only real controls as `no-drag`, so blank header areas remain draggable.
+  - Month/quarter visibility continues to use date overlap; verified a `2026-06-29` to `2026-07-05` task appears in June, July, Q2, and Q3.
+  - Task lists now sort by task start date first, with manual drag order used only as a same-date tiebreaker.
+  - Sidebar modules can be renamed or deleted; deleting a module removes the sidebar preset only and does not delete existing task cards.
+  - Task cards can edit module and owner directly.
+  - The quick-add module field is now a populated select instead of being stuck on one text value.
+  - Task card layout was tightened into aligned grids with fixed note editor height.
+  - Added a packaged-app startup call to `pluginkit` to register and enable `WorkPlannerWidget.appex` on macOS.
+  - Replaced the app icon with a flatter redraw that preserves the original horse pose, calendar, and leaves while removing the black edge and heavy 3D look.
+  - Rebuilt `安装包/小马排期-0.1.0-arm64.dmg`; `hdiutil verify` passed, `codesign --verify --deep --strict` passed on the extracted app, `WorkPlannerWidget.appex` and `Resources/icon.icns` were present, and `release/mac-arm64` contained no intermediate `.app`.
 - Renamed the app from `工作快速排期` to `小马排期` across the Electron window title, app product name, sidebar brand, WidgetKit display name, and export filename.
 - Added an imagegen-created app icon:
   - Prompt: Q-style half-body horse with a symbolic calendar behind it.

@@ -133,8 +133,7 @@
           <div class="field-grid">
             <label>
               模块
-              <input id="module" list="moduleOptions" value="内容生产" />
-              <datalist id="moduleOptions"></datalist>
+              <select id="module"></select>
             </label>
             <label>
               负责人
@@ -201,7 +200,10 @@
           <button class="delete-button" type="button" aria-label="删除排期">⌫</button>
         </div>
         <div class="meta-line">
-          <span class="module-label"></span>
+          <label class="inline-field module-field">
+            模块
+            <select class="module-select"></select>
+          </label>
           <span class="date-label"></span>
         </div>
         <div class="card-actions">
@@ -211,7 +213,10 @@
             <option>推进中</option>
             <option>已完成</option>
           </select>
-          <span class="owner-label"></span>
+          <label class="inline-field owner-field">
+            负责人
+            <input class="owner-input" />
+          </label>
         </div>
         <label class="note-editor">
           <span>
