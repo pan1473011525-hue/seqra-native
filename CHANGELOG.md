@@ -2,6 +2,30 @@
 
 ## 0.1.0 - 2026-06-15
 
+- Renamed the app from `工作快速排期` to `小马排期` across the Electron window title, app product name, sidebar brand, WidgetKit display name, and export filename.
+- Added an imagegen-created app icon:
+  - Prompt: Q-style half-body horse with a symbolic calendar behind it.
+  - Runtime asset: `src/assets/app-icon.png`.
+  - Build icon source: `build/icon.png`.
+  - `iconutil` currently reports `Invalid Iconset` even for a generated pure-color test iconset on this machine, so mac packaging uses the PNG icon source and lets electron-builder generate `Resources/icon.icns`.
+- Improved native app feel by disabling text selection globally while keeping `input` and `textarea` selectable for copying/editing.
+- Added task-card drag sorting:
+  - Drag from the top edge of a task card.
+  - Drop before/after another visible task card with a lightweight insertion indicator.
+  - Sort order persists in task data and is reused by the desktop widget feed.
+- Expanded the macOS widget from a single medium-only family to small, medium, and large:
+  - Small shows one compact task card.
+  - Medium shows at least three task cards.
+  - Large shows more weekly cards.
+- Updated Swift/Xcode helper scripts to use project-local `.swift-module-cache` and `native/build/DerivedData`, avoiding sandbox writes to user cache/DerivedData folders.
+- Rebuilt and verified the renamed mac DMG:
+  - Final deliverable: `安装包/小马排期-0.1.0-arm64.dmg`
+  - `hdiutil verify 安装包/小马排期-0.1.0-arm64.dmg` passed.
+  - Extracted zip app contains `Contents/PlugIns/WorkPlannerWidget.appex`.
+  - Extracted zip app contains `Contents/Resources/icon.icns`.
+  - Extracted zip app `app.asar` contains `src/assets/app-icon.png`.
+  - `codesign --verify --deep --strict` passed on `/tmp/xiaoma-planner-zip-check/小马排期.app`.
+  - `release/mac-arm64` no longer contains either `工作快速排期.app` or `小马排期.app`.
 - Created the local desktop work planner app with an Electron shell and plain HTML/CSS/JS frontend.
 - Reworked the UI into a Codex-like sidebar plus main workspace:
   - Sidebar owns view switching, calendar period navigation, search, and module filters.

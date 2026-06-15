@@ -6,7 +6,11 @@ const root = join(__dirname, "..");
 const builder = "/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder";
 const releaseDir = join(root, "release");
 const installerDir = join(root, "安装包");
-const intermediateApp = join(releaseDir, "mac-arm64", "工作快速排期.app");
+const productName = "小马排期";
+const intermediateApps = [
+  join(releaseDir, "mac-arm64", "工作快速排期.app"),
+  join(releaseDir, "mac-arm64", "小马排期.app")
+];
 const widgetBuilder = join(root, "scripts", "build-widget.sh");
 
 const widgetResult = spawnSync(widgetBuilder, {
@@ -29,13 +33,17 @@ if (result.status !== 0) {
 
 mkdirSync(installerDir, { recursive: true });
 
-const dmgFiles = readdirSync(releaseDir).filter((file) => file.endsWith(".dmg"));
+const dmgFiles = readdirSync(releaseDir).filter((file) => file.endsWith(".dmg") && file.startsWith(productName));
 for (const file of dmgFiles) {
   copyFileSync(join(releaseDir, file), join(installerDir, file));
 }
 
-if (existsSync(intermediateApp)) {
-  rmSync(intermediateApp, { recursive: true, force: true });
+let removedApps = 0;
+for (const intermediateApp of intermediateApps) {
+  if (existsSync(intermediateApp)) {
+    rmSync(intermediateApp, { recursive: true, force: true });
+    removedApps += 1;
+  }
 }
 
-console.log(`Copied ${dmgFiles.length} DMG file(s) to 安装包 and removed intermediate mac app.`);
+console.log(`Copied ${dmgFiles.length} DMG file(s) to 安装包 and removed ${removedApps} intermediate mac app(s).`);

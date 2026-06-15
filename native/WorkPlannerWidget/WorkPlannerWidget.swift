@@ -49,7 +49,7 @@ struct WorkPlannerWidgetEntryView: View {
     @Environment(\.widgetFamily) private var family
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: family == .systemSmall ? 7 : 10) {
             header
             if entry.payload.notes.isEmpty {
                 emptyState
@@ -64,10 +64,11 @@ struct WorkPlannerWidgetEntryView: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(entry.payload.title)
-                    .font(.headline)
+                    .font(family == .systemSmall ? .subheadline : .headline)
+                    .fontWeight(.semibold)
                     .foregroundStyle(.primary)
                 Text(entry.payload.subtitle)
-                    .font(.caption2)
+                    .font(family == .systemSmall ? .caption2 : .caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
@@ -75,32 +76,37 @@ struct WorkPlannerWidgetEntryView: View {
     }
 
     private var notesList: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: family == .systemSmall ? 6 : 8) {
             ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
-                Link(destination: URL(string: note.openUrl) ?? URL(string: "workplanner://")!) {
-                    HStack(spacing: 7) {
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(noteColor(note.noteColor))
-                            .frame(width: 5)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(note.title)
-                                .font(.caption)
-                                .fontWeight(.semibold)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text(note.dateLabel)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.vertical, 5)
-                    .padding(.horizontal, 7)
-                    .background(noteColor(note.noteColor).opacity(0.34))
-                    .clipShape(RoundedRectangle(cornerRadius: 7))
-                }
+                noteLink(note)
             }
+        }
+    }
+
+    private func noteLink(_ note: PlannerNote) -> some View {
+        Link(destination: URL(string: note.openUrl) ?? URL(string: "workplanner://")!) {
+            HStack(spacing: family == .systemSmall ? 7 : 9) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(noteColor(note.noteColor))
+                    .frame(width: family == .systemSmall ? 5 : 6)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(note.title)
+                        .font(family == .systemSmall ? .caption : .subheadline)
+                        .fontWeight(.semibold)
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(note.dateLabel)
+                        .font(family == .systemSmall ? .caption2 : .caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: cardMinHeight)
+            .padding(.vertical, family == .systemSmall ? 5 : 7)
+            .padding(.horizontal, family == .systemSmall ? 7 : 10)
+            .background(noteColor(note.noteColor).opacity(0.34))
+            .clipShape(RoundedRectangle(cornerRadius: 9))
         }
     }
 
@@ -109,7 +115,7 @@ struct WorkPlannerWidgetEntryView: View {
             Text("本周暂无便签")
                 .font(.caption)
                 .fontWeight(.semibold)
-            Text("在工作快速排期里添加任务后会显示在这里。")
+            Text("在小马排期里添加任务后会显示在这里。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -119,11 +125,24 @@ struct WorkPlannerWidgetEntryView: View {
     private var maxVisibleNotes: Int {
         switch family {
         case .systemSmall:
+            return 1
+        case .systemMedium:
             return 3
         case .systemLarge, .systemExtraLarge:
-            return 10
+            return 7
         default:
-            return 6
+            return 3
+        }
+    }
+
+    private var cardMinHeight: CGFloat {
+        switch family {
+        case .systemSmall:
+            return 40
+        case .systemMedium:
+            return 50
+        default:
+            return 46
         }
     }
 
@@ -153,9 +172,9 @@ struct WorkPlannerWidget: Widget {
         StaticConfiguration(kind: kind, provider: PlannerProvider()) { entry in
             WorkPlannerWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("工作快速排期")
+        .configurationDisplayName("小马排期")
         .description("在桌面查看本周任务便签。")
-        .supportedFamilies([.systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -201,6 +220,10 @@ extension PlannerWidgetPayload {
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.local.workplanner") {
             urls.append(group.appendingPathComponent("widget/week-notes.json"))
         }
+
+        let xiaomaSupport = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/小马排期/widget/week-notes.json")
+        urls.append(xiaomaSupport)
 
         let userSupport = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/work-planner-local/widget/week-notes.json")

@@ -2,7 +2,7 @@
   "name": "work-planner-local",
   "version": "0.1.0",
   "private": true,
-  "description": "本地化工作快速排期应用，支持 macOS 与 Windows 桌面端。",
+  "description": "小马排期，本地化工作快速排期应用，支持 macOS 与 Windows 桌面端。",
   "main": "electron/main.cjs",
   "scripts": {
     "electron:dev": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron\" .",
@@ -12,11 +12,11 @@
   },
   "build": {
     "appId": "com.local.workplanner",
-    "productName": "工作快速排期",
+    "productName": "小马排期",
     "electronVersion": "42.3.2",
     "protocols": [
       {
-        "name": "Work Planner Task Link",
+        "name": "Xiaoma Planner Task Link",
         "schemes": [
           "workplanner"
         ]
@@ -38,6 +38,7 @@
       "output": "release"
     },
     "mac": {
+      "icon": "build/icon.png",
       "target": [
         "dmg",
         "zip"

@@ -11,7 +11,7 @@ function createWindow() {
     height: 900,
     minWidth: 1120,
     minHeight: 720,
-    title: "工作快速排期",
+    title: "小马排期",
     backgroundColor: "#f6f7f8",
     titleBarStyle: process.platform === "darwin" ? "hiddenInset" : "default",
     webPreferences: {
@@ -51,6 +51,7 @@ function handleDeepLink(url) {
 }
 
 app.whenReady().then(() => {
+  app.setName("小马排期");
   app.setAsDefaultProtocolClient("workplanner");
   createWindow();
 

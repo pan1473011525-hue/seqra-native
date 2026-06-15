@@ -1,9 +1,10 @@
-# 工作快速排期 Handoff
+# 小马排期 Handoff
 
 ## Current State
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - App type: local Electron desktop app for macOS and Windows packaging.
+- App display name/product name: `小马排期`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
   - Tasks: browser `localStorage` key `work-planner-local:v2`.
@@ -27,6 +28,7 @@
   - Clickable week date chips and a top date input for quickly focusing a specific date.
   - Work summary directly below period controls.
   - Task cards with priority, module, dates, owner, status, editable note, and low-saturation note colors.
+  - Task cards can be reordered by dragging the top edge; the persisted `order` field is also used for widget note ordering.
 - Bottom-right floating add button opens a quick-add drawer with smooth animation.
 - Delete moves tasks to a recycle bin instead of removing them immediately.
 - Recycle bin tasks can be restored and are automatically cleaned after 15 days.
@@ -53,6 +55,12 @@ Electron-side groundwork already added:
 - Verified development runtime path:
 
 ```text
+/Users/monarch/Library/Application Support/小马排期/widget/week-notes.json
+```
+
+- Legacy development runtime path:
+
+```text
 /Users/monarch/Library/Application Support/work-planner-local/widget/week-notes.json
 ```
 
@@ -62,7 +70,8 @@ Electron-side groundwork already added:
   - notes: up to 8 current-week non-deleted tasks
   - each note includes task id, title, module, status, note, noteColor, start/end, `dateLabel`, and `openUrl`
 - Default widget display contract:
-  - medium size
+  - supports small, medium, and large macOS widget sizes
+  - medium size shows at least three task cards
   - shows one week of notes
   - visible row text should be task title plus execution date
   - clicking a note should open `workplanner://task/<id>`
@@ -128,9 +137,17 @@ CFBundleURLSchemes: workplanner
   - `.workspace-head` is draggable.
   - `.brand` is draggable.
   - Interactive controls remain `no-drag`.
+- Text selection is disabled globally so title/sidebar/buttons do not turn into selectable text during window dragging; `input` and `textarea` remain selectable.
 - 回收站 now lives in the bottom personal data group with 导出 and 导入.
 - Task note colors now tint the full `.work-card` background with low-saturation colors.
 - The add-task start date field now calls `syncEndDateWithStart`; if start is later than due date, the due date is immediately set to the start date.
+- Task cards now have a top-edge drag handle for smooth manual ordering within the currently visible task list.
+- The app has been renamed to `小马排期` in Electron/product/UI/widget display surfaces.
+- imagegen generated a Q-style horse plus symbolic calendar icon:
+  - Source generated image: `/Users/monarch/.codex/generated_images/019eca1a-4743-75e2-ae73-e41375033afc/ig_0aba8f89a1107b4d016a2fbafcfb808198b43365f00ae784e9.png`
+  - App asset: `src/assets/app-icon.png`
+  - Build icon source: `build/icon.png`
+  - `iconutil` currently returns `Invalid Iconset` even for a pure-color test iconset in this environment, so package config points to the PNG icon source and electron-builder generates `Contents/Resources/icon.icns`.
 - Browser preview verification:
   - Data buttons showed `回收站`, `导出`, `导入`.
   - Utility buttons showed `当前周期`, `过往任务`, `已完成`.
@@ -145,6 +162,10 @@ CFBundleURLSchemes: workplanner
 ## Verification Notes
 
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.
+- `node --check src/app.js`, `node --check electron/main.cjs`, and `node --check electron/preload.cjs` passed after the rename/drag-sort/icon pass.
+- `./scripts/check-widget-swift.sh` passed after switching Swift module cache to project-local `.swift-module-cache`.
+- `./scripts/build-widget.sh` passed after switching Xcode DerivedData to `native/build/DerivedData` and building by the `WorkPlannerWidget` scheme.
+- Playwright UI verification was not run because the local Playwright browser binary is not installed in `/Users/monarch/Library/Caches/ms-playwright`; no browser download was performed.
 - Local date logic check:
   - `2026-06-16` resolves to week `2026-06-15` through `2026-06-21`.
   - `2026-06-16` resolves to quarter `2026-04-01` through `2026-06-30`.
@@ -176,8 +197,8 @@ npm run dist:mac
 `npm run dist:mac` now runs `scripts/package-mac.cjs`, which:
 
 - Calls the Xiaomake project's local `electron-builder --mac`.
-- Copies generated `.dmg` files from `release/` into root `安装包/`.
-- Deletes `release/mac-arm64/工作快速排期.app` after packaging so Launchpad does not show a duplicate app from the intermediate build folder.
+- Copies only current-product `小马排期*.dmg` files from `release/` into root `安装包/` so stale old-name DMGs are not recopied.
+- Deletes both `release/mac-arm64/工作快速排期.app` and `release/mac-arm64/小马排期.app` after packaging so Launchpad does not show a duplicate app from the intermediate build folder.
 
 The first sandboxed packaging run reached DMG creation but failed because electron-builder needed to write under:
 
@@ -187,7 +208,24 @@ The first sandboxed packaging run reached DMG creation but failed because electr
 
 Rerunning `npm run dist:mac` with elevated filesystem permission succeeded.
 
-Final macOS installer deliverable:
+Current expected macOS installer deliverable after the rename:
+
+```text
+/Users/monarch/Documents/工作快速排期/安装包/小马排期-0.1.0-arm64.dmg
+```
+
+Latest verification result:
+
+- `hdiutil verify 安装包/小马排期-0.1.0-arm64.dmg`: valid checksum.
+- Extracted zip app path: `/tmp/xiaoma-planner-zip-check/小马排期.app`.
+- Extracted app contains `Contents/PlugIns/WorkPlannerWidget.appex`.
+- Extracted app contains `Contents/Resources/icon.icns`.
+- Extracted `app.asar` contains `src/assets/app-icon.png`.
+- `codesign --verify --deep --strict --verbose=2 /tmp/xiaoma-planner-zip-check/小马排期.app`: valid on disk and satisfies its Designated Requirement.
+- `release/mac-arm64` contains no `.app` after packaging.
+- `安装包/` currently contains only `小马排期-0.1.0-arm64.dmg`.
+
+Previous macOS installer deliverable:
 
 ```text
 /Users/monarch/Documents/工作快速排期/安装包/工作快速排期-0.1.0-arm64.dmg
@@ -214,10 +252,9 @@ Verification result: valid checksum.
 - `.gitignore` excludes `native/build/` generated Xcode products.
 - `release/` and `安装包/` are intentionally not committed because installer artifacts are large.
 - `package-lock.json` exists only as a minimal lockfile generated by electron-builder's dependency install step.
-- Always clean `release/mac-arm64/工作快速排期.app` after mac packaging; this path can be indexed by Launchpad as a second app.
+- Always clean both `release/mac-arm64/工作快速排期.app` and `release/mac-arm64/小马排期.app` after mac packaging; these paths can be indexed by Launchpad as duplicate apps.
 
 ## Next Useful Steps
 
-- Add a custom app icon before final distribution.
 - Add file-backed persistence or SQLite if localStorage becomes too limited.
 - Build and verify the Windows NSIS installer with `npm run dist:win`.

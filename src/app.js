@@ -24,6 +24,7 @@ const seedItems = [
     owner: "我",
     start: "2026-06-15",
     end: "2026-06-18",
+    order: 10,
     priority: "高",
     status: "推进中",
     noteColor: "sage",
@@ -36,6 +37,7 @@ const seedItems = [
     owner: "我",
     start: "2026-06-19",
     end: "2026-06-24",
+    order: 20,
     priority: "中",
     status: "待开始",
     noteColor: "sky",
@@ -48,6 +50,7 @@ const seedItems = [
     owner: "我",
     start: "2026-07-01",
     end: "2026-07-12",
+    order: 30,
     priority: "高",
     status: "规划中",
     noteColor: "lavender",
@@ -63,6 +66,7 @@ let anchorDate = new Date(today);
 let activeModule = "全部";
 let focusDate = "";
 let spotlightTaskId = "";
+let draggedTaskId = "";
 
 const els = {
   form: document.querySelector("#quickAdd"),
@@ -184,6 +188,7 @@ els.form.addEventListener("submit", (event) => {
     owner: els.owner.value.trim() || "我",
     start: els.start.value,
     end: els.end.value < els.start.value ? els.start.value : els.end.value,
+    order: getNextOrder(),
     priority: els.priority.value,
     status: els.status.value,
     noteColor: els.noteColor.value,
@@ -208,7 +213,7 @@ function loadItems() {
   }
 }
 
-function normalizeItem(item) {
+function normalizeItem(item, index = 0) {
   return {
     ...item,
     id: item.id || crypto.randomUUID(),
@@ -216,6 +221,7 @@ function normalizeItem(item) {
     owner: item.owner || "我",
     start: item.start || formatDate(today),
     end: item.end || item.start || formatDate(today),
+    order: Number.isFinite(item.order) ? item.order : (index + 1) * 10,
     priority: item.priority || "中",
     status: item.status || "待开始",
     noteColor: noteColors[item.noteColor] ? item.noteColor : "paper",
@@ -396,7 +402,15 @@ function getVisibleItems(range) {
         .toLowerCase()
         .includes(normalized);
     })
-    .sort((a, b) => a.start.localeCompare(b.start));
+    .sort(compareItems);
+}
+
+function compareItems(a, b) {
+  return (a.order - b.order) || a.start.localeCompare(b.start) || a.title.localeCompare(b.title);
+}
+
+function getNextOrder() {
+  return Math.max(0, ...items.map((item) => Number(item.order) || 0)) + 10;
 }
 
 function renderModuleOptions() {
@@ -474,7 +488,40 @@ function renderBoard(visibleItems) {
     const statusSelect = card.querySelector(".status-select");
     const noteColorSelect = card.querySelector(".note-color-select");
     const deleteButton = card.querySelector(".delete-button");
+    const dragHandle = card.querySelector(".drag-handle");
     const note = card.querySelector(".note-editor textarea");
+
+    dragHandle.hidden = Boolean(item.deletedAt);
+    dragHandle.draggable = !item.deletedAt;
+    if (!item.deletedAt) {
+      dragHandle.addEventListener("dragstart", (event) => {
+        draggedTaskId = item.id;
+        card.classList.add("dragging");
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", item.id);
+      });
+      dragHandle.addEventListener("dragend", () => {
+        draggedTaskId = "";
+        clearDropMarks();
+        card.classList.remove("dragging");
+      });
+      card.addEventListener("dragover", (event) => {
+        if (!draggedTaskId || draggedTaskId === item.id) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+        markDropTarget(card, getDropPlacement(event, card));
+      });
+      card.addEventListener("dragleave", (event) => {
+        if (!card.contains(event.relatedTarget)) {
+          card.classList.remove("drop-before", "drop-after");
+        }
+      });
+      card.addEventListener("drop", (event) => {
+        if (!draggedTaskId || draggedTaskId === item.id) return;
+        event.preventDefault();
+        reorderTask(draggedTaskId, item.id, getDropPlacement(event, card) === "after");
+      });
+    }
 
     statusSelect.value = item.status;
     statusSelect.disabled = Boolean(item.deletedAt);
@@ -502,6 +549,39 @@ function renderBoard(visibleItems) {
 
     els.board.append(card);
   });
+}
+
+function getDropPlacement(event, card) {
+  const rect = card.getBoundingClientRect();
+  return event.clientY > rect.top + rect.height / 2 ? "after" : "before";
+}
+
+function markDropTarget(card, placement) {
+  clearDropMarks();
+  card.classList.add(placement === "after" ? "drop-after" : "drop-before");
+}
+
+function clearDropMarks() {
+  document.querySelectorAll(".drop-before, .drop-after").forEach((card) => {
+    card.classList.remove("drop-before", "drop-after");
+  });
+}
+
+function reorderTask(sourceId, targetId, placeAfter) {
+  const range = getRange();
+  const orderedIds = getVisibleItems(range)
+    .filter((item) => !item.deletedAt)
+    .map((item) => item.id)
+    .filter((id) => id !== sourceId);
+  const targetIndex = orderedIds.indexOf(targetId);
+  if (targetIndex === -1) return;
+
+  orderedIds.splice(targetIndex + (placeAfter ? 1 : 0), 0, sourceId);
+  const orderMap = new Map(orderedIds.map((id, index) => [id, (index + 1) * 10]));
+  saveItems(items.map((item) => (
+    orderMap.has(item.id) ? { ...item, order: orderMap.get(item.id) } : item
+  )));
+  render();
 }
 
 function focusTask(taskId) {
@@ -641,7 +721,7 @@ function exportPlannerData() {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `工作快速排期-${formatDate(today)}.json`;
+  link.download = `小马排期-${formatDate(today)}.json`;
   link.click();
   URL.revokeObjectURL(url);
 }
@@ -652,7 +732,7 @@ function getWidgetWeekNotes() {
   return items
     .filter((item) => !item.deletedAt)
     .filter((item) => inRange(item, { start: weekStart, end: weekEnd }))
-    .sort((a, b) => a.start.localeCompare(b.start))
+    .sort(compareItems)
     .slice(0, 8)
     .map((item) => ({
       id: item.id,
@@ -700,7 +780,7 @@ function importPlannerData(event) {
       focusDate = "";
       render();
     } catch {
-      window.alert("导入失败：请选择有效的工作快速排期 JSON 文件。");
+      window.alert("导入失败：请选择有效的小马排期 JSON 文件。");
     } finally {
       els.importFile.value = "";
     }
