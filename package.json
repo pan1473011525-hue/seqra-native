@@ -28,6 +28,12 @@
       "scripts/**/*",
       "package.json"
     ],
+    "extraFiles": [
+      {
+        "from": "native/build/Release/WorkPlannerWidget.appex",
+        "to": "PlugIns/WorkPlannerWidget.appex"
+      }
+    ],
     "directories": {
       "output": "release"
     },

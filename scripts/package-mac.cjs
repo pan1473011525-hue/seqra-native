@@ -7,6 +7,16 @@ const builder = "/Users/monarch/Documents/小马可表情包项目/node_modules/
 const releaseDir = join(root, "release");
 const installerDir = join(root, "安装包");
 const intermediateApp = join(releaseDir, "mac-arm64", "工作快速排期.app");
+const widgetBuilder = join(root, "scripts", "build-widget.sh");
+
+const widgetResult = spawnSync(widgetBuilder, {
+  cwd: root,
+  stdio: "inherit"
+});
+
+if (widgetResult.status !== 0) {
+  process.exit(widgetResult.status || 1);
+}
 
 const result = spawnSync(builder, ["--mac"], {
   cwd: root,

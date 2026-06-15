@@ -45,3 +45,13 @@
   - Added `Info.plist`, entitlements placeholder, README, and `scripts/check-widget-swift.sh`.
   - Added packaged app protocol metadata for the `workplanner` URL scheme.
   - Verified WidgetKit Swift source with `./scripts/check-widget-swift.sh`.
+- Added a minimal Xcode project and build script for the WidgetKit extension:
+  - `native/WorkPlannerWidget.xcodeproj`
+  - `scripts/build-widget.sh`
+  - Verified it builds `native/build/Release/WorkPlannerWidget.appex`.
+- Updated mac packaging so `npm run dist:mac` builds the widget first and asks electron-builder to embed `WorkPlannerWidget.appex` under `Contents/PlugIns`.
+- Fixed widget signing by ad-hoc signing `WorkPlannerWidget.appex` after Xcode build and before electron-builder packaging.
+- Rebuilt the mac DMG successfully with the embedded widget extension:
+  - `工作快速排期.app/Contents/PlugIns/WorkPlannerWidget.appex`
+  - `codesign --verify --deep --strict` passed on the packaged app extracted from the zip artifact.
+  - `hdiutil verify 安装包/工作快速排期-0.1.0-arm64.dmg` passed.

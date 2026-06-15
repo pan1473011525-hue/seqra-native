@@ -2,3 +2,4 @@
 release/
 安装包/
 node_modules/
+native/build/
