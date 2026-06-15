@@ -70,6 +70,8 @@ let focusDate = "";
 let spotlightTaskId = "";
 let draggedTaskId = "";
 let draggedCard = null;
+let moduleDialogMode = "add";
+let moduleDialogTarget = "";
 
 const els = {
   form: document.querySelector("#quickAdd"),
@@ -107,7 +109,14 @@ const els = {
   showTrash: document.querySelector("#showTrash"),
   exportData: document.querySelector("#exportData"),
   importData: document.querySelector("#importData"),
-  importFile: document.querySelector("#importFile")
+  importFile: document.querySelector("#importFile"),
+  moduleDialog: document.querySelector("#moduleDialog"),
+  moduleDialogBackdrop: document.querySelector("#moduleDialogBackdrop"),
+  moduleDialogForm: document.querySelector("#moduleDialogForm"),
+  moduleDialogKicker: document.querySelector("#moduleDialogKicker"),
+  moduleDialogTitle: document.querySelector("#moduleDialogTitle"),
+  moduleDialogInput: document.querySelector("#moduleDialogInput"),
+  cancelModuleDialog: document.querySelector("#cancelModuleDialog")
 };
 
 els.start.value = formatDate(today);
@@ -141,6 +150,9 @@ els.openAdd.addEventListener("click", openDrawer);
 els.closeAdd.addEventListener("click", closeDrawer);
 els.backdrop.addEventListener("click", closeDrawer);
 els.addModule.addEventListener("click", addModulePreset);
+els.cancelModuleDialog.addEventListener("click", closeModuleDialog);
+els.moduleDialogBackdrop.addEventListener("click", closeModuleDialog);
+els.moduleDialogForm.addEventListener("submit", submitModuleDialog);
 els.focusDateInput.addEventListener("change", () => {
   focusDate = els.focusDateInput.value;
   if (focusDate) {
@@ -165,7 +177,10 @@ els.board.addEventListener("dragover", handleBoardDragOver);
 els.board.addEventListener("drop", (event) => event.preventDefault());
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") closeDrawer();
+  if (event.key === "Escape") {
+    closeDrawer();
+    closeModuleDialog();
+  }
 });
 
 window.plannerBridge?.onOpenTask((taskId) => {
@@ -526,17 +541,58 @@ function renderModules() {
 }
 
 function addModulePreset() {
-  const moduleName = window.prompt("新增工作模块名称");
-  if (!moduleName || !moduleName.trim()) return;
-  ensureModule(moduleName.trim());
-  activeModule = moduleName.trim();
-  render();
+  openModuleDialog("add");
 }
 
 function renameModule(moduleName) {
-  const nextName = window.prompt("重命名模块", moduleName);
-  const normalized = nextName?.trim();
-  if (!normalized || normalized === moduleName) return;
+  openModuleDialog("rename", moduleName);
+}
+
+function openModuleDialog(mode, moduleName = "") {
+  moduleDialogMode = mode;
+  moduleDialogTarget = moduleName;
+  els.moduleDialogKicker.textContent = mode === "rename" ? "重命名" : "模块";
+  els.moduleDialogTitle.textContent = mode === "rename" ? "重命名模块" : "新增模块";
+  els.moduleDialogInput.value = moduleName;
+  els.moduleDialog.classList.add("open");
+  els.moduleDialogBackdrop.classList.add("open");
+  window.setTimeout(() => {
+    els.moduleDialogInput.focus();
+    els.moduleDialogInput.select();
+  }, 80);
+}
+
+function closeModuleDialog() {
+  els.moduleDialog.classList.remove("open");
+  els.moduleDialogBackdrop.classList.remove("open");
+  moduleDialogTarget = "";
+}
+
+function submitModuleDialog(event) {
+  event.preventDefault();
+  const normalized = els.moduleDialogInput.value.trim();
+  if (!normalized) return;
+
+  if (moduleDialogMode === "rename") {
+    renameModuleTo(moduleDialogTarget, normalized);
+  } else {
+    if (modules.includes(normalized)) {
+      window.alert("这个模块名称已经存在。");
+      return;
+    }
+    ensureModule(normalized);
+    activeModule = normalized;
+    closeModuleDialog();
+    render();
+  }
+}
+
+function renameModuleTo(moduleName, normalized) {
+  if (!normalized) return;
+  if (normalized === moduleName) {
+    closeModuleDialog();
+    return;
+  }
   if (modules.includes(normalized)) {
     window.alert("这个模块名称已经存在。");
     return;
@@ -545,6 +601,7 @@ function renameModule(moduleName) {
   saveItems(items.map((item) => (item.module === moduleName ? { ...item, module: normalized } : item)));
   if (activeModule === moduleName) activeModule = normalized;
   saveModules();
+  closeModuleDialog();
   render();
 }
 
@@ -581,9 +638,7 @@ function renderBoard(visibleItems) {
       }, 80);
     }
     card.querySelector("h2").textContent = item.title;
-    const priority = card.querySelector(".priority");
-    priority.textContent = item.priority;
-    priority.classList.add(`priority-${item.priority}`);
+    const prioritySelect = card.querySelector(".priority-select");
     card.querySelector(".date-label").textContent = `${item.start} / ${item.end}`;
 
     const statusSelect = card.querySelector(".status-select");
@@ -593,6 +648,11 @@ function renderBoard(visibleItems) {
     const deleteButton = card.querySelector(".delete-button");
     const dragHandle = card.querySelector(".drag-handle");
     const note = card.querySelector(".note-editor textarea");
+
+    prioritySelect.value = item.priority;
+    prioritySelect.classList.add(`priority-${item.priority}`);
+    prioritySelect.disabled = Boolean(item.deletedAt);
+    prioritySelect.addEventListener("change", () => updateItem(item.id, { priority: prioritySelect.value }));
 
     dragHandle.hidden = Boolean(item.deletedAt);
     dragHandle.draggable = !item.deletedAt;

@@ -1,0 +1,433 @@
+import SwiftUI
+
+struct ContentView: View {
+    @EnvironmentObject private var store: PlannerStore
+
+    @State private var viewMode: PlannerViewMode = .week
+    @State private var quickView: PlannerQuickView = .current
+    @State private var anchorDate = Date().startOfDay
+    @State private var activeModule = "全部"
+    @State private var query = ""
+    @State private var isAddingTask = false
+    @State private var newModuleName = ""
+
+    var body: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
+        } detail: {
+            workspace
+        }
+        .sheet(isPresented: $isAddingTask) {
+            AddTaskView(anchorDate: anchorDate)
+                .environmentObject(store)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
+            isAddingTask = true
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            brand
+            periodControls
+            quickViewControls
+            searchField
+            moduleSection
+            Spacer(minLength: 12)
+            dataTools
+        }
+        .padding(18)
+        .background(Color(red: 0.93, green: 0.93, blue: 0.91))
+    }
+
+    private var brand: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color(red: 0.12, green: 0.14, blue: 0.17))
+                .frame(width: 38, height: 38)
+                .overlay(Text("排").font(.headline).bold().foregroundStyle(.white))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("小马排期")
+                    .font(.headline)
+                    .fontWeight(.bold)
+                Text("原生工作台")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.bottom, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+    }
+
+    private var periodControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionLabel("周期视图")
+            Picker("周期视图", selection: $viewMode) {
+                ForEach(PlannerViewMode.allCases) { mode in
+                    Text(mode.rawValue).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+
+            SectionLabel("国历周期")
+            HStack {
+                Button {
+                    moveRange(-1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                }
+                .buttonStyle(.bordered)
+
+                Text(rangeTitle)
+                    .font(.subheadline.weight(.bold))
+                    .frame(maxWidth: .infinity)
+
+                Button {
+                    moveRange(1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                }
+                .buttonStyle(.bordered)
+            }
+
+            Button("回到今天") {
+                anchorDate = Date().startOfDay
+                quickView = .current
+            }
+            .buttonStyle(.bordered)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var quickViewControls: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("快速查看")
+            ForEach([PlannerQuickView.current, .past, .done]) { item in
+                Button(item.rawValue) {
+                    quickView = item
+                }
+                .buttonStyle(SidebarButtonStyle(isActive: quickView == item))
+            }
+        }
+    }
+
+    private var searchField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("搜索")
+            HStack {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(.secondary)
+                TextField("搜索工作、模块、便签", text: $query)
+                    .textFieldStyle(.plain)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 40)
+            .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+        }
+    }
+
+    private var moduleSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                SectionLabel("模块")
+                Spacer()
+                Button {
+                    let next = newModuleName.trimmingCharacters(in: .whitespacesAndNewlines)
+                    store.ensureModule(next.isEmpty ? "新模块" : next)
+                    newModuleName = ""
+                } label: {
+                    Image(systemName: "plus")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+
+            TextField("新增模块名称", text: $newModuleName)
+                .textFieldStyle(.roundedBorder)
+
+            ScrollView {
+                VStack(spacing: 6) {
+                    moduleButton("全部", count: store.tasks.filter { !$0.isDeleted }.count)
+                    ForEach(store.modules, id: \.self) { module in
+                        moduleButton(module, count: store.tasks.filter { !$0.isDeleted && $0.module == module }.count)
+                    }
+                }
+            }
+        }
+    }
+
+    private func moduleButton(_ module: String, count: Int) -> some View {
+        Button {
+            activeModule = module
+        } label: {
+            HStack {
+                Text(module)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(count)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+    }
+
+    private var dataTools: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            SectionLabel("个人数据")
+            HStack {
+                Button("回收站") {
+                    quickView = .trash
+                }
+                .buttonStyle(.bordered)
+                Button("数据路径") {
+                    NSWorkspace.shared.activateFileViewerSelecting([store.dataFileURL])
+                }
+                .buttonStyle(.bordered)
+            }
+            .font(.caption.weight(.bold))
+            .opacity(0.78)
+        }
+    }
+
+    private var workspace: some View {
+        let tasks = store.visibleTasks(
+            mode: viewMode,
+            quickView: quickView,
+            anchor: anchorDate,
+            activeModule: activeModule,
+            query: query
+        )
+
+        return ZStack(alignment: .bottomTrailing) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    header
+                    summaryPanel(tasks)
+                    taskGrid(tasks)
+                }
+                .padding(28)
+            }
+            .background(Color(red: 0.96, green: 0.96, blue: 0.95))
+
+            Button {
+                isAddingTask = true
+            } label: {
+                Image(systemName: "plus")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .frame(width: 58, height: 58)
+                    .background(Color(red: 0.12, green: 0.14, blue: 0.17), in: Circle())
+                    .shadow(color: .black.opacity(0.24), radius: 18, x: 0, y: 12)
+            }
+            .buttonStyle(.plain)
+            .padding(28)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(viewChip)
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 10)
+                        .frame(height: 26)
+                        .background(.white, in: RoundedRectangle(cornerRadius: 7))
+                        .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.12)))
+
+                    Text(workspaceTitle)
+                        .font(.system(size: 32, weight: .bold))
+                }
+
+                Spacer()
+
+                DatePicker("指定日期", selection: $anchorDate, displayedComponents: .date)
+                    .labelsHidden()
+                    .datePickerStyle(.field)
+                    .frame(width: 150)
+            }
+
+            if viewMode == .week && quickView == .current {
+                weekStrip
+            }
+        }
+    }
+
+    private var weekStrip: some View {
+        let range = store.range(for: .week, anchor: anchorDate)
+        let days = (0..<7).compactMap { Calendar.planner.date(byAdding: .day, value: $0, to: range.lowerBound) }
+        let names = ["一", "二", "三", "四", "五", "六", "日"]
+
+        return HStack(spacing: 8) {
+            ForEach(Array(days.enumerated()), id: \.offset) { index, date in
+                Button {
+                    anchorDate = date
+                } label: {
+                    VStack(spacing: 2) {
+                        Text("周\(names[index])")
+                            .font(.caption.weight(.bold))
+                        Text("\(Calendar.planner.component(.month, from: date))/\(Calendar.planner.component(.day, from: date))")
+                            .font(.caption)
+                    }
+                    .frame(width: 74, height: 52)
+                    .background(dayBackground(date), in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(Calendar.planner.isDate(date, inSameDayAs: anchorDate) ? .white : Color.primary)
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func dayBackground(_ date: Date) -> Color {
+        if Calendar.planner.isDate(date, inSameDayAs: anchorDate) {
+            return Color(red: 0.16, green: 0.42, blue: 0.84)
+        }
+        return .white
+    }
+
+    private func summaryPanel(_ tasks: [PlannerTask]) -> some View {
+        HStack(spacing: 14) {
+            metric("周期工作", tasks.count)
+            metric("推进中", tasks.filter { $0.status == .active }.count)
+            metric("已完成", tasks.filter { $0.status == .done }.count)
+
+            HStack(alignment: .top, spacing: 12) {
+                Text("总结")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 9)
+                    .frame(height: 26)
+                    .background(Color(red: 0.16, green: 0.42, blue: 0.84), in: RoundedRectangle(cornerRadius: 6))
+                Text(store.summary(for: tasks, quickView: quickView, mode: viewMode))
+                    .font(.body)
+                    .lineLimit(nil)
+                Spacer(minLength: 0)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+            .background(Color(red: 0.92, green: 0.94, blue: 0.99), in: RoundedRectangle(cornerRadius: 8))
+        }
+        .padding(14)
+        .background(.white, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+    }
+
+    private func metric(_ title: String, _ value: Int) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(.secondary)
+            Text("\(value)")
+                .font(.system(size: 28, weight: .bold))
+        }
+        .frame(width: 116, alignment: .leading)
+        .frame(minHeight: 74, alignment: .leading)
+        .padding(.horizontal, 12)
+        .background(Color(red: 0.94, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func taskGrid(_ tasks: [PlannerTask]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330), spacing: 16)], spacing: 16) {
+            ForEach(tasks) { task in
+                TaskCardView(task: task)
+                    .environmentObject(store)
+            }
+        }
+        .overlay {
+            if tasks.isEmpty {
+                VStack(spacing: 8) {
+                    Text("这个范围还没有任务")
+                        .font(.headline)
+                    Text("点击右下角添加任务，原生版会保存到本地 JSON。")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, minHeight: 260)
+                .background(.white, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+            }
+        }
+    }
+
+    private var rangeTitle: String {
+        let range = store.range(for: viewMode, anchor: anchorDate)
+        switch viewMode {
+        case .week:
+            return "\(store.shortDateLabel(range.lowerBound)) - \(store.shortDateLabel(range.upperBound))"
+        case .month:
+            return "\(Calendar.planner.component(.year, from: range.lowerBound) % 100) 年 \(Calendar.planner.component(.month, from: range.lowerBound)) 月"
+        case .quarter:
+            let quarter = (Calendar.planner.component(.month, from: range.lowerBound) - 1) / 3 + 1
+            return "\(Calendar.planner.component(.year, from: range.lowerBound) % 100) 年 Q\(quarter)"
+        }
+    }
+
+    private var viewChip: String {
+        if quickView != .current {
+            return quickView.rawValue
+        }
+        return "\(viewMode.rawValue)排期"
+    }
+
+    private var workspaceTitle: String {
+        if quickView != .current {
+            return quickView.rawValue
+        }
+        switch viewMode {
+        case .week: return "本周工作"
+        case .month: return "\(Calendar.planner.component(.month, from: anchorDate)) 月工作"
+        case .quarter:
+            let quarter = (Calendar.planner.component(.month, from: anchorDate) - 1) / 3 + 1
+            return "Q\(quarter) 工作"
+        }
+    }
+
+    private func moveRange(_ direction: Int) {
+        quickView = .current
+        let calendar = Calendar.planner
+        switch viewMode {
+        case .week:
+            anchorDate = calendar.date(byAdding: .day, value: direction * 7, to: anchorDate) ?? anchorDate
+        case .month:
+            anchorDate = calendar.date(byAdding: .month, value: direction, to: anchorDate) ?? anchorDate
+        case .quarter:
+            anchorDate = calendar.date(byAdding: .month, value: direction * 3, to: anchorDate) ?? anchorDate
+        }
+    }
+}
+
+struct SectionLabel: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.caption.weight(.bold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 8)
+    }
+}
+
+struct SidebarButtonStyle: ButtonStyle {
+    let isActive: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.bold))
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
+            .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+            .background(isActive ? Color(red: 0.12, green: 0.14, blue: 0.17) : .white.opacity(configuration.isPressed ? 0.9 : 0.55), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
+    }
+}

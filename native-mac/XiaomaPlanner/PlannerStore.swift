@@ -1,0 +1,289 @@
+import Foundation
+
+@MainActor
+final class PlannerStore: ObservableObject {
+    @Published var tasks: [PlannerTask] = []
+    @Published var modules: [String] = []
+
+    let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
+    private let trashRetentionDays = 15
+
+    init() {
+        load()
+        cleanExpiredTrash()
+    }
+
+    var dataFileURL: URL {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support
+            .appendingPathComponent("小马排期", isDirectory: true)
+            .appendingPathComponent("native-planner.json")
+    }
+
+    func addTask(_ task: PlannerTask) {
+        ensureModule(task.module)
+        tasks.append(task)
+        normalizeOrder()
+        save()
+    }
+
+    func updateTask(_ task: PlannerTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index] = task
+        ensureModule(task.module)
+        save()
+    }
+
+    func moveToTrash(_ task: PlannerTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].deletedAt = Date().startOfDay
+        save()
+    }
+
+    func restore(_ task: PlannerTask) {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        tasks[index].deletedAt = nil
+        save()
+    }
+
+    func ensureModule(_ name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !modules.contains(trimmed) else { return }
+        modules.append(trimmed)
+        save()
+    }
+
+    func renameModule(_ oldName: String, to newName: String) {
+        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, oldName != trimmed, !modules.contains(trimmed) else { return }
+        modules = modules.map { $0 == oldName ? trimmed : $0 }
+        tasks = tasks.map { task in
+            var copy = task
+            if copy.module == oldName {
+                copy.module = trimmed
+            }
+            return copy
+        }
+        save()
+    }
+
+    func deleteModulePreset(_ name: String) {
+        modules.removeAll { $0 == name }
+        save()
+    }
+
+    func range(for mode: PlannerViewMode, anchor: Date) -> ClosedRange<Date> {
+        let calendar = Calendar.planner
+        let start: Date
+        let end: Date
+
+        switch mode {
+        case .week:
+            let weekday = calendar.component(.weekday, from: anchor)
+            let delta = (weekday + 5) % 7
+            start = calendar.date(byAdding: .day, value: -delta, to: anchor.startOfDay) ?? anchor.startOfDay
+            end = calendar.date(byAdding: .day, value: 6, to: start) ?? start
+        case .month:
+            let components = calendar.dateComponents([.year, .month], from: anchor)
+            start = calendar.date(from: components) ?? anchor.startOfDay
+            end = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: start) ?? start
+        case .quarter:
+            let year = calendar.component(.year, from: anchor)
+            let month = calendar.component(.month, from: anchor)
+            let quarterStartMonth = ((month - 1) / 3) * 3 + 1
+            start = calendar.date(from: DateComponents(year: year, month: quarterStartMonth, day: 1)) ?? anchor.startOfDay
+            end = calendar.date(byAdding: DateComponents(month: 3, day: -1), to: start) ?? start
+        }
+
+        return start.startOfDay...end.startOfDay
+    }
+
+    func dateLabel(_ date: Date) -> String {
+        DateFormatter.plannerDay.string(from: date)
+    }
+
+    func shortDateLabel(_ date: Date) -> String {
+        DateFormatter.plannerShortDay.string(from: date)
+    }
+
+    func taskOverlaps(_ task: PlannerTask, range: ClosedRange<Date>) -> Bool {
+        task.start.startOfDay <= range.upperBound && task.end.startOfDay >= range.lowerBound
+    }
+
+    func visibleTasks(
+        mode: PlannerViewMode,
+        quickView: PlannerQuickView,
+        anchor: Date,
+        activeModule: String,
+        query: String
+    ) -> [PlannerTask] {
+        let range = range(for: mode, anchor: anchor)
+        let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let today = Date().startOfDay
+
+        return tasks
+            .filter { task in
+                switch quickView {
+                case .trash:
+                    return task.isDeleted
+                case .past:
+                    return !task.isDeleted && task.end.startOfDay < today
+                case .done:
+                    return !task.isDeleted && task.status == .done
+                case .current:
+                    return !task.isDeleted && taskOverlaps(task, range: range)
+                }
+            }
+            .filter { activeModule == "全部" || $0.module == activeModule }
+            .filter { task in
+                guard !normalizedQuery.isEmpty else { return true }
+                return [task.title, task.module, task.owner, task.status.rawValue, task.note]
+                    .joined(separator: " ")
+                    .lowercased()
+                    .contains(normalizedQuery)
+            }
+            .sorted {
+                if $0.order != $1.order { return $0.order < $1.order }
+                if $0.start != $1.start { return $0.start < $1.start }
+                return $0.title < $1.title
+            }
+    }
+
+    func summary(for tasks: [PlannerTask], quickView: PlannerQuickView, mode: PlannerViewMode) -> String {
+        if quickView == .trash {
+            return tasks.isEmpty ? "回收站暂无任务。误删的任务会在这里保留 15 天。" : "回收站中有 \(tasks.count) 项任务，可快速恢复。"
+        }
+
+        guard !tasks.isEmpty else {
+            return "当前范围暂无任务。可以切换模块、日期或添加新的工作。"
+        }
+
+        let active = tasks.filter { $0.status == .active }.count
+        let done = tasks.filter { $0.status == .done }.count
+        let modules = Array(Set(tasks.map(\.module))).sorted().joined(separator: "、")
+        let high = tasks.filter { $0.priority == .high }.map(\.title).joined(separator: "、")
+        return "\(mode.rawValue)排期 共 \(tasks.count) 项任务，覆盖 \(modules)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
+    }
+
+    private func load() {
+        do {
+            let data = try Data(contentsOf: dataFileURL)
+            let decoded = try JSONDecoder.planner.decode(PlannerData.self, from: data)
+            tasks = decoded.tasks
+            modules = unique(decoded.modules + decoded.tasks.map(\.module) + defaultModules)
+        } catch {
+            tasks = Self.seedTasks
+            modules = defaultModules
+            save()
+        }
+    }
+
+    func save() {
+        do {
+            let folder = dataFileURL.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let payload = PlannerData(tasks: tasks, modules: modules)
+            let data = try JSONEncoder.planner.encode(payload)
+            try data.write(to: dataFileURL, options: .atomic)
+        } catch {
+            NSLog("Failed to save planner data: \(error.localizedDescription)")
+        }
+    }
+
+    private func cleanExpiredTrash() {
+        let calendar = Calendar.planner
+        let cutoff = calendar.date(byAdding: .day, value: -trashRetentionDays, to: Date().startOfDay) ?? Date().startOfDay
+        let cleaned = tasks.filter { task in
+            guard let deletedAt = task.deletedAt else { return true }
+            return deletedAt >= cutoff
+        }
+        if cleaned.count != tasks.count {
+            tasks = cleaned
+            save()
+        }
+    }
+
+    private func normalizeOrder() {
+        tasks = tasks
+            .sorted { lhs, rhs in
+                if lhs.start != rhs.start { return lhs.start < rhs.start }
+                return lhs.order < rhs.order
+            }
+            .enumerated()
+            .map { index, task in
+                var copy = task
+                copy.order = Double((index + 1) * 10)
+                return copy
+            }
+    }
+
+    private func unique(_ values: [String]) -> [String] {
+        var seen = Set<String>()
+        return values
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+            .filter { seen.insert($0).inserted }
+    }
+
+    static let seedTasks: [PlannerTask] = [
+        PlannerTask(
+            id: UUID(),
+            title: "短视频素材排期",
+            module: "内容生产",
+            owner: "我",
+            start: DateFormatter.plannerDay.date(from: "2026-06-15") ?? Date(),
+            end: DateFormatter.plannerDay.date(from: "2026-06-18") ?? Date(),
+            order: 10,
+            priority: .high,
+            status: .active,
+            noteColor: .sage,
+            note: "优先确认脚本和封面风格，周三前冻结选题。",
+            deletedAt: nil
+        ),
+        PlannerTask(
+            id: UUID(),
+            title: "客户复盘报告",
+            module: "客户交付",
+            owner: "我",
+            start: DateFormatter.plannerDay.date(from: "2026-06-19") ?? Date(),
+            end: DateFormatter.plannerDay.date(from: "2026-06-24") ?? Date(),
+            order: 20,
+            priority: .medium,
+            status: .todo,
+            noteColor: .sky,
+            note: "整理过程数据，拆成问题、动作、结果三段。",
+            deletedAt: nil
+        ),
+        PlannerTask(
+            id: UUID(),
+            title: "自动化表格模板",
+            module: "效率工具",
+            owner: "我",
+            start: DateFormatter.plannerDay.date(from: "2026-07-01") ?? Date(),
+            end: DateFormatter.plannerDay.date(from: "2026-07-12") ?? Date(),
+            order: 30,
+            priority: .high,
+            status: .planning,
+            noteColor: .lavender,
+            note: "先做最小可用版，减少手工重复录入。",
+            deletedAt: nil
+        )
+    ]
+}
+
+extension JSONEncoder {
+    static var planner: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        encoder.dateEncodingStrategy = .formatted(.plannerDay)
+        return encoder
+    }
+}
+
+extension JSONDecoder {
+    static var planner: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .formatted(.plannerDay)
+        return decoder
+    }
+}

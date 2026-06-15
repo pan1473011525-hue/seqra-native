@@ -1,6 +1,6 @@
 {
   "name": "work-planner-local",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "小马排期，本地化工作快速排期应用，支持 macOS 与 Windows 桌面端。",
   "main": "electron/main.cjs",
@@ -11,7 +11,7 @@
     "dist": "npm run dist:mac && npm run dist:win"
   },
   "build": {
-    "appId": "com.local.workplanner",
+    "appId": "com.local.xiaomaplan",
     "productName": "小马排期",
     "electronVersion": "42.3.2",
     "protocols": [

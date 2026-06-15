@@ -66,7 +66,7 @@ function registerWidgetExtension() {
   if (!fs.existsSync(extensionPath)) return;
 
   runDetached("/usr/bin/pluginkit", ["-a", extensionPath]);
-  runDetached("/usr/bin/pluginkit", ["-e", "use", "-i", "com.local.workplanner.widget"]);
+  runDetached("/usr/bin/pluginkit", ["-e", "use", "-i", "com.local.xiaomaplan.widget"]);
 }
 
 app.whenReady().then(() => {

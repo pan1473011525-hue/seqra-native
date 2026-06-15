@@ -187,6 +187,24 @@
           <button class="primary-button" type="submit">添加排期</button>
         </form>
       </section>
+
+      <div class="modal-backdrop" id="moduleDialogBackdrop"></div>
+      <section class="module-dialog" id="moduleDialog" aria-label="模块编辑">
+        <div class="drawer-head">
+          <div>
+            <span id="moduleDialogKicker">模块</span>
+            <strong id="moduleDialogTitle">新增模块</strong>
+          </div>
+          <button id="cancelModuleDialog" type="button" aria-label="关闭模块编辑">×</button>
+        </div>
+        <form class="module-dialog-form" id="moduleDialogForm">
+          <label>
+            模块名称
+            <input id="moduleDialogInput" />
+          </label>
+          <button class="primary-button" type="submit">确认</button>
+        </form>
+      </section>
     </main>
 
     <template id="cardTemplate">
@@ -194,7 +212,11 @@
         <div class="drag-handle" draggable="true" aria-label="拖动排序" title="拖动排序"></div>
         <div class="card-head">
           <div>
-            <span class="priority"></span>
+            <select class="priority-select" aria-label="优先级">
+              <option>高</option>
+              <option>中</option>
+              <option>低</option>
+            </select>
             <h2></h2>
             <span class="date-label"></span>
           </div>

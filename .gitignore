@@ -3,6 +3,7 @@ release/
 安装包/
 node_modules/
 native/build/
+native-mac/build/
 .swift-module-cache/
 build/icon.iconset/
 build/icon-source.png

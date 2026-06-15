@@ -5,7 +5,7 @@
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - App type: local Electron desktop app for macOS and Windows packaging.
 - App display name/product name: `小马排期`.
-- Current package version: `0.1.1`.
+- Current package version: `0.1.2`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
   - Tasks: browser `localStorage` key `work-planner-local:v2`.
@@ -28,7 +28,7 @@
   - Active period title and week strip.
   - Clickable week date chips and a top date input for quickly focusing a specific date.
   - Work summary directly below period controls.
-  - Task cards with priority, editable module, dates, editable owner, status, editable note, and low-saturation note colors.
+  - Task cards with clickable/editable priority, editable module, dates, editable owner, status, editable note, and low-saturation note colors.
   - Task cards can be reordered by dragging the top edge; cards shift live while dragging, and releasing the drag persists the current visual order.
   - Existing task order is initialized by start date once through `work-planner-local:order-version = date-default-v1`; after that, manual drag order is authoritative.
 - Bottom-right floating add button opens a quick-add drawer with smooth animation.
@@ -66,14 +66,14 @@ Electron-side groundwork already added:
 /Users/monarch/Library/Application Support/work-planner-local/widget/week-notes.json
 ```
 
-- Current medium widget data model:
+- Current widget data model:
   - title: `本周便签`
   - subtitle: short Monday-Sunday week range
   - notes: up to 8 current-week non-deleted tasks
   - each note includes task id, title, module, status, note, noteColor, start/end, `dateLabel`, and `openUrl`
 - Default widget display contract:
   - supports small, medium, and large macOS widget sizes
-  - medium size shows at least three task cards
+  - medium size uses a compact two-column grid and shows up to four task cards
   - shows one week of notes
   - visible row text should be task title plus execution date
   - clicking a note should open `workplanner://task/<id>`
@@ -168,10 +168,20 @@ CFBundleURLSchemes: workplanner
   - Build icon: `build/icon.png` at 1024x1024.
   - Runtime sidebar icon: `src/assets/app-icon.png` at 256x256.
 - macOS widget registration:
-  - `electron/main.cjs` now calls `/usr/bin/pluginkit -a <embedded appex>` and `/usr/bin/pluginkit -e use -i com.local.workplanner.widget` on packaged mac app startup.
+  - `electron/main.cjs` now calls `/usr/bin/pluginkit -a <embedded appex>` and `/usr/bin/pluginkit -e use -i com.local.xiaomaplan.widget` on packaged mac app startup.
   - Version was bumped to `0.1.1`, Widget extension `CFBundleVersion` to `2`, and mac `extendInfo` now explicitly sets `CFBundleDisplayName`/`CFBundleName` to `小马排期` to refresh the widget gallery name.
   - Widget sample data now contains multiple tasks; the large widget lays tasks out as two columns of smaller cards.
   - If the widget still does not appear after installing the DMG into `/Applications` and launching the app once, the remaining likely blockers are macOS extension registration cache or the need for proper Developer ID signing/App Group configuration.
+- Current 0.1.2 feedback pass:
+  - Sidebar module add/rename no longer uses system `prompt`; both actions open an in-app module dialog.
+  - The module sidebar `+` button glyph is centered.
+  - Card priority is now a clickable select styled like the original priority badge.
+  - Card select arrows have wider right padding and custom arrow positioning.
+  - The host app id is `com.local.xiaomaplan`; the WidgetKit extension bundle id is `com.local.xiaomaplan.widget`.
+  - WidgetKit kind is `XiaomaPlannerWidget` to avoid old-name widget cache reuse.
+  - Widget App Group candidates prefer `group.com.local.xiaomaplan` and keep `group.com.local.workplanner` as fallback.
+  - Medium widget cards use a compact two-column grid and can show up to four task cards; large can show up to eight.
+  - Xcode project `MARKETING_VERSION` is aligned to `0.1.2`; the verified packaged widget Info.plist already reported `0.1.2`.
 - Browser preview verification:
   - Data buttons showed `回收站`, `导出`, `导入`.
   - Utility buttons showed `当前周期`, `过往任务`, `已完成`.
@@ -182,12 +192,91 @@ CFBundleURLSchemes: workplanner
 
 - `xcodebuild -version` now reports Xcode 26.5 build 17F42.
 - Xcode license has been accepted, and git/build tools work again.
+- Native macOS rewrite environment check:
+  - `xcode-select -p` points to `/Applications/Xcode.app/Contents/Developer`.
+  - `swift --version` reports Apple Swift 6.3.2 targeting arm64 macOS.
+  - `xcrun --find swiftc`, `xcrun --find actool`, and `xcrun --find ibtool` all resolve inside Xcode.
+  - `swift -e 'import SwiftUI; print("SwiftUI OK")'` passes when `CLANG_MODULE_CACHE_PATH` points to the project-local `.swift-module-cache`.
+  - Without a project-local module cache, Swift tries to write `/Users/monarch/.cache/clang/ModuleCache` and fails under Codex sandbox permissions.
+  - `security find-identity -v -p codesigning` reports `0 valid identities found`; local/ad-hoc builds are fine, but Developer ID signing and notarization still need a signing certificate.
+  - Homebrew is not installed; no Homebrew dependency is currently required for the native SwiftUI migration.
+- Native migration priority:
+  - Start with a main SwiftUI macOS app.
+  - Keep WidgetKit lower priority until the core planner UI/data layer is stable.
+
+## Native macOS Rewrite
+
+- Native app work has started in an isolated folder:
+
+```text
+/Users/monarch/Documents/工作快速排期/native-mac
+```
+
+- The current Electron app remains in place and is not replaced yet.
+- Native Xcode project:
+
+```text
+native-mac/XiaomaPlanner.xcodeproj
+```
+
+- First SwiftUI source files:
+  - `native-mac/XiaomaPlanner/XiaomaPlannerApp.swift`
+  - `native-mac/XiaomaPlanner/PlannerModels.swift`
+  - `native-mac/XiaomaPlanner/PlannerStore.swift`
+  - `native-mac/XiaomaPlanner/ContentView.swift`
+  - `native-mac/XiaomaPlanner/TaskCardView.swift`
+  - `native-mac/XiaomaPlanner/AddTaskView.swift`
+- First native app slice implemented:
+  - left sidebar plus main workspace,
+  - week / month / quarter view switching,
+  - Monday-to-Sunday Gregorian week strip,
+  - module filter and simple module creation,
+  - current / past / done / recycle bin quick views,
+  - summary panel,
+  - task cards with editable priority, module, owner, status, color, and note,
+  - add-task sheet,
+  - recycle/restore behavior,
+  - local JSON persistence.
+- Native data path:
+
+```text
+~/Library/Application Support/小马排期/native-planner.json
+```
+
+- Native build script:
+
+```bash
+./scripts/build-native-mac.sh
+```
+
+- Build script behavior:
+  - uses project-local `.swift-module-cache`,
+  - builds `native-mac/build/Debug/小马排期 Native.app`,
+  - ad-hoc signs the Debug app after build.
+- `native-mac/build/` is ignored by git.
+- Current native verification:
+  - `plutil -lint native-mac/XiaomaPlanner.xcodeproj/project.pbxproj` passed.
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+- Current native limitations:
+  - no import from the Electron `localStorage` data yet,
+  - no drag sorting yet,
+  - no native DMG packaging script yet,
+  - no production Developer ID signing/notarization,
+  - WidgetKit migration remains intentionally lower priority.
 
 ## Verification Notes
 
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.
 - `node --check src/app.js`, `node --check electron/main.cjs`, and `node --check electron/preload.cjs` passed after the rename/drag-sort/icon pass.
 - `node --check src/app.js` and `node --check electron/main.cjs` passed after the module/card/widget-registration pass.
+- `node --check src/app.js`, `node --check electron/main.cjs`, `node --check electron/preload.cjs`, and `./scripts/check-widget-swift.sh` passed after the 0.1.2 module/widget/card-control pass.
+- Browser preview verification for 0.1.2:
+  - Sidebar `+` opened the in-app module dialog.
+  - Submitting the dialog added a module, and the per-module `改` button renamed it.
+  - Module `+` glyph was centered with `display: grid` and `place-items: center`.
+  - Card priority rendered as a clickable select.
+  - Custom select arrows rendered with wider right padding on priority/status/color controls.
 - Date-overlap verification confirmed a cross-month and cross-quarter task appears in both affected months and both affected quarters.
 - `./scripts/check-widget-swift.sh` passed after switching Swift module cache to project-local `.swift-module-cache`.
 - `./scripts/build-widget.sh` passed after switching Xcode DerivedData to `native/build/DerivedData` and building by the `WorkPlannerWidget` scheme.
@@ -237,21 +326,21 @@ Rerunning `npm run dist:mac` with elevated filesystem permission succeeded.
 Current expected macOS installer deliverable:
 
 ```text
-/Users/monarch/Documents/工作快速排期/安装包/小马排期-0.1.1-arm64.dmg
+/Users/monarch/Documents/工作快速排期/安装包/小马排期-0.1.2-arm64.dmg
 ```
 
 Latest verification result:
 
-- `hdiutil verify 安装包/小马排期-0.1.1-arm64.dmg`: valid checksum.
-- Extracted zip app path: `/tmp/xiaoma-planner-zip-check/小马排期.app`.
+- `hdiutil verify 安装包/小马排期-0.1.2-arm64.dmg`: valid checksum.
+- Extracted zip app path: `/private/tmp/xiaoma-planner-012-check/小马排期.app`.
 - Extracted app contains `Contents/PlugIns/WorkPlannerWidget.appex`.
 - Extracted app contains `Contents/Resources/icon.icns`.
-- Extracted `app.asar` contains `src/assets/app-icon.png`.
-- Extracted host app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleShortVersionString = 0.1.1`.
-- Extracted widget extension Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleShortVersionString = 0.1.1`, `CFBundleVersion = 2`.
-- `codesign --verify --deep --strict --verbose=2 /tmp/xiaoma-planner-zip-check/小马排期.app`: valid on disk and satisfies its Designated Requirement.
+- Extracted host app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan`, `CFBundleShortVersionString = 0.1.2`.
+- Extracted widget extension Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.widget`, `CFBundleShortVersionString = 0.1.2`, `CFBundleVersion = 3`.
+- `codesign --verify --deep --strict --verbose=2 /private/tmp/xiaoma-planner-012-check/小马排期.app`: valid on disk and satisfies its Designated Requirement.
 - `release/mac-arm64` contains no `.app` after packaging.
-- `安装包/` currently contains only `小马排期-0.1.1-arm64.dmg`.
+- `安装包/` currently contains `小马排期-0.1.1-arm64.dmg` and `小马排期-0.1.2-arm64.dmg`; use `0.1.2` for the latest install.
+- A second rebuild after aligning Xcode `MARKETING_VERSION` was blocked by the tool usage limit. The existing `0.1.2` DMG was already built and verified with host/widget Info.plist version `0.1.2`; the source metadata cleanup does not change the verified package contents.
 
 Previous macOS installer deliverable:
 

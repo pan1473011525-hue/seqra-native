@@ -23,7 +23,7 @@ The widget source prefers an App Group container when a paid Apple Developer acc
 ## Widget Contract
 
 - Supported families: small, medium, and large.
-- Medium family: shows at least 3 task cards.
+- Medium family: uses a compact two-column grid and shows up to 4 task cards.
 - Title: `本周便签`.
 - Rows: up to 8 current-week tasks.
 - Row display: task title plus execution date.
@@ -31,7 +31,7 @@ The widget source prefers an App Group container when a paid Apple Developer acc
 
 ## Next Integration Step
 
-Create an Xcode app extension target from these sources, set the bundle id to `com.local.workplanner.widget`, and embed the produced `.appex` under the Electron app bundle at:
+Create an Xcode app extension target from these sources, set the bundle id to `com.local.xiaomaplan.widget`, and embed the produced `.appex` under the Electron app bundle at:
 
 ```text
 小马排期.app/Contents/PlugIns/WorkPlannerWidget.appex
@@ -41,4 +41,5 @@ For distribution, configure signing and the App Group:
 
 ```text
 group.com.local.workplanner
+group.com.local.xiaomaplan
 ```

@@ -173,8 +173,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.local.workplanner.widget;
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.widget;
 				PRODUCT_NAME = WorkPlannerWidget;
 				SKIP_INSTALL = NO;
 				SUPPORTED_PLATFORMS = macosx;
@@ -199,8 +199,8 @@
 					"@executable_path/../Frameworks",
 					"@executable_path/../../../../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.local.workplanner.widget;
+				MARKETING_VERSION = 0.1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.widget;
 				PRODUCT_NAME = WorkPlannerWidget;
 				SKIP_INSTALL = NO;
 				SUPPORTED_PLATFORMS = macosx;

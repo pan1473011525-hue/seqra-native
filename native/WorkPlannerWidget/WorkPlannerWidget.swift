@@ -77,14 +77,14 @@ struct WorkPlannerWidgetEntryView: View {
 
     private var notesList: some View {
         Group {
-            if family == .systemLarge {
-                LazyVGrid(columns: largeColumns, spacing: 8) {
+            if family == .systemSmall {
+                VStack(spacing: 6) {
                     ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
                         noteLink(note)
                     }
                 }
             } else {
-                VStack(spacing: family == .systemSmall ? 6 : 8) {
+                LazyVGrid(columns: noteColumns, spacing: family == .systemMedium ? 6 : 8) {
                     ForEach(entry.payload.notes.prefix(maxVisibleNotes)) { note in
                         noteLink(note)
                     }
@@ -95,26 +95,26 @@ struct WorkPlannerWidgetEntryView: View {
 
     private func noteLink(_ note: PlannerNote) -> some View {
         Link(destination: URL(string: note.openUrl) ?? URL(string: "workplanner://")!) {
-            HStack(spacing: family == .systemSmall ? 7 : 9) {
+            HStack(spacing: family == .systemLarge ? 9 : 7) {
                 RoundedRectangle(cornerRadius: 3)
                     .fill(noteColor(note.noteColor))
-                    .frame(width: family == .systemSmall ? 5 : 6)
+                    .frame(width: family == .systemLarge ? 6 : 5)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(note.title)
-                        .font(family == .systemSmall ? .caption : .subheadline)
+                        .font(noteTitleFont)
                         .fontWeight(.semibold)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(note.dateLabel)
-                        .font(family == .systemSmall ? .caption2 : .caption)
+                        .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
             .frame(minHeight: cardMinHeight)
-            .padding(.vertical, family == .systemSmall ? 5 : 7)
-            .padding(.horizontal, family == .systemSmall ? 7 : 10)
+            .padding(.vertical, family == .systemLarge ? 7 : 5)
+            .padding(.horizontal, family == .systemLarge ? 10 : 7)
             .background(noteColor(note.noteColor).opacity(0.34))
             .clipShape(RoundedRectangle(cornerRadius: 9))
         }
@@ -137,9 +137,9 @@ struct WorkPlannerWidgetEntryView: View {
         case .systemSmall:
             return 1
         case .systemMedium:
-            return 3
+            return 4
         case .systemLarge, .systemExtraLarge:
-            return 7
+            return 8
         default:
             return 3
         }
@@ -150,17 +150,21 @@ struct WorkPlannerWidgetEntryView: View {
         case .systemSmall:
             return 40
         case .systemMedium:
-            return 50
+            return 38
         default:
             return 46
         }
     }
 
-    private var largeColumns: [GridItem] {
+    private var noteColumns: [GridItem] {
         [
-            GridItem(.flexible(), spacing: 8),
-            GridItem(.flexible(), spacing: 8)
+            GridItem(.flexible(), spacing: family == .systemMedium ? 6 : 8),
+            GridItem(.flexible(), spacing: family == .systemMedium ? 6 : 8)
         ]
+    }
+
+    private var noteTitleFont: Font {
+        family == .systemLarge ? .subheadline : .caption
     }
 
     private func noteColor(_ key: String) -> Color {
@@ -183,7 +187,7 @@ struct WorkPlannerWidgetEntryView: View {
 
 @main
 struct WorkPlannerWidget: Widget {
-    let kind = "WorkPlannerWidget"
+    let kind = "XiaomaPlannerWidget"
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: PlannerProvider()) { entry in
@@ -269,6 +273,10 @@ extension PlannerWidgetPayload {
 
     private static func candidateURLs() -> [URL] {
         var urls: [URL] = []
+
+        if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.local.xiaomaplan") {
+            urls.append(group.appendingPathComponent("widget/week-notes.json"))
+        }
 
         if let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.local.workplanner") {
             urls.append(group.appendingPathComponent("widget/week-notes.json"))

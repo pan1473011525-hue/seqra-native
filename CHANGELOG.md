@@ -1,5 +1,71 @@
 # Changelog
 
+## Native macOS Scaffold - 2026-06-15
+
+- Started the native macOS rewrite in an isolated `native-mac/` folder without removing or replacing the current Electron app.
+- Added a minimal Xcode SwiftUI project:
+  - `native-mac/XiaomaPlanner.xcodeproj`
+  - `native-mac/XiaomaPlanner/XiaomaPlannerApp.swift`
+  - `native-mac/XiaomaPlanner/PlannerModels.swift`
+  - `native-mac/XiaomaPlanner/PlannerStore.swift`
+  - `native-mac/XiaomaPlanner/ContentView.swift`
+  - `native-mac/XiaomaPlanner/TaskCardView.swift`
+  - `native-mac/XiaomaPlanner/AddTaskView.swift`
+- Implemented the first native app slice:
+  - Codex-style left sidebar plus main workspace.
+  - Week / month / quarter view switching.
+  - Monday-to-Sunday Gregorian week strip.
+  - Module filtering and module creation.
+  - Current / past / done / recycle bin quick views.
+  - Local JSON persistence at `~/Library/Application Support/小马排期/native-planner.json`.
+  - Seed tasks, task cards, editable owner/module/status/color/note, priority selector, recycle/restore, and add-task sheet.
+- Added `scripts/build-native-mac.sh`:
+  - Uses project-local `.swift-module-cache`.
+  - Builds `native-mac/build/Debug/小马排期 Native.app`.
+  - Ad-hoc signs the Debug app after build.
+- Added `native-mac/build/` to `.gitignore`.
+- Verification:
+  - `plutil -lint native-mac/XiaomaPlanner.xcodeproj/project.pbxproj` passed.
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
+## Native macOS Environment - 2026-06-15
+
+- Verified the local native macOS development environment for the planned SwiftUI rewrite:
+  - Xcode `26.5` build `17F42` is installed.
+  - `xcode-select` points to `/Applications/Xcode.app/Contents/Developer`.
+  - Swift toolchain is Apple Swift `6.3.2`.
+  - Xcode license check passes.
+  - `swiftc`, `actool`, and `ibtool` are available through `xcrun`.
+  - SwiftUI import succeeds when using the project-local `.swift-module-cache`.
+- Current environment notes:
+  - Homebrew is not installed and is not required for the native app rewrite.
+  - No valid code-signing identities are installed, so Developer ID signing/notarization is not ready yet.
+  - Widget work remains lower priority; the native migration can start with the main SwiftUI macOS app first.
+
+## 0.1.2 - 2026-06-15
+
+- Fixed the module sidebar actions:
+  - Replaced system `prompt` module add/rename flows with an in-app modal so the sidebar `+` and per-module `改` buttons work reliably in Electron.
+  - Centered the module `+` button glyph.
+  - Kept module deletion behavior unchanged: deleting a module preset does not delete task cards.
+- Improved task card controls:
+  - The top-left priority badge is now a clickable select, so priority can be changed directly on the card.
+  - Custom select arrows now have more right-side breathing room and no longer sit tight against the edge.
+- Updated the macOS widget identity and layout:
+  - Bumped package version to `0.1.2`, host app id remains `com.local.xiaomaplan`, and widget bundle id is `com.local.xiaomaplan.widget`.
+  - WidgetKit kind changed to `XiaomaPlannerWidget` to help macOS stop reusing the old widget registration cache.
+  - Widget App Group lookup now prefers `group.com.local.xiaomaplan` and keeps the old `group.com.local.workplanner` fallback.
+  - Medium widgets now use a compact two-column grid and can show up to 4 small task cards; large widgets can show up to 8.
+  - Xcode project `MARKETING_VERSION` was aligned to `0.1.2`; the verified packaged widget Info.plist already reported `0.1.2`.
+- Rebuilt and verified `安装包/小马排期-0.1.2-arm64.dmg`:
+  - `hdiutil verify` passed.
+  - Extracted host app reports `CFBundleDisplayName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan`, and `CFBundleShortVersionString = 0.1.2`.
+  - Extracted widget reports `CFBundleDisplayName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.widget`, `CFBundleShortVersionString = 0.1.2`, and `CFBundleVersion = 3`.
+  - Extracted app contains `Contents/PlugIns/WorkPlannerWidget.appex` and `Contents/Resources/icon.icns`.
+  - `codesign --verify --deep --strict` passed on the extracted app, and `release/mac-arm64` contains no intermediate `.app`.
+  - A second post-verification rebuild after the `MARKETING_VERSION` metadata cleanup was blocked by the tool usage limit; the existing `0.1.2` DMG remains the verified deliverable.
+
 ## 0.1.0 - 2026-06-15
 
 - Released bugfix package version `0.1.1`:
