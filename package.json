@@ -14,6 +14,14 @@
     "appId": "com.local.workplanner",
     "productName": "工作快速排期",
     "electronVersion": "42.3.2",
+    "protocols": [
+      {
+        "name": "Work Planner Task Link",
+        "schemes": [
+          "workplanner"
+        ]
+      }
+    ],
     "files": [
       "src/**/*",
       "electron/**/*",

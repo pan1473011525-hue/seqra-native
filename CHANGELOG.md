@@ -38,3 +38,10 @@
   - Changed note color behavior so the whole task card uses the selected low-saturation color, not only the note area.
   - When the start date is changed later than the current due date, the due date now immediately syncs to the selected start date.
   - Verified the date sync in the browser preview with `2026-06-30`.
+- Added native macOS WidgetKit source scaffold:
+  - `native/WorkPlannerWidget/WorkPlannerWidget.swift` implements a medium desktop widget showing current-week notes.
+  - Widget rows display task title plus execution date and link to `workplanner://task/<id>`.
+  - Widget source prefers App Group `group.com.local.workplanner` and falls back to the verified development Application Support JSON path.
+  - Added `Info.plist`, entitlements placeholder, README, and `scripts/check-widget-swift.sh`.
+  - Added packaged app protocol metadata for the `workplanner` URL scheme.
+  - Verified WidgetKit Swift source with `./scripts/check-widget-swift.sh`.

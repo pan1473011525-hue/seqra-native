@@ -69,6 +69,24 @@ Electron-side groundwork already added:
 - App deep link support:
   - `workplanner://task/<id>` focuses the matching task.
   - The renderer highlights the opened task briefly with `.work-card.spotlight`.
+- Native WidgetKit source now exists under `native/WorkPlannerWidget/`:
+  - `WorkPlannerWidget.swift`
+  - `Info.plist`
+  - `WorkPlannerWidget.entitlements`
+  - `README.md`
+- `scripts/check-widget-swift.sh` type-checks the WidgetKit source with the macOS SDK.
+- `package.json` includes electron-builder `protocols` metadata for `workplanner`.
+- The WidgetKit source has been type-checked successfully with:
+
+```bash
+./scripts/check-widget-swift.sh
+```
+
+- Remaining native integration work:
+  - create an Xcode app extension target around `native/WorkPlannerWidget`,
+  - produce `WorkPlannerWidget.appex`,
+  - embed it into `工作快速排期.app/Contents/PlugIns/`,
+  - configure signing/App Group for reliable distribution.
 
 ## Current Feedback Fixes
 
@@ -87,19 +105,8 @@ Electron-side groundwork already added:
 
 ## Xcode Status
 
-- `xcodebuild -version` reported Xcode 26.5 build 17F42.
-- The system then reported that the Xcode license has not been accepted:
-
-```text
-You have not agreed to the Xcode license agreements.
-```
-
-- Git and some developer tools are currently blocked until the license is accepted.
-- User should run this in Terminal before the next commit / WidgetKit work:
-
-```bash
-sudo xcodebuild -license
-```
+- `xcodebuild -version` now reports Xcode 26.5 build 17F42.
+- Xcode license has been accepted, and git/build tools work again.
 
 ## Verification Notes
 
