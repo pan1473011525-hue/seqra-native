@@ -14,3 +14,4 @@
   - Intermediate electron-builder output: `release/工作快速排期-0.1.0-arm64.dmg`
   - Verification: `hdiutil verify release/工作快速排期-0.1.0-arm64.dmg` passed.
 - Added project handoff notes and ignored large generated installer artifacts in `release/` and `安装包/`.
+- Updated mac packaging so `npm run dist:mac` copies DMG files into `安装包/` and removes the intermediate `release/mac-arm64/工作快速排期.app` to avoid duplicate Launchpad app entries.

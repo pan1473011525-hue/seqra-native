@@ -6,9 +6,9 @@
   "main": "electron/main.cjs",
   "scripts": {
     "electron:dev": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron\" .",
-    "dist:mac": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --mac",
+    "dist:mac": "node scripts/package-mac.cjs",
     "dist:win": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --win nsis",
-    "dist": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --mac --win nsis"
+    "dist": "npm run dist:mac && npm run dist:win"
   },
   "build": {
     "appId": "com.local.workplanner",
@@ -17,6 +17,7 @@
     "files": [
       "src/**/*",
       "electron/**/*",
+      "scripts/**/*",
       "package.json"
     ],
     "directories": {
