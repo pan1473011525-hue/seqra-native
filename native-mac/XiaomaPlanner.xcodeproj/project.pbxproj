@@ -13,6 +13,7 @@
 		B10000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ContentView.swift */; };
 		B10000000000000000000005 /* TaskCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TaskCardView.swift */; };
 		B10000000000000000000006 /* AddTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AddTaskView.swift */; };
+		B10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -22,6 +23,7 @@
 		B10000000000000000000014 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* TaskCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* AddTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskView.swift; sourceTree = "<group>"; };
+		B10000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B10000000000000000000020 /* 小马排期 Native.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "小马排期 Native.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -43,6 +45,7 @@
 				B10000000000000000000014 /* ContentView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
 				B10000000000000000000016 /* AddTaskView.swift */,
+				B10000000000000000000017 /* Assets.xcassets */,
 			);
 			path = XiaomaPlanner;
 			sourceTree = "<group>";
@@ -63,6 +66,7 @@
 			buildConfigurationList = B10000000000000000000060 /* Build configuration list for PBXNativeTarget "XiaomaPlanner" */;
 			buildPhases = (
 				B10000000000000000000050 /* Sources */,
+				B10000000000000000000051 /* Resources */,
 			);
 			buildRules = (
 			);
@@ -74,6 +78,17 @@
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B10000000000000000000051 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B10000000000000000000007 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXProject section */
 		B10000000000000000000070 /* Project object */ = {
@@ -126,7 +141,7 @@
 		B10000000000000000000061 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
@@ -153,7 +168,7 @@
 		B10000000000000000000062 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;

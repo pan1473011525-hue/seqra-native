@@ -1,5 +1,22 @@
 # Changelog
 
+## Native macOS Card and Icon Polish - 2026-06-15
+
+- Added the existing `小马排期` horse/calendar icon to the native SwiftUI app:
+  - Created `native-mac/XiaomaPlanner/Assets.xcassets`.
+  - Added a macOS `AppIcon.appiconset` generated from `build/icon.png`.
+  - Added `SidebarIcon.imageset` and replaced the sidebar `排` placeholder with the app icon.
+  - Updated the Xcode project resources phase and `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
+- Refined native task card priority display:
+  - Priority now uses a fixed-width left panel instead of a small top-left badge.
+  - The panel keeps a stable size when the window is resized and remains clickable for changing priority.
+- Simplified native menu affordances:
+  - Module/status/color fields now hide the system menu indicator and show a single right-side down arrow, matching common macOS dropdown visual language.
+- Verification:
+  - `python3 -m json.tool` passed for all new asset catalog `Contents.json` files.
+  - `./scripts/build-native-mac.sh` passed and emitted `AppIcon.icns` plus `Assets.car`.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
 ## Native macOS Layout Refinement - 2026-06-15
 
 - Removed the duplicated native window title by switching the SwiftUI window to a hidden title bar; the sidebar brand remains the single app identity.

@@ -243,6 +243,12 @@ native-mac/XiaomaPlanner.xcodeproj
   - The sidebar module section now expands vertically, reducing the unused blank area above the personal data icon tools.
   - The native date selector is now a custom large Monday-first grid instead of the small system graphical `DatePicker`; selecting a day immediately applies and closes the popover.
   - `TaskCardView.swift` uses readable menu fields for module/status/color instead of narrow truncated pickers, keeps owner inline-editable, and reduces note/card height for denser scanning.
+- Current native card/icon polish:
+  - `Assets.xcassets` now exists under `native-mac/XiaomaPlanner/`.
+  - `AppIcon.appiconset` is generated from the prior `build/icon.png` horse/calendar icon and is wired into the Xcode project as `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`.
+  - `SidebarIcon.imageset` is used by `ContentView.swift` to replace the sidebar `排` placeholder with the actual app icon.
+  - `TaskCardView.swift` uses a fixed-width clickable left priority panel so the priority state no longer truncates or changes size during window resizing.
+  - Card menu controls hide the default system menu indicator and show only one right-side `chevron.down` symbol.
 - Native data path:
 
 ```text
@@ -262,7 +268,9 @@ native-mac/XiaomaPlanner.xcodeproj
 - `native-mac/build/` is ignored by git.
 - Current native verification:
   - `plutil -lint native-mac/XiaomaPlanner.xcodeproj/project.pbxproj` passed.
+  - `python3 -m json.tool` passed for all native asset catalog `Contents.json` files.
   - `./scripts/build-native-mac.sh` passed.
+  - Build output contains `native-mac/build/Debug/小马排期 Native.app/Contents/Resources/AppIcon.icns` and `Assets.car`.
   - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
 - Current native limitations:
   - no import from the Electron `localStorage` data yet,

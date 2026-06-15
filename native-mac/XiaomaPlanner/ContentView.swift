@@ -44,10 +44,12 @@ struct ContentView: View {
 
     private var brand: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(Color(red: 0.12, green: 0.14, blue: 0.17))
+            Image("SidebarIcon")
+                .resizable()
+                .scaledToFill()
                 .frame(width: 38, height: 38)
-                .overlay(Text("排").font(.headline).bold().foregroundStyle(.white))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("小马排期")
