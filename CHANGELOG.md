@@ -1,5 +1,25 @@
 # Changelog
 
+## Native macOS Density Pass - 2026-06-15
+
+- Improved the native SwiftUI app's default-window information density:
+  - Quick-view controls now use compact horizontal icon buttons instead of three full-width vertical buttons.
+  - Main workspace title was reduced and the duplicate view chip was removed.
+  - Week-strip day buttons, metrics, and outer workspace padding were tightened.
+  - Task grid minimum card width was reduced from `330` to `250`, allowing more cards to appear in the default window.
+- Added a direct return path from recycle bin / non-current quick views:
+  - The right header shows a compact `返回当前周期` button when not in the current-cycle view.
+- Restored the personal data tools as weak icon-only actions:
+  - Trash, export, and import now appear as icons with tooltips.
+  - Native JSON export/import uses `NSSavePanel` and `NSOpenPanel`.
+- Replaced small system field date pickers in the native UI with a larger custom date selector:
+  - Top date control and add-task start/end controls open a larger graphical calendar popover.
+  - Selecting a date closes the popover immediately, avoiding the tiny field-calendar confirmation friction.
+  - Add-task start-date changes still sync the end date forward when needed.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
+
 ## Native macOS Scaffold - 2026-06-15
 
 - Started the native macOS rewrite in an isolated `native-mac/` folder without removing or replacing the current Electron app.

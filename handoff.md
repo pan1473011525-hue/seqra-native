@@ -264,6 +264,19 @@ native-mac/XiaomaPlanner.xcodeproj
   - no native DMG packaging script yet,
   - no production Developer ID signing/notarization,
   - WidgetKit migration remains intentionally lower priority.
+- Native density/interaction pass:
+  - Recycle bin and other non-current quick views now show a right-header `返回当前周期` button.
+  - Sidebar quick-view controls are compact icon buttons, reducing vertical pressure so more modules are visible at the default window size.
+  - Personal data controls are icon-only: trash, export, import.
+  - Export/import are implemented with native `NSSavePanel` / `NSOpenPanel` and the native JSON data model.
+  - The duplicate right-side view chip was removed, and the workspace title/date area was compressed.
+  - Summary panel height was increased relative to the metric cards.
+  - Task grid card minimum width is now `250`, so default windows can show more cards.
+  - Top date selection and add-task start/end dates use a custom larger graphical popover date selector.
+  - Date selection closes the popover immediately after picking a date; add-task start date still pushes end date forward when needed.
+- Latest native verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Debug/小马排期 Native.app` passed.
 
 ## Verification Notes
 

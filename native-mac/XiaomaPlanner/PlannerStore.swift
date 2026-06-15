@@ -190,6 +190,29 @@ final class PlannerStore: ObservableObject {
         }
     }
 
+    func exportData(to url: URL) {
+        do {
+            let payload = PlannerData(tasks: tasks, modules: modules)
+            let data = try JSONEncoder.planner.encode(payload)
+            try data.write(to: url, options: .atomic)
+        } catch {
+            NSLog("Failed to export planner data: \(error.localizedDescription)")
+        }
+    }
+
+    func importData(from url: URL) {
+        do {
+            let data = try Data(contentsOf: url)
+            let decoded = try JSONDecoder.planner.decode(PlannerData.self, from: data)
+            tasks = decoded.tasks
+            modules = unique(decoded.modules + decoded.tasks.map(\.module) + defaultModules)
+            cleanExpiredTrash()
+            save()
+        } catch {
+            NSLog("Failed to import planner data: \(error.localizedDescription)")
+        }
+    }
+
     private func cleanExpiredTrash() {
         let calendar = Calendar.planner
         let cutoff = calendar.date(byAdding: .day, value: -trashRetentionDays, to: Date().startOfDay) ?? Date().startOfDay

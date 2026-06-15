@@ -22,7 +22,7 @@ struct AddTaskView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 14) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("快速添加")
@@ -54,13 +54,18 @@ struct AddTaskView: View {
             }
 
             HStack(spacing: 12) {
-                DatePicker("开始", selection: $start, displayedComponents: .date)
-                DatePicker("截止", selection: $end, in: start..., displayedComponents: .date)
-            }
-            .onChange(of: start) { _, newValue in
-                if end < newValue {
-                    end = newValue
-                }
+                DateSelectorButton(title: "开始", date: $start)
+                    .onChange(of: start) { _, newValue in
+                        if end < newValue {
+                            end = newValue
+                        }
+                    }
+                DateSelectorButton(title: "截止", date: $end)
+                    .onChange(of: end) { _, newValue in
+                        if newValue < start {
+                            end = start
+                        }
+                    }
             }
 
             HStack(spacing: 12) {
@@ -96,7 +101,7 @@ struct AddTaskView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(22)
-        .frame(width: 460)
+        .frame(width: 500)
         .onAppear {
             if !store.modules.contains(module) {
                 module = store.modules.first ?? "内容生产"
