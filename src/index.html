@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>工作快速排期</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark">排</div>
+          <div>
+            <strong>工作快速排期</strong>
+            <span>本地工作台</span>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <span class="side-label">周期视图</span>
+          <div class="segmented" aria-label="视图切换">
+            <button class="active" data-view="week" type="button">周</button>
+            <button data-view="month" type="button">月</button>
+            <button data-view="quarter" type="button">季度</button>
+          </div>
+        </div>
+
+        <div class="side-section">
+          <span class="side-label">国历周期</span>
+          <div class="range-switcher">
+            <button id="prevRange" type="button" aria-label="上一周期">‹</button>
+            <strong id="rangeTitle"></strong>
+            <button id="nextRange" type="button" aria-label="下一周期">›</button>
+          </div>
+          <button class="today-button" id="todayButton" type="button">回到今天</button>
+        </div>
+
+        <div class="side-section">
+          <span class="side-label">搜索</span>
+          <div class="search-box">
+            <span>⌕</span>
+            <input id="query" placeholder="搜索工作、模块、便签" />
+          </div>
+        </div>
+
+        <div class="side-section grow">
+          <span class="side-label">模块</span>
+          <nav class="module-tabs" id="moduleTabs"></nav>
+        </div>
+      </aside>
+
+      <section class="workspace">
+        <header class="workspace-head">
+          <div>
+            <span class="view-chip" id="viewChip">周排期</span>
+            <h1 id="workspaceTitle">本周工作</h1>
+          </div>
+          <div class="week-strip" id="weekStrip"></div>
+        </header>
+
+        <section class="summary-panel">
+          <div class="metric-row">
+            <div>
+              <span>周期工作</span>
+              <strong id="metricTotal">0</strong>
+            </div>
+            <div>
+              <span>推进中</span>
+              <strong id="metricActive">0</strong>
+            </div>
+            <div>
+              <span>已完成</span>
+              <strong id="metricDone">0</strong>
+            </div>
+          </div>
+          <div class="summary-text">
+            <span>总结</span>
+            <p id="summaryText"></p>
+          </div>
+        </section>
+
+        <div class="board" id="board"></div>
+      </section>
+
+      <button class="fab" id="openAdd" type="button" aria-label="添加任务">＋</button>
+
+      <div class="drawer-backdrop" id="drawerBackdrop"></div>
+      <section class="task-drawer" id="taskDrawer" aria-label="快速添加任务">
+        <div class="drawer-head">
+          <div>
+            <span>快速添加</span>
+            <strong>新工作任务</strong>
+          </div>
+          <button id="closeAdd" type="button" aria-label="关闭添加任务">×</button>
+        </div>
+        <form class="quick-add" id="quickAdd">
+          <label>
+            工作名称
+            <input id="title" placeholder="例如：完成周报复盘" required />
+          </label>
+          <div class="field-grid">
+            <label>
+              模块
+              <input id="module" value="内容生产" />
+            </label>
+            <label>
+              负责人
+              <input id="owner" value="我" />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label>
+              开始
+              <input id="start" type="date" />
+            </label>
+            <label>
+              截止
+              <input id="end" type="date" />
+            </label>
+          </div>
+          <div class="field-grid">
+            <label>
+              优先级
+              <select id="priority">
+                <option>高</option>
+                <option selected>中</option>
+                <option>低</option>
+              </select>
+            </label>
+            <label>
+              状态
+              <select id="status">
+                <option selected>待开始</option>
+                <option>规划中</option>
+                <option>推进中</option>
+                <option>已完成</option>
+              </select>
+            </label>
+          </div>
+          <label>
+            便签
+            <textarea id="note" placeholder="补充背景、风险、下一步动作"></textarea>
+          </label>
+          <button class="primary-button" type="submit">添加排期</button>
+        </form>
+      </section>
+    </main>
+
+    <template id="cardTemplate">
+      <article class="work-card">
+        <div class="card-head">
+          <div>
+            <span class="priority"></span>
+            <h2></h2>
+          </div>
+          <button class="delete-button" type="button" aria-label="删除排期">⌫</button>
+        </div>
+        <div class="meta-line">
+          <span class="module-label"></span>
+          <span class="date-label"></span>
+        </div>
+        <div class="card-actions">
+          <select class="status-select">
+            <option>待开始</option>
+            <option>规划中</option>
+            <option>推进中</option>
+            <option>已完成</option>
+          </select>
+          <span class="owner-label"></span>
+        </div>
+        <label class="note-editor">
+          <span>▣ 便签</span>
+          <textarea placeholder="给这项工作贴一条便签"></textarea>
+        </label>
+      </article>
+    </template>
+
+    <script src="./app.js"></script>
+  </body>
+</html>

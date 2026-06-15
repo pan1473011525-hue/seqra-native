@@ -1,0 +1,42 @@
+{
+  "name": "work-planner-local",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本地化工作快速排期应用，支持 macOS 与 Windows 桌面端。",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "electron:dev": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron\" .",
+    "dist:mac": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --mac",
+    "dist:win": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --win nsis",
+    "dist": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --mac --win nsis"
+  },
+  "build": {
+    "appId": "com.local.workplanner",
+    "productName": "工作快速排期",
+    "electronVersion": "42.3.2",
+    "files": [
+      "src/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  }
+}
