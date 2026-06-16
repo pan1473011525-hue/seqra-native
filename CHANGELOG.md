@@ -1,5 +1,33 @@
 # Changelog
 
+## Native macOS Task Card Alignment Pass - 2026-06-16
+
+- Refined native task-card density and alignment:
+  - Reduced card minimum height from `270` to `232`.
+  - Reduced note editor height from `88` to `72`.
+  - Reduced task-card shadow weight so cards feel more like quick notes.
+  - Standardized module, owner, status, and color field spacing with matching distance to card edges.
+  - Forced module/status/color selectable fields into the same shallow gray filled field style as the owner input.
+  - Kept the left priority strip visible and widened its click target so the strip area reliably opens the priority menu.
+- Reworked the quick-add sheet to match task-card reading order:
+  - work title,
+  - start/end dates plus priority,
+  - module plus owner,
+  - status plus note color,
+  - note body.
+  - Date, menu, priority, and owner controls now share the same filled-field visual language.
+- Sidebar selection polish:
+  - Quick-view and module active states now use the same blue as the period/day selection state.
+- Workspace density:
+  - Reduced adaptive task-grid minimum width from `430` to `390`.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - Build cleanup removed `native-mac/build/Debug/小马排期.app`.
+  - `./scripts/package-native-mac.sh` passed after the UI changes, rebuilding `安装包/小马排期-1.1.0-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the rebuild.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
+  - Rebuilt DMG size at build time: about `2.5M`.
+
 ## Native macOS 1.1.0 DMG Build - 2026-06-16
 
 - Bumped native macOS package version metadata to `1.1.0`:

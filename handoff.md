@@ -255,31 +255,36 @@ design-previews/xiaoma-native-impeccable-preview.svg.png
 
 ## Latest Native UI Implementation Pass
 
-- Implemented the approved refinement direction in SwiftUI.
+- Implemented the latest task-card/add-task alignment feedback in SwiftUI.
 - Files touched:
   - `native-mac/XiaomaPlanner/TaskCardView.swift`
   - `native-mac/XiaomaPlanner/AddTaskView.swift`
   - `native-mac/XiaomaPlanner/ContentView.swift`
 - Task cards:
   - task title can wrap to two lines,
-  - card minimum height is now `270`,
-  - note editor height is now `88`,
-  - module/status/color controls are shallow gray filled selectable fields,
+  - card minimum height is now `232`,
+  - note editor height is now `72`,
+  - module/status/color controls are forced into shallow gray filled selectable fields,
   - dropdown arrow symbols were removed from selectable menu fields,
   - closed-state note-color swatches were removed from cards; swatches remain inside the opened color list,
-  - owner remains a text input with inactive gray and active white styling.
+  - owner remains a text input with inactive gray and active white styling,
+  - module/owner and status/color fields use matching spacing and edge distance,
+  - the left priority color strip keeps a wider transparent hit area so clicking the strip opens the priority menu.
 - Workspace:
-  - adaptive card minimum width changed from `400` to `430`,
+  - adaptive card minimum width is now `390`,
   - task grid spacing changed from `12` to `14`.
 - Quick add:
-  - sheet width is now `640`,
-  - module/owner/status are aligned in one row,
-  - start/end/priority are aligned in one row,
-  - note color uses the same gray selectable field style with no closed-state swatch,
-  - note editor stays large enough to remain useful.
+  - sheet width is now `660`,
+  - field order now matches the task card: title, dates/priority, module/owner, status/color, note,
+  - date, priority, menu, and owner controls share the same gray filled-field style,
+  - module/owner and status/color rows align horizontally and vertically.
+- Sidebar:
+  - quick-view and module active states now use the same blue as the period/day selection state.
 - Verification:
-  - `./scripts/build-native-mac.sh` passed three times.
-  - Build cleanup removed `native-mac/build/Debug/小马排期.app` each time.
+  - `./scripts/build-native-mac.sh` passed.
+  - Build cleanup removed `native-mac/build/Debug/小马排期.app`.
+  - `./scripts/package-native-mac.sh` passed after the UI changes, rebuilding `安装包/小马排期-1.1.0-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the rebuild.
   - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
 
 - First SwiftUI source files:
@@ -397,9 +402,10 @@ Verification result:
 
 - `./scripts/package-native-mac.sh`: passed.
 - `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg`: valid checksum.
+- Latest rebuild after the task-card alignment pass completed at about `2026-06-16 10:27`; DMG size was about `2.5M`.
 - Mounted DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.1.0`.
 - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print`: returned empty, so no Debug/Release `.app` bundle is left for Launchpad to index.
-- DMG size at build time: about `2.7M`.
+- Size note: the native SwiftUI DMG is much smaller than the older Electron DMG because it no longer bundles Electron/Chromium/Node. A few MB is expected for the current native main app.
 
 ## Verification Notes
 

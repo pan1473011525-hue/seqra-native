@@ -4,17 +4,18 @@ struct TaskCardView: View {
     @EnvironmentObject private var store: PlannerStore
     @State var task: PlannerTask
     @FocusState private var isOwnerFocused: Bool
+    private let fieldSpacing: CGFloat = 14
 
     var body: some View {
         ZStack(alignment: .leading) {
             priorityStripFill
             priorityStripHitArea
 
-            VStack(alignment: .leading, spacing: 13) {
+            VStack(alignment: .leading, spacing: 11) {
                 HStack(alignment: .top, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 5) {
                         Text(task.title)
-                            .font(.title3.weight(.bold))
+                            .font(.headline.weight(.bold))
                             .lineLimit(2)
                         Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
                             .font(.callout.weight(.semibold))
@@ -32,8 +33,8 @@ struct TaskCardView: View {
                     .buttonStyle(.bordered)
                 }
 
-                HStack(spacing: 12) {
-                    CardMenuField(title: "模块", value: task.module, minWidth: 156) {
+                HStack(spacing: fieldSpacing) {
+                    CardMenuField(title: "模块", value: task.module) {
                         ForEach(store.modules, id: \.self) { module in
                             Button(module) {
                                 task.module = module
@@ -49,7 +50,7 @@ struct TaskCardView: View {
                             .textFieldStyle(.plain)
                             .font(.callout.weight(.semibold))
                             .padding(.horizontal, 10)
-                            .frame(height: 34)
+                            .frame(maxWidth: .infinity, minHeight: 36)
                             .focused($isOwnerFocused)
                             .background(ownerFieldBackground, in: RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(ownerFieldStroke))
@@ -59,10 +60,11 @@ struct TaskCardView: View {
                             }
                             .onChange(of: task.owner) { _, _ in persist() }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                HStack(spacing: 12) {
-                    CardMenuField(title: "状态", value: task.status.rawValue, minWidth: 156) {
+                HStack(spacing: fieldSpacing) {
+                    CardMenuField(title: "状态", value: task.status.rawValue) {
                         ForEach(TaskStatus.allCases) { status in
                             Button(status.rawValue) {
                                 task.status = status
@@ -71,7 +73,7 @@ struct TaskCardView: View {
                         }
                     }
 
-                    CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 156) {
+                    CardMenuField(title: "颜色", value: task.noteColor.title) {
                         ForEach(NoteColor.allCases) { color in
                             Button {
                                 task.noteColor = color
@@ -90,25 +92,25 @@ struct TaskCardView: View {
                     TextEditor(text: $task.note)
                         .font(.callout.weight(.semibold))
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 88, maxHeight: 88)
+                        .frame(minHeight: 72, maxHeight: 72)
                         .padding(8)
                         .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                         .onChange(of: task.note) { _, _ in persist() }
                 }
             }
-            .padding(.vertical, 16)
-            .padding(.leading, 26)
-            .padding(.trailing, 16)
+            .padding(.vertical, 14)
+            .padding(.leading, 24)
+            .padding(.trailing, 14)
         }
         .contentShape(Rectangle())
         .onTapGesture {
             isOwnerFocused = false
         }
-        .frame(minHeight: 270, alignment: .topLeading)
+        .frame(minHeight: 232, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
-        .shadow(color: .black.opacity(0.04), radius: 18, x: 0, y: 10)
+        .shadow(color: .black.opacity(0.035), radius: 10, x: 0, y: 6)
     }
 
     private func persist() {
@@ -126,7 +128,7 @@ struct TaskCardView: View {
     private var priorityStripFill: some View {
         Rectangle()
             .fill(task.priority.stripColor)
-            .frame(width: 8)
+            .frame(width: 10)
             .frame(maxHeight: .infinity)
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8))
     }
@@ -146,7 +148,7 @@ struct TaskCardView: View {
             }
         } label: {
             Color.clear
-                .frame(width: 34)
+                .frame(width: 30)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .help("优先级：\(task.priority.rawValue)")
@@ -168,13 +170,11 @@ private extension Text {
 struct CardMenuField<Content: View>: View {
     let title: String
     let value: String
-    let minWidth: CGFloat
     @ViewBuilder let content: Content
 
-    init(title: String, value: String, minWidth: CGFloat, @ViewBuilder content: () -> Content) {
+    init(title: String, value: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.value = value
-        self.minWidth = minWidth
         self.content = content()
     }
 
@@ -186,23 +186,30 @@ struct CardMenuField<Content: View>: View {
             Menu {
                 content
             } label: {
-                HStack {
+                HStack(spacing: 6) {
                     Text(value)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .padding(.leading, 10)
-                .padding(.trailing, 10)
-                .frame(minWidth: minWidth, maxWidth: .infinity, minHeight: 34)
-                .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.075)))
+                .fieldPill()
             }
             .buttonStyle(.plain)
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    func fieldPill(height: CGFloat = 36) -> some View {
+        self
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, minHeight: height)
+            .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.08)))
+            .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 

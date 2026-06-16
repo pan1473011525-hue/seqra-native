@@ -364,7 +364,7 @@ struct ContentView: View {
     }
 
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 430), spacing: 14)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 390), spacing: 14)], spacing: 14) {
             ForEach(tasks) { task in
                 TaskCardView(task: task)
                     .environmentObject(store)
@@ -477,7 +477,7 @@ struct SidebarButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
-            .background(isActive ? Color(red: 0.12, green: 0.14, blue: 0.17) : .white.opacity(configuration.isPressed ? 0.9 : 0.55), in: RoundedRectangle(cornerRadius: 7))
+            .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.55), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
     }
 }
@@ -488,7 +488,7 @@ struct SidebarIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
-            .background(isActive ? Color(red: 0.12, green: 0.14, blue: 0.17) : .white.opacity(configuration.isPressed ? 0.9 : 0.58), in: RoundedRectangle(cornerRadius: 7))
+            .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.58), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
     }
 }
@@ -496,6 +496,7 @@ struct SidebarIconButtonStyle: ButtonStyle {
 struct DateSelectorButton: View {
     let title: String
     @Binding var date: Date
+    var showsTitle = true
     @State private var isPresented = false
     @State private var visibleMonth = Date().startOfDay
 
@@ -509,18 +510,22 @@ struct DateSelectorButton: View {
         } label: {
             HStack(spacing: 8) {
                 Image(systemName: "calendar")
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title)
-                        .font(.caption2.weight(.bold))
-                        .foregroundStyle(.secondary)
+                if showsTitle {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title)
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(.secondary)
+                        Text(DateFormatter.plannerShortDay.string(from: date))
+                            .font(.callout.weight(.bold))
+                    }
+                } else {
                     Text(DateFormatter.plannerShortDay.string(from: date))
                         .font(.callout.weight(.bold))
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(height: 44)
+            .fieldPill(height: showsTitle ? 44 : 36)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             calendarPopover
         }
