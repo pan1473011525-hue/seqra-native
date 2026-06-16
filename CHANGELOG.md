@@ -1,5 +1,21 @@
 # Changelog
 
+## Native macOS Summary Badge And Form Alignment - 2026-06-16
+
+- Enlarged the summary panel badge:
+  - `总/结` now uses a larger font.
+  - The vertical blue badge is wider and taller so the text has enough breathing room.
+- Fixed quick-add and edit form owner alignment:
+  - The owner text field now centers its text like the adjacent module, status, color, and priority fields.
+- Added the period overview mode:
+  - The sidebar period selector now includes `全览` beside week, month, and quarter.
+  - `全览` shows all non-deleted task cards and sorts them by task start date by default.
+  - The period selector keeps only the top `周期视图` label; the segmented control no longer repeats the same text.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+
 ## Native macOS Module And Task Editing - 2026-06-16
 
 - Fixed recycle-bin actions:

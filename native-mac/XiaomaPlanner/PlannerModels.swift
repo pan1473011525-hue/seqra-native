@@ -5,6 +5,7 @@ enum PlannerViewMode: String, CaseIterable, Identifiable {
     case week = "周"
     case month = "月"
     case quarter = "季度"
+    case all = "全览"
 
     var id: String { rawValue }
 }

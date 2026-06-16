@@ -142,12 +142,14 @@ struct ContentView: View {
     private var periodControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel("周期视图")
-            Picker("周期视图", selection: $viewMode) {
+            Picker("", selection: $viewMode) {
                 ForEach(PlannerViewMode.allCases) { mode in
                     Text(mode.rawValue).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
+            .labelsHidden()
+            .frame(maxWidth: .infinity)
 
             SectionLabel("国历周期")
             HStack {
@@ -567,6 +569,10 @@ struct ContentView: View {
     }
 
     private var rangeTitle: String {
+        if viewMode == .all {
+            return "全部任务"
+        }
+
         let range = store.range(for: viewMode, anchor: anchorDate)
         switch viewMode {
         case .week:
@@ -576,12 +582,17 @@ struct ContentView: View {
         case .quarter:
             let quarter = (Calendar.planner.component(.month, from: range.lowerBound) - 1) / 3 + 1
             return "\(Calendar.planner.component(.year, from: range.lowerBound) % 100) 年 Q\(quarter)"
+        case .all:
+            return "全部任务"
         }
     }
 
     private var viewChip: String {
         if quickView != .current {
             return quickView.rawValue
+        }
+        if viewMode == .all {
+            return "全览排期"
         }
         return "\(viewMode.rawValue)排期"
     }
@@ -617,6 +628,8 @@ struct ContentView: View {
         case .quarter:
             let quarter = (Calendar.planner.component(.month, from: anchorDate) - 1) / 3 + 1
             return "Q\(quarter) 工作"
+        case .all:
+            return "全览工作"
         }
     }
 
@@ -630,6 +643,8 @@ struct ContentView: View {
             anchorDate = calendar.date(byAdding: .month, value: direction, to: anchorDate) ?? anchorDate
         case .quarter:
             anchorDate = calendar.date(byAdding: .month, value: direction * 3, to: anchorDate) ?? anchorDate
+        case .all:
+            break
         }
     }
 }
@@ -640,9 +655,9 @@ struct SummaryBadge: View {
             Text("总")
             Text("结")
         }
-        .font(.caption.weight(.bold))
+        .font(.callout.weight(.bold))
         .foregroundStyle(.white)
-        .frame(width: 28, height: 58)
+        .frame(width: 36, height: 66)
         .background(Color(red: 0.16, green: 0.42, blue: 0.84), in: RoundedRectangle(cornerRadius: 6))
     }
 }

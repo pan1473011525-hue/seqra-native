@@ -107,6 +107,9 @@ final class PlannerStore: ObservableObject {
             let quarterStartMonth = ((month - 1) / 3) * 3 + 1
             start = calendar.date(from: DateComponents(year: year, month: quarterStartMonth, day: 1)) ?? anchor.startOfDay
             end = calendar.date(byAdding: DateComponents(month: 3, day: -1), to: start) ?? start
+        case .all:
+            start = calendar.date(from: DateComponents(year: 1900, month: 1, day: 1)) ?? anchor.startOfDay
+            end = calendar.date(from: DateComponents(year: 2100, month: 12, day: 31)) ?? anchor.startOfDay
         }
 
         return start.startOfDay...end.startOfDay
@@ -145,7 +148,7 @@ final class PlannerStore: ObservableObject {
                 case .done:
                     return !task.isDeleted && task.status == .done
                 case .current:
-                    return !task.isDeleted && taskOverlaps(task, range: range)
+                    return !task.isDeleted && (mode == .all || taskOverlaps(task, range: range))
                 }
             }
             .filter { activeModule == "全部" || $0.module == activeModule }
@@ -157,8 +160,9 @@ final class PlannerStore: ObservableObject {
                     .contains(normalizedQuery)
             }
             .sorted {
-                if $0.order != $1.order { return $0.order < $1.order }
+                if mode != .all, $0.order != $1.order { return $0.order < $1.order }
                 if $0.start != $1.start { return $0.start < $1.start }
+                if $0.end != $1.end { return $0.end < $1.end }
                 return $0.title < $1.title
             }
     }
@@ -169,13 +173,16 @@ final class PlannerStore: ObservableObject {
         }
 
         guard !tasks.isEmpty else {
-            return "当前范围暂无任务。可以切换模块、日期或添加新的工作。"
+            return mode == .all ? "当前没有任务。可以点击右下角添加新的工作。" : "当前范围暂无任务。可以切换模块、日期或添加新的工作。"
         }
 
         let active = tasks.filter { $0.status == .active }.count
         let done = tasks.filter { $0.status == .done }.count
         let modules = Array(Set(tasks.map(\.module))).sorted().joined(separator: "、")
         let high = tasks.filter { $0.priority == .high }.map(\.title).joined(separator: "、")
+        if mode == .all {
+            return "全览 共 \(tasks.count) 项任务，覆盖 \(modules)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
+        }
         return "\(mode.rawValue)排期 共 \(tasks.count) 项任务，覆盖 \(modules)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
     }
 

@@ -207,6 +207,7 @@ struct AddTaskTextField: View {
             TextField(title, text: $text)
                 .textFieldStyle(.plain)
                 .font(.body.weight(.semibold))
+                .multilineTextAlignment(.center)
                 .fieldPill(height: .plannerFieldHeight, width: nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

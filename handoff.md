@@ -26,7 +26,10 @@
   - Deleting a module already used by tasks opens a replacement-module chooser, then a confirmation alert; confirming calls `PlannerStore.deleteModulePreset(_:replacingTasksWith:)` and synchronizes matching task modules to the chosen replacement.
   - Task cards now expose an edit icon next to delete/restore.
   - Edit opens `EditTaskView`, prefilled from the selected task. It only writes changes after the user clicks `应用修改` and confirms the second alert.
-  - Summary panel uses a vertical blue `总/结` badge aligned with the summary panel padding.
+  - Summary panel uses a larger vertical blue `总/结` badge aligned with the summary panel padding.
+  - Quick-add and edit task forms center the owner text field value to match the surrounding selector fields.
+  - `PlannerViewMode` now includes `全览`; the sidebar period segmented control has four equal items and hides the duplicate picker label.
+  - `全览` shows all non-deleted task cards and sorts by task start date before end date/title.
 - Latest responsive field-grid pass:
   - `TaskCardView` no longer fixes module, owner, status, and color to `108pt`; the four fields now live in equal-width flexible columns.
   - When cards resize, only the shallow gray value boxes stretch/shrink horizontally while labels, gaps, and card padding remain consistent.
