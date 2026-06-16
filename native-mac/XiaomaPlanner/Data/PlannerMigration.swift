@@ -1,11 +1,21 @@
 import Foundation
 
 enum PlannerMigration {
-    enum MigrationResult: Equatable {
-        case migrated(taskCount: Int, moduleCount: Int, backupURL: URL)
+    enum MigrationStatus: String, Equatable {
+        case migrated
         case skippedLegacyFileMissing
         case skippedLegacyDataEmpty
         case skippedSQLiteAlreadyHasData
+    }
+
+    struct MigrationResult: Equatable {
+        var status: MigrationStatus
+        var taskCount: Int
+        var moduleCount: Int
+        var backupURL: URL?
+        var legacyFileExists: Bool
+        var sqliteHadData: Bool
+        var message: String
     }
 
     static func migrateIfNeeded(
@@ -14,18 +24,43 @@ enum PlannerMigration {
         fileManager: FileManager = .default
     ) throws -> MigrationResult {
         guard legacyRepository.hasLegacyFile else {
-            return .skippedLegacyFileMissing
+            return MigrationResult(
+                status: .skippedLegacyFileMissing,
+                taskCount: 0,
+                moduleCount: 0,
+                backupURL: nil,
+                legacyFileExists: false,
+                sqliteHadData: false,
+                message: "旧 JSON 不存在，跳过迁移。"
+            )
         }
 
         let legacyData = try legacyRepository.exportLegacyJSON()
         let modules = unique(legacyData.modules + legacyData.tasks.map(\.module))
         guard !legacyData.tasks.isEmpty || !modules.isEmpty else {
-            return .skippedLegacyDataEmpty
+            return MigrationResult(
+                status: .skippedLegacyDataEmpty,
+                taskCount: 0,
+                moduleCount: 0,
+                backupURL: nil,
+                legacyFileExists: true,
+                sqliteHadData: false,
+                message: "旧 JSON 为空，跳过迁移。"
+            )
         }
 
         let sqliteRepository = try sqliteRepositoryProvider()
-        guard try !sqliteRepository.hasExistingPlannerData() else {
-            return .skippedSQLiteAlreadyHasData
+        let sqliteHadData = try sqliteRepository.hasExistingPlannerData()
+        guard !sqliteHadData else {
+            return MigrationResult(
+                status: .skippedSQLiteAlreadyHasData,
+                taskCount: legacyData.tasks.count,
+                moduleCount: modules.count,
+                backupURL: nil,
+                legacyFileExists: true,
+                sqliteHadData: true,
+                message: "SQLite 已有任务或模块，跳过迁移。"
+            )
         }
 
         let normalizedData = PlannerData(tasks: legacyData.tasks, modules: modules)
@@ -34,10 +69,14 @@ enum PlannerMigration {
             try fileManager.copyItem(at: legacyRepository.dataFileURL, to: backupURL)
         }
 
-        return .migrated(
+        return MigrationResult(
+            status: .migrated,
             taskCount: normalizedData.tasks.count,
             moduleCount: normalizedData.modules.count,
-            backupURL: backupURL
+            backupURL: backupURL,
+            legacyFileExists: true,
+            sqliteHadData: false,
+            message: "迁移完成。"
         )
     }
 

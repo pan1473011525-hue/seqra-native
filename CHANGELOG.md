@@ -1,5 +1,25 @@
 # Changelog
 
+## Data Layer Phase 1 Debug Migration Entry - 2026-06-17
+
+- Added a DEBUG-only launch argument entry for migration verification:
+  - `--migrate-json-to-sqlite`
+  - Release builds do not execute this entry.
+  - Normal app startup is unchanged when the argument is absent.
+- Expanded migration result logging:
+  - legacy JSON path and existence,
+  - SQLite existing-data state,
+  - migration or skip status,
+  - migrated task count,
+  - migrated module count,
+  - legacy backup path,
+  - failure reason.
+- Kept `PlannerStore` on the original JSON data source. No UI, widget, login, server, LAN sync, or automatic migration flow was added.
+- Manual test:
+  - Add `--migrate-json-to-sqlite` to the Debug scheme Run arguments in Xcode, or run the Debug app executable with that argument.
+  - Confirm SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
+  - Confirm backup at `~/Library/Application Support/小马排期/native-planner.legacy_backup.json` or its timestamped variant.
+
 ## Native macOS 1.1.1 Sidebar Fit And Mainline Replacement - 2026-06-16
 
 - Bumped native macOS package metadata to `1.1.1`:
