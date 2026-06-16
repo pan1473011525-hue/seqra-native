@@ -14,6 +14,9 @@
 		B10000000000000000000005 /* TaskCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TaskCardView.swift */; };
 		B10000000000000000000006 /* AddTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AddTaskView.swift */; };
 		B10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* Assets.xcassets */; };
+		B10000000000000000000008 /* PlannerRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000018 /* PlannerRepository.swift */; };
+		B10000000000000000000009 /* DatabaseModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000019 /* DatabaseModels.swift */; };
+		B1000000000000000000000A /* SQLiteDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001A /* SQLiteDatabase.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -24,6 +27,9 @@
 		B10000000000000000000015 /* TaskCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* AddTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskView.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B10000000000000000000018 /* PlannerRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerRepository.swift; sourceTree = "<group>"; };
+		B10000000000000000000019 /* DatabaseModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DatabaseModels.swift; sourceTree = "<group>"; };
+		B1000000000000000000001A /* SQLiteDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDatabase.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* 小马排期.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "小马排期.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -45,9 +51,20 @@
 				B10000000000000000000014 /* ContentView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
 				B10000000000000000000016 /* AddTaskView.swift */,
+				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
 			);
 			path = XiaomaPlanner;
+			sourceTree = "<group>";
+		};
+		B10000000000000000000033 /* Data */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000018 /* PlannerRepository.swift */,
+				B10000000000000000000019 /* DatabaseModels.swift */,
+				B1000000000000000000001A /* SQLiteDatabase.swift */,
+			);
+			path = Data;
 			sourceTree = "<group>";
 		};
 		B10000000000000000000032 /* Products */ = {
@@ -132,6 +149,9 @@
 				B10000000000000000000004 /* ContentView.swift in Sources */,
 				B10000000000000000000005 /* TaskCardView.swift in Sources */,
 				B10000000000000000000006 /* AddTaskView.swift in Sources */,
+				B10000000000000000000008 /* PlannerRepository.swift in Sources */,
+				B10000000000000000000009 /* DatabaseModels.swift in Sources */,
+				B1000000000000000000000A /* SQLiteDatabase.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
