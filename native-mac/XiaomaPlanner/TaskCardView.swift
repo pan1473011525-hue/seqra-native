@@ -2,7 +2,8 @@ import SwiftUI
 
 struct TaskCardView: View {
     @EnvironmentObject private var store: PlannerStore
-    @State var task: PlannerTask
+    let sourceTask: PlannerTask
+    @State private var task: PlannerTask
     let onEdit: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
@@ -10,6 +11,7 @@ struct TaskCardView: View {
     private let fieldSpacing: CGFloat = 14
 
     init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+        self.sourceTask = task
         _task = State(initialValue: task)
         self.onEdit = onEdit
     }
@@ -109,6 +111,9 @@ struct TaskCardView: View {
         .onTapGesture {
             isOwnerFocused = false
         }
+        .onChange(of: sourceTask) { _, newValue in
+            task = newValue
+        }
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
@@ -141,6 +146,7 @@ struct TaskCardView: View {
             if task.isDeleted {
                 Button {
                     store.restore(task)
+                    task.deletedAt = nil
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.headline)
@@ -171,6 +177,7 @@ struct TaskCardView: View {
 
                 Button {
                     store.moveToTrash(task)
+                    task.deletedAt = Date().startOfDay
                 } label: {
                     Image(systemName: "delete.left")
                         .font(.headline)

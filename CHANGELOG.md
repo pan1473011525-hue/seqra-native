@@ -5,10 +5,12 @@
 - Fixed recycle-bin actions:
   - Deleted task cards now show restore and permanent-delete actions instead of edit and normal delete.
   - Permanent deletion requires a confirmation alert and removes the task from local data.
+  - Restored cards now immediately resync their local card state, so the top-right actions switch back to edit and normal delete after restore.
 - Added module management in the sidebar:
-  - Each module preset now has visible rename and delete controls.
+  - Module preset rows now keep the sidebar clean and expose rename/delete through a right-click context menu.
   - Renaming a module that is already used by tasks shows a confirmation alert before synchronizing those tasks to the new module name.
-  - Deleting a module preset shows a confirmation alert and only removes the preset; existing task cards are not deleted.
+  - Deleting an unused module preset shows a confirmation alert and removes the preset.
+  - Deleting a module already used by tasks now asks for a replacement module first, then confirms and synchronizes affected task cards to the chosen module.
 - Added task-card editing:
   - Task cards now show an edit icon beside the trash/restore control.
   - Editing opens a task form prefilled with the selected card content.
@@ -19,7 +21,7 @@
   - The badge aligns to the summary panel's top and left inner padding.
 - Verification:
   - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
-  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 15:48`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg`.
   - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
 
 ## Native macOS Responsive Field Grid And Module Naming - 2026-06-16

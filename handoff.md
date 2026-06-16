@@ -19,9 +19,11 @@
 - Current user-facing target: native macOS `小马排期` version `1.1.0`.
 - Latest editing pass:
   - Recycle-bin task cards show restore plus permanent-delete actions. Permanent delete uses a confirmation alert and calls `PlannerStore.permanentlyDelete`.
-  - Sidebar module rows now expose rename and delete controls.
+  - Restored task cards now resync their local `TaskCardView` state so card actions switch back to edit and normal delete immediately after restore.
+  - Sidebar module rows stay visually clean; module rename/delete actions are exposed through a right-click context menu.
   - Renaming a module that is used by existing tasks shows a confirmation alert; confirming calls `PlannerStore.renameModule`, which synchronizes matching task modules.
-  - Deleting a module preset only removes the preset and leaves existing tasks unchanged; active module selection falls back to `全部`.
+  - Deleting an unused module preset removes only the preset; active module selection falls back to `全部`.
+  - Deleting a module already used by tasks opens a replacement-module chooser, then a confirmation alert; confirming calls `PlannerStore.deleteModulePreset(_:replacingTasksWith:)` and synchronizes matching task modules to the chosen replacement.
   - Task cards now expose an edit icon next to delete/restore.
   - Edit opens `EditTaskView`, prefilled from the selected task. It only writes changes after the user clicks `应用修改` and confirms the second alert.
   - Summary panel uses a vertical blue `总/结` badge aligned with the summary panel padding.
@@ -41,8 +43,8 @@
   - Priority picker color bars are longer, and the whole row is clickable.
   - Note-color picker swatches are longer and centered with labels.
 - Latest verification:
-  - `./scripts/build-native-mac.sh` passed.
-  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 15:48`.
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg`.
   - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the latest package.
   - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` must stay empty after each build/package to avoid duplicate Launchpad icons.
 

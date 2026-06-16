@@ -72,7 +72,16 @@ final class PlannerStore: ObservableObject {
         save()
     }
 
-    func deleteModulePreset(_ name: String) {
+    func deleteModulePreset(_ name: String, replacingTasksWith replacement: String? = nil) {
+        if let replacement {
+            tasks = tasks.map { task in
+                var copy = task
+                if copy.module == name {
+                    copy.module = replacement
+                }
+                return copy
+            }
+        }
         modules.removeAll { $0 == name }
         save()
     }

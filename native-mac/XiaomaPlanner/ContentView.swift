@@ -16,11 +16,16 @@ struct ContentView: View {
     @State private var editingTask: PlannerTask?
     @State private var editingModuleName: String?
     @State private var moduleEditDraft = ""
+    @State private var isEditingModule = false
     @State private var pendingRenameModule = ""
     @State private var pendingRenameTarget = ""
     @State private var isConfirmingModuleRename = false
     @State private var pendingDeleteModule = ""
     @State private var isConfirmingModuleDelete = false
+    @State private var replacementModuleForDelete = ""
+    @State private var isChoosingModuleReplacement = false
+    @State private var isConfirmingModuleDeleteMigration = false
+    @State private var isShowingModuleDeleteBlocked = false
 
     var body: some View {
         NavigationSplitView {
@@ -37,6 +42,29 @@ struct ContentView: View {
             EditTaskView(task: task)
                 .environmentObject(store)
         }
+        .sheet(isPresented: $isEditingModule) {
+            ModuleNameSheet(name: $moduleEditDraft, original: editingModuleName ?? "") {
+                requestModuleRename(from: editingModuleName ?? "")
+            } onCancel: {
+                editingModuleName = nil
+                isEditingModule = false
+            }
+        }
+        .sheet(isPresented: $isChoosingModuleReplacement) {
+            ModuleReplacementSheet(
+                deletedModule: pendingDeleteModule,
+                replacement: $replacementModuleForDelete,
+                options: replacementOptions,
+                usageCount: moduleUsageCount(pendingDeleteModule)
+            ) {
+                pendingDeleteModule = ""
+                replacementModuleForDelete = ""
+                isChoosingModuleReplacement = false
+            } onConfirm: {
+                isChoosingModuleReplacement = false
+                isConfirmingModuleDeleteMigration = true
+            }
+        }
         .alert("同步替换模块？", isPresented: $isConfirmingModuleRename) {
             Button("取消", role: .cancel) {}
             Button("同步替换") {
@@ -52,8 +80,21 @@ struct ContentView: View {
                 deletePendingModule()
             }
         } message: {
+            Text("确认删除“\(pendingDeleteModule)”模块预设？")
+        }
+        .alert("同步替换并删除模块？", isPresented: $isConfirmingModuleDeleteMigration) {
+            Button("取消", role: .cancel) {}
+            Button("同步替换并删除", role: .destructive) {
+                deletePendingModuleWithReplacement()
+            }
+        } message: {
             let count = moduleUsageCount(pendingDeleteModule)
-            Text(count > 0 ? "“\(pendingDeleteModule)”已被 \(count) 个任务使用。删除只会移除左侧预设，不会删除或修改已有任务便签。" : "确认删除“\(pendingDeleteModule)”模块预设？")
+            Text("“\(pendingDeleteModule)”已被 \(count) 个任务使用。确认后，这些任务便签会同步改为“\(replacementModuleForDelete)”，然后删除原模块预设。")
+        }
+        .alert("无法删除模块", isPresented: $isShowingModuleDeleteBlocked) {
+            Button("知道了", role: .cancel) {}
+        } message: {
+            Text("“\(pendingDeleteModule)”已被任务使用。请先新增另一个模块，再选择替换目标后删除。")
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
             isAddingTask = true
@@ -229,57 +270,28 @@ struct ContentView: View {
     }
 
     private func moduleRow(_ module: String, count: Int) -> some View {
-        HStack(spacing: 6) {
-            Button {
-                activeModule = module
-            } label: {
-                HStack {
-                    Text(module)
-                        .lineLimit(1)
-                    Spacer()
-                    Text("\(count)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(activeModule == module ? .white.opacity(0.78) : .secondary)
-                }
+        Button {
+            activeModule = module
+        } label: {
+            HStack {
+                Text(module)
+                    .lineLimit(1)
+                Spacer()
+                Text("\(count)")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(activeModule == module ? .white.opacity(0.78) : .secondary)
             }
-            .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
-
-            Button {
+        }
+        .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+        .contextMenu {
+            Button("重命名") {
                 editingModuleName = module
                 moduleEditDraft = module
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 22, height: 26)
+                isEditingModule = true
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .help("重命名模块")
-            .popover(isPresented: Binding(
-                get: { editingModuleName == module },
-                set: { isPresented in
-                    if !isPresented, editingModuleName == module {
-                        editingModuleName = nil
-                    }
-                }
-            ), arrowEdge: .trailing) {
-                ModuleRenamePopover(name: $moduleEditDraft, original: module) {
-                    requestModuleRename(from: module)
-                }
-                .padding(12)
+            Button("删除", role: .destructive) {
+                requestModuleDelete(module)
             }
-
-            Button {
-                pendingDeleteModule = module
-                isConfirmingModuleDelete = true
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 11, weight: .bold))
-                    .frame(width: 22, height: 26)
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .help("删除模块预设")
         }
     }
 
@@ -299,12 +311,14 @@ struct ContentView: View {
         let trimmed = moduleEditDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed != oldName, !store.modules.contains(trimmed) else {
             editingModuleName = nil
+            isEditingModule = false
             return
         }
 
         pendingRenameModule = oldName
         pendingRenameTarget = trimmed
         editingModuleName = nil
+        isEditingModule = false
 
         if moduleUsageCount(oldName) > 0 {
             isConfirmingModuleRename = true
@@ -325,6 +339,24 @@ struct ContentView: View {
         pendingRenameTarget = ""
     }
 
+    private func requestModuleDelete(_ module: String) {
+        pendingDeleteModule = module
+        let count = moduleUsageCount(module)
+        guard count > 0 else {
+            isConfirmingModuleDelete = true
+            return
+        }
+
+        let options = replacementOptions
+        guard let first = options.first else {
+            isShowingModuleDeleteBlocked = true
+            return
+        }
+
+        replacementModuleForDelete = first
+        isChoosingModuleReplacement = true
+    }
+
     private func deletePendingModule() {
         guard !pendingDeleteModule.isEmpty else { return }
         store.deleteModulePreset(pendingDeleteModule)
@@ -334,8 +366,24 @@ struct ContentView: View {
         pendingDeleteModule = ""
     }
 
+    private func deletePendingModuleWithReplacement() {
+        guard !pendingDeleteModule.isEmpty, !replacementModuleForDelete.isEmpty else { return }
+        let deletedModule = pendingDeleteModule
+        let replacement = replacementModuleForDelete
+        store.deleteModulePreset(deletedModule, replacingTasksWith: replacement)
+        if activeModule == deletedModule {
+            activeModule = replacement
+        }
+        pendingDeleteModule = ""
+        replacementModuleForDelete = ""
+    }
+
     private func moduleUsageCount(_ module: String) -> Int {
         store.tasks.filter { !$0.isDeleted && $0.module == module }.count
+    }
+
+    private var replacementOptions: [String] {
+        store.modules.filter { $0 != pendingDeleteModule }
     }
 
     private var dataTools: some View {
@@ -695,6 +743,117 @@ struct ModuleRenamePopover: View {
     private var canSave: Bool {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         return !trimmed.isEmpty && trimmed != original
+    }
+}
+
+struct ModuleNameSheet: View {
+    @Binding var name: String
+    let original: String
+    let onSave: () -> Void
+    let onCancel: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("编辑模块")
+                        .font(.headline.weight(.bold))
+                    Text("已使用的任务会在确认后同步替换。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    onCancel()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                        .frame(width: 34, height: 30)
+                }
+                .buttonStyle(.bordered)
+            }
+
+            TextField("模块名称", text: $name)
+                .textFieldStyle(.plain)
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 12)
+                .frame(height: 38)
+                .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .focused($isFocused)
+                .onSubmit(onSave)
+
+            HStack {
+                Spacer()
+                Button("保存") {
+                    onSave()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canSave)
+            }
+        }
+        .padding(18)
+        .frame(width: 320)
+        .onAppear {
+            isFocused = true
+        }
+    }
+
+    private var canSave: Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed != original
+    }
+}
+
+struct ModuleReplacementSheet: View {
+    let deletedModule: String
+    @Binding var replacement: String
+    let options: [String]
+    let usageCount: Int
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("替换任务模块")
+                        .font(.headline.weight(.bold))
+                    Text("“\(deletedModule)”已被 \(usageCount) 个任务使用。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button {
+                    onCancel()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.headline)
+                        .frame(width: 34, height: 30)
+                }
+                .buttonStyle(.bordered)
+            }
+
+            SelectField(
+                title: "同步改为",
+                value: replacement,
+                options: options.map { SelectOption(title: $0) }
+            ) { option in
+                replacement = option.title
+            }
+
+            HStack {
+                Spacer()
+                Button("继续") {
+                    onConfirm()
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(replacement.isEmpty)
+            }
+        }
+        .padding(18)
+        .frame(width: 320)
     }
 }
 
