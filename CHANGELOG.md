@@ -2,6 +2,12 @@
 
 ## Native macOS 1.0.1 Developer Build - 2026-06-16
 
+- Cleaned native build app bundle outputs:
+  - `scripts/build-native-mac.sh` now removes `native-mac/build/Debug/小马排期.app` after signing by default, preventing Debug builds from being indexed as an extra Launchpad app.
+  - Set `KEEP_NATIVE_APP=1 ./scripts/build-native-mac.sh` only when a temporary Debug `.app` bundle is needed for inspection.
+  - `scripts/package-native-mac.sh` now removes both `native-mac/build/Release/小马排期.app` and `native-mac/build/Debug/小马排期.app` after DMG creation and verification.
+  - Existing Debug/Release `.app` leftovers were removed from `native-mac/build/`.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` now returns no app bundles after build/package runs.
 - Refined native task-card interactions:
   - Enlarged the priority strip click target to cover the full left side of the card.
   - Priority selection menu now shows three color-only choices instead of text labels.
@@ -19,9 +25,11 @@
   - Creates `安装包/小马排期-1.0.1-arm64.dmg`.
 - Verification:
   - `./scripts/build-native-mac.sh` passed.
+  - `./scripts/build-native-mac.sh` cleaned `native-mac/build/Debug/小马排期.app` after the Debug build.
   - `./scripts/package-native-mac.sh` passed with escalated `hdiutil` access after sandboxed `hdiutil create` reported `设备未配置`.
+  - `./scripts/package-native-mac.sh` cleaned `native-mac/build/Release/小马排期.app` and `native-mac/build/Debug/小马排期.app` after packaging.
   - `hdiutil verify 安装包/小马排期-1.0.1-arm64.dmg` passed.
-  - `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app` passed.
+  - Native build cleanup check confirmed no `.app` bundles remain under `native-mac/build`.
   - Release app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, and `CFBundleShortVersionString = 1.0.1`.
 
 ## Native macOS Task Card Microfix - 2026-06-16

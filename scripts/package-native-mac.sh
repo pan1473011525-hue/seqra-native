@@ -11,6 +11,7 @@ APP_PATH="$ROOT/native-mac/build/$CONFIGURATION/$APP_NAME.app"
 STAGING="$ROOT/native-mac/build/dmg-staging"
 OUTPUT_DIR="$ROOT/安装包"
 DMG_PATH="$OUTPUT_DIR/$APP_NAME-$VERSION-arm64.dmg"
+DEBUG_APP_PATH="$ROOT/native-mac/build/Debug/$APP_NAME.app"
 
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
 
@@ -45,5 +46,5 @@ hdiutil create \
 
 hdiutil verify "$DMG_PATH"
 
-rm -rf "$STAGING"
+rm -rf "$STAGING" "$APP_PATH" "$DEBUG_APP_PATH"
 echo "$DMG_PATH"
