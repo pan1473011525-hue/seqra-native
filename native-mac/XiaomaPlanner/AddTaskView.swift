@@ -228,6 +228,204 @@ struct AddTaskDateField<Content: View>: View {
     }
 }
 
+struct EditTaskView: View {
+    @EnvironmentObject private var store: PlannerStore
+    @Environment(\.dismiss) private var dismiss
+
+    let original: PlannerTask
+    @State private var title: String
+    @State private var module: String
+    @State private var owner: String
+    @State private var start: Date
+    @State private var end: Date
+    @State private var priority: TaskPriority
+    @State private var status: TaskStatus
+    @State private var noteColor: NoteColor
+    @State private var note: String
+    @State private var isConfirmingApply = false
+    private let fieldSpacing: CGFloat = 14
+
+    init(task: PlannerTask) {
+        original = task
+        _title = State(initialValue: task.title)
+        _module = State(initialValue: task.module)
+        _owner = State(initialValue: task.owner)
+        _start = State(initialValue: task.start)
+        _end = State(initialValue: task.end)
+        _priority = State(initialValue: task.priority)
+        _status = State(initialValue: task.status)
+        _noteColor = State(initialValue: task.noteColor)
+        _note = State(initialValue: task.note)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            editHeader
+
+            TextField("工作名称", text: $title)
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.bold))
+                .padding(.horizontal, 12)
+                .frame(height: 44)
+                .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.12)))
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: fieldSpacing) {
+                    AddTaskDateField(title: "开始", dateSelector: DateSelectorButton(title: "开始", date: $start, showsTitle: false)
+                        .onChange(of: start) { _, newValue in
+                            if end < newValue {
+                                end = newValue
+                            }
+                        })
+                    AddTaskDateField(title: "截止", dateSelector: DateSelectorButton(title: "截止", date: $end, showsTitle: false)
+                        .onChange(of: end) { _, newValue in
+                            if newValue < start {
+                                end = start
+                            }
+                        })
+                    SelectField(
+                        title: "优先级",
+                        value: priority.rawValue,
+                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: Color.black.opacity(0.10), isRail: true) }
+                    ) { option in
+                        if let item = TaskPriority(rawValue: option.title) {
+                            priority = item
+                        }
+                    }
+                }
+
+                HStack(spacing: fieldSpacing) {
+                    SelectField(
+                        title: "模块",
+                        value: module,
+                        options: store.modules.map { SelectOption(title: $0) }
+                    ) { option in
+                        module = option.title
+                    }
+                    AddTaskTextField(title: "负责人", text: $owner)
+                }
+
+                HStack(spacing: fieldSpacing) {
+                    SelectField(
+                        title: "状态",
+                        value: status.rawValue,
+                        options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) }
+                    ) { option in
+                        if let item = TaskStatus(rawValue: option.title) {
+                            status = item
+                        }
+                    }
+                    SelectField(
+                        title: "便签颜色",
+                        value: noteColor.title,
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent, isRail: false) }
+                    ) { option in
+                        if let item = NoteColor.allCases.first(where: { $0.title == option.title }) {
+                            noteColor = item
+                        }
+                    }
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                AddTaskSectionLabel("便签")
+                TextEditor(text: $note)
+                    .font(.callout.weight(.semibold))
+                    .scrollContentBackground(.hidden)
+                    .frame(height: 104)
+                    .padding(8)
+                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+            }
+
+            HStack {
+                Spacer()
+                Button("取消") {
+                    dismiss()
+                }
+                .buttonStyle(.bordered)
+
+                Button {
+                    isConfirmingApply = true
+                } label: {
+                    Label("应用修改", systemImage: "checkmark")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(20)
+        .frame(width: 660)
+        .background(Color(red: 0.93, green: 0.93, blue: 0.91))
+        .onAppear {
+            if !store.modules.contains(module) {
+                module = store.modules.first ?? "内容生产"
+            }
+        }
+        .alert("确认应用修改？", isPresented: $isConfirmingApply) {
+            Button("取消", role: .cancel) {}
+            Button("应用") {
+                applyChanges()
+            }
+        } message: {
+            Text("修改会写入当前任务便签。关闭弹窗或点击取消不会保存本次编辑。")
+        }
+    }
+
+    private var editHeader: some View {
+        HStack(spacing: 12) {
+            Image("SidebarIcon")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 38, height: 38)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("任务编辑")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.secondary)
+                Text("修改工作任务")
+                    .font(.title2.weight(.bold))
+            }
+
+            Spacer()
+
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.headline)
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.bordered)
+        }
+        .padding(.bottom, 10)
+        .overlay(alignment: .bottom) {
+            Divider()
+        }
+    }
+
+    private func applyChanges() {
+        let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedTitle.isEmpty else { return }
+
+        var updated = original
+        updated.title = normalizedTitle
+        updated.module = module
+        updated.owner = owner.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "我" : owner
+        updated.start = start.startOfDay
+        updated.end = max(end.startOfDay, start.startOfDay)
+        updated.priority = priority
+        updated.status = status
+        updated.noteColor = noteColor
+        updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.updateTask(updated)
+        dismiss()
+    }
+}
+
 private extension View {
     func panelBlock() -> some View {
         self

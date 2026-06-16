@@ -46,6 +46,11 @@ final class PlannerStore: ObservableObject {
         save()
     }
 
+    func permanentlyDelete(_ task: PlannerTask) {
+        tasks.removeAll { $0.id == task.id }
+        save()
+    }
+
     func ensureModule(_ name: String) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !modules.contains(trimmed) else { return }

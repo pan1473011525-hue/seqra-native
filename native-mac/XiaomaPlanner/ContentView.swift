@@ -13,6 +13,14 @@ struct ContentView: View {
     @State private var isAddingTask = false
     @State private var isAddingModule = false
     @State private var newModuleName = ""
+    @State private var editingTask: PlannerTask?
+    @State private var editingModuleName: String?
+    @State private var moduleEditDraft = ""
+    @State private var pendingRenameModule = ""
+    @State private var pendingRenameTarget = ""
+    @State private var isConfirmingModuleRename = false
+    @State private var pendingDeleteModule = ""
+    @State private var isConfirmingModuleDelete = false
 
     var body: some View {
         NavigationSplitView {
@@ -24,6 +32,28 @@ struct ContentView: View {
         .sheet(isPresented: $isAddingTask) {
             AddTaskView(anchorDate: anchorDate)
                 .environmentObject(store)
+        }
+        .sheet(item: $editingTask) { task in
+            EditTaskView(task: task)
+                .environmentObject(store)
+        }
+        .alert("同步替换模块？", isPresented: $isConfirmingModuleRename) {
+            Button("取消", role: .cancel) {}
+            Button("同步替换") {
+                applyModuleRename()
+            }
+        } message: {
+            let count = moduleUsageCount(pendingRenameModule)
+            Text("“\(pendingRenameModule)”已被 \(count) 个任务使用。确认后，这些任务便签的模块会同步替换为“\(pendingRenameTarget)”。")
+        }
+        .alert("删除模块预设？", isPresented: $isConfirmingModuleDelete) {
+            Button("取消", role: .cancel) {}
+            Button("删除", role: .destructive) {
+                deletePendingModule()
+            }
+        } message: {
+            let count = moduleUsageCount(pendingDeleteModule)
+            Text(count > 0 ? "“\(pendingDeleteModule)”已被 \(count) 个任务使用。删除只会移除左侧预设，不会删除或修改已有任务便签。" : "确认删除“\(pendingDeleteModule)”模块预设？")
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
             isAddingTask = true
@@ -173,7 +203,7 @@ struct ContentView: View {
                 VStack(spacing: 5) {
                     moduleButton("全部", count: store.tasks.filter { !$0.isDeleted }.count)
                     ForEach(store.modules, id: \.self) { module in
-                        moduleButton(module, count: store.tasks.filter { !$0.isDeleted && $0.module == module }.count)
+                        moduleRow(module, count: store.tasks.filter { !$0.isDeleted && $0.module == module }.count)
                     }
                 }
             }
@@ -198,6 +228,61 @@ struct ContentView: View {
         .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
     }
 
+    private func moduleRow(_ module: String, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Button {
+                activeModule = module
+            } label: {
+                HStack {
+                    Text(module)
+                        .lineLimit(1)
+                    Spacer()
+                    Text("\(count)")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(activeModule == module ? .white.opacity(0.78) : .secondary)
+                }
+            }
+            .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+
+            Button {
+                editingModuleName = module
+                moduleEditDraft = module
+            } label: {
+                Image(systemName: "pencil")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 26)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("重命名模块")
+            .popover(isPresented: Binding(
+                get: { editingModuleName == module },
+                set: { isPresented in
+                    if !isPresented, editingModuleName == module {
+                        editingModuleName = nil
+                    }
+                }
+            ), arrowEdge: .trailing) {
+                ModuleRenamePopover(name: $moduleEditDraft, original: module) {
+                    requestModuleRename(from: module)
+                }
+                .padding(12)
+            }
+
+            Button {
+                pendingDeleteModule = module
+                isConfirmingModuleDelete = true
+            } label: {
+                Image(systemName: "trash")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 26)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .help("删除模块预设")
+        }
+    }
+
     private func addNamedModule() {
         let trimmed = newModuleName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -208,6 +293,49 @@ struct ContentView: View {
         activeModule = trimmed
         newModuleName = ""
         isAddingModule = false
+    }
+
+    private func requestModuleRename(from oldName: String) {
+        let trimmed = moduleEditDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed != oldName, !store.modules.contains(trimmed) else {
+            editingModuleName = nil
+            return
+        }
+
+        pendingRenameModule = oldName
+        pendingRenameTarget = trimmed
+        editingModuleName = nil
+
+        if moduleUsageCount(oldName) > 0 {
+            isConfirmingModuleRename = true
+        } else {
+            applyModuleRename()
+        }
+    }
+
+    private func applyModuleRename() {
+        guard !pendingRenameModule.isEmpty, !pendingRenameTarget.isEmpty else { return }
+        let oldName = pendingRenameModule
+        let newName = pendingRenameTarget
+        store.renameModule(oldName, to: newName)
+        if activeModule == oldName {
+            activeModule = newName
+        }
+        pendingRenameModule = ""
+        pendingRenameTarget = ""
+    }
+
+    private func deletePendingModule() {
+        guard !pendingDeleteModule.isEmpty else { return }
+        store.deleteModulePreset(pendingDeleteModule)
+        if activeModule == pendingDeleteModule {
+            activeModule = "全部"
+        }
+        pendingDeleteModule = ""
+    }
+
+    private func moduleUsageCount(_ module: String) -> Int {
+        store.tasks.filter { !$0.isDeleted && $0.module == module }.count
     }
 
     private var dataTools: some View {
@@ -337,12 +465,7 @@ struct ContentView: View {
             metric("已完成", tasks.filter { $0.status == .done }.count)
 
             HStack(alignment: .top, spacing: 12) {
-                Text("总结")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 9)
-                    .frame(height: 26)
-                    .background(Color(red: 0.16, green: 0.42, blue: 0.84), in: RoundedRectangle(cornerRadius: 6))
+                SummaryBadge()
                 Text(store.summary(for: tasks, quickView: quickView, mode: viewMode))
                     .font(.callout)
                     .lineLimit(nil)
@@ -374,7 +497,9 @@ struct ContentView: View {
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], spacing: 14) {
             ForEach(tasks) { task in
-                TaskCardView(task: task)
+                TaskCardView(task: task) { selectedTask in
+                    editingTask = selectedTask
+                }
                     .environmentObject(store)
             }
         }
@@ -461,6 +586,19 @@ struct ContentView: View {
     }
 }
 
+struct SummaryBadge: View {
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("总")
+            Text("结")
+        }
+        .font(.caption.weight(.bold))
+        .foregroundStyle(.white)
+        .frame(width: 28, height: 58)
+        .background(Color(red: 0.16, green: 0.42, blue: 0.84), in: RoundedRectangle(cornerRadius: 6))
+    }
+}
+
 struct SectionLabel: View {
     let text: String
 
@@ -510,6 +648,53 @@ struct AddModulePopover: View {
         .onAppear {
             isFocused = true
         }
+    }
+}
+
+struct ModuleRenamePopover: View {
+    @Binding var name: String
+    let original: String
+    let onSave: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("编辑模块")
+                .font(.headline.weight(.bold))
+
+            TextField("模块名称", text: $name)
+                .textFieldStyle(.plain)
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 10)
+                .frame(width: 210, height: 36)
+                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .focused($isFocused)
+                .onSubmit(onSave)
+
+            Text("已使用的任务会在确认后同步替换。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            HStack {
+                Spacer()
+                Button("保存") {
+                    onSave()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(!canSave)
+            }
+        }
+        .frame(width: 230)
+        .onAppear {
+            isFocused = true
+        }
+    }
+
+    private var canSave: Bool {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !trimmed.isEmpty && trimmed != original
     }
 }
 

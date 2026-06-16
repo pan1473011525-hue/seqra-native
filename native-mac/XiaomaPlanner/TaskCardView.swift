@@ -3,9 +3,16 @@ import SwiftUI
 struct TaskCardView: View {
     @EnvironmentObject private var store: PlannerStore
     @State var task: PlannerTask
+    let onEdit: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
+    @State private var isConfirmingPermanentDelete = false
     @FocusState private var isOwnerFocused: Bool
     private let fieldSpacing: CGFloat = 14
+
+    init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+        _task = State(initialValue: task)
+        self.onEdit = onEdit
+    }
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -24,14 +31,7 @@ struct TaskCardView: View {
                     }
                     Spacer()
 
-                    Button {
-                        task.isDeleted ? store.restore(task) : store.moveToTrash(task)
-                    } label: {
-                        Image(systemName: task.isDeleted ? "arrow.uturn.backward" : "delete.left")
-                            .font(.headline)
-                            .frame(width: 34, height: 34)
-                    }
-                    .buttonStyle(.bordered)
+                    cardActions
                 }
 
                 HStack(spacing: fieldSpacing) {
@@ -113,6 +113,14 @@ struct TaskCardView: View {
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
         .shadow(color: .black.opacity(0.035), radius: 10, x: 0, y: 6)
+        .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
+            Button("取消", role: .cancel) {}
+            Button("彻底删除", role: .destructive) {
+                store.permanentlyDelete(task)
+            }
+        } message: {
+            Text("此操作会永久删除“\(task.title)”，无法从回收站恢复。")
+        }
     }
 
     private func persist() {
@@ -125,6 +133,53 @@ struct TaskCardView: View {
 
     private var ownerFieldStroke: Color {
         isOwnerFocused ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.075)
+    }
+
+    @ViewBuilder
+    private var cardActions: some View {
+        HStack(spacing: 6) {
+            if task.isDeleted {
+                Button {
+                    store.restore(task)
+                } label: {
+                    Image(systemName: "arrow.uturn.backward")
+                        .font(.headline)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.bordered)
+                .help("恢复任务")
+
+                Button {
+                    isConfirmingPermanentDelete = true
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.headline)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.bordered)
+                .help("彻底删除")
+            } else {
+                Button {
+                    onEdit(task)
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.headline)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.bordered)
+                .help("编辑任务")
+
+                Button {
+                    store.moveToTrash(task)
+                } label: {
+                    Image(systemName: "delete.left")
+                        .font(.headline)
+                        .frame(width: 28, height: 28)
+                }
+                .buttonStyle(.bordered)
+                .help("移入回收站")
+            }
+        }
     }
 
     private var priorityStripFill: some View {
