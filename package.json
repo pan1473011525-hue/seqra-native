@@ -1,62 +1,11 @@
 {
-  "name": "work-planner-local",
-  "version": "1.1.0",
+  "name": "xiaoma-planner-native",
+  "version": "1.1.1",
   "private": true,
-  "description": "小马排期，本地化工作快速排期应用，支持 macOS 与 Windows 桌面端。",
-  "main": "electron/main.cjs",
+  "description": "小马排期，本地 SwiftUI macOS 工作快速排期应用。",
   "scripts": {
-    "electron:dev": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron\" .",
-    "dist:mac": "node scripts/package-mac.cjs",
-    "dist:win": "\"/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron-builder\" --win nsis",
-    "dist": "npm run dist:mac && npm run dist:win"
-  },
-  "build": {
-    "appId": "com.local.xiaomaplan",
-    "productName": "小马排期",
-    "electronVersion": "42.3.2",
-    "protocols": [
-      {
-        "name": "Xiaoma Planner Task Link",
-        "schemes": [
-          "workplanner"
-        ]
-      }
-    ],
-    "files": [
-      "src/**/*",
-      "electron/**/*",
-      "scripts/**/*",
-      "package.json"
-    ],
-    "extraFiles": [
-      {
-        "from": "native/build/Release/WorkPlannerWidget.appex",
-        "to": "PlugIns/WorkPlannerWidget.appex"
-      }
-    ],
-    "directories": {
-      "output": "release"
-    },
-    "mac": {
-      "icon": "build/icon.png",
-      "extendInfo": {
-        "CFBundleDisplayName": "小马排期",
-        "CFBundleName": "小马排期"
-      },
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "category": "public.app-category.productivity"
-    },
-    "win": {
-      "target": [
-        "nsis"
-      ]
-    },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
-    }
+    "build:mac": "./scripts/build-native-mac.sh",
+    "dist:mac": "./scripts/package-native-mac.sh",
+    "dist": "./scripts/package-native-mac.sh"
   }
 }

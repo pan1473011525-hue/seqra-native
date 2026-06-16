@@ -1,5 +1,26 @@
 # Changelog
 
+## Native macOS 1.1.1 Sidebar Fit And Mainline Replacement - 2026-06-16
+
+- Bumped native macOS package metadata to `1.1.1`:
+  - Root package version.
+  - Native Xcode `MARKETING_VERSION`.
+  - `scripts/package-native-mac.sh` DMG version.
+- Refined sidebar period controls:
+  - Replaced the system segmented picker with a native-looking custom segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height.
+  - Kept the period selector aligned to the quick-view buttons and search field.
+- Refined recycle-bin header controls:
+  - The return button now matches the date selector height.
+  - The recycle-bin date selector is capped to a shorter width and stays right-aligned instead of stretching across the header.
+- Mainline:
+  - This native SwiftUI build is the replacement path for the previous Electron macOS build.
+  - Removed the old Electron entrypoint, renderer shell, Electron mac packaging script, and Electron icon assets from the main project shape.
+  - Root package scripts now point to the native macOS build/package scripts.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt and verified `安装包/小马排期-1.1.1-arm64.dmg`.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned no residual app bundles after packaging.
+
 ## Native macOS Sidebar And Summary Layout Polish - 2026-06-16
 
 - Applied `$impeccable` product-register review for this sidebar and summary pass:

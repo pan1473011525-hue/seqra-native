@@ -3,9 +3,9 @@
 ## Current State
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
-- App type: native SwiftUI macOS developer build in progress, with the previous Electron app still kept in the repo.
+- App type: native SwiftUI macOS app. The native build is now the replacement path for the previous Electron macOS build.
 - App display name/product name: `小马排期`.
-- Current package version: `1.1.0`.
+- Current package version: `1.1.1`.
 - Product design context: `PRODUCT.md` now exists and marks the default design register as `product`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
@@ -16,8 +16,13 @@
 
 ## Latest Native UI Pass - 2026-06-16
 
-- Current user-facing target: native macOS `小马排期` version `1.1.0`.
+- Current user-facing target: native macOS `小马排期` version `1.1.1`.
 - Latest editing pass:
+  - Version metadata was bumped to `1.1.1` in the root package, native Xcode project, and native DMG packaging script.
+  - The sidebar period selector now uses a custom SwiftUI segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height while preserving the restrained native look.
+  - Recycle-bin header controls were tightened: the back button matches the date selector height, and the date selector uses a shorter fixed width aligned to the right.
+  - Native SwiftUI macOS is the main replacement path for the old Electron macOS build.
+  - The old Electron entrypoint, renderer shell, Electron mac packaging script, and Electron icon assets were removed. Root package scripts now call the native macOS build/package scripts.
   - `$impeccable` product-register review was applied to the sidebar and summary polish: the pass favors fewer labels, consistent control sizes, centered scan targets, restrained state feedback, and native macOS familiarity over decorative treatment.
   - Sidebar brand now only shows `小马排期`; the `原生工作台` subtitle was removed.
   - Sidebar period selector and quick-view icon row now share the same `34pt` control height. The period selector keeps four equal segments: `周 / 月 / 季度 / 全览`.
@@ -36,6 +41,11 @@
   - Quick-add and edit task forms center the owner text field value to match the surrounding selector fields.
   - `PlannerViewMode` now includes `全览`; the sidebar period segmented control has four equal items and hides the duplicate picker label.
   - `全览` shows all non-deleted task cards and sorts by task start date before end date/title.
+- Latest 1.1.1 packaging pass:
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.1-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.1-arm64.dmg` passed.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned no app bundles after packaging.
 - Latest responsive field-grid pass:
   - `TaskCardView` no longer fixes module, owner, status, and color to `108pt`; the four fields now live in equal-width flexible columns.
   - When cards resize, only the shallow gray value boxes stretch/shrink horizontally while labels, gaps, and card padding remain consistent.

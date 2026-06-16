@@ -27,6 +27,7 @@ struct ContentView: View {
     @State private var isConfirmingModuleDeleteMigration = false
     @State private var isShowingModuleDeleteBlocked = false
     private let sidebarControlHeight: CGFloat = 34
+    private let headerControlHeight: CGFloat = 52
 
     var body: some View {
         NavigationSplitView {
@@ -140,14 +141,7 @@ struct ContentView: View {
     private var periodControls: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel("周期视图")
-            Picker("", selection: $viewMode) {
-                ForEach(PlannerViewMode.allCases) { mode in
-                    Text(mode.rawValue).tag(mode)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(maxWidth: .infinity, minHeight: sidebarControlHeight, maxHeight: sidebarControlHeight)
+            SidebarSegmentedControl(selection: $viewMode, height: sidebarControlHeight)
 
             SectionLabel("国历周期")
             Text(rangeTitle)
@@ -462,9 +456,13 @@ struct ContentView: View {
                         quickView = .current
                     } label: {
                         Image(systemName: "chevron.left")
+                            .font(.system(size: 18, weight: .semibold))
+                            .frame(width: headerControlHeight, height: headerControlHeight)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .background(Color.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.08)))
+                    .help("返回")
                 }
 
                 Text(workspaceTitle)
@@ -479,6 +477,7 @@ struct ContentView: View {
 
             Spacer(minLength: 8)
             DateSelectorButton(title: "指定日期", date: $anchorDate)
+                .frame(width: quickView == .trash ? 260 : 320)
         }
     }
 
@@ -898,6 +897,46 @@ struct SidebarButtonStyle: ButtonStyle {
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
             .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.55), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
+    }
+}
+
+struct SidebarSegmentedControl: View {
+    @Binding var selection: PlannerViewMode
+    let height: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(Array(PlannerViewMode.allCases.enumerated()), id: \.element.id) { index, mode in
+                Button {
+                    selection = mode
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.subheadline.weight(.bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(selection == mode ? .white : Color.black.opacity(0.88))
+                .background {
+                    if selection == mode {
+                        RoundedRectangle(cornerRadius: 7)
+                            .fill(Color(red: 0.16, green: 0.42, blue: 0.84))
+                            .padding(1)
+                    }
+                }
+
+                if index < PlannerViewMode.allCases.count - 1 {
+                    Rectangle()
+                        .fill(Color.black.opacity(0.10))
+                        .frame(width: 1, height: height * 0.48)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
+        .background(Color.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        .animation(.easeOut(duration: 0.16), value: selection)
     }
 }
 
