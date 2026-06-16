@@ -18,6 +18,12 @@
 
 - Current user-facing target: native macOS `小马排期` version `1.1.0`.
 - Latest editing pass:
+  - `$impeccable` product-register review was applied to the sidebar and summary polish: the pass favors fewer labels, consistent control sizes, centered scan targets, restrained state feedback, and native macOS familiarity over decorative treatment.
+  - Sidebar brand now only shows `小马排期`; the `原生工作台` subtitle was removed.
+  - Sidebar period selector and quick-view icon row now share the same `34pt` control height. The period selector keeps four equal segments: `周 / 月 / 季度 / 全览`.
+  - Calendar range controls now show the range label centered above a single row of previous, today, and next controls; all three controls share the quick-view row height and restrained pressed/disabled feedback.
+  - The top date selector uses a larger calendar icon, centered title/date text, and a taller pill.
+  - Summary panel text is vertically centered, semibold, and allowed to scale down when dense. Metric cards center labels and monospaced values so multi-digit counts remain visually centered.
   - Recycle-bin task cards show restore plus permanent-delete actions. Permanent delete uses a confirmation alert and calls `PlannerStore.permanentlyDelete`.
   - Restored task cards now resync their local `TaskCardView` state so card actions switch back to edit and normal delete immediately after restore.
   - Sidebar module rows stay visually clean; module rename/delete actions are exposed through a right-click context menu.

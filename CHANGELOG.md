@@ -1,5 +1,23 @@
 # Changelog
 
+## Native macOS Sidebar And Summary Layout Polish - 2026-06-16
+
+- Applied `$impeccable` product-register review for this sidebar and summary pass:
+  - Kept the app in a restrained native-tool register: fewer labels, one control vocabulary, consistent sizes, and state-led motion only.
+- Refined the sidebar:
+  - Removed the secondary `原生工作台` subtitle so the brand header only shows `小马排期`.
+  - Matched the period segmented control height to the quick-view icon row.
+  - Reworked the calendar period controls into a centered date label plus one row for previous, today, and next.
+  - Standardized sidebar utility button height, width behavior, pressed feedback, and disabled opacity.
+- Refined the main workspace:
+  - Enlarged and centered the top date selector icon and date text stack.
+  - Centered summary copy vertically inside the summary panel and allowed it to scale down when the text becomes dense.
+  - Centered metric card labels and values, using monospaced digits so multi-digit counts remain visually centered.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+
 ## Native macOS Summary Badge And Form Alignment - 2026-06-16
 
 - Enlarged the summary panel badge:

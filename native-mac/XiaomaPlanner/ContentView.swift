@@ -26,6 +26,7 @@ struct ContentView: View {
     @State private var isChoosingModuleReplacement = false
     @State private var isConfirmingModuleDeleteMigration = false
     @State private var isShowingModuleDeleteBlocked = false
+    private let sidebarControlHeight: CGFloat = 34
 
     var body: some View {
         NavigationSplitView {
@@ -127,9 +128,6 @@ struct ContentView: View {
                 Text("小马排期")
                     .font(.headline)
                     .fontWeight(.bold)
-                Text("原生工作台")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
             }
         }
         .padding(.bottom, 10)
@@ -149,36 +147,45 @@ struct ContentView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: sidebarControlHeight, maxHeight: sidebarControlHeight)
 
             SectionLabel("国历周期")
-            HStack {
+            Text(rangeTitle)
+                .font(.system(size: 17, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.86)
+                .frame(maxWidth: .infinity, minHeight: 24, alignment: .center)
+
+            HStack(spacing: 6) {
                 Button {
                     moveRange(-1)
                 } label: {
                     Image(systemName: "chevron.left")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SidebarUtilityButtonStyle())
+                .disabled(viewMode == .all)
 
-                Text(rangeTitle)
-                    .font(.subheadline.weight(.bold))
-                    .frame(maxWidth: .infinity)
+                Button("回到今天") {
+                    anchorDate = Date().startOfDay
+                    quickView = .current
+                }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(SidebarUtilityButtonStyle())
+                .disabled(viewMode == .all)
 
                 Button {
                     moveRange(1)
                 } label: {
                     Image(systemName: "chevron.right")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(SidebarUtilityButtonStyle())
+                .disabled(viewMode == .all)
             }
-
-            Button("回到今天") {
-                anchorDate = Date().startOfDay
-                quickView = .current
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .frame(maxWidth: .infinity)
+            .frame(height: sidebarControlHeight)
         }
     }
 
@@ -199,7 +206,7 @@ struct ContentView: View {
         } label: {
             Label(item.rawValue, systemImage: icon)
                 .labelStyle(.iconOnly)
-                .frame(maxWidth: .infinity, minHeight: 30)
+                .frame(maxWidth: .infinity, minHeight: sidebarControlHeight)
         }
         .buttonStyle(SidebarIconButtonStyle(isActive: quickView == item))
         .help(item.rawValue)
@@ -514,15 +521,17 @@ struct ContentView: View {
             metric("推进中", tasks.filter { $0.status == .active }.count)
             metric("已完成", tasks.filter { $0.status == .done }.count)
 
-            HStack(alignment: .top, spacing: 12) {
+            HStack(alignment: .center, spacing: 12) {
                 SummaryBadge()
                 Text(store.summary(for: tasks, quickView: quickView, mode: viewMode))
-                    .font(.callout)
-                    .lineLimit(nil)
+                    .font(.callout.weight(.semibold))
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.82)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 82, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 82, alignment: .center)
             .background(Color(red: 0.92, green: 0.94, blue: 0.99), in: RoundedRectangle(cornerRadius: 8))
         }
         .padding(10)
@@ -531,15 +540,21 @@ struct ContentView: View {
     }
 
     private func metric(_ title: String, _ value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .center, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.bold))
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .lineLimit(1)
             Text("\(value)")
                 .font(.system(size: 24, weight: .bold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
+                .frame(maxWidth: .infinity, alignment: .center)
         }
-        .frame(width: 88, alignment: .leading)
-        .frame(minHeight: 82, alignment: .leading)
+        .frame(width: 104, alignment: .center)
+        .frame(minHeight: 82, alignment: .center)
         .padding(.horizontal, 10)
         .background(Color(red: 0.94, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 8))
     }
@@ -888,12 +903,31 @@ struct SidebarButtonStyle: ButtonStyle {
 
 struct SidebarIconButtonStyle: ButtonStyle {
     let isActive: Bool
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
             .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.58), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : 0.48)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+struct SidebarUtilityButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(Color(red: 0.20, green: 0.22, blue: 0.24))
+            .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+            .background(.white.opacity(configuration.isPressed ? 0.90 : 0.58), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.46)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
     }
 }
 
@@ -912,22 +946,25 @@ struct DateSelectorButton: View {
             visibleMonth = monthStart(for: date)
             isPresented.toggle()
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 Image(systemName: "calendar")
+                    .font(.system(size: showsTitle ? 24 : 16, weight: .semibold))
                 if showsTitle {
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .center, spacing: 2) {
                         Text(title)
-                            .font(.caption2.weight(.bold))
+                            .font(.caption.weight(.bold))
                             .foregroundStyle(.secondary)
                         Text(DateFormatter.plannerShortDay.string(from: date))
-                            .font(.callout.weight(.bold))
+                            .font(.title3.weight(.bold))
                     }
+                    .multilineTextAlignment(.center)
                 } else {
                     Text(DateFormatter.plannerShortDay.string(from: date))
                         .font(.callout.weight(.bold))
                 }
             }
-            .fieldPill(height: showsTitle ? 44 : 36)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .fieldPill(height: showsTitle ? 52 : 36)
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
