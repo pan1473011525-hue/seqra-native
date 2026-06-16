@@ -1,5 +1,50 @@
 # Changelog
 
+## Native macOS Impeccable Implementation Pass - 2026-06-16
+
+- Implemented the approved native UI refinement direction after the v2 preview feedback.
+- Task card changes:
+  - Reduced text crowding by allowing task titles to wrap to two lines.
+  - Increased task-card minimum height to keep the layout readable instead of over-compressed.
+  - Increased the note editor height so one normal sentence fits comfortably.
+  - Changed module/status/color menu fields to shallow gray filled fields with no down-arrow icon.
+  - Removed the closed-state note-color preview swatch from task cards; color swatches remain inside the opened color menu list.
+  - Kept the owner field as an editable text input, with inactive gray styling and active white styling.
+- Quick-add sheet changes:
+  - Reworked the sheet into a medium-width quick-add surface, balancing the earlier large modal and the too-small preview drawer.
+  - Aligned module, owner, and status horizontally in one row.
+  - Aligned start date, due date, and priority controls in the next row.
+  - Changed add-task menu fields to the same shallow gray filled style with no down-arrow icon.
+  - Removed the closed-state note-color preview swatch; color swatches remain in the opened color list.
+- Workspace density:
+  - Increased adaptive task-card minimum width from `400` to `430` and spacing from `12` to `14`, avoiding the squeezed two-column look.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed three times after implementation.
+  - All build runs cleaned `native-mac/build/Debug/小马排期.app`.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty after the build.
+
+## Native macOS Impeccable Review Preview - 2026-06-16
+
+- Installed and invoked the `impeccable` design skill for the native macOS planner UI review.
+- Added `PRODUCT.md` so `impeccable` has a stable product-register context for future design work.
+- Produced a non-code preview mockup before implementation:
+  - `design-previews/xiaoma-native-impeccable-preview.svg`
+  - `design-previews/xiaoma-native-impeccable-preview.svg.png`
+- Persisted the first native UI critique snapshot:
+  - `.impeccable/critique/2026-06-16T01-39-34Z__native-mac-xiaomaplanner.md`
+  - Baseline score: `24/40`, with two P1 issues around task-card form weight and default-window density.
+- Current review direction:
+  - keep the app in a restrained native macOS product style,
+  - reduce card/form visual weight,
+  - improve default-window scan density,
+  - preserve the left priority color rail and low-saturation note colors,
+  - simplify the add-task surface without touching SwiftUI implementation yet.
+- Verification:
+  - `node /Users/monarch/.codex/skills/impeccable/scripts/context.mjs` reads the new product context.
+  - `node /Users/monarch/.codex/skills/impeccable/scripts/detect.mjs --json native-mac/XiaomaPlanner/ContentView.swift native-mac/XiaomaPlanner/TaskCardView.swift native-mac/XiaomaPlanner/AddTaskView.swift` returned `[]`.
+  - QuickLook generated a PNG preview from the SVG mockup.
+  - `node /Users/monarch/.codex/skills/impeccable/scripts/critique-storage.mjs trend native-mac-xiaomaplanner 5` returned the first baseline snapshot.
+
 ## Native macOS 1.0.1 Developer Build - 2026-06-16
 
 - Cleaned native build app bundle outputs:

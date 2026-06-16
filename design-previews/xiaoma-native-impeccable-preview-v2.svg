@@ -1,0 +1,249 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980">
+  <defs>
+    <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#12161c" flood-opacity="0.10"/>
+    </filter>
+    <style>
+      text { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; fill:#20252b; }
+      .h1 { font-size:34px; font-weight:820; }
+      .title { font-size:25px; font-weight:780; }
+      .body { font-size:18px; font-weight:660; }
+      .small { font-size:16px; font-weight:650; }
+      .tiny { font-size:14px; font-weight:700; }
+      .label { font-size:15px; font-weight:760; fill:#707982; }
+      .muted { fill:#68717a; }
+      .value { font-size:17px; font-weight:760; }
+      .note { font-size:18px; font-weight:700; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="980" fill="#e8edf0"/>
+  <rect x="36" y="36" width="1528" height="908" rx="28" fill="#f7f7f5" filter="url(#shadow)"/>
+
+  <circle cx="70" cy="70" r="9" fill="#ff5f57"/>
+  <circle cx="100" cy="70" r="9" fill="#febc2e"/>
+  <circle cx="130" cy="70" r="9" fill="#28c840"/>
+
+  <rect x="36" y="36" width="304" height="908" rx="28" fill="#eeeeeb"/>
+  <line x1="340" y1="36" x2="340" y2="944" stroke="#d9d9d4"/>
+
+  <rect x="64" y="112" width="44" height="44" rx="10" fill="#1e232a"/>
+  <text x="77" y="142" font-size="25" font-weight="850" fill="#fff">排</text>
+  <text x="126" y="130" class="body" font-weight="800">小马排期</text>
+  <text x="126" y="153" class="tiny muted">原生工作台</text>
+  <line x1="64" y1="184" x2="312" y2="184" stroke="#d8d8d3"/>
+
+  <text x="64" y="226" class="label">周期视图</text>
+  <rect x="64" y="244" width="248" height="36" rx="9" fill="#dfdfdb"/>
+  <rect x="70" y="249" width="74" height="26" rx="7" fill="#2f6fda"/>
+  <text x="107" y="269" class="small" fill="#fff" text-anchor="middle">周</text>
+  <text x="188" y="269" class="small" text-anchor="middle">月</text>
+  <text x="270" y="269" class="small" text-anchor="middle">季</text>
+
+  <text x="64" y="318" class="label">国历周期</text>
+  <rect x="64" y="336" width="46" height="34" rx="8" fill="#e4e4e0"/>
+  <text x="87" y="360" class="title" text-anchor="middle">‹</text>
+  <text x="188" y="358" class="body" text-anchor="middle">26-6-15 - 26-6-21</text>
+  <rect x="266" y="336" width="46" height="34" rx="8" fill="#e4e4e0"/>
+  <text x="289" y="360" class="title" text-anchor="middle">›</text>
+  <rect x="134" y="380" width="108" height="28" rx="8" fill="#deded9"/>
+  <text x="188" y="400" class="small" text-anchor="middle">回到今天</text>
+
+  <text x="64" y="452" class="label">快速查看</text>
+  <rect x="64" y="472" width="78" height="36" rx="8" fill="#1d2229"/>
+  <text x="103" y="496" class="small" fill="#fff" text-anchor="middle">日程</text>
+  <rect x="150" y="472" width="78" height="36" rx="8" fill="#f8f8f6" stroke="#d5d5cf"/>
+  <text x="189" y="496" class="small muted" text-anchor="middle">过往</text>
+  <rect x="236" y="472" width="76" height="36" rx="8" fill="#f8f8f6" stroke="#d5d5cf"/>
+  <text x="274" y="496" class="small muted" text-anchor="middle">完成</text>
+
+  <text x="64" y="552" class="label">搜索</text>
+  <rect x="64" y="570" width="248" height="42" rx="9" fill="#fbfbfa" stroke="#d5d5cf"/>
+  <text x="86" y="597" font-size="20" fill="#77808a">⌕</text>
+  <text x="118" y="597" class="body muted">搜索工作、模块、便签</text>
+
+  <text x="64" y="660" class="label">模块</text>
+  <rect x="275" y="641" width="37" height="30" rx="8" fill="#e2e2de"/>
+  <text x="293" y="663" font-size="24" text-anchor="middle">+</text>
+  <rect x="64" y="682" width="248" height="42" rx="9" fill="#1d2229"/>
+  <text x="82" y="710" class="body" fill="#fff">全部</text>
+  <text x="292" y="710" class="body" fill="#b8bdc3" text-anchor="end">6</text>
+  <rect x="64" y="734" width="248" height="38" rx="9" fill="#fbfbfa" stroke="#d8d8d2"/>
+  <text x="82" y="759" class="small">内容生产</text>
+  <text x="292" y="759" class="small muted" text-anchor="end">3</text>
+  <rect x="64" y="782" width="248" height="38" rx="9" fill="#fbfbfa" stroke="#d8d8d2"/>
+  <text x="82" y="807" class="small">客户交付</text>
+  <text x="292" y="807" class="small muted" text-anchor="end">1</text>
+  <rect x="64" y="830" width="248" height="38" rx="9" fill="#fbfbfa" stroke="#d8d8d2"/>
+  <text x="82" y="855" class="small">效率工具</text>
+  <text x="292" y="855" class="small muted" text-anchor="end">1</text>
+
+  <text x="64" y="894" class="label">个人数据</text>
+  <rect x="64" y="910" width="74" height="36" rx="8" fill="#e2e2de"/>
+  <text x="101" y="934" font-size="21" text-anchor="middle">⌫</text>
+  <rect x="151" y="910" width="74" height="36" rx="8" fill="#e2e2de"/>
+  <text x="188" y="934" font-size="21" text-anchor="middle">⇧</text>
+  <rect x="238" y="910" width="74" height="36" rx="8" fill="#e2e2de"/>
+  <text x="275" y="934" font-size="21" text-anchor="middle">⇩</text>
+
+  <text x="384" y="90" class="h1">本周工作</text>
+  <rect x="548" y="61" width="72" height="50" rx="10" fill="#2f6fda"/>
+  <text x="584" y="83" class="tiny" fill="#fff" text-anchor="middle">周一</text>
+  <text x="584" y="105" class="small" fill="#fff" text-anchor="middle">6/15</text>
+  <g fill="#fff" stroke="#d6d6d1">
+    <rect x="634" y="61" width="72" height="50" rx="10"/>
+    <rect x="720" y="61" width="72" height="50" rx="10"/>
+    <rect x="806" y="61" width="72" height="50" rx="10"/>
+    <rect x="892" y="61" width="72" height="50" rx="10"/>
+    <rect x="978" y="61" width="72" height="50" rx="10"/>
+    <rect x="1064" y="61" width="72" height="50" rx="10"/>
+  </g>
+  <text x="670" y="83" class="tiny" text-anchor="middle">周二</text><text x="670" y="105" class="small muted" text-anchor="middle">6/16</text>
+  <text x="756" y="83" class="tiny" text-anchor="middle">周三</text><text x="756" y="105" class="small muted" text-anchor="middle">6/17</text>
+  <text x="842" y="83" class="tiny" text-anchor="middle">周四</text><text x="842" y="105" class="small muted" text-anchor="middle">6/18</text>
+  <text x="928" y="83" class="tiny" text-anchor="middle">周五</text><text x="928" y="105" class="small muted" text-anchor="middle">6/19</text>
+  <text x="1014" y="83" class="tiny" text-anchor="middle">周六</text><text x="1014" y="105" class="small muted" text-anchor="middle">6/20</text>
+  <text x="1100" y="83" class="tiny" text-anchor="middle">周日</text><text x="1100" y="105" class="small muted" text-anchor="middle">6/21</text>
+
+  <rect x="1362" y="62" width="146" height="48" rx="10" fill="#e6e6e2"/>
+  <text x="1396" y="82" class="tiny muted">指定日期</text>
+  <text x="1396" y="103" class="body">26-6-15</text>
+  <text x="1377" y="96" font-size="18">▦</text>
+
+  <rect x="384" y="138" width="1124" height="88" rx="10" fill="#fff" stroke="#d9d9d4"/>
+  <rect x="402" y="154" width="116" height="56" rx="9" fill="#f1f1ee"/>
+  <text x="418" y="177" class="label">周期工作</text>
+  <text x="418" y="203" class="num">6</text>
+  <rect x="532" y="154" width="116" height="56" rx="9" fill="#f1f1ee"/>
+  <text x="548" y="177" class="label">推进中</text>
+  <text x="548" y="203" class="num">3</text>
+  <rect x="662" y="154" width="116" height="56" rx="9" fill="#f1f1ee"/>
+  <text x="678" y="177" class="label">已完成</text>
+  <text x="678" y="203" class="num">1</text>
+  <rect x="802" y="154" width="684" height="56" rx="9" fill="#eef3ff"/>
+  <rect x="822" y="168" width="52" height="28" rx="7" fill="#2f6fda"/>
+  <text x="848" y="188" class="tiny" fill="#fff" text-anchor="middle">总结</text>
+  <text x="892" y="188" class="body">本周共 6 项，内容生产与客户交付优先。推进中 3 项，重点关注短视频素材排期。</text>
+
+  <!-- task cards: wider, calmer, selectable values use gray beds with no arrows -->
+  <g transform="translate(384 258)">
+    <rect width="522" height="270" rx="10" fill="#eef8ef" stroke="#cbdccd"/>
+    <rect width="10" height="270" rx="5" fill="#e2342e"/>
+    <text x="32" y="45" class="title">短视频素材排期</text>
+    <text x="32" y="76" class="body muted">2026-06-15 / 2026-06-18</text>
+    <rect x="462" y="26" width="36" height="36" rx="8" fill="#e5ece7"/>
+    <text x="480" y="51" font-size="21" text-anchor="middle">⌫</text>
+
+    <text x="32" y="122" class="label">模块</text>
+    <rect x="84" y="100" width="154" height="34" rx="8" fill="#e5ebe6" stroke="#d5ddd6"/>
+    <text x="104" y="123" class="value">内容生产</text>
+    <text x="278" y="122" class="label">负责人</text>
+    <rect x="344" y="100" width="132" height="34" rx="8" fill="#f4f5f3" stroke="#d9ddd8"/>
+    <text x="364" y="123" class="value">我</text>
+
+    <text x="32" y="166" class="label">状态</text>
+    <rect x="84" y="144" width="154" height="34" rx="8" fill="#e5ebe6" stroke="#d5ddd6"/>
+    <text x="104" y="167" class="value">推进中</text>
+    <text x="278" y="166" class="label">颜色</text>
+    <rect x="344" y="144" width="132" height="34" rx="8" fill="#e5ebe6" stroke="#d5ddd6"/>
+    <text x="364" y="167" class="value">鼠尾草绿</text>
+
+    <text x="32" y="206" class="label">便签</text>
+    <rect x="32" y="216" width="466" height="38" rx="8" fill="#fff" opacity="0.66" stroke="#d5dfd6"/>
+    <text x="48" y="241" class="note">优先确认脚本和封面风格，周三前冻结选题。</text>
+  </g>
+
+  <g transform="translate(936 258)">
+    <rect width="522" height="270" rx="10" fill="#eff7fc" stroke="#cad9e2"/>
+    <rect width="10" height="270" rx="5" fill="#edae2f"/>
+    <text x="32" y="45" class="title">客户复盘报告</text>
+    <text x="32" y="76" class="body muted">2026-06-19 / 2026-06-24</text>
+    <rect x="462" y="26" width="36" height="36" rx="8" fill="#e4ebef"/>
+    <text x="480" y="51" font-size="21" text-anchor="middle">⌫</text>
+
+    <text x="32" y="122" class="label">模块</text>
+    <rect x="84" y="100" width="154" height="34" rx="8" fill="#e5edf2" stroke="#d5e0e7"/>
+    <text x="104" y="123" class="value">客户交付</text>
+    <text x="278" y="122" class="label">负责人</text>
+    <rect x="344" y="100" width="132" height="34" rx="8" fill="#f4f5f3" stroke="#d9ddd8"/>
+    <text x="364" y="123" class="value">我</text>
+
+    <text x="32" y="166" class="label">状态</text>
+    <rect x="84" y="144" width="154" height="34" rx="8" fill="#e5edf2" stroke="#d5e0e7"/>
+    <text x="104" y="167" class="value">待开始</text>
+    <text x="278" y="166" class="label">颜色</text>
+    <rect x="344" y="144" width="132" height="34" rx="8" fill="#e5edf2" stroke="#d5e0e7"/>
+    <text x="364" y="167" class="value">浅空蓝</text>
+
+    <text x="32" y="206" class="label">便签</text>
+    <rect x="32" y="216" width="466" height="38" rx="8" fill="#fff" opacity="0.66" stroke="#d4dde4"/>
+    <text x="48" y="241" class="note">整理过程数据，拆成问题、动作、结果三段。</text>
+  </g>
+
+  <g transform="translate(384 560)">
+    <rect width="522" height="270" rx="10" fill="#fbf7ef" stroke="#e0d8bd"/>
+    <rect width="10" height="270" rx="5" fill="#35a463"/>
+    <text x="32" y="45" class="title">素材库整理</text>
+    <text x="32" y="76" class="body muted">2026-06-16 / 2026-06-20</text>
+    <rect x="462" y="26" width="36" height="36" rx="8" fill="#eee9dc"/>
+    <text x="480" y="51" font-size="21" text-anchor="middle">⌫</text>
+
+    <text x="32" y="122" class="label">模块</text>
+    <rect x="84" y="100" width="154" height="34" rx="8" fill="#eee9dc" stroke="#ded5bd"/>
+    <text x="104" y="123" class="value">内容生产</text>
+    <text x="278" y="122" class="label">负责人</text>
+    <rect x="344" y="100" width="132" height="34" rx="8" fill="#f4f5f3" stroke="#d9ddd8"/>
+    <text x="364" y="123" class="value">我</text>
+
+    <text x="32" y="166" class="label">状态</text>
+    <rect x="84" y="144" width="154" height="34" rx="8" fill="#eee9dc" stroke="#ded5bd"/>
+    <text x="104" y="167" class="value">待开始</text>
+    <text x="278" y="166" class="label">颜色</text>
+    <rect x="344" y="144" width="132" height="34" rx="8" fill="#eee9dc" stroke="#ded5bd"/>
+    <text x="364" y="167" class="value">浅麦</text>
+
+    <text x="32" y="206" class="label">便签</text>
+    <rect x="32" y="216" width="466" height="38" rx="8" fill="#fff" opacity="0.66" stroke="#ddd6c3"/>
+    <text x="48" y="241" class="note">按拍摄主题归档，删掉重复导出文件。</text>
+  </g>
+
+  <!-- opened color menu: swatches live in the list, not on the closed field -->
+  <g transform="translate(1290 428)">
+    <rect width="162" height="238" rx="14" fill="#ffffff" stroke="#d4d4ce" filter="url(#shadow)"/>
+    <text x="22" y="34" class="body">便签颜色</text>
+    <rect x="22" y="54" width="18" height="18" rx="4" fill="#fafaf6" stroke="#d8d5ca"/>
+    <text x="52" y="69" class="small">纸白</text>
+    <rect x="22" y="88" width="18" height="18" rx="4" fill="#edf5ed" stroke="#b8d4b8"/>
+    <text x="52" y="103" class="small">鼠尾草绿</text>
+    <rect x="22" y="122" width="18" height="18" rx="4" fill="#eef6fb" stroke="#b6ccdb"/>
+    <text x="52" y="137" class="small">浅空蓝</text>
+    <rect x="22" y="156" width="18" height="18" rx="4" fill="#f3f0fa" stroke="#cbc1df"/>
+    <text x="52" y="171" class="small">淡雾紫</text>
+    <rect x="22" y="190" width="18" height="18" rx="4" fill="#fbefea" stroke="#dcb8ad"/>
+    <text x="52" y="205" class="small">柔桃</text>
+  </g>
+
+  <circle cx="1488" cy="880" r="34" fill="#1d2229"/>
+  <text x="1488" y="899" font-size="48" fill="#fff" text-anchor="middle">+</text>
+
+  <!-- medium quick-add drawer preview -->
+  <g transform="translate(922 648)">
+    <rect width="540" height="280" rx="18" fill="#f0f0ed" stroke="#deded9" filter="url(#shadow)"/>
+    <text x="24" y="38" class="label">快速添加</text>
+    <text x="24" y="74" class="title">新工作任务</text>
+    <rect x="24" y="98" width="492" height="42" rx="9" fill="#fff" stroke="#cfcfc9"/>
+    <text x="42" y="126" class="body muted">工作名称</text>
+    <rect x="24" y="160" width="148" height="36" rx="8" fill="#e5e5e1" stroke="#d8d8d2"/>
+    <text x="42" y="184" class="body">内容生产</text>
+    <rect x="188" y="160" width="148" height="36" rx="8" fill="#f7f7f5" stroke="#d8d8d2"/>
+    <text x="206" y="184" class="body">负责人 我</text>
+    <rect x="352" y="160" width="164" height="36" rx="8" fill="#e5e5e1" stroke="#d8d8d2"/>
+    <text x="370" y="184" class="body">状态 待开始</text>
+    <rect x="24" y="214" width="168" height="36" rx="8" fill="#e5e5e1" stroke="#d8d8d2"/>
+    <text x="42" y="238" class="body">开始 26-6-15</text>
+    <rect x="208" y="214" width="168" height="36" rx="8" fill="#e5e5e1" stroke="#d8d8d2"/>
+    <text x="226" y="238" class="body">截止 26-6-17</text>
+    <rect x="402" y="212" width="114" height="40" rx="9" fill="#2f6fda"/>
+    <text x="459" y="238" class="body" fill="#fff" text-anchor="middle">添加排期</text>
+  </g>
+</svg>

@@ -22,74 +22,60 @@ struct AddTaskView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             addHeader
 
-            VStack(alignment: .leading, spacing: 12) {
-                AddTaskSectionLabel("工作")
-                TextField("工作名称", text: $title)
-                    .textFieldStyle(.plain)
-                    .font(.title3.weight(.bold))
-                    .padding(.horizontal, 12)
-                    .frame(height: 42)
-                    .background(.white.opacity(0.86), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+            TextField("工作名称", text: $title)
+                .textFieldStyle(.plain)
+                .font(.title3.weight(.bold))
+                .padding(.horizontal, 12)
+                .frame(height: 44)
+                .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.12)))
 
+            VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: 12) {
                     AddTaskMenuField(title: "模块", value: module) {
                         ForEach(store.modules, id: \.self) { item in
                             Button(item) { module = item }
                         }
                     }
-
                     AddTaskTextField(title: "负责人", text: $owner)
-                }
-            }
-            .panelBlock()
-
-            VStack(alignment: .leading, spacing: 12) {
-                AddTaskSectionLabel("排期")
-                HStack(spacing: 12) {
-                    DateSelectorButton(title: "开始", date: $start)
-                        .onChange(of: start) { _, newValue in
-                            if end < newValue {
-                                end = newValue
-                            }
-                        }
-                    DateSelectorButton(title: "截止", date: $end)
-                        .onChange(of: end) { _, newValue in
-                            if newValue < start {
-                                end = start
-                            }
-                        }
-                    Spacer(minLength: 0)
-                }
-            }
-            .panelBlock()
-
-            VStack(alignment: .leading, spacing: 12) {
-                AddTaskSectionLabel("属性")
-                HStack(spacing: 12) {
-                    priorityButtons
-
                     AddTaskMenuField(title: "状态", value: status.rawValue) {
                         ForEach(TaskStatus.allCases) { item in
                             Button(item.rawValue) { status = item }
                         }
                     }
                 }
-
-                AddTaskMenuField(title: "便签颜色", value: noteColor.title, noteColor: noteColor) {
-                    ForEach(NoteColor.allCases) { item in
-                        Button {
-                            noteColor = item
-                        } label: {
-                            NoteColorMenuLabel(color: item)
+                HStack(spacing: 12) {
+                    AddTaskDateField(dateSelector: DateSelectorButton(title: "开始", date: $start)
+                        .onChange(of: start) { _, newValue in
+                            if end < newValue {
+                                end = newValue
+                            }
+                        })
+                    AddTaskDateField(dateSelector: DateSelectorButton(title: "截止", date: $end)
+                        .onChange(of: end) { _, newValue in
+                            if newValue < start {
+                                end = start
+                            }
+                        })
+                    priorityButtons
+                }
+                HStack(spacing: 12) {
+                    AddTaskMenuField(title: "便签颜色", value: noteColor.title) {
+                        ForEach(NoteColor.allCases) { item in
+                            Button {
+                                noteColor = item
+                            } label: {
+                                NoteColorMenuLabel(color: item)
+                            }
                         }
                     }
+                    Spacer(minLength: 0)
+                    Spacer(minLength: 0)
                 }
             }
-            .panelBlock()
 
             VStack(alignment: .leading, spacing: 10) {
                 AddTaskSectionLabel("便签")
@@ -101,7 +87,6 @@ struct AddTaskView: View {
                     .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
                     .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
             }
-            .panelBlock()
 
             HStack {
                 Spacer()
@@ -114,8 +99,8 @@ struct AddTaskView: View {
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(18)
-        .frame(width: 560)
+        .padding(20)
+        .frame(width: 640)
         .background(Color(red: 0.93, green: 0.93, blue: 0.91))
         .onAppear {
             if !store.modules.contains(module) {
@@ -156,11 +141,11 @@ struct AddTaskView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("新工作任务")
-                    .font(.title2.weight(.bold))
                 Text("快速添加")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(.secondary)
+                Text("新工作任务")
+                    .font(.title2.weight(.bold))
             }
 
             Spacer()
@@ -193,7 +178,7 @@ struct AddTaskView: View {
                         Text(item.rawValue)
                             .font(.callout.weight(.bold))
                             .foregroundStyle(priority == item ? item.foreground : .primary)
-                            .frame(width: 42, height: 32)
+                            .frame(maxWidth: .infinity, minHeight: 34)
                             .background(priority == item ? item.stripColor : Color.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 7))
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
                     }
@@ -232,9 +217,9 @@ struct AddTaskTextField: View {
                 .textFieldStyle(.plain)
                 .font(.callout.weight(.semibold))
                 .padding(.horizontal, 10)
-                .frame(height: 34)
-                .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .frame(height: 36)
+                .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.075)))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -243,13 +228,11 @@ struct AddTaskTextField: View {
 struct AddTaskMenuField<Content: View>: View {
     let title: String
     let value: String
-    let noteColor: NoteColor?
     @ViewBuilder let content: Content
 
-    init(title: String, value: String, noteColor: NoteColor? = nil, @ViewBuilder content: () -> Content) {
+    init(title: String, value: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.value = value
-        self.noteColor = noteColor
         self.content = content()
     }
 
@@ -261,29 +244,32 @@ struct AddTaskMenuField<Content: View>: View {
             Menu {
                 content
             } label: {
-                HStack(spacing: 8) {
-                    if let noteColor {
-                        NoteColorSwatch(color: noteColor)
-                    }
+                HStack {
                     Text(value)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
                 }
                 .padding(.leading, 10)
-                .padding(.trailing, 12)
-                .frame(maxWidth: .infinity, minHeight: 34)
-                .background(.white.opacity(0.68), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .padding(.trailing, 10)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.075)))
             }
             .buttonStyle(.plain)
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+struct AddTaskDateField<Content: View>: View {
+    let dateSelector: Content
+
+    var body: some View {
+        dateSelector
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
     }
 }
 

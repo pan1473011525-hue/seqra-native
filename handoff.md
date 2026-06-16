@@ -6,6 +6,7 @@
 - App type: native SwiftUI macOS developer build in progress, with the previous Electron app still kept in the repo.
 - App display name/product name: `小马排期`.
 - Current package version: `1.0.1`.
+- Product design context: `PRODUCT.md` now exists and marks the default design register as `product`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
   - Tasks: browser `localStorage` key `work-planner-local:v2`.
@@ -218,6 +219,68 @@ CFBundleURLSchemes: workplanner
 ```text
 native-mac/XiaomaPlanner.xcodeproj
 ```
+
+## Impeccable Design Review Preview
+
+- The `impeccable` skill was installed under `/Users/monarch/.codex/skills/impeccable`.
+- `PRODUCT.md` was added because `impeccable` reported `NO_PRODUCT_MD`; it captures the native planner as a restrained product UI, not a marketing/brand surface.
+- No SwiftUI UI code has been changed for this review pass yet.
+- Preview artifacts:
+
+```text
+design-previews/xiaoma-native-impeccable-preview.svg
+design-previews/xiaoma-native-impeccable-preview.svg.png
+```
+
+- First critique snapshot:
+
+```text
+.impeccable/critique/2026-06-16T01-39-34Z__native-mac-xiaomaplanner.md
+```
+
+- Baseline impeccable score: `24/40`.
+- P1 issues recorded:
+  - task cards still feel too much like mini forms,
+  - default-window density is still too low for fast scanning.
+- Proposed UI direction before implementation:
+  - keep the Codex-like sidebar plus main workspace,
+  - make the sidebar quieter and more compact,
+  - compress the header, week strip, metrics, and summary so the default window can show more work cards,
+  - make task cards read more like compact notes and less like mini forms,
+  - retain the clickable left priority color rail,
+  - keep module/owner and status/color as aligned pairs,
+  - simplify the add-task sheet into compact sidebar-language rows.
+- Detector note:
+  - `detect.mjs` returned `[]` for the SwiftUI files; this skill's deterministic scanner is mostly Web/HTML oriented, so the native review relies on source inspection and visual mockup judgment.
+
+## Latest Native UI Implementation Pass
+
+- Implemented the approved refinement direction in SwiftUI.
+- Files touched:
+  - `native-mac/XiaomaPlanner/TaskCardView.swift`
+  - `native-mac/XiaomaPlanner/AddTaskView.swift`
+  - `native-mac/XiaomaPlanner/ContentView.swift`
+- Task cards:
+  - task title can wrap to two lines,
+  - card minimum height is now `270`,
+  - note editor height is now `88`,
+  - module/status/color controls are shallow gray filled selectable fields,
+  - dropdown arrow symbols were removed from selectable menu fields,
+  - closed-state note-color swatches were removed from cards; swatches remain inside the opened color list,
+  - owner remains a text input with inactive gray and active white styling.
+- Workspace:
+  - adaptive card minimum width changed from `400` to `430`,
+  - task grid spacing changed from `12` to `14`.
+- Quick add:
+  - sheet width is now `640`,
+  - module/owner/status are aligned in one row,
+  - start/end/priority are aligned in one row,
+  - note color uses the same gray selectable field style with no closed-state swatch,
+  - note editor stays large enough to remain useful.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed three times.
+  - Build cleanup removed `native-mac/build/Debug/小马排期.app` each time.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
 
 - First SwiftUI source files:
   - `native-mac/XiaomaPlanner/XiaomaPlannerApp.swift`

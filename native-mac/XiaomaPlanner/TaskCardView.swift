@@ -10,12 +10,12 @@ struct TaskCardView: View {
             priorityStripFill
             priorityStripHitArea
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 13) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(task.title)
                             .font(.title3.weight(.bold))
-                            .lineLimit(1)
+                            .lineLimit(2)
                         Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -71,7 +71,7 @@ struct TaskCardView: View {
                         }
                     }
 
-                    CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 156, noteColor: task.noteColor) {
+                    CardMenuField(title: "颜色", value: task.noteColor.title, minWidth: 156) {
                         ForEach(NoteColor.allCases) { color in
                             Button {
                                 task.noteColor = color
@@ -90,22 +90,22 @@ struct TaskCardView: View {
                     TextEditor(text: $task.note)
                         .font(.callout.weight(.semibold))
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 70, maxHeight: 70)
+                        .frame(minHeight: 88, maxHeight: 88)
                         .padding(8)
                         .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                         .onChange(of: task.note) { _, _ in persist() }
                 }
             }
-            .padding(.vertical, 14)
-            .padding(.leading, 24)
-            .padding(.trailing, 14)
+            .padding(.vertical, 16)
+            .padding(.leading, 26)
+            .padding(.trailing, 16)
         }
         .contentShape(Rectangle())
         .onTapGesture {
             isOwnerFocused = false
         }
-        .frame(minHeight: 230, alignment: .topLeading)
+        .frame(minHeight: 270, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
         .shadow(color: .black.opacity(0.04), radius: 18, x: 0, y: 10)
@@ -116,11 +116,11 @@ struct TaskCardView: View {
     }
 
     private var ownerFieldBackground: Color {
-        isOwnerFocused ? .white : .white.opacity(0.46)
+        isOwnerFocused ? .white : Color.black.opacity(0.045)
     }
 
     private var ownerFieldStroke: Color {
-        isOwnerFocused ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.08)
+        isOwnerFocused ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.075)
     }
 
     private var priorityStripFill: some View {
@@ -169,14 +169,12 @@ struct CardMenuField<Content: View>: View {
     let title: String
     let value: String
     let minWidth: CGFloat
-    let noteColor: NoteColor?
     @ViewBuilder let content: Content
 
-    init(title: String, value: String, minWidth: CGFloat, noteColor: NoteColor? = nil, @ViewBuilder content: () -> Content) {
+    init(title: String, value: String, minWidth: CGFloat, @ViewBuilder content: () -> Content) {
         self.title = title
         self.value = value
         self.minWidth = minWidth
-        self.noteColor = noteColor
         self.content = content()
     }
 
@@ -188,23 +186,17 @@ struct CardMenuField<Content: View>: View {
             Menu {
                 content
             } label: {
-                HStack(spacing: 8) {
-                    if let noteColor {
-                        NoteColorSwatch(color: noteColor)
-                    }
+                HStack {
                     Text(value)
                         .font(.callout.weight(.semibold))
                         .lineLimit(1)
-                    Spacer(minLength: 8)
-                    Image(systemName: "chevron.down")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
                 }
                 .padding(.leading, 10)
-                .padding(.trailing, 12)
+                .padding(.trailing, 10)
                 .frame(minWidth: minWidth, maxWidth: .infinity, minHeight: 34)
-                .background(.white.opacity(0.62), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .background(Color.black.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.075)))
             }
             .buttonStyle(.plain)
             .menuStyle(.borderlessButton)
