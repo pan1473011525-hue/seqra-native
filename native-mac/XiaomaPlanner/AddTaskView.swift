@@ -48,31 +48,45 @@ struct AddTaskView: View {
                                 end = start
                             }
                         })
-                    AddTaskPriorityField(priority: $priority)
+                    SelectField(
+                        title: "优先级",
+                        value: priority.rawValue,
+                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: Color.black.opacity(0.10), isRail: true) }
+                    ) { option in
+                        if let item = TaskPriority(rawValue: option.title) {
+                            priority = item
+                        }
+                    }
                 }
 
                 HStack(spacing: fieldSpacing) {
-                    AddTaskMenuField(title: "模块", value: module) {
-                        ForEach(store.modules, id: \.self) { item in
-                            Button(item) { module = item }
-                        }
+                    SelectField(
+                        title: "模块",
+                        value: module,
+                        options: store.modules.map { SelectOption(title: $0) }
+                    ) { option in
+                        module = option.title
                     }
                     AddTaskTextField(title: "负责人", text: $owner)
                 }
 
                 HStack(spacing: fieldSpacing) {
-                    AddTaskMenuField(title: "状态", value: status.rawValue) {
-                        ForEach(TaskStatus.allCases) { item in
-                            Button(item.rawValue) { status = item }
+                    SelectField(
+                        title: "状态",
+                        value: status.rawValue,
+                        options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) }
+                    ) { option in
+                        if let item = TaskStatus(rawValue: option.title) {
+                            status = item
                         }
                     }
-                    AddTaskMenuField(title: "便签颜色", value: noteColor.title) {
-                        ForEach(NoteColor.allCases) { item in
-                            Button {
-                                noteColor = item
-                            } label: {
-                                NoteColorMenuLabel(color: item)
-                            }
+                    SelectField(
+                        title: "便签颜色",
+                        value: noteColor.title,
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent, isRail: false) }
+                    ) { option in
+                        if let item = NoteColor.allCases.first(where: { $0.title == option.title }) {
+                            noteColor = item
                         }
                     }
                 }
@@ -192,43 +206,8 @@ struct AddTaskTextField: View {
                 .foregroundStyle(.secondary)
             TextField(title, text: $text)
                 .textFieldStyle(.plain)
-                .font(.callout.weight(.semibold))
-                .fieldPill()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct AddTaskMenuField<Content: View>: View {
-    let title: String
-    let value: String
-    @ViewBuilder let content: Content
-
-    init(title: String, value: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.value = value
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-            Menu {
-                content
-            } label: {
-                HStack(spacing: 6) {
-                    Text(value)
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .fieldPill()
-            }
-            .buttonStyle(.plain)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+                .font(.body.weight(.semibold))
+                .fieldPill(height: .plannerFieldHeight, width: nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -241,50 +220,9 @@ struct AddTaskDateField<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                .fieldLabel()
             dateSelector
-                .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-struct AddTaskPriorityField: View {
-    @Binding var priority: TaskPriority
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("优先级")
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-            Menu {
-                ForEach(TaskPriority.allCases) { item in
-                    Button {
-                        priority = item
-                    } label: {
-                        HStack(spacing: 8) {
-                            RoundedRectangle(cornerRadius: 3)
-                                .fill(item.stripColor)
-                                .frame(width: 18, height: 12)
-                            Text(item.rawValue)
-                        }
-                    }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(priority.stripColor)
-                        .frame(width: 18, height: 12)
-                    Text(priority.rawValue)
-                        .font(.callout.weight(.semibold))
-                    Spacer(minLength: 0)
-                }
-                .fieldPill()
-            }
-            .buttonStyle(.plain)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+                .frame(maxWidth: .infinity, minHeight: .plannerFieldHeight, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

@@ -1,5 +1,45 @@
 # Changelog
 
+## Native macOS Compact Card Width And Picker Polish - 2026-06-16
+
+- Tightened task-card horizontal density:
+  - Reduced the adaptive task-grid minimum width from `390` to `300`, so cards no longer stretch into oversized wide panels.
+  - Standardized task-card module, owner, status, and color field boxes at `108pt` with matching label size, value size, fill, stroke, and spacing.
+  - Selectable field values now compact to five characters plus `...` when custom values are too long for the fixed box.
+  - Restored the note editor to a three-line-friendly `70pt` height while keeping the card shorter than the earlier oversized layout.
+- Improved selector visuals and hit areas:
+  - Priority selector rows in the quick-add sheet now use a left color rail in the selected field and longer color bars in the opened picker.
+  - Priority and note-color popover rows are full-row clickable instead of requiring the user to click only the visible color block.
+  - Note-color popover swatches were lengthened and kept centered with their labels so the popup remains readable.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed before packaging.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 14:29`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty after packaging.
+  - Rebuilt DMG size at build time: about `2.7M`.
+
+## Native macOS Field Box Fix - 2026-06-16
+
+- Replaced macOS `Menu`-label based task fields with explicit button + popover selectors so shallow gray field boxes render reliably.
+- Unified the four task-card fields:
+  - module, owner, status, and color now use the same label size, value size, field height, gray fill, stroke, and two-column alignment.
+  - Field values were enlarged to improve at-a-glance reading.
+- Further shortened task cards:
+  - Card minimum height reduced from `232` to `208`.
+  - Note editor height reduced from `72` to `54`.
+  - Vertical spacing and padding were tightened.
+- Priority strip interaction:
+  - The left priority color strip now uses a wider transparent button and popover color choices instead of a `Menu`.
+- Quick-add sheet:
+  - Module, status, color, and priority selectors now use the same explicit popover field component as task cards.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+  - Mounted latest DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.1.0`.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
+  - Rebuilt DMG size at build time: about `2.5M`.
+
 ## Native macOS Task Card Alignment Pass - 2026-06-16
 
 - Refined native task-card density and alignment:

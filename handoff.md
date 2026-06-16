@@ -14,6 +14,25 @@
   - Module presets: browser `localStorage` key `work-planner-local:modules`.
 - Current git branch: `dev`.
 
+## Latest Native UI Pass - 2026-06-16
+
+- Current user-facing target: native macOS `小马排期` version `1.1.0`.
+- Latest card-density pass:
+  - `ContentView.taskGrid` now uses adaptive card minimum width `300`, reducing cards from wide panels toward compact quick-view cards.
+  - `TaskCardView` uses fixed `108pt` value boxes for module, owner, status, and color.
+  - Select values longer than five characters are displayed as five characters plus `...`.
+  - Owner remains an editable text field, with inactive shallow gray styling and active white/accent styling.
+  - Note editor remains `70pt` high so cards still show roughly three lines of note text after width reduction.
+- Latest picker pass:
+  - Quick-add priority uses the shared selector with a selected left color rail.
+  - Priority picker color bars are longer, and the whole row is clickable.
+  - Note-color picker swatches are longer and centered with labels.
+- Latest verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 14:29`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the latest package.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` must stay empty after each build/package to avoid duplicate Launchpad icons.
+
 ## Implemented Features
 
 - Codex-style layout with a left sidebar and main workspace.
@@ -255,36 +274,38 @@ design-previews/xiaoma-native-impeccable-preview.svg.png
 
 ## Latest Native UI Implementation Pass
 
-- Implemented the latest task-card/add-task alignment feedback in SwiftUI.
+- Implemented the latest task-card/add-task field-box feedback in SwiftUI.
 - Files touched:
   - `native-mac/XiaomaPlanner/TaskCardView.swift`
   - `native-mac/XiaomaPlanner/AddTaskView.swift`
   - `native-mac/XiaomaPlanner/ContentView.swift`
 - Task cards:
   - task title can wrap to two lines,
-  - card minimum height is now `232`,
-  - note editor height is now `72`,
-  - module/status/color controls are forced into shallow gray filled selectable fields,
-  - dropdown arrow symbols were removed from selectable menu fields,
+  - card minimum height is now `208`,
+  - note editor height is now `54`,
+  - module/status/color controls no longer use macOS `Menu` label rendering; they are explicit buttons with popover selectors so the shallow gray field boxes render reliably,
+  - dropdown arrow symbols remain removed from selectable fields,
   - closed-state note-color swatches were removed from cards; swatches remain inside the opened color list,
   - owner remains a text input with inactive gray and active white styling,
-  - module/owner and status/color fields use matching spacing and edge distance,
-  - the left priority color strip keeps a wider transparent hit area so clicking the strip opens the priority menu.
+  - module/owner and status/color fields use matching label size, value size, height, spacing, and edge distance,
+  - the left priority color strip now uses a wider transparent button and popover color choices instead of a `Menu`.
 - Workspace:
   - adaptive card minimum width is now `390`,
   - task grid spacing changed from `12` to `14`.
 - Quick add:
   - sheet width is now `660`,
   - field order now matches the task card: title, dates/priority, module/owner, status/color, note,
-  - date, priority, menu, and owner controls share the same gray filled-field style,
+  - date, priority, module, status, color, and owner controls share the same gray filled-field style,
+  - module/status/color/priority use the same explicit popover selector as task cards,
   - module/owner and status/color rows align horizontally and vertically.
 - Sidebar:
   - quick-view and module active states now use the same blue as the period/day selection state.
 - Verification:
   - `./scripts/build-native-mac.sh` passed.
   - Build cleanup removed `native-mac/build/Debug/小马排期.app`.
-  - `./scripts/package-native-mac.sh` passed after the UI changes, rebuilding `安装包/小马排期-1.1.0-arm64.dmg`.
+  - `./scripts/package-native-mac.sh` passed after the field-box fixes, rebuilding `安装包/小马排期-1.1.0-arm64.dmg`.
   - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the rebuild.
+  - Mounted latest DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.1.0`.
   - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
 
 - First SwiftUI source files:
@@ -402,7 +423,7 @@ Verification result:
 
 - `./scripts/package-native-mac.sh`: passed.
 - `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg`: valid checksum.
-- Latest rebuild after the task-card alignment pass completed at about `2026-06-16 10:27`; DMG size was about `2.5M`.
+- Latest rebuild after the field-box fix pass completed at about `2026-06-16 10:48`; DMG size was about `2.5M`.
 - Mounted DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.1.0`.
 - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print`: returned empty, so no Debug/Release `.app` bundle is left for Launchpad to index.
 - Size note: the native SwiftUI DMG is much smaller than the older Electron DMG because it no longer bundles Electron/Chromium/Node. A few MB is expected for the current native main app.

@@ -364,7 +364,7 @@ struct ContentView: View {
     }
 
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 390), spacing: 14)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], spacing: 14) {
             ForEach(tasks) { task in
                 TaskCardView(task: task)
                     .environmentObject(store)

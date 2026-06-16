@@ -3,15 +3,17 @@ import SwiftUI
 struct TaskCardView: View {
     @EnvironmentObject private var store: PlannerStore
     @State var task: PlannerTask
+    @State private var isPriorityPickerPresented = false
     @FocusState private var isOwnerFocused: Bool
     private let fieldSpacing: CGFloat = 14
+    private let fieldWidth: CGFloat = 108
 
     var body: some View {
         ZStack(alignment: .leading) {
             priorityStripFill
             priorityStripHitArea
 
-            VStack(alignment: .leading, spacing: 11) {
+            VStack(alignment: .leading, spacing: 8) {
                 HStack(alignment: .top, spacing: 12) {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(task.title)
@@ -34,80 +36,84 @@ struct TaskCardView: View {
                 }
 
                 HStack(spacing: fieldSpacing) {
-                    CardMenuField(title: "模块", value: task.module) {
-                        ForEach(store.modules, id: \.self) { module in
-                            Button(module) {
-                                task.module = module
-                                persist()
-                            }
-                        }
+                    SelectField(
+                        title: "模块",
+                        value: task.module,
+                        width: fieldWidth,
+                        options: store.modules.map { SelectOption(title: $0) }
+                    ) { module in
+                        task.module = module.title
+                        persist()
                     }
 
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("负责人")
-                            .fieldLabel()
+                    FieldColumn(title: "负责人", width: fieldWidth) {
                         TextField("负责人", text: $task.owner)
                             .textFieldStyle(.plain)
-                            .font(.callout.weight(.semibold))
-                            .padding(.horizontal, 10)
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .font(.body.weight(.semibold))
+                            .fieldPill(
+                                height: .plannerFieldHeight,
+                                width: fieldWidth,
+                                background: ownerFieldBackground,
+                                stroke: ownerFieldStroke
+                            )
                             .focused($isOwnerFocused)
-                            .background(ownerFieldBackground, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(ownerFieldStroke))
                             .onSubmit {
                                 persist()
                                 isOwnerFocused = false
                             }
                             .onChange(of: task.owner) { _, _ in persist() }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 HStack(spacing: fieldSpacing) {
-                    CardMenuField(title: "状态", value: task.status.rawValue) {
-                        ForEach(TaskStatus.allCases) { status in
-                            Button(status.rawValue) {
-                                task.status = status
-                                persist()
-                            }
+                    SelectField(
+                        title: "状态",
+                        value: task.status.rawValue,
+                        width: fieldWidth,
+                        options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) }
+                    ) { option in
+                        if let status = TaskStatus(rawValue: option.title) {
+                            task.status = status
+                            persist()
                         }
                     }
 
-                    CardMenuField(title: "颜色", value: task.noteColor.title) {
-                        ForEach(NoteColor.allCases) { color in
-                            Button {
-                                task.noteColor = color
-                                persist()
-                            } label: {
-                                NoteColorMenuLabel(color: color)
-                            }
+                    SelectField(
+                        title: "颜色",
+                        value: task.noteColor.title,
+                        width: fieldWidth,
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) }
+                    ) { option in
+                        if let color = NoteColor.allCases.first(where: { $0.title == option.title }) {
+                            task.noteColor = color
+                            persist()
                         }
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 5) {
                     Text("▣ 便签")
-                        .font(.caption.weight(.bold))
+                        .font(.callout.weight(.bold))
                         .foregroundStyle(.secondary)
                     TextEditor(text: $task.note)
-                        .font(.callout.weight(.semibold))
+                        .font(.body.weight(.semibold))
                         .scrollContentBackground(.hidden)
-                        .frame(minHeight: 72, maxHeight: 72)
+                        .frame(minHeight: 70, maxHeight: 70)
                         .padding(8)
                         .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                         .onChange(of: task.note) { _, _ in persist() }
                 }
             }
-            .padding(.vertical, 14)
-            .padding(.leading, 24)
-            .padding(.trailing, 14)
+            .padding(.vertical, 12)
+            .padding(.leading, 22)
+            .padding(.trailing, 12)
         }
         .contentShape(Rectangle())
         .onTapGesture {
             isOwnerFocused = false
         }
-        .frame(minHeight: 232, alignment: .topLeading)
+        .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
         .shadow(color: .black.opacity(0.035), radius: 10, x: 0, y: 6)
@@ -134,83 +140,183 @@ struct TaskCardView: View {
     }
 
     private var priorityStripHitArea: some View {
-        Menu {
-            ForEach(TaskPriority.allCases) { priority in
-                Button {
-                    task.priority = priority
-                    persist()
-                } label: {
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(priority.stripColor)
-                        .frame(width: 64, height: 20)
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.10)))
-                }
-            }
+        Button {
+            isPriorityPickerPresented.toggle()
         } label: {
             Color.clear
-                .frame(width: 30)
+                .frame(width: 36)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .help("优先级：\(task.priority.rawValue)")
         }
         .buttonStyle(.plain)
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .popover(isPresented: $isPriorityPickerPresented, arrowEdge: .leading) {
+            VStack(spacing: 6) {
+                ForEach(TaskPriority.allCases) { priority in
+                    Button {
+                        task.priority = priority
+                        persist()
+                        isPriorityPickerPresented = false
+                    } label: {
+                        RoundedRectangle(cornerRadius: 5)
+                            .fill(priority.stripColor)
+                            .frame(width: 132, height: 26)
+                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.10)))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(10)
+        }
     }
 }
 
-private extension Text {
+extension Text {
     func fieldLabel() -> some View {
         self
-            .font(.subheadline.weight(.bold))
+            .font(.callout.weight(.bold))
             .foregroundStyle(.secondary)
     }
 }
 
-struct CardMenuField<Content: View>: View {
+struct FieldColumn<Content: View>: View {
     let title: String
-    let value: String
+    var width: CGFloat? = nil
     @ViewBuilder let content: Content
 
-    init(title: String, value: String, @ViewBuilder content: () -> Content) {
+    init(title: String, width: CGFloat? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
-        self.value = value
+        self.width = width
         self.content = content()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let column = VStack(alignment: .leading, spacing: 5) {
             Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
-            Menu {
-                content
+                .fieldLabel()
+            content
+        }
+
+        if let width {
+            column.frame(width: width, alignment: .leading)
+        } else {
+            column.frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+struct SelectOption: Identifiable {
+    let id = UUID()
+    let title: String
+    var swatch: Color?
+    var stroke: Color?
+    var isRail = false
+}
+
+struct SelectField: View {
+    let title: String
+    let value: String
+    var width: CGFloat? = nil
+    let options: [SelectOption]
+    let onSelect: (SelectOption) -> Void
+    @State private var isPresented = false
+
+    var body: some View {
+        FieldColumn(title: title, width: width) {
+            Button {
+                isPresented.toggle()
             } label: {
-                HStack(spacing: 6) {
-                    Text(value)
-                        .font(.callout.weight(.semibold))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .fieldPill()
+                SelectFieldLabel(
+                    value: compactValue(value),
+                    railColor: options.first(where: { $0.title == value && $0.isRail })?.swatch,
+                    width: width
+                )
             }
             .buttonStyle(.plain)
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(options) { option in
+                        Button {
+                            onSelect(option)
+                            isPresented = false
+                        } label: {
+                            HStack(spacing: 10) {
+                                if let swatch = option.swatch {
+                                    RoundedRectangle(cornerRadius: option.isRail ? 5 : 4)
+                                        .fill(swatch)
+                                        .frame(width: option.isRail ? 132 : 64, height: option.isRail ? 26 : 20)
+                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(option.stroke ?? Color.black.opacity(0.12), lineWidth: 1.5))
+                                }
+                                Text(option.title)
+                                    .font(.body.weight(.semibold))
+                            }
+                            .frame(maxWidth: .infinity, alignment: .center)
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: option.isRail ? 190 : 180, minHeight: 38, alignment: .center)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(8)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func compactValue(_ raw: String) -> String {
+        if raw.count > 5 {
+            let prefix = raw.prefix(5)
+            return "\(prefix)..."
+        }
+        return raw
+    }
+}
+
+struct SelectFieldLabel: View {
+    let value: String
+    let railColor: Color?
+    let width: CGFloat?
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color.black.opacity(0.075))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+
+            if let railColor {
+                Rectangle()
+                    .fill(railColor)
+                    .frame(width: 12)
+                    .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8))
+            }
+
+            Text(value)
+                .font(.body.weight(.semibold))
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .center)
+                .padding(.leading, railColor == nil ? 0 : 12)
+                .padding(.horizontal, 12)
+        }
+        .frame(width: width, height: .plannerFieldHeight)
+        .frame(maxWidth: width == nil ? .infinity : nil)
+        .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
 
 extension View {
-    func fieldPill(height: CGFloat = 36) -> some View {
+    func fieldPill(height: CGFloat = .plannerFieldHeight, width: CGFloat? = nil, background: Color = Color.black.opacity(0.075), stroke: Color = Color.black.opacity(0.10)) -> some View {
         self
-            .padding(.horizontal, 10)
-            .frame(maxWidth: .infinity, minHeight: height)
-            .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.08)))
+            .padding(.horizontal, 12)
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil)
+            .background(background, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(stroke))
             .contentShape(RoundedRectangle(cornerRadius: 8))
     }
+}
+
+extension CGFloat {
+    static let plannerFieldHeight: CGFloat = 40
 }
 
 struct NoteColorSwatch: View {
