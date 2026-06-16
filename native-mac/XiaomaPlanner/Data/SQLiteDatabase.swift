@@ -18,6 +18,8 @@ final class SQLiteDatabase {
     }
 
     func open() throws {
+        guard connection == nil else { return }
+
         let folder = databaseURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
@@ -133,4 +135,3 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
     """
 }
-
