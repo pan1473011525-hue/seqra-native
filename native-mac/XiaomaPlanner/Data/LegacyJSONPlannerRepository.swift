@@ -2,7 +2,7 @@ import Foundation
 
 final class LegacyJSONPlannerRepository: PlannerRepository {
     private let fileManager: FileManager
-    private let dataFileURL: URL
+    let dataFileURL: URL
     private let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
 
     init(
@@ -18,6 +18,10 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
         return support
             .appendingPathComponent("小马排期", isDirectory: true)
             .appendingPathComponent("native-planner.json")
+    }
+
+    var hasLegacyFile: Bool {
+        fileManager.fileExists(atPath: dataFileURL.path)
     }
 
     func loadTasks() throws -> [PlannerTask] {

@@ -10,7 +10,7 @@ final class SQLitePlannerRepository: PlannerRepository {
     }
 
     private static let localUserID = "local_user"
-    private static let localUserName = "本地用户"
+    private static let localUserName = "我"
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private let database: SQLiteDatabase
@@ -120,7 +120,15 @@ final class SQLitePlannerRepository: PlannerRepository {
         PlannerData(tasks: try loadTasks(), modules: try loadModules())
     }
 
+    func hasExistingPlannerData() throws -> Bool {
+        try rowCount(in: "tasks") > 0 || rowCount(in: "modules") > 0
+    }
+
     func importLegacyJSON(_ data: PlannerData) throws {
+        try importLegacyJSON(data, beforeCommit: nil)
+    }
+
+    func importLegacyJSON(_ data: PlannerData, beforeCommit: (() throws -> Void)?) throws {
         try transaction {
             try execute("DELETE FROM tasks;")
             try execute("DELETE FROM modules;")
@@ -132,6 +140,8 @@ final class SQLitePlannerRepository: PlannerRepository {
             for task in data.tasks {
                 try insertTask(task)
             }
+
+            try beforeCommit?()
         }
     }
 
@@ -263,6 +273,16 @@ final class SQLitePlannerRepository: PlannerRepository {
 
     private func execute(_ sql: String) throws {
         try database.execute(sql)
+    }
+
+    private func rowCount(in table: String) throws -> Int {
+        let statement = try prepare("SELECT COUNT(*) FROM \(table);")
+        defer { sqlite3_finalize(statement) }
+
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+        return Int(sqlite3_column_int(statement, 0))
     }
 
     private func prepare(_ sql: String) throws -> OpaquePointer {
