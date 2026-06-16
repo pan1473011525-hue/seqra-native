@@ -1,5 +1,20 @@
 # Changelog
 
+## Native macOS 1.1.0 DMG Build - 2026-06-16
+
+- Bumped native macOS package version metadata to `1.1.0`:
+  - `package.json` and `package-lock.json`.
+  - Native Xcode `MARKETING_VERSION`.
+  - `scripts/package-native-mac.sh` DMG version.
+- Current native DMG target:
+  - `安装包/小马排期-1.1.0-arm64.dmg`.
+- Verification:
+  - `./scripts/package-native-mac.sh` passed.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+  - Mounted DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, and `CFBundleShortVersionString = 1.1.0`.
+  - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty after packaging.
+  - DMG size at build time: about `2.7M`.
+
 ## Native macOS Impeccable Implementation Pass - 2026-06-16
 
 - Implemented the approved native UI refinement direction after the v2 preview feedback.

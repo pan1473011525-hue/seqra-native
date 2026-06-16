@@ -5,7 +5,7 @@
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - App type: native SwiftUI macOS developer build in progress, with the previous Electron app still kept in the repo.
 - App display name/product name: `小马排期`.
-- Current package version: `1.0.1`.
+- Current package version: `1.1.0`.
 - Product design context: `PRODUCT.md` now exists and marks the default design register as `product`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
@@ -350,7 +350,7 @@ KEEP_NATIVE_APP=1 ./scripts/build-native-mac.sh
 - Native package script behavior:
   - builds the Release SwiftUI app,
   - ad-hoc signs `native-mac/build/Release/小马排期.app`,
-  - creates and verifies `安装包/小马排期-1.0.1-arm64.dmg`,
+  - creates and verifies `安装包/小马排期-1.1.0-arm64.dmg`,
   - removes both `native-mac/build/Release/小马排期.app` and `native-mac/build/Debug/小马排期.app` after packaging.
 - `native-mac/build/` is ignored by git.
 - Current native verification:
@@ -378,26 +378,27 @@ KEEP_NATIVE_APP=1 ./scripts/build-native-mac.sh
   - Task grid card minimum width is now `250`, so default windows can show more cards.
   - Top date selection and add-task start/end dates use a custom larger graphical popover date selector.
   - Date selection closes the popover immediately after picking a date; add-task start date still pushes end date forward when needed.
-- Latest native verification:
+- Latest native verification before the 1.1.0 package bump:
   - `./scripts/build-native-mac.sh` passed.
   - `./scripts/build-native-mac.sh` cleaned the Debug `.app` bundle after signing.
   - `./scripts/package-native-mac.sh` passed.
   - `./scripts/package-native-mac.sh` verified `安装包/小马排期-1.0.1-arm64.dmg` and cleaned the Debug/Release `.app` bundles.
   - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` returned empty.
 
-## Native 1.0.1 Developer DMG
+## Native 1.1.0 Developer DMG
 
 Current native developer installer deliverable:
 
 ```text
-/Users/monarch/Documents/工作快速排期/安装包/小马排期-1.0.1-arm64.dmg
+/Users/monarch/Documents/工作快速排期/安装包/小马排期-1.1.0-arm64.dmg
 ```
 
 Verification result:
 
-- `hdiutil verify 安装包/小马排期-1.0.1-arm64.dmg`: valid checksum.
-- `codesign --verify --deep --strict --verbose=2 native-mac/build/Release/小马排期.app`: valid on disk and satisfies its Designated Requirement.
-- Release app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.0.1`.
+- `./scripts/package-native-mac.sh`: passed.
+- `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg`: valid checksum.
+- Mounted DMG app Info.plist reports `CFBundleDisplayName = 小马排期`, `CFBundleName = 小马排期`, `CFBundleIdentifier = com.local.xiaomaplan.native`, `CFBundleShortVersionString = 1.1.0`.
+- `find native-mac/build -maxdepth 3 -name '*.app' -type d -print`: returned empty, so no Debug/Release `.app` bundle is left for Launchpad to index.
 - DMG size at build time: about `2.7M`.
 
 ## Verification Notes
