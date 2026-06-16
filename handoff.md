@@ -92,6 +92,8 @@
 
 ## macOS Desktop Widget Prep
 
+Historical note: this section documents the earlier Electron + WidgetKit experiment. The current `main` branch is native SwiftUI macOS and no longer uses the Electron entrypoint, renderer shell, or electron-builder packaging path.
+
 True desktop widgets require a native macOS WidgetKit extension built with full Xcode. At the time of this pass, `xcodebuild -version` failed because the active developer directory was Command Line Tools only:
 
 ```text
@@ -464,6 +466,8 @@ Verification result:
 
 ## Verification Notes
 
+Historical note: the `node --check` and browser preview entries below were for the old Electron renderer. Current mainline verification is native SwiftUI build/package verification through `scripts/build-native-mac.sh` and `scripts/package-native-mac.sh`.
+
 - `node --check src/app.js` passed after the recycle bin/module/date/color feature pass.
 - `node --check src/app.js`, `node --check electron/main.cjs`, and `node --check electron/preload.cjs` passed after the rename/drag-sort/icon pass.
 - `node --check src/app.js` and `node --check electron/main.cjs` passed after the module/card/widget-registration pass.
@@ -486,7 +490,7 @@ Verification result:
 
 ## Local Dependencies And Tooling
 
-This project intentionally reuses the already installed Electron toolchain from the neighboring Xiaomake project to avoid another Electron binary download.
+Historical Electron note: the dependency list below is retained only to explain earlier packaging work. Current mainline packaging no longer calls Electron or electron-builder.
 
 - Electron binary:
   - `/Users/monarch/Documents/小马可表情包项目/node_modules/.bin/electron`
@@ -500,11 +504,13 @@ This project intentionally reuses the already installed Electron toolchain from 
 
 ## Packaging Notes
 
-Mac packaging command:
+Current native macOS packaging command:
 
 ```bash
-npm run dist:mac
+./scripts/package-native-mac.sh
 ```
+
+Historical Electron packaging notes below are obsolete for `main`; they are kept only for audit trail.
 
 `npm run dist:mac` now runs `scripts/package-mac.cjs`, which:
 
@@ -572,4 +578,4 @@ Verification result: valid checksum.
 ## Next Useful Steps
 
 - Add file-backed persistence or SQLite if localStorage becomes too limited.
-- Build and verify the Windows NSIS installer with `npm run dist:win`.
+- Continue native macOS UI polish and persistence hardening on top of version `1.1.1`.
