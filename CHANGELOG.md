@@ -1,5 +1,23 @@
 # Changelog
 
+## Native macOS Responsive Field Grid And Module Naming - 2026-06-16
+
+- Refined task-card responsive behavior:
+  - Module, owner, status, and color now use equal-width flexible columns instead of fixed `108pt` boxes.
+  - The four shallow gray field boxes now resize horizontally with the card while keeping equal outer padding and equal inter-field spacing.
+  - Field text is centered inside each box; owner input text is also center-aligned while editing.
+- Improved picker layout:
+  - Note-color picker rows now use a stable two-column layout: longer color swatches on the left and left-aligned text on the right.
+  - Priority and note-color picker rows keep their full-row click target.
+- Reworked module creation:
+  - Sidebar module `+` now opens a naming popover instead of immediately creating `新模块`.
+  - Empty input does not create a module; clicking outside simply dismisses the popover.
+  - Confirmed module names are added and selected immediately.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 15:11`.
+  - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed.
+
 ## Native macOS Compact Card Width And Picker Polish - 2026-06-16
 
 - Tightened task-card horizontal density:

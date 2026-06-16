@@ -6,7 +6,6 @@ struct TaskCardView: View {
     @State private var isPriorityPickerPresented = false
     @FocusState private var isOwnerFocused: Bool
     private let fieldSpacing: CGFloat = 14
-    private let fieldWidth: CGFloat = 108
 
     var body: some View {
         ZStack(alignment: .leading) {
@@ -39,20 +38,19 @@ struct TaskCardView: View {
                     SelectField(
                         title: "模块",
                         value: task.module,
-                        width: fieldWidth,
                         options: store.modules.map { SelectOption(title: $0) }
                     ) { module in
                         task.module = module.title
                         persist()
                     }
 
-                    FieldColumn(title: "负责人", width: fieldWidth) {
+                    FieldColumn(title: "负责人") {
                         TextField("负责人", text: $task.owner)
                             .textFieldStyle(.plain)
                             .font(.body.weight(.semibold))
+                            .multilineTextAlignment(.center)
                             .fieldPill(
                                 height: .plannerFieldHeight,
-                                width: fieldWidth,
                                 background: ownerFieldBackground,
                                 stroke: ownerFieldStroke
                             )
@@ -69,7 +67,6 @@ struct TaskCardView: View {
                     SelectField(
                         title: "状态",
                         value: task.status.rawValue,
-                        width: fieldWidth,
                         options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) }
                     ) { option in
                         if let status = TaskStatus(rawValue: option.title) {
@@ -81,7 +78,6 @@ struct TaskCardView: View {
                     SelectField(
                         title: "颜色",
                         value: task.noteColor.title,
-                        width: fieldWidth,
                         options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) }
                     ) { option in
                         if let color = NoteColor.allCases.first(where: { $0.title == option.title }) {
@@ -240,20 +236,7 @@ struct SelectField: View {
                             onSelect(option)
                             isPresented = false
                         } label: {
-                            HStack(spacing: 10) {
-                                if let swatch = option.swatch {
-                                    RoundedRectangle(cornerRadius: option.isRail ? 5 : 4)
-                                        .fill(swatch)
-                                        .frame(width: option.isRail ? 132 : 64, height: option.isRail ? 26 : 20)
-                                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(option.stroke ?? Color.black.opacity(0.12), lineWidth: 1.5))
-                                }
-                                Text(option.title)
-                                    .font(.body.weight(.semibold))
-                            }
-                            .frame(maxWidth: .infinity, alignment: .center)
-                            .padding(.horizontal, 10)
-                            .frame(minWidth: option.isRail ? 190 : 180, minHeight: 38, alignment: .center)
-                            .contentShape(Rectangle())
+                            SelectOptionRow(option: option)
                         }
                         .buttonStyle(.plain)
                     }
@@ -269,6 +252,38 @@ struct SelectField: View {
             return "\(prefix)..."
         }
         return raw
+    }
+}
+
+struct SelectOptionRow: View {
+    let option: SelectOption
+
+    var body: some View {
+        if let swatch = option.swatch {
+            HStack(spacing: 12) {
+                HStack {
+                    Spacer(minLength: 0)
+                    RoundedRectangle(cornerRadius: option.isRail ? 5 : 4)
+                        .fill(swatch)
+                        .frame(width: option.isRail ? 132 : 88, height: option.isRail ? 26 : 22)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(option.stroke ?? Color.black.opacity(0.12), lineWidth: 1.5))
+                }
+                .frame(width: option.isRail ? 142 : 104)
+
+                Text(option.title)
+                    .font(.body.weight(.semibold))
+                    .frame(width: 82, alignment: .leading)
+            }
+            .padding(.horizontal, 10)
+            .frame(width: option.isRail ? 246 : 218, height: 42, alignment: .center)
+            .contentShape(Rectangle())
+        } else {
+            Text(option.title)
+                .font(.body.weight(.semibold))
+                .frame(width: 160, height: 38, alignment: .center)
+                .padding(.horizontal, 10)
+                .contentShape(Rectangle())
+        }
     }
 }
 
@@ -308,7 +323,7 @@ extension View {
         self
             .padding(.horizontal, 12)
             .frame(width: width, height: height)
-            .frame(maxWidth: width == nil ? .infinity : nil)
+            .frame(maxWidth: width == nil ? .infinity : nil, alignment: .center)
             .background(background, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(stroke))
             .contentShape(RoundedRectangle(cornerRadius: 8))

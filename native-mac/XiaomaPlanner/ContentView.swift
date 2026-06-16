@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var activeModule = "全部"
     @State private var query = ""
     @State private var isAddingTask = false
+    @State private var isAddingModule = false
+    @State private var newModuleName = ""
 
     var body: some View {
         NavigationSplitView {
@@ -152,12 +154,19 @@ struct ContentView: View {
                 SectionLabel("模块")
                 Spacer()
                 Button {
-                    store.ensureModule(nextModuleName())
+                    newModuleName = ""
+                    isAddingModule = true
                 } label: {
                     Image(systemName: "plus")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .popover(isPresented: $isAddingModule, arrowEdge: .bottom) {
+                    AddModulePopover(name: $newModuleName) {
+                        addNamedModule()
+                    }
+                    .padding(12)
+                }
             }
 
             ScrollView {
@@ -189,17 +198,16 @@ struct ContentView: View {
         .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
     }
 
-    private func nextModuleName() -> String {
-        let base = "新模块"
-        if !store.modules.contains(base) {
-            return base
+    private func addNamedModule() {
+        let trimmed = newModuleName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            isAddingModule = false
+            return
         }
-
-        var index = 2
-        while store.modules.contains("\(base) \(index)") {
-            index += 1
-        }
-        return "\(base) \(index)"
+        store.ensureModule(trimmed)
+        activeModule = trimmed
+        newModuleName = ""
+        isAddingModule = false
     }
 
     private var dataTools: some View {
@@ -465,6 +473,43 @@ struct SectionLabel: View {
             .font(.caption.weight(.bold))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 8)
+    }
+}
+
+struct AddModulePopover: View {
+    @Binding var name: String
+    let onAdd: () -> Void
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("新增模块")
+                .font(.headline.weight(.bold))
+
+            TextField("模块名称", text: $name)
+                .textFieldStyle(.plain)
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 10)
+                .frame(width: 210, height: 36)
+                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .focused($isFocused)
+                .onSubmit(onAdd)
+
+            HStack {
+                Spacer()
+                Button("添加") {
+                    onAdd()
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .frame(width: 230)
+        .onAppear {
+            isFocused = true
+        }
     }
 }
 

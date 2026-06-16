@@ -17,9 +17,14 @@
 ## Latest Native UI Pass - 2026-06-16
 
 - Current user-facing target: native macOS `小马排期` version `1.1.0`.
+- Latest responsive field-grid pass:
+  - `TaskCardView` no longer fixes module, owner, status, and color to `108pt`; the four fields now live in equal-width flexible columns.
+  - When cards resize, only the shallow gray value boxes stretch/shrink horizontally while labels, gaps, and card padding remain consistent.
+  - Field text is centered; the owner `TextField` uses centered editing text too.
+  - Note-color popover rows use a two-column visual structure: color swatch left, label right, with the whole row clickable.
+  - Sidebar module `+` now opens a naming popover; empty input dismissed by clicking elsewhere creates no module.
 - Latest card-density pass:
   - `ContentView.taskGrid` now uses adaptive card minimum width `300`, reducing cards from wide panels toward compact quick-view cards.
-  - `TaskCardView` uses fixed `108pt` value boxes for module, owner, status, and color.
   - Select values longer than five characters are displayed as five characters plus `...`.
   - Owner remains an editable text field, with inactive shallow gray styling and active white/accent styling.
   - Note editor remains `70pt` high so cards still show roughly three lines of note text after width reduction.
@@ -29,7 +34,7 @@
   - Note-color picker swatches are longer and centered with labels.
 - Latest verification:
   - `./scripts/build-native-mac.sh` passed.
-  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 14:29`.
+  - `./scripts/package-native-mac.sh` rebuilt `安装包/小马排期-1.1.0-arm64.dmg` at about `2026-06-16 15:11`.
   - Script-level `hdiutil verify 安装包/小马排期-1.1.0-arm64.dmg` passed after the latest package.
   - `find native-mac/build -maxdepth 3 -name '*.app' -type d -print` must stay empty after each build/package to avoid duplicate Launchpad icons.
 
