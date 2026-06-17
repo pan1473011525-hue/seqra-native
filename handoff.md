@@ -28,6 +28,9 @@
   - Manual CLI test after producing a Debug app bundle: run `native-mac/build/Debug/小马排期.app/Contents/MacOS/小马排期 --migrate-json-to-sqlite`.
   - The migration copies `native-planner.json` to `native-planner.legacy_backup.json`; if that exists, it writes a timestamped backup instead.
   - Manual CLI verification on 2026-06-17 migrated 7 tasks and 5 modules from `/Users/monarch/Library/Application Support/小马排期/native-planner.json` into `xiaoma-planner.sqlite`, created `native-planner.legacy_backup.json`, and a second run skipped safely because SQLite already had data.
+  - Fifth small step routed `PlannerStore` through the `PlannerRepository` protocol while keeping `LegacyJSONPlannerRepository` as the default and explicitly injected app repository.
+  - `PlannerStore.load/save/importData/exportData` now call repository methods; task/module business functions still mutate in-memory `tasks/modules` and call the unified `save()`.
+  - A temporary smoke test using a throwaway JSON file verified add, reload, edit, trash/restore/permanent delete, module add/rename/delete, legacy JSON export, and legacy JSON import without touching the real user data file.
 - Latest editing pass:
   - Version metadata was bumped to `1.1.1` in the root package, native Xcode project, and native DMG packaging script.
   - The sidebar period selector now uses a custom SwiftUI segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height while preserving the restrained native look.

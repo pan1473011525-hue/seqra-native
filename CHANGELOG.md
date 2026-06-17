@@ -1,5 +1,27 @@
 # Changelog
 
+## Data Layer Phase 1 Store Repository Routing - 2026-06-17
+
+- Routed `PlannerStore` through the unified `PlannerRepository` interface without switching to SQLite:
+  - `XiaomaPlannerApp` explicitly injects `LegacyJSONPlannerRepository`.
+  - `PlannerStore` still defaults to `LegacyJSONPlannerRepository` for tests and previews.
+  - Existing task and module business functions continue to mutate in-memory state and call the unified `save()`.
+- Added minimal repository URL helpers for old-format JSON import/export:
+  - `exportLegacyJSON(to:)`
+  - `importLegacyJSON(from:)`
+- Updated Store data access:
+  - `load()` reads tasks and modules from the repository.
+  - `save()` writes the current `PlannerData` through the repository.
+  - `exportData(to:)` exports the repository's old `PlannerData` JSON format.
+  - `importData(from:)` imports old `PlannerData`, reloads Store memory, cleans expired trash, and saves through the same repository path.
+- Kept JSON behavior unchanged for users:
+  - Main data file remains `~/Library/Application Support/小马排期/native-planner.json`.
+  - SQLite is not the default data source.
+  - No automatic migration was added.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - A temporary PlannerStore smoke test using a throwaway JSON file passed add, reload, edit, trash/restore/permanent delete, module add/rename/delete, legacy export, and legacy import.
+
 ## Data Layer Phase 1 Debug Migration Entry - 2026-06-17
 
 - Added a DEBUG-only launch argument entry for migration verification:

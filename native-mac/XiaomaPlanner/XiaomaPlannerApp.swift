@@ -2,9 +2,11 @@ import SwiftUI
 
 @main
 struct XiaomaPlannerApp: App {
-    @StateObject private var store = PlannerStore()
+    @StateObject private var store: PlannerStore
 
     init() {
+        _store = StateObject(wrappedValue: PlannerStore(repository: LegacyJSONPlannerRepository()))
+
         #if DEBUG
         runDebugMigrationVerificationIfRequested()
         #endif
