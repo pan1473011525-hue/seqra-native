@@ -6,6 +6,8 @@
   - `--migrate-json-to-sqlite`
   - Release builds do not execute this entry.
   - Normal app startup is unchanged when the argument is absent.
+- Fixed Debug build configuration so the migration entry is actually compiled into Debug builds:
+  - The native Xcode project now sets `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG` for the Debug configuration.
 - Expanded migration result logging:
   - legacy JSON path and existence,
   - SQLite existing-data state,
@@ -19,6 +21,9 @@
   - Add `--migrate-json-to-sqlite` to the Debug scheme Run arguments in Xcode, or run the Debug app executable with that argument.
   - Confirm SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
   - Confirm backup at `~/Library/Application Support/小马排期/native-planner.legacy_backup.json` or its timestamped variant.
+- Manual verification performed:
+  - First run migrated 7 tasks and 5 modules from `native-planner.json`, created `xiaoma-planner.sqlite`, and wrote `native-planner.legacy_backup.json`.
+  - Second run detected existing SQLite data and skipped without duplicating records.
 
 ## Native macOS 1.1.1 Sidebar Fit And Mainline Replacement - 2026-06-16
 

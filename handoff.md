@@ -22,10 +22,12 @@
   - Added SQLite data models, `SQLitePlannerRepository`, `LegacyJSONPlannerRepository`, and `PlannerMigration.migrateIfNeeded(...)`.
   - UI data source has not been switched; `PlannerStore` still uses the original JSON flow.
   - Debug-only migration verification is available with the launch argument `--migrate-json-to-sqlite`.
+  - The Xcode Debug configuration explicitly sets `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG`; without this, the `#if DEBUG` migration entry is compiled out even from a Debug build.
   - The debug entry logs legacy JSON existence/path, SQLite existing-data status, migration/skip status, migrated task/module counts, backup path, and failures.
   - Manual test in Xcode: edit the `XiaomaPlanner` scheme, add `--migrate-json-to-sqlite` under Run arguments, then run the Debug scheme.
   - Manual CLI test after producing a Debug app bundle: run `native-mac/build/Debug/小马排期.app/Contents/MacOS/小马排期 --migrate-json-to-sqlite`.
   - The migration copies `native-planner.json` to `native-planner.legacy_backup.json`; if that exists, it writes a timestamped backup instead.
+  - Manual CLI verification on 2026-06-17 migrated 7 tasks and 5 modules from `/Users/monarch/Library/Application Support/小马排期/native-planner.json` into `xiaoma-planner.sqlite`, created `native-planner.legacy_backup.json`, and a second run skipped safely because SQLite already had data.
 - Latest editing pass:
   - Version metadata was bumped to `1.1.1` in the root package, native Xcode project, and native DMG packaging script.
   - The sidebar period selector now uses a custom SwiftUI segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height while preserving the restrained native look.
