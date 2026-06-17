@@ -9,8 +9,8 @@ final class PlannerStore: ObservableObject {
     private let trashRetentionDays = 15
     private let repository: PlannerRepository
 
-    init(repository: PlannerRepository = LegacyJSONPlannerRepository()) {
-        self.repository = repository
+    init(repository: PlannerRepository? = nil) {
+        self.repository = repository ?? Self.makeDefaultRepository()
         load()
         cleanExpiredTrash()
     }
@@ -260,6 +260,15 @@ final class PlannerStore: ObservableObject {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .filter { seen.insert($0).inserted }
+    }
+
+    private static func makeDefaultRepository() -> PlannerRepository {
+        do {
+            return try SQLitePlannerRepository()
+        } catch {
+            NSLog("Failed to initialize SQLite planner repository, falling back to legacy JSON: \(error.localizedDescription)")
+            return LegacyJSONPlannerRepository()
+        }
     }
 
     static let seedTasks: [PlannerTask] = [

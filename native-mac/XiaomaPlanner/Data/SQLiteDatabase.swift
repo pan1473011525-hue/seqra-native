@@ -9,8 +9,17 @@ final class SQLiteDatabase {
     }
 
     private(set) var connection: OpaquePointer?
+    private let customDatabaseURL: URL?
+
+    init(databaseURL: URL? = nil) {
+        self.customDatabaseURL = databaseURL
+    }
 
     var databaseURL: URL {
+        if let customDatabaseURL {
+            return customDatabaseURL
+        }
+
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         return support
             .appendingPathComponent("小马排期", isDirectory: true)

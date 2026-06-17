@@ -5,7 +5,9 @@ struct XiaomaPlannerApp: App {
     @StateObject private var store: PlannerStore
 
     init() {
-        _store = StateObject(wrappedValue: PlannerStore(repository: LegacyJSONPlannerRepository()))
+        let legacyRepository = LegacyJSONPlannerRepository()
+        let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
+        _store = StateObject(wrappedValue: PlannerStore(repository: repository))
 
         #if DEBUG
         runDebugMigrationVerificationIfRequested()
@@ -32,6 +34,27 @@ struct XiaomaPlannerApp: App {
 
 extension Notification.Name {
     static let openAddTaskSheet = Notification.Name("openAddTaskSheet")
+}
+
+private extension XiaomaPlannerApp {
+    static func makeStartupRepository(legacyRepository: LegacyJSONPlannerRepository) -> PlannerRepository {
+        do {
+            let database = SQLiteDatabase()
+            let sqliteRepository = try SQLitePlannerRepository(database: database)
+            let result = try PlannerMigration.migrateIfNeeded(
+                legacyRepository: legacyRepository,
+                sqliteRepositoryProvider: { sqliteRepository }
+            )
+            NSLog("[PlannerStorage] SQLite startup repository ready.")
+            NSLog("[PlannerStorage] Migration status: \(result.status.rawValue)")
+            NSLog("[PlannerStorage] Migrated tasks: \(result.taskCount), modules: \(result.moduleCount)")
+            NSLog("[PlannerStorage] Backup path: \(result.backupURL?.path ?? "none")")
+            return sqliteRepository
+        } catch {
+            NSLog("[PlannerStorage] SQLite startup failed, falling back to legacy JSON: \(error.localizedDescription)")
+            return legacyRepository
+        }
+    }
 }
 
 #if DEBUG

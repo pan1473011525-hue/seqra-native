@@ -1,5 +1,29 @@
 # Changelog
 
+## Data Layer Phase 1 SQLite Default Storage - 2026-06-17
+
+- Switched the app startup path from Legacy JSON to SQLite as the default planner storage:
+  - `XiaomaPlannerApp` now creates `LegacyJSONPlannerRepository`, `SQLiteDatabase`, and `SQLitePlannerRepository` during initialization.
+  - Startup runs `PlannerMigration.migrateIfNeeded(...)` before creating `PlannerStore`.
+  - `PlannerStore` receives `SQLitePlannerRepository` after migration succeeds or safely skips.
+- Kept the safe fallback path:
+  - If SQLite initialization or startup migration fails, the app logs a clear `[PlannerStorage]` error and falls back to `LegacyJSONPlannerRepository`.
+  - `native-planner.json` is not deleted or moved.
+- Updated Store defaults:
+  - `PlannerStore()` now prefers `SQLitePlannerRepository`.
+  - If SQLite cannot initialize, Store falls back to `LegacyJSONPlannerRepository`.
+- Kept JSON compatibility:
+  - Manual export still writes old `PlannerData` JSON.
+  - Manual import still accepts old `PlannerData` JSON and now writes the imported data into SQLite when SQLite is the active repository.
+- Added a custom SQLite database URL initializer for `SQLiteDatabase` so smoke tests can use isolated temporary databases without touching user data.
+- Verification:
+  - Moved the existing SQLite aside, kept the real `native-planner.json`, launched the Debug app, and confirmed automatic migration of 7 tasks and 5 modules into SQLite.
+  - Confirmed `native-planner.json` remained in place.
+  - Confirmed a timestamped `native-planner.legacy_backup-20260617-104649.json` was generated because the standard legacy backup already existed.
+  - Launched the app a second time and confirmed migration skipped with `skippedSQLiteAlreadyHasData`.
+  - Ran an isolated SQLite-backed PlannerStore smoke test covering add, edit, trash, restore, permanent delete, module add/rename/delete, legacy JSON export, and legacy JSON import.
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+
 ## Data Layer Phase 1 Store Repository Routing - 2026-06-17
 
 - Routed `PlannerStore` through the unified `PlannerRepository` interface without switching to SQLite:
