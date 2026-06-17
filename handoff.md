@@ -36,6 +36,10 @@
   - `PlannerStore` default construction now prefers `SQLitePlannerRepository`; it falls back to Legacy JSON only if SQLite cannot initialize.
   - Real startup test moved the existing SQLite aside, kept `native-planner.json`, launched the Debug app, and verified automatic migration of 7 tasks and 5 modules plus timestamp backup `native-planner.legacy_backup-20260617-104649.json`; a second launch skipped migration because SQLite already had data.
   - A temporary isolated SQLite smoke test verified SQLite-backed add, edit, trash/restore/permanent delete, module add/rename/delete, legacy JSON export from SQLite, and legacy JSON import into SQLite.
+  - Seventh stability step verified SQLite auto-creation, corrupt SQLite open failure for startup fallback, empty SQLite + missing JSON startup skip behavior, bad JSON migration failure without backup creation, bad import JSON preserving current SQLite data, and legacy JSON export shape.
+  - Field mapping verified in SQLite: `PlannerTask.note` <-> `tasks.description`, `owner` <-> `owner_name`, `deletedAt` <-> `deleted_at`, and `order` <-> `sort_order`.
+  - Local-only phase keeps `sync_status = synced` for insert/import, `saveTask`, and `deleteTask`; real sync statuses remain schema-reserved for future sync work.
+  - Future LAN/offline sync work must not read/write JSON directly; it must use `PlannerRepository` or a repository-level extension so SQLite remains the source of truth.
 - Latest editing pass:
   - Version metadata was bumped to `1.1.1` in the root package, native Xcode project, and native DMG packaging script.
   - The sidebar period selector now uses a custom SwiftUI segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height while preserving the restrained native look.

@@ -1,5 +1,29 @@
 # Changelog
 
+## Data Layer Phase 1 SQLite Stability - 2026-06-17
+
+- Stabilized SQLite as the primary local data source:
+  - Single-task `saveTask` now keeps `sync_status = synced` in the first local-only phase.
+  - Single-task `deleteTask` now keeps `sync_status = synced` while still setting `deleted_at`.
+  - Real sync states remain schema-reserved; no LAN sync, server sync, login, or conflict flow was added.
+- Verified SQLite failure and edge cases with an isolated temporary database:
+  - Missing SQLite file is created automatically.
+  - Corrupt SQLite fails cleanly so startup can fall back to Legacy JSON.
+  - Empty SQLite with missing JSON skips migration without crashing.
+  - Malformed legacy JSON migration fails before touching SQLite or writing a backup.
+  - Malformed manual JSON import logs an error and preserves existing SQLite data.
+- Verified data mappings:
+  - `PlannerTask.note` maps to SQLite `description` and back.
+  - `PlannerTask.owner` maps to SQLite `owner_name` and back.
+  - `PlannerTask.deletedAt` maps to SQLite `deleted_at` and back.
+  - `PlannerTask.order` maps to SQLite `sort_order` and back.
+  - `modules` remains consistent with task module values.
+  - JSON export still uses old `PlannerData` with `note` and `owner` fields.
+- Clarified continuity:
+  - SQLite remains the default source of truth.
+  - `native-planner.json` remains on disk for legacy compatibility and import/export.
+  - Future sync work must go through `PlannerRepository`, not direct JSON reads/writes.
+
 ## Data Layer Phase 1 SQLite Default Storage - 2026-06-17
 
 - Switched the app startup path from Legacy JSON to SQLite as the default planner storage:

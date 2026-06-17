@@ -102,7 +102,7 @@ final class SQLitePlannerRepository: PlannerRepository {
 
         try bind(date: now, to: statement, at: 1)
         try bind(date: now, to: statement, at: 2)
-        try bind(SyncStatus.pendingDelete.rawValue, to: statement, at: 3)
+        try bind(SyncStatus.synced.rawValue, to: statement, at: 3)
         try bind(id.uuidString, to: statement, at: 4)
         try stepDone(statement)
     }
@@ -216,7 +216,7 @@ final class SQLitePlannerRepository: PlannerRepository {
             sync_status = excluded.sync_status,
             sort_order = excluded.sort_order;
         """
-        try bindTask(task, to: sql, syncStatus: .pendingUpdate)
+        try bindTask(task, to: sql, syncStatus: .synced)
     }
 
     private func insertTask(_ task: PlannerTask) throws {
