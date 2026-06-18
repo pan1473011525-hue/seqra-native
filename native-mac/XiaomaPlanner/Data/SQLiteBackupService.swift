@@ -80,6 +80,53 @@ struct BackupValidationResult {
     }
 }
 
+enum RestoreStatus: String {
+    case restored
+    case validationFailed
+    case preRestoreBackupFailed
+    case closeFailed
+    case replaceFailed
+    case reopenFailed
+    case restoredDatabaseInvalid
+}
+
+struct RestoreResult {
+    let status: RestoreStatus
+    let restoredFromURL: URL?
+    let preRestoreBackupURL: URL?
+    let taskCount: Int?
+    let moduleCount: Int?
+    let message: String
+
+    static func validationFailed(detail: String) -> RestoreResult {
+        RestoreResult(status: .validationFailed, restoredFromURL: nil, preRestoreBackupURL: nil, taskCount: nil, moduleCount: nil, message: "备份校验失败: \(detail)")
+    }
+
+    static func preRestoreBackupFailed(detail: String) -> RestoreResult {
+        RestoreResult(status: .preRestoreBackupFailed, restoredFromURL: nil, preRestoreBackupURL: nil, taskCount: nil, moduleCount: nil, message: "恢复前保护备份失败: \(detail)")
+    }
+
+    static func closeFailed(detail: String) -> RestoreResult {
+        RestoreResult(status: .closeFailed, restoredFromURL: nil, preRestoreBackupURL: nil, taskCount: nil, moduleCount: nil, message: "关闭当前数据库连接失败: \(detail)")
+    }
+
+    static func replaceFailed(detail: String, preRestoreBackupURL: URL?) -> RestoreResult {
+        RestoreResult(status: .replaceFailed, restoredFromURL: nil, preRestoreBackupURL: preRestoreBackupURL, taskCount: nil, moduleCount: nil, message: "替换主库文件失败: \(detail)")
+    }
+
+    static func reopenFailed(detail: String, preRestoreBackupURL: URL?) -> RestoreResult {
+        RestoreResult(status: .reopenFailed, restoredFromURL: nil, preRestoreBackupURL: preRestoreBackupURL, taskCount: nil, moduleCount: nil, message: "恢复后重新打开数据库失败: \(detail)")
+    }
+
+    static func restoredDatabaseInvalid(detail: String, preRestoreBackupURL: URL?) -> RestoreResult {
+        RestoreResult(status: .restoredDatabaseInvalid, restoredFromURL: nil, preRestoreBackupURL: preRestoreBackupURL, taskCount: nil, moduleCount: nil, message: "恢复后数据库校验失败: \(detail)")
+    }
+
+    static func restored(from backupURL: URL, preRestoreBackupURL: URL?, taskCount: Int, moduleCount: Int) -> RestoreResult {
+        RestoreResult(status: .restored, restoredFromURL: backupURL, preRestoreBackupURL: preRestoreBackupURL, taskCount: taskCount, moduleCount: moduleCount, message: "恢复成功 (tasks: \(taskCount), modules: \(moduleCount))")
+    }
+}
+
 final class SQLiteBackupService {
     private struct BackupFile {
         let url: URL
@@ -329,6 +376,130 @@ final class SQLiteBackupService {
         }
     }
 
+    // MARK: - Restore
+
+    /// Restores the main SQLite database from a validated backup.
+    ///
+    /// Strict 6-step flow:
+    /// 1. Validate the target backup (read-only, immutable).
+    /// 2. Create a pre-restore safety backup of the current main database.
+    /// 3. Close the current SQLite connection.
+    /// 4. Replace the main database file with the validated backup, cleaning old WAL/SHM.
+    /// 5. Reopen the SQLite database.
+    /// 6. Validate the restored database (integrity_check, required tables, row counts).
+    ///
+    /// If any step fails, the method stops and returns a descriptive RestoreResult.
+    /// The backups directory is never modified by this operation.
+    func restoreFromBackup(at backupURL: URL) -> RestoreResult {
+        // Step 1: Validate target backup
+        let validation = validateBackup(at: backupURL)
+        guard validation.status == .valid else {
+            return .validationFailed(detail: validation.message)
+        }
+
+        // Step 2: Create pre-restore safety backup
+        let preRestoreResult: BackupResult
+        do {
+            preRestoreResult = try createPreRestoreBackup()
+        } catch {
+            return .preRestoreBackupFailed(detail: error.localizedDescription)
+        }
+        guard preRestoreResult.status == .created, let preRestoreURL = preRestoreResult.backupURL else {
+            return .preRestoreBackupFailed(detail: preRestoreResult.message)
+        }
+
+        // Step 3: Close current SQLite connection
+        do {
+            try database.close()
+        } catch {
+            return .closeFailed(detail: error.localizedDescription)
+        }
+
+        // Step 4: Replace main database file
+        let mainDBURL = database.databaseURL
+        do {
+            try replaceMainDatabase(with: backupURL, mainDBURL: mainDBURL)
+        } catch {
+            return .replaceFailed(detail: error.localizedDescription, preRestoreBackupURL: preRestoreURL)
+        }
+
+        // Step 5: Reopen SQLite
+        do {
+            try database.open()
+        } catch {
+            return .reopenFailed(detail: error.localizedDescription, preRestoreBackupURL: preRestoreURL)
+        }
+
+        // Step 6: Validate restored database
+        guard let connection = database.connection else {
+            return .restoredDatabaseInvalid(detail: "数据库连接不可用", preRestoreBackupURL: preRestoreURL)
+        }
+
+        guard checkIntegrity(connection: connection) else {
+            return .restoredDatabaseInvalid(detail: lastErrorMessage(from: connection), preRestoreBackupURL: preRestoreURL)
+        }
+
+        let requiredTables = ["tasks", "modules", "users", "projects", "sync_state"]
+        let missing = checkRequiredTables(connection: connection, tables: requiredTables)
+        guard missing.isEmpty else {
+            return .restoredDatabaseInvalid(detail: "缺少必要表: \(missing.joined(separator: ", "))", preRestoreBackupURL: preRestoreURL)
+        }
+
+        guard let taskCount = countRows(connection: connection, table: "tasks"),
+              let moduleCount = countRows(connection: connection, table: "modules") else {
+            return .restoredDatabaseInvalid(detail: lastErrorMessage(from: connection), preRestoreBackupURL: preRestoreURL)
+        }
+
+        return .restored(from: backupURL, preRestoreBackupURL: preRestoreURL, taskCount: taskCount, moduleCount: moduleCount)
+    }
+
+    /// Replaces the main database file with the backup file.
+    /// Replaces the main database file with the backup file using a safe move-then-copy strategy:
+    /// 1. Remove old WAL/SHM files.
+    /// 2. Move current main DB to a timestamped temporary file.
+    /// 3. Copy the validated backup to the main DB location.
+    /// 4. If copy succeeds, delete the temporary file.
+    /// 5. If copy fails, move the temporary file back to the main DB location.
+    private func replaceMainDatabase(with backupURL: URL, mainDBURL: URL) throws {
+        let walURL = URL(fileURLWithPath: mainDBURL.path + "-wal")
+        let shmURL = URL(fileURLWithPath: mainDBURL.path + "-shm")
+
+        for url in [walURL, shmURL] {
+            if fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
+        }
+
+        let tempURL = URL(fileURLWithPath: mainDBURL.path + ".replacing-backup-\(timestampFormatter.string(from: Date()))")
+
+        var movedTemp = false
+        if fileManager.fileExists(atPath: mainDBURL.path) {
+            try fileManager.moveItem(at: mainDBURL, to: tempURL)
+            movedTemp = true
+        }
+
+        do {
+            try fileManager.copyItem(at: backupURL, to: mainDBURL)
+            if movedTemp {
+                try? fileManager.removeItem(at: tempURL)
+            }
+        } catch {
+            if movedTemp {
+                do {
+                    try fileManager.moveItem(at: tempURL, to: mainDBURL)
+                } catch let rollbackErr {
+                    throw SQLiteBackupError.replaceRollbackFailed(
+                        copyError: error.localizedDescription,
+                        tempURL: tempURL,
+                        targetURL: mainDBURL,
+                        rollbackError: rollbackErr.localizedDescription
+                    )
+                }
+            }
+            throw error
+        }
+    }
+
     // MARK: - Backup Listing
 
     /// Lists all backup files in the backups directory, identifying their kind by filename prefix.
@@ -519,6 +690,7 @@ private enum SQLiteBackupError: LocalizedError {
     case sourceUnavailable
     case destinationOpenFailed(String)
     case backupFailed(String)
+    case replaceRollbackFailed(copyError: String, tempURL: URL, targetURL: URL, rollbackError: String)
 
     var errorDescription: String? {
         switch self {
@@ -528,6 +700,10 @@ private enum SQLiteBackupError: LocalizedError {
             return "SQLite backup destination could not be opened: \(message)"
         case .backupFailed(let message):
             return "SQLite backup API failed: \(message)"
+        case .replaceRollbackFailed(let copyError, let tempURL, let targetURL, let rollbackError):
+            return "备份 copy 失败 (\(copyError))，且原主库恢复也失败 (\(rollbackError))。"
+                + " 临时文件: \(tempURL.path)，目标路径: \(targetURL.path)。"
+                + " 请手动检查临时文件并恢复到主库位置。"
         }
     }
 }

@@ -1,5 +1,18 @@
 # Changelog
 
+## Phase 2 Step 3 - Restore Core Workflow - 2026-06-18
+
+- Added manual restore core workflow to `SQLiteBackupService`:
+  - `restoreFromBackup(at:) -> RestoreResult`
+  - 6-step flow: validate → pre-restore backup → close → replace → reopen → verify
+  - Validates target backup before any modification.
+  - Mandatory pre-restore safety backup before file replacement.
+  - Cleans old WAL/SHM files alongside main database during replacement.
+  - Validates restored database (integrity_check, required tables, row counts).
+- New types: `RestoreStatus`, `RestoreResult`.
+- No UI, no auto-restore, no PlannerStore changes.
+- Restore failure returns clear status — no silent failure.
+
 ## Phase 2 Step 2 - Backup Validation And Pre-Restore Protection - 2026-06-18
 
 - Added backup validation capability to `SQLiteBackupService`:

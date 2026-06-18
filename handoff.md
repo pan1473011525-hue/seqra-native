@@ -87,6 +87,39 @@
   - Read-only URI mode and immutable mode both work correctly.
   - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after build.
 
+## Phase 2 Step 3 - Restore Core Workflow - 2026-06-18
+
+- Current branch: `phase2/sqlite-restore-core`.
+- Added manual restore core workflow — no UI, no auto-restore:
+  - `SQLiteBackupService.restoreFromBackup(at:) -> RestoreResult`
+  - Strict 6-step flow:
+    1. Validate target backup via `validateBackup(at:)` (read-only, immutable).
+    2. Create pre-restore safety backup via `createPreRestoreBackup()`.
+    3. Close current SQLite connection.
+    4. Replace main database file: clean old WAL/SHM, delete old main DB, copy validated backup.
+    5. Reopen SQLite database.
+    6. Validate restored database (integrity_check, required tables, row counts).
+  - If any step fails, the method stops immediately and returns a descriptive `RestoreResult`.
+  - Backup directory is never modified by restore operations.
+- New types:
+  - `RestoreStatus` (restored / validationFailed / preRestoreBackupFailed / closeFailed / replaceFailed / reopenFailed / restoredDatabaseInvalid)
+  - `RestoreResult` (status, restoredFromURL, preRestoreBackupURL, taskCount, moduleCount, message)
+- WAL/SHM handling:
+  - Before replacing the main DB file, old `-wal` and `-shm` files alongside it are deleted.
+  - This prevents stale WAL data from contaminating the restored database.
+- Safety guarantees:
+  - Restore only inside `SQLiteBackupService` — no new files needed.
+  - Pre-restore backup is mandatory — cannot be skipped.
+  - Failed restore returns a clear status and message; no silent failure.
+  - Backups directory files are never deleted during restore.
+- Current limitations (intentional):
+  - No UI for restore.
+  - No auto-restore at app startup.
+  - No PlannerStore changes.
+  - No old JSON deletion.
+  - No LAN sync, account system, or multi-user.
+  - Future UI restore must call `restoreFromBackup(at:)`.
+
 ## Latest Native UI Pass - 2026-06-16
 
 - Current user-facing target: native macOS `小马排期` version `1.1.1`.
