@@ -21,6 +21,8 @@
 		B1000000000000000000000C /* LegacyJSONPlannerRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001C /* LegacyJSONPlannerRepository.swift */; };
 		B1000000000000000000000D /* PlannerMigration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001D /* PlannerMigration.swift */; };
 		B1000000000000000000000E /* SQLiteBackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* SQLiteBackupService.swift */; };
+		B1000000000000000000000F /* ServerConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* ServerConnectionModels.swift */; };
+		B10000000000000000000010 /* ServerConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ServerConnectionService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -38,6 +40,8 @@
 		B1000000000000000000001C /* LegacyJSONPlannerRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyJSONPlannerRepository.swift; sourceTree = "<group>"; };
 		B1000000000000000000001D /* PlannerMigration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerMigration.swift; sourceTree = "<group>"; };
 		B1000000000000000000001E /* SQLiteBackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteBackupService.swift; sourceTree = "<group>"; };
+		B1000000000000000000001F /* ServerConnectionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionModels.swift; sourceTree = "<group>"; };
+		B10000000000000000000021 /* ServerConnectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionService.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* 小马排期.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "小马排期.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -75,6 +79,8 @@
 				B1000000000000000000001C /* LegacyJSONPlannerRepository.swift */,
 				B1000000000000000000001D /* PlannerMigration.swift */,
 				B1000000000000000000001E /* SQLiteBackupService.swift */,
+				B1000000000000000000001F /* ServerConnectionModels.swift */,
+				B10000000000000000000021 /* ServerConnectionService.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
@@ -168,6 +174,8 @@
 				B1000000000000000000000C /* LegacyJSONPlannerRepository.swift in Sources */,
 				B1000000000000000000000D /* PlannerMigration.swift in Sources */,
 				B1000000000000000000000E /* SQLiteBackupService.swift in Sources */,
+				B1000000000000000000000F /* ServerConnectionModels.swift in Sources */,
+				B10000000000000000000010 /* ServerConnectionService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

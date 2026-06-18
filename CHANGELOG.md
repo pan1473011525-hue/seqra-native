@@ -1,5 +1,14 @@
 # Changelog
 
+## Phase 3 Step 4 - App Server Connection - 2026-06-18
+
+- Added server connection layer to Mac App:
+  - `ServerConnectionService` + `ServerConnectionModels`
+  - serverBaseURL stored in UserDefaults (key: `xiaomaPlanner.serverBaseURL`)
+  - Health check (GET /health) and bootstrap fetch (GET /api/v1/bootstrap)
+  - Minimal sidebar UI: URL input + test connection button
+- No task sync, no login, no data mutation.
+
 ## Phase 3 Step 3 - Server Read-Only API - 2026-06-18
 
 - Added read-only API endpoints (`server/src/routes/api.js`):

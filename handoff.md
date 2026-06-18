@@ -13,7 +13,7 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `phase3/server-readonly-api`.
+- Current git branch: `phase3/app-server-connection`.
 
 ## Latest Data Layer Pass - 2026-06-18
 
@@ -230,6 +230,29 @@
   - `updatedSince=not-a-date` returns 400.
   - `/health` and `/version` still work.
   - `./scripts/build-native-mac.sh` passes.
+
+## Phase 3 Step 4 - App Server Connection - 2026-06-18
+
+- Current branch: `phase3/app-server-connection`.
+- Added server connection layer to the Mac App:
+  - `ServerConnectionService` — health check, bootstrap fetch, URL validation
+  - `ServerConnectionModels` — ServerConnectionStatus, ServerHealthResult, ServerBootstrapResult
+  - Minimal sidebar UI: server URL input + test connection button
+- Server address stored in `UserDefaults` under key `xiaomaPlanner.serverBaseURL`.
+  - No SQLite, no JSON, no PlannerRepository changes.
+- Health check: `GET {baseURL}/health` → validates `ok==true`, `service=="xiaoma-planner-lan-server"`
+- Bootstrap: `GET {baseURL}/api/v1/bootstrap` → serverId, schemaVersion, apiVersion, currentUserId, counts
+- Connection timeout: 5 seconds.
+- Statuses: notConfigured / reachable / unreachable / invalidURL / incompatible
+- Current limitations:
+  - No task sync (no push/pull of tasks between app and server).
+  - No login or authentication.
+  - No POST/PUT/DELETE operations.
+  - No local data modified by server responses.
+  - Legacy JSON import/export unaffected.
+- Verification:
+  - `./scripts/build-native-mac.sh` passes.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
 
 ## Latest Native UI Pass - 2026-06-16
 

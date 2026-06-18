@@ -26,6 +26,9 @@ struct ContentView: View {
     @State private var isChoosingModuleReplacement = false
     @State private var isConfirmingModuleDeleteMigration = false
     @State private var isShowingModuleDeleteBlocked = false
+    @State private var serverURL = ""
+    @State private var serverStatusText = ""
+    @State private var isCheckingServer = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -111,6 +114,7 @@ struct ContentView: View {
             searchField
             moduleSection
             dataTools
+            serverSection
         }
         .padding(14)
         .background(Color(red: 0.93, green: 0.93, blue: 0.91))
@@ -409,6 +413,92 @@ struct ContentView: View {
         }
         .buttonStyle(.bordered)
         .help(title)
+    }
+
+    private var serverSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel("局域网服务器")
+
+            HStack(spacing: 6) {
+                TextField("http://10.100.11.86:3100", text: $serverURL)
+                    .textFieldStyle(.plain)
+                    .font(.caption)
+                    .padding(.horizontal, 8)
+                    .frame(height: 30)
+                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.12)))
+                    .disabled(isCheckingServer)
+
+                Button {
+                    checkServer()
+                } label: {
+                    if isCheckingServer {
+                        ProgressView()
+                            .scaleEffect(0.6)
+                            .frame(width: 28, height: 28)
+                    } else {
+                        Image(systemName: "arrow.trianglehead.2.clockwise")
+                            .font(.system(size: 12, weight: .bold))
+                            .frame(width: 28, height: 28)
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isCheckingServer || serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .help("测试连接")
+            }
+
+            if !serverStatusText.isEmpty {
+                Text(serverStatusText)
+                    .font(.caption2)
+                    .foregroundStyle(serverStatusColor)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .opacity(0.78)
+        .onAppear {
+            if let saved = ServerConnectionService().getServerBaseURL() {
+                serverURL = saved.absoluteString
+            }
+        }
+    }
+
+    private var serverStatusColor: Color {
+        if serverStatusText.contains("成功") { return .green }
+        if serverStatusText.contains("失败") || serverStatusText.contains("无法") || serverStatusText.contains("无效") || serverStatusText.contains("不兼容") { return .red }
+        return .secondary
+    }
+
+    private func checkServer() {
+        let trimmed = serverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            serverStatusText = "请输入服务器地址"
+            return
+        }
+
+        let service = ServerConnectionService()
+        guard let validated = validatedURL(trimmed, service: service) else { return }
+
+        isCheckingServer = true
+        serverStatusText = ""
+
+        Task {
+            let result = await service.checkHealth()
+            await MainActor.run {
+                isCheckingServer = false
+                serverStatusText = result.message
+            }
+        }
+    }
+
+    private func validatedURL(_ raw: String, service: ServerConnectionService) -> String? {
+        do {
+            try service.setServerBaseURL(raw)
+            return raw
+        } catch {
+            serverStatusText = "地址格式无效"
+            return nil
+        }
     }
 
     private var workspace: some View {
