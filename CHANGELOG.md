@@ -1,5 +1,17 @@
 # Changelog
 
+## Phase 3 Step 3 - Server Read-Only API - 2026-06-18
+
+- Added read-only API endpoints (`server/src/routes/api.js`):
+  - `GET /api/v1/bootstrap` — server metadata, counts, defaults
+  - `GET /api/v1/users` — user list (no password_hash)
+  - `GET /api/v1/modules` — modules (by sort_order)
+  - `GET /api/v1/projects` — projects (by updated_at desc)
+  - `GET /api/v1/tasks` — tasks with query filters (includeDeleted, ownerId, projectId, updatedSince)
+- All SQL parameterized; password_hash never returned.
+- Unified response format: `{ok, data}`, `{ok, data, count}`, `{ok:false, error:{code,message}}`.
+- No POST/PUT/DELETE, no sync, no login, no Mac App changes.
+
 ## Phase 3 Step 2 - Server Database Schema - 2026-06-18
 
 - Added full server-side database schema (`server/src/schema.js`):

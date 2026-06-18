@@ -7,7 +7,10 @@ function errorHandler(err, _req, res, _next) {
 
   res.status(err.status || 500).json({
     ok: false,
-    error: err.message || "Internal server error",
+    error: {
+      code: err.code || "INTERNAL_ERROR",
+      message: err.message || "Internal server error",
+    },
   });
 }
 

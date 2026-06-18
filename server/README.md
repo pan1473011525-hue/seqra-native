@@ -123,3 +123,43 @@ server/data/xiaoma-planner-server.sqlite
 |------|------|------|
 | GET  | `/health` | 健康检查 |
 | GET  | `/version` | 版本信息 |
+| GET  | `/api/v1/bootstrap` | 启动信息（服务端元数据 + 统计） |
+| GET  | `/api/v1/users` | 用户列表（不含 password_hash） |
+| GET  | `/api/v1/modules` | 模块列表 |
+| GET  | `/api/v1/projects` | 项目列表 |
+| GET  | `/api/v1/tasks` | 任务列表（支持 query 过滤） |
+
+### 任务过滤参数
+
+| 参数 | 类型 | 说明 |
+|------|------|------|
+| `includeDeleted` | `0`/`1` | 包含已删除任务 |
+| `ownerId` | string | 按负责人过滤 |
+| `projectId` | string | 按项目过滤 |
+| `updatedSince` | ISO 日期 | 按更新时间过滤 |
+
+示例：
+
+```bash
+curl "http://127.0.0.1:3100/api/v1/tasks?ownerId=local_user&includeDeleted=1"
+```
+
+### 响应格式
+
+成功：
+
+```json
+{ "ok": true, "data": [...] }
+```
+
+列表：
+
+```json
+{ "ok": true, "data": [...], "count": 5 }
+```
+
+错误：
+
+```json
+{ "ok": false, "error": { "code": "INVALID_QUERY_PARAM", "message": "..." } }
+```
