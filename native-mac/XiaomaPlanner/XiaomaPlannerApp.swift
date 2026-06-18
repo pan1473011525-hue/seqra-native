@@ -45,13 +45,21 @@ private extension XiaomaPlannerApp {
                 legacyRepository: legacyRepository,
                 sqliteRepositoryProvider: { sqliteRepository }
             )
+            let backupService = SQLiteBackupService(database: database)
+            let backupResult = backupService.createDailyBackupIfNeeded()
             NSLog("[PlannerStorage] SQLite startup repository ready.")
             NSLog("[PlannerStorage] Migration status: \(result.status.rawValue)")
             NSLog("[PlannerStorage] Migrated tasks: \(result.taskCount), modules: \(result.moduleCount)")
             NSLog("[PlannerStorage] Backup path: \(result.backupURL?.path ?? "none")")
+            NSLog("[PlannerBackup] Directory: \(backupService.backupDirectoryURL.path)")
+            NSLog("[PlannerBackup] Daily backup status: \(backupResult.status)")
+            NSLog("[PlannerBackup] Daily backup path: \(backupResult.backupURL?.path ?? "none")")
+            NSLog("[PlannerBackup] Message: \(backupResult.message)")
             return sqliteRepository
         } catch {
             NSLog("[PlannerStorage] SQLite startup failed, falling back to legacy JSON: \(error.localizedDescription)")
+            NSLog("[PlannerStorage] SQLite backups directory: \(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL.path)")
+            NSLog("[PlannerStorage] Backup restore is not automatic; choose-backup restore is reserved for a later phase.")
             return legacyRepository
         }
     }
