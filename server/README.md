@@ -94,11 +94,28 @@ netsh advfirewall firewall add rule name="小马排期 LAN Server" dir=in action
 server/data/xiaoma-planner-server.sqlite
 ```
 
-首次启动自动创建 `server_meta` 表，写入：
+### Schema (v2)
 
-- `schema_version` — 数据库 schema 版本号
-- `server_id` — 服务端 UUID
-- `created_at` — 创建时间
+| 表名 | 说明 |
+|------|------|
+| `server_meta` | 服务端元数据（schema_version, server_id, created_at） |
+| `users` | 用户（role: member/admin/owner，登录预留） |
+| `projects` | 项目 |
+| `project_members` | 项目成员 |
+| `modules` | 模块 |
+| `tasks` | 任务（字段对标 Mac 本地 tasks 表） |
+| `sync_events` | 同步事件日志（预留） |
+| `devices` | 设备注册（预留） |
+
+### 默认数据
+
+首次启动自动写入：
+
+- **用户**：`local_user`（display_name: 我, role: owner）
+- **模块**：内容生产、客户交付、运营管理、效率工具、其他
+- **server_meta**：schema_version=2、server_id=`<UUID>`、created_at
+
+所有初始化操作均为幂等，重复启动不会覆盖已有数据。
 
 ## API
 

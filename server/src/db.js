@@ -1,8 +1,8 @@
 const Database = require("better-sqlite3");
 const path = require("node:path");
 const fs = require("node:fs");
-const crypto = require("node:crypto");
 const { DB_PATH } = require("./config");
+const { initializeSchema } = require("./schema");
 
 let db;
 
@@ -14,35 +14,7 @@ function openDatabase() {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS server_meta (
-      key   TEXT PRIMARY KEY,
-      value TEXT NOT NULL,
-      updated_at TEXT NOT NULL
-    );
-  `);
-
-  const now = new Date().toISOString();
-
-  const upsert = db.prepare(`
-    INSERT INTO server_meta (key, value, updated_at)
-    VALUES (?, ?, ?)
-    ON CONFLICT(key) DO UPDATE SET
-      value = excluded.value,
-      updated_at = excluded.updated_at;
-  `);
-
-  upsert.run("schema_version", "1", now);
-
-  const existingId = db.prepare("SELECT value FROM server_meta WHERE key = ?").get("server_id");
-  if (!existingId) {
-    upsert.run("server_id", crypto.randomUUID(), now);
-  }
-
-  const existingCreatedAt = db.prepare("SELECT value FROM server_meta WHERE key = ?").get("created_at");
-  if (!existingCreatedAt) {
-    upsert.run("created_at", now, now);
-  }
+  initializeSchema(db);
 
   return db;
 }

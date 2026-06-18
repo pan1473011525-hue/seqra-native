@@ -1,5 +1,16 @@
 # Changelog
 
+## Phase 3 Step 2 - Server Database Schema - 2026-06-18
+
+- Added full server-side database schema (`server/src/schema.js`):
+  - 8 tables: users, projects, project_members, modules, tasks, sync_events, devices, server_meta.
+  - tasks table mirrors Mac local schema for future sync.
+  - Indexes on tasks, sync_events, project_members, devices.
+  - schema_version upgraded from 1 to 2 (idempotent).
+- Default data: local_user (我/owner), 5 default modules.
+- All initialization idempotent — safe for repeated server restarts.
+- No login, no sync APIs, no Mac App changes.
+
 ## Phase 3 Step 1 - LAN Server Skeleton - 2026-06-18
 
 - Added lightweight LAN server skeleton under `server/`:

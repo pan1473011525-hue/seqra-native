@@ -13,7 +13,7 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `phase3/lan-server-skeleton`.
+- Current git branch: `phase3/server-schema`.
 
 ## Latest Data Layer Pass - 2026-06-18
 
@@ -156,6 +156,46 @@
   - `/version` returns correct JSON.
   - `server/data/xiaoma-planner-server.sqlite` created with `server_meta`.
   - `./scripts/build-native-mac.sh` still passes.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
+
+## Phase 3 Step 2 - Server Database Schema - 2026-06-18
+
+- Current branch: `phase3/server-schema`.
+- Added full service-side database schema for future multi-user collaboration:
+  - New file: `server/src/schema.js` — schema definitions separated from connection logic.
+  - Updated: `server/src/db.js` — delegates to `initializeSchema(db)`.
+- Schema version upgraded from 1 to 2 (idempotent).
+- New tables:
+  - `users` — id, display_name, role (member/admin/owner), password_hash (reserved), is_active
+  - `projects` — id, name, description, status, created_by
+  - `project_members` — project_id, user_id, role
+  - `modules` — id, name (unique), sort_order
+  - `tasks` — fields mirror Mac local tasks table for future sync
+  - `sync_events` — id, entity_type, entity_id, operation, user_id, device_id, payload_json (reserved for sync log)
+  - `devices` — id, user_id, device_name, platform, last_seen_at (reserved for device registration)
+- Indexes:
+  - tasks: owner_id, project_id, dates, updated_at, deleted_at, sync_status
+  - sync_events: entity, created_at, user_device
+  - project_members: user_id
+  - devices: user_id
+- Default seed data (idempotent, ON CONFLICT DO NOTHING):
+  - User: local_user / 我 / owner
+  - Modules: 内容生产, 客户交付, 运营管理, 效率工具, 其他
+  - server_meta: schema_version=2, server_id=<UUID>, created_at
+- Current limitations:
+  - No login, no user management APIs.
+  - No sync APIs.
+  - No Mac App changes.
+  - No Windows client.
+- Verification:
+  - `npm install` → `npm run dev` starts successfully.
+  - All 8 tables created: devices, modules, project_members, projects, server_meta, sync_events, tasks, users.
+  - server_meta: schema_version=2, server_id preserved across restarts.
+  - Default user (local_user/我/owner) and 5 modules present.
+  - 8 indexes on tasks confirmed.
+  - `/health` and `/version` return correct responses.
+  - Idempotent restart: data not duplicated.
+  - `./scripts/build-native-mac.sh` passes.
   - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
 
 ## Latest Native UI Pass - 2026-06-16
