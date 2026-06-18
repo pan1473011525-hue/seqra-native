@@ -13,7 +13,7 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `phase3/app-server-connection`.
+- Current git branch: `phase3/win-server-deploy-docs`.
 
 ## Latest Data Layer Pass - 2026-06-18
 
@@ -253,6 +253,23 @@
 - Verification:
   - `./scripts/build-native-mac.sh` passes.
   - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
+
+## Phase 3 Step 5 - Win Server Deployment Docs - 2026-06-18
+
+- Current branch: `phase3/win-server-deploy-docs`.
+- Added Windows server deployment documentation and helper scripts:
+  - `server/README.md` — Windows deployment guide (install Node.js, npm install, start, firewall)
+  - `server/scripts/check-health.js` — health check script (configurable via SERVER_URL env)
+  - `server/scripts/start-server.ps1` — PowerShell start helper
+- Target host: `10.100.11.86`
+- Recommended directory: `D:\帝王洁具（品牌部）\xiaoma-planner-server\`
+- Firewall: `New-NetFirewallRule` for port 3100
+- Security emphasized: SQLite only writable by Node service; no shared-dir access; no passwords in files
+- No Mac App changes, no sync, no login
+- Verification:
+  - `node scripts/check-health.js` passes locally (127.0.0.1:3100)
+  - `SERVER_URL=http://10.100.11.86:3100 node scripts/check-health.js` fails (server not deployed on Win host yet)
+  - `./scripts/build-native-mac.sh` passes
 
 ## Latest Native UI Pass - 2026-06-16
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Phase 3 Step 5 - Win Server Deployment Docs - 2026-06-18
+
+- Added Windows deployment guide and helper scripts:
+  - `server/scripts/check-health.js` — health check (configurable SERVER_URL)
+  - `server/scripts/start-server.ps1` — PowerShell start helper
+  - Windows firewall instructions in README
+- Target: 10.100.11.86:3100
+- No Mac App changes, no sync, no login, no passwords in files.
+
 ## Phase 3 Step 4 - App Server Connection - 2026-06-18
 
 - Added server connection layer to Mac App:

@@ -163,3 +163,87 @@ curl "http://127.0.0.1:3100/api/v1/tasks?ownerId=local_user&includeDeleted=1"
 ```json
 { "ok": false, "error": { "code": "INVALID_QUERY_PARAM", "message": "..." } }
 ```
+
+## Windows 部署指南
+
+目标主机：`10.100.11.86`
+
+### 推荐目录结构
+
+```
+D:\帝王洁具（品牌部）\xiaoma-planner-server\
+  server\              ← 本目录（package.json 所在）
+  data\                ← SQLite 数据库（自动创建）
+  logs\                ← 日志（预留）
+  backups\             ← 备份（预留）
+```
+
+### 部署步骤
+
+1. **安装 Node.js LTS**（如未安装）
+   从 https://nodejs.org 下载并安装
+
+2. **复制 server 目录到 Win 主机**
+   将整个 `server/` 目录复制到目标目录
+
+3. **安装依赖**
+   ```powershell
+   cd D:\帝王洁具（品牌部）\xiaoma-planner-server\server
+   npm install
+   ```
+
+4. **启动服务**
+   ```powershell
+   npm start
+   ```
+   或使用脚本：
+   ```powershell
+   .\scripts\start-server.ps1
+   ```
+
+5. **验证本机**
+   浏览器打开：
+   ```
+   http://127.0.0.1:3100/health
+   ```
+   或：
+   ```powershell
+   node scripts\check-health.js
+   ```
+
+6. **从 Mac 验证**
+   ```bash
+   curl http://10.100.11.86:3100/health
+   ```
+
+### Windows 防火墙
+
+**方式 A — 放行端口 3100：**
+
+```powershell
+New-NetFirewallRule -DisplayName "Xiaoma Planner LAN Server 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow
+```
+
+**方式 B — 放行 Node.js：**
+
+1. 打开「Windows 防火墙」→「允许应用通过防火墙」
+2. 添加 `node.exe`
+3. 勾选「专用」和「公用」
+
+### 健康检查脚本
+
+```bash
+# 本机
+node scripts/check-health.js
+
+# 远程（从 Mac 或本机测试局域网地址）
+SERVER_URL=http://10.100.11.86:3100 node scripts/check-health.js
+```
+
+### 安全注意事项
+
+- SQLite 数据库只能由 Win 主机上的 Node 服务读写。
+- Mac App 只能通过 HTTP API 访问服务端（`http://10.100.11.86:3100`）。
+- 不要从 Mac 直接访问 `\\10.100.11.86\帝王洁具（品牌部）` 共享目录里的 SQLite 文件。
+- 不要将 Windows 账号密码写入任何代码或配置文件。
+- 当前阶段只验证连接，不做任务同步。
