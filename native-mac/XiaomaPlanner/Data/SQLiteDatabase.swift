@@ -1,0 +1,146 @@
+import Foundation
+import SQLite3
+
+final class SQLiteDatabase {
+    enum DatabaseError: Error {
+        case openFailed(String)
+        case executeFailed(String)
+        case closeFailed(String)
+    }
+
+    private(set) var connection: OpaquePointer?
+    private let customDatabaseURL: URL?
+
+    init(databaseURL: URL? = nil) {
+        self.customDatabaseURL = databaseURL
+    }
+
+    var databaseURL: URL {
+        if let customDatabaseURL {
+            return customDatabaseURL
+        }
+
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        return support
+            .appendingPathComponent("小马排期", isDirectory: true)
+            .appendingPathComponent("xiaoma-planner.sqlite")
+    }
+
+    func open() throws {
+        guard connection == nil else { return }
+
+        let folder = databaseURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        if sqlite3_open(databaseURL.path, &connection) != SQLITE_OK {
+            throw DatabaseError.openFailed(lastErrorMessage)
+        }
+
+        try execute("PRAGMA foreign_keys = ON;")
+        try execute("PRAGMA journal_mode = WAL;")
+        try createSchemaIfNeeded()
+    }
+
+    func close() throws {
+        guard let connection else { return }
+        if sqlite3_close(connection) != SQLITE_OK {
+            throw DatabaseError.closeFailed(lastErrorMessage)
+        }
+        self.connection = nil
+    }
+
+    deinit {
+        try? close()
+    }
+
+    func execute(_ sql: String) throws {
+        var errorMessage: UnsafeMutablePointer<Int8>?
+        if sqlite3_exec(connection, sql, nil, nil, &errorMessage) != SQLITE_OK {
+            let message = errorMessage.map { String(cString: $0) } ?? lastErrorMessage
+            sqlite3_free(errorMessage)
+            throw DatabaseError.executeFailed(message)
+        }
+    }
+
+    func createSchemaIfNeeded() throws {
+        try execute(Self.schemaSQL)
+    }
+
+    private var lastErrorMessage: String {
+        guard let connection, let message = sqlite3_errmsg(connection) else {
+            return "Unknown SQLite error"
+        }
+        return String(cString: message)
+    }
+
+    static let schemaSQL = """
+    CREATE TABLE IF NOT EXISTS users (
+        id TEXT PRIMARY KEY,
+        display_name TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS projects (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS tasks (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        module TEXT NOT NULL,
+        status TEXT NOT NULL,
+        priority TEXT NOT NULL,
+        note_color TEXT NOT NULL,
+        owner_id TEXT NOT NULL DEFAULT 'local_user',
+        owner_name TEXT NOT NULL DEFAULT '我',
+        project_id TEXT,
+        start_date TEXT NOT NULL,
+        due_date TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        last_modified_by TEXT NOT NULL DEFAULT 'local_user',
+        sync_status TEXT NOT NULL DEFAULT 'synced',
+        sort_order REAL NOT NULL DEFAULT 0,
+        FOREIGN KEY(owner_id) REFERENCES users(id),
+        FOREIGN KEY(project_id) REFERENCES projects(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS modules (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL UNIQUE,
+        sort_order REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS sync_state (
+        id TEXT PRIMARY KEY,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT NOT NULL,
+        local_version INTEGER NOT NULL DEFAULT 1,
+        remote_version INTEGER,
+        sync_status TEXT NOT NULL,
+        last_synced_at TEXT,
+        last_error TEXT,
+        updated_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
+    CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
+    CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+    CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(sort_order);
+    CREATE INDEX IF NOT EXISTS idx_tasks_sync_status ON tasks(sync_status);
+    CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
+    """
+}

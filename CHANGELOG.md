@@ -1,5 +1,100 @@
 # Changelog
 
+## Data Layer Phase 1 SQLite Stability - 2026-06-17
+
+- Stabilized SQLite as the primary local data source:
+  - Single-task `saveTask` now keeps `sync_status = synced` in the first local-only phase.
+  - Single-task `deleteTask` now keeps `sync_status = synced` while still setting `deleted_at`.
+  - Real sync states remain schema-reserved; no LAN sync, server sync, login, or conflict flow was added.
+- Verified SQLite failure and edge cases with an isolated temporary database:
+  - Missing SQLite file is created automatically.
+  - Corrupt SQLite fails cleanly so startup can fall back to Legacy JSON.
+  - Empty SQLite with missing JSON skips migration without crashing.
+  - Malformed legacy JSON migration fails before touching SQLite or writing a backup.
+  - Malformed manual JSON import logs an error and preserves existing SQLite data.
+- Verified data mappings:
+  - `PlannerTask.note` maps to SQLite `description` and back.
+  - `PlannerTask.owner` maps to SQLite `owner_name` and back.
+  - `PlannerTask.deletedAt` maps to SQLite `deleted_at` and back.
+  - `PlannerTask.order` maps to SQLite `sort_order` and back.
+  - `modules` remains consistent with task module values.
+  - JSON export still uses old `PlannerData` with `note` and `owner` fields.
+- Clarified continuity:
+  - SQLite remains the default source of truth.
+  - `native-planner.json` remains on disk for legacy compatibility and import/export.
+  - Future sync work must go through `PlannerRepository`, not direct JSON reads/writes.
+
+## Data Layer Phase 1 SQLite Default Storage - 2026-06-17
+
+- Switched the app startup path from Legacy JSON to SQLite as the default planner storage:
+  - `XiaomaPlannerApp` now creates `LegacyJSONPlannerRepository`, `SQLiteDatabase`, and `SQLitePlannerRepository` during initialization.
+  - Startup runs `PlannerMigration.migrateIfNeeded(...)` before creating `PlannerStore`.
+  - `PlannerStore` receives `SQLitePlannerRepository` after migration succeeds or safely skips.
+- Kept the safe fallback path:
+  - If SQLite initialization or startup migration fails, the app logs a clear `[PlannerStorage]` error and falls back to `LegacyJSONPlannerRepository`.
+  - `native-planner.json` is not deleted or moved.
+- Updated Store defaults:
+  - `PlannerStore()` now prefers `SQLitePlannerRepository`.
+  - If SQLite cannot initialize, Store falls back to `LegacyJSONPlannerRepository`.
+- Kept JSON compatibility:
+  - Manual export still writes old `PlannerData` JSON.
+  - Manual import still accepts old `PlannerData` JSON and now writes the imported data into SQLite when SQLite is the active repository.
+- Added a custom SQLite database URL initializer for `SQLiteDatabase` so smoke tests can use isolated temporary databases without touching user data.
+- Verification:
+  - Moved the existing SQLite aside, kept the real `native-planner.json`, launched the Debug app, and confirmed automatic migration of 7 tasks and 5 modules into SQLite.
+  - Confirmed `native-planner.json` remained in place.
+  - Confirmed a timestamped `native-planner.legacy_backup-20260617-104649.json` was generated because the standard legacy backup already existed.
+  - Launched the app a second time and confirmed migration skipped with `skippedSQLiteAlreadyHasData`.
+  - Ran an isolated SQLite-backed PlannerStore smoke test covering add, edit, trash, restore, permanent delete, module add/rename/delete, legacy JSON export, and legacy JSON import.
+  - `./scripts/build-native-mac.sh` passed and cleaned the Debug `.app`.
+
+## Data Layer Phase 1 Store Repository Routing - 2026-06-17
+
+- Routed `PlannerStore` through the unified `PlannerRepository` interface without switching to SQLite:
+  - `XiaomaPlannerApp` explicitly injects `LegacyJSONPlannerRepository`.
+  - `PlannerStore` still defaults to `LegacyJSONPlannerRepository` for tests and previews.
+  - Existing task and module business functions continue to mutate in-memory state and call the unified `save()`.
+- Added minimal repository URL helpers for old-format JSON import/export:
+  - `exportLegacyJSON(to:)`
+  - `importLegacyJSON(from:)`
+- Updated Store data access:
+  - `load()` reads tasks and modules from the repository.
+  - `save()` writes the current `PlannerData` through the repository.
+  - `exportData(to:)` exports the repository's old `PlannerData` JSON format.
+  - `importData(from:)` imports old `PlannerData`, reloads Store memory, cleans expired trash, and saves through the same repository path.
+- Kept JSON behavior unchanged for users:
+  - Main data file remains `~/Library/Application Support/小马排期/native-planner.json`.
+  - SQLite is not the default data source.
+  - No automatic migration was added.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - A temporary PlannerStore smoke test using a throwaway JSON file passed add, reload, edit, trash/restore/permanent delete, module add/rename/delete, legacy export, and legacy import.
+
+## Data Layer Phase 1 Debug Migration Entry - 2026-06-17
+
+- Added a DEBUG-only launch argument entry for migration verification:
+  - `--migrate-json-to-sqlite`
+  - Release builds do not execute this entry.
+  - Normal app startup is unchanged when the argument is absent.
+- Fixed Debug build configuration so the migration entry is actually compiled into Debug builds:
+  - The native Xcode project now sets `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG` for the Debug configuration.
+- Expanded migration result logging:
+  - legacy JSON path and existence,
+  - SQLite existing-data state,
+  - migration or skip status,
+  - migrated task count,
+  - migrated module count,
+  - legacy backup path,
+  - failure reason.
+- Kept `PlannerStore` on the original JSON data source. No UI, widget, login, server, LAN sync, or automatic migration flow was added.
+- Manual test:
+  - Add `--migrate-json-to-sqlite` to the Debug scheme Run arguments in Xcode, or run the Debug app executable with that argument.
+  - Confirm SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
+  - Confirm backup at `~/Library/Application Support/小马排期/native-planner.legacy_backup.json` or its timestamped variant.
+- Manual verification performed:
+  - First run migrated 7 tasks and 5 modules from `native-planner.json`, created `xiaoma-planner.sqlite`, and wrote `native-planner.legacy_backup.json`.
+  - Second run detected existing SQLite data and skipped without duplicating records.
+
 ## Native macOS 1.1.1 Sidebar Fit And Mainline Replacement - 2026-06-16
 
 - Bumped native macOS package metadata to `1.1.1`:

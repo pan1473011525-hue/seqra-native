@@ -7,17 +7,16 @@ final class PlannerStore: ObservableObject {
 
     let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
     private let trashRetentionDays = 15
+    private let repository: PlannerRepository
 
-    init() {
+    init(repository: PlannerRepository? = nil) {
+        self.repository = repository ?? Self.makeDefaultRepository()
         load()
         cleanExpiredTrash()
     }
 
     var dataFileURL: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return support
-            .appendingPathComponent("小马排期", isDirectory: true)
-            .appendingPathComponent("native-planner.json")
+        LegacyJSONPlannerRepository.defaultDataFileURL
     }
 
     func addTask(_ task: PlannerTask) {
@@ -188,10 +187,9 @@ final class PlannerStore: ObservableObject {
 
     private func load() {
         do {
-            let data = try Data(contentsOf: dataFileURL)
-            let decoded = try JSONDecoder.planner.decode(PlannerData.self, from: data)
-            tasks = decoded.tasks
-            modules = unique(decoded.modules + decoded.tasks.map(\.module) + defaultModules)
+            let loadedTasks = try repository.loadTasks()
+            tasks = loadedTasks
+            modules = unique(try repository.loadModules() + loadedTasks.map(\.module) + defaultModules)
         } catch {
             tasks = Self.seedTasks
             modules = defaultModules
@@ -201,11 +199,7 @@ final class PlannerStore: ObservableObject {
 
     func save() {
         do {
-            let folder = dataFileURL.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let payload = PlannerData(tasks: tasks, modules: modules)
-            let data = try JSONEncoder.planner.encode(payload)
-            try data.write(to: dataFileURL, options: .atomic)
+            try repository.importLegacyJSON(PlannerData(tasks: tasks, modules: modules))
         } catch {
             NSLog("Failed to save planner data: \(error.localizedDescription)")
         }
@@ -213,9 +207,8 @@ final class PlannerStore: ObservableObject {
 
     func exportData(to url: URL) {
         do {
-            let payload = PlannerData(tasks: tasks, modules: modules)
-            let data = try JSONEncoder.planner.encode(payload)
-            try data.write(to: url, options: .atomic)
+            save()
+            try repository.exportLegacyJSON(to: url)
         } catch {
             NSLog("Failed to export planner data: \(error.localizedDescription)")
         }
@@ -223,10 +216,10 @@ final class PlannerStore: ObservableObject {
 
     func importData(from url: URL) {
         do {
-            let data = try Data(contentsOf: url)
-            let decoded = try JSONDecoder.planner.decode(PlannerData.self, from: data)
-            tasks = decoded.tasks
-            modules = unique(decoded.modules + decoded.tasks.map(\.module) + defaultModules)
+            try repository.importLegacyJSON(from: url)
+            let loadedTasks = try repository.loadTasks()
+            tasks = loadedTasks
+            modules = unique(try repository.loadModules() + loadedTasks.map(\.module) + defaultModules)
             cleanExpiredTrash()
             save()
         } catch {
@@ -267,6 +260,15 @@ final class PlannerStore: ObservableObject {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
             .filter { seen.insert($0).inserted }
+    }
+
+    private static func makeDefaultRepository() -> PlannerRepository {
+        do {
+            return try SQLitePlannerRepository()
+        } catch {
+            NSLog("Failed to initialize SQLite planner repository, falling back to legacy JSON: \(error.localizedDescription)")
+            return LegacyJSONPlannerRepository()
+        }
     }
 
     static let seedTasks: [PlannerTask] = [

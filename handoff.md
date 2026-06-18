@@ -17,6 +17,29 @@
 ## Latest Native UI Pass - 2026-06-16
 
 - Current user-facing target: native macOS `小马排期` version `1.1.1`.
+- Data-layer upgrade branch status:
+  - Active phase branch: `feature/json-to-sqlite`.
+  - Added SQLite data models, `SQLitePlannerRepository`, `LegacyJSONPlannerRepository`, and `PlannerMigration.migrateIfNeeded(...)`.
+  - UI data source has not been switched; `PlannerStore` still uses the original JSON flow.
+  - Debug-only migration verification is available with the launch argument `--migrate-json-to-sqlite`.
+  - The Xcode Debug configuration explicitly sets `SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG`; without this, the `#if DEBUG` migration entry is compiled out even from a Debug build.
+  - The debug entry logs legacy JSON existence/path, SQLite existing-data status, migration/skip status, migrated task/module counts, backup path, and failures.
+  - Manual test in Xcode: edit the `XiaomaPlanner` scheme, add `--migrate-json-to-sqlite` under Run arguments, then run the Debug scheme.
+  - Manual CLI test after producing a Debug app bundle: run `native-mac/build/Debug/小马排期.app/Contents/MacOS/小马排期 --migrate-json-to-sqlite`.
+  - The migration copies `native-planner.json` to `native-planner.legacy_backup.json`; if that exists, it writes a timestamped backup instead.
+  - Manual CLI verification on 2026-06-17 migrated 7 tasks and 5 modules from `/Users/monarch/Library/Application Support/小马排期/native-planner.json` into `xiaoma-planner.sqlite`, created `native-planner.legacy_backup.json`, and a second run skipped safely because SQLite already had data.
+  - Fifth small step routed `PlannerStore` through the `PlannerRepository` protocol while keeping `LegacyJSONPlannerRepository` as the default and explicitly injected app repository.
+  - `PlannerStore.load/save/importData/exportData` now call repository methods; task/module business functions still mutate in-memory `tasks/modules` and call the unified `save()`.
+  - A temporary smoke test using a throwaway JSON file verified add, reload, edit, trash/restore/permanent delete, module add/rename/delete, legacy JSON export, and legacy JSON import without touching the real user data file.
+  - Sixth small step switched the app's default startup repository to SQLite: `XiaomaPlannerApp` creates `LegacyJSONPlannerRepository`, `SQLiteDatabase`, and `SQLitePlannerRepository`, runs `PlannerMigration.migrateIfNeeded(...)`, then injects SQLite into `PlannerStore`.
+  - If SQLite initialization or startup migration fails, the app logs `[PlannerStorage] SQLite startup failed...` and falls back to `LegacyJSONPlannerRepository` instead of silently showing empty data.
+  - `PlannerStore` default construction now prefers `SQLitePlannerRepository`; it falls back to Legacy JSON only if SQLite cannot initialize.
+  - Real startup test moved the existing SQLite aside, kept `native-planner.json`, launched the Debug app, and verified automatic migration of 7 tasks and 5 modules plus timestamp backup `native-planner.legacy_backup-20260617-104649.json`; a second launch skipped migration because SQLite already had data.
+  - A temporary isolated SQLite smoke test verified SQLite-backed add, edit, trash/restore/permanent delete, module add/rename/delete, legacy JSON export from SQLite, and legacy JSON import into SQLite.
+  - Seventh stability step verified SQLite auto-creation, corrupt SQLite open failure for startup fallback, empty SQLite + missing JSON startup skip behavior, bad JSON migration failure without backup creation, bad import JSON preserving current SQLite data, and legacy JSON export shape.
+  - Field mapping verified in SQLite: `PlannerTask.note` <-> `tasks.description`, `owner` <-> `owner_name`, `deletedAt` <-> `deleted_at`, and `order` <-> `sort_order`.
+  - Local-only phase keeps `sync_status = synced` for insert/import, `saveTask`, and `deleteTask`; real sync statuses remain schema-reserved for future sync work.
+  - Future LAN/offline sync work must not read/write JSON directly; it must use `PlannerRepository` or a repository-level extension so SQLite remains the source of truth.
 - Latest editing pass:
   - Version metadata was bumped to `1.1.1` in the root package, native Xcode project, and native DMG packaging script.
   - The sidebar period selector now uses a custom SwiftUI segmented control so `周 / 月 / 季度 / 全览` are truly equal width and equal height while preserving the restrained native look.
