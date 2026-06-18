@@ -206,8 +206,8 @@ final class SQLiteBackupService {
             return .notSqliteExtension(url: backupURL)
         }
 
-        let backupsDir = backupDirectoryURL.standardizedFileURL
-        let candidateDir = backupURL.deletingLastPathComponent().standardizedFileURL
+        let backupsDir = backupDirectoryURL.resolvingSymlinksInPath().standardizedFileURL
+        let candidateDir = backupURL.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL
         guard backupsDir == candidateDir else {
             return .outsideBackupsDirectory(url: backupURL)
         }
