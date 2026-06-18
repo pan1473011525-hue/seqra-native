@@ -1,5 +1,23 @@
 # Changelog
 
+## Data Layer Phase 2 SQLite Local Backups - 2026-06-18
+
+- Added local SQLite backup protection while keeping SQLite as the primary data source:
+  - Main database path remains `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
+  - Backup directory is `~/Library/Application Support/小马排期/backups/`.
+  - App startup now attempts one automatic daily backup after SQLite initialization and startup migration succeed.
+  - Automatic backup files use `xiaoma-planner-yyyyMMdd-HHmmss.sqlite`.
+  - Manual backup support is reserved through `SQLiteBackupService.createManualBackup()` and writes `xiaoma-planner-manual-yyyyMMdd-HHmmss.sqlite`.
+  - Both automatic and manual backups share the retention policy and keep the latest 14 backup files.
+- Backup safety:
+  - Backups use SQLite's official backup API instead of directly copying a live `.sqlite` file.
+  - Because the SQLite backup API reads from the active connection and writes a consistent destination database, it avoids direct `.sqlite` / `.sqlite-wal` / `.sqlite-shm` copy inconsistencies.
+  - Cleanup is limited to files inside the backups directory that match the expected backup naming pattern.
+- Fallback behavior:
+  - If SQLite startup fails and the app falls back to Legacy JSON, logs now include the backups directory path.
+  - Backup restore is not automatic and no current SQLite file is overwritten; choosing a backup to restore is reserved for a later phase.
+- No UI, PlannerStore business logic, JSON deletion, sync, login, multi-user, LAN, or Windows work was added.
+
 ## Data Layer Phase 1 SQLite Stability - 2026-06-17
 
 - Stabilized SQLite as the primary local data source:

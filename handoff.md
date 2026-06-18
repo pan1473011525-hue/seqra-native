@@ -9,10 +9,37 @@
 - Product design context: `PRODUCT.md` now exists and marks the default design register as `product`.
 - Frontend stack: plain HTML/CSS/JavaScript, no React/Vite build step.
 - Data storage:
-  - Tasks: browser `localStorage` key `work-planner-local:v2`.
-  - Legacy migration reads `work-planner-local:v1` when v2 is empty.
-  - Module presets: browser `localStorage` key `work-planner-local:modules`.
-- Current git branch: `dev`.
+  - Native macOS source of truth: SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
+  - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
+  - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
+  - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
+- Current git branch: `phase2/sqlite-backup`.
+
+## Latest Data Layer Pass - 2026-06-18
+
+- Phase 1 SQLite storage has been merged into `main`:
+  - `before-sqlite-storage-merge -> 260273f`
+  - `phase1-sqlite-storage-ready -> 255bed1`
+  - `phase1-sqlite-storage-merged -> 0859242`
+- Phase 2 first small step is on branch `phase2/sqlite-backup`.
+- Added local SQLite backup protection:
+  - New service: `native-mac/XiaomaPlanner/Data/SQLiteBackupService.swift`.
+  - Backup directory: `~/Library/Application Support/小马排期/backups/`.
+  - Automatic backups run after SQLite initialization and startup migration succeed.
+  - Automatic backup filename: `xiaoma-planner-yyyyMMdd-HHmmss.sqlite`.
+  - Manual backup method is reserved as `SQLiteBackupService.createManualBackup()`.
+  - Manual backup filename: `xiaoma-planner-manual-yyyyMMdd-HHmmss.sqlite`.
+  - Automatic and manual backups share retention and keep the newest 14 matching backup files.
+- Backup implementation details:
+  - Uses SQLite's official `sqlite3_backup_init / sqlite3_backup_step / sqlite3_backup_finish` API.
+  - Does not directly copy the live `.sqlite` file, so it avoids inconsistent `.sqlite` / `.sqlite-wal` / `.sqlite-shm` copies.
+  - Cleanup only scans the backups directory and only removes files matching the expected backup name patterns.
+  - If the main SQLite file does not exist, backup returns `skippedDatabaseMissing` and app startup continues.
+- Fallback behavior:
+  - If SQLite initialization or migration fails, app still falls back to `LegacyJSONPlannerRepository`.
+  - Fallback logs now include the backups directory path.
+  - The app does not automatically restore or overwrite SQLite from a backup; choose-backup restore is reserved for a later phase.
+- Future sync work must still go through `PlannerRepository` or repository-level extensions; do not make UI read/write SQLite or JSON directly.
 
 ## Latest Native UI Pass - 2026-06-16
 
