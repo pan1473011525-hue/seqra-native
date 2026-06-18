@@ -13,7 +13,7 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `deepseek-backend`.
+- Current git branch: `phase3/lan-server-skeleton`.
 
 ## Latest Data Layer Pass - 2026-06-18
 
@@ -119,6 +119,44 @@
   - No old JSON deletion.
   - No LAN sync, account system, or multi-user.
   - Future UI restore must call `restoreFromBackup(at:)`.
+
+## Phase 3 Step 1 - LAN Server Skeleton - 2026-06-18
+
+- Current branch: `phase3/lan-server-skeleton`.
+- Added a lightweight LAN server skeleton for future multi-user collaboration:
+  - New directory: `server/`
+  - Tech stack: Node.js + Express + better-sqlite3
+  - Server listens on `0.0.0.0:3100` (configurable via `PORT` env).
+  - No login, no user accounts, no sync — pure skeleton.
+- Server structure:
+  - `server/package.json` — dependencies and scripts (`npm start`, `npm run dev`)
+  - `server/src/index.js` — Express app entry point
+  - `server/src/config.js` — port, host, DB path, service name
+  - `server/src/db.js` — SQLite initialization with `server_meta` table
+  - `server/src/routes/health.js` — `/health` and `/version` endpoints
+  - `server/src/middleware/errorHandler.js` — JSON error responses
+  - `server/data/` — SQLite database storage
+  - `server/README.md` — setup, Windows firewall, LAN access instructions
+- Server database: `server/data/xiaoma-planner-server.sqlite`
+  - `server_meta` table with keys: `schema_version`, `server_id`, `created_at`
+  - Auto-initialized on first startup with UUID server ID
+- API endpoints:
+  - `GET /health` — service status, version, server ID, schema version
+  - `GET /version` — service name, version, API version
+- Current limitations (intentional):
+  - No task sync with Mac App.
+  - No PlannerStore or SQLitePlannerRepository changes.
+  - No authentication or user management.
+  - No Windows client.
+  - Does not affect Mac App build or packaging.
+- Verification:
+  - `npm install` succeeded.
+  - `npm run dev` / `npm start` start the server.
+  - `/health` returns correct JSON with serverId and schemaVersion.
+  - `/version` returns correct JSON.
+  - `server/data/xiaoma-planner-server.sqlite` created with `server_meta`.
+  - `./scripts/build-native-mac.sh` still passes.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
 
 ## Latest Native UI Pass - 2026-06-16
 

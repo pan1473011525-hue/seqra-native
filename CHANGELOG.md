@@ -1,5 +1,16 @@
 # Changelog
 
+## Phase 3 Step 1 - LAN Server Skeleton - 2026-06-18
+
+- Added lightweight LAN server skeleton under `server/`:
+  - Node.js + Express + better-sqlite3.
+  - Listens on `0.0.0.0:3100` (configurable via PORT env).
+  - SQLite server database at `server/data/xiaoma-planner-server.sqlite`.
+  - `server_meta` table auto-initialized with `schema_version`, `server_id`, `created_at`.
+  - Endpoints: `GET /health`, `GET /version`.
+  - README with Windows firewall and LAN access instructions.
+- No Mac App changes. No sync, no login, no user accounts.
+
 ## Phase 2 Step 3 - Restore Core Workflow - 2026-06-18
 
 - Added manual restore core workflow to `SQLiteBackupService`:
