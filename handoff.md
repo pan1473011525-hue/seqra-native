@@ -13,7 +13,7 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `phase2/sqlite-backup`.
+- Current git branch: `deepseek-backend`.
 
 ## Latest Data Layer Pass - 2026-06-18
 
@@ -40,6 +40,52 @@
   - Fallback logs now include the backups directory path.
   - The app does not automatically restore or overwrite SQLite from a backup; choose-backup restore is reserved for a later phase.
 - Future sync work must still go through `PlannerRepository` or repository-level extensions; do not make UI read/write SQLite or JSON directly.
+
+## Phase 2 Step 2 - Backup Validation And Pre-Restore Protection - 2026-06-18
+
+- Current branch: `deepseek-backend`.
+- Added backup validation capability:
+  - `SQLiteBackupService.validateBackup(at:) -> BackupValidationResult`
+  - Uses SQLite URI read-only immutable mode: `file:/path?mode=ro&immutable=1`
+  - Checks: file existence, .sqlite extension, location inside backups directory, SQLite read-only open, PRAGMA integrity_check, required tables (tasks/modules/users/projects/sync_state), and row counts.
+  - Returns `BackupValidationStatus` (valid / fileNotFound / notSqliteExtension / outsideBackupsDirectory / cannotOpenReadOnly / integrityCheckFailed / missingRequiredTables / queryFailed) with taskCount, moduleCount, and clear message.
+  - Validation failures do NOT delete backup files.
+  - No automatic validation at app startup — methods are provided for future UI to call on demand.
+- Added pre-restore protection:
+  - `SQLiteBackupService.createPreRestoreBackup() throws -> BackupResult`
+  - Creates a safety backup of the current main database before a potential restore operation.
+  - Filename: `xiaoma-planner-before-restore-yyyyMMdd-HHmmss.sqlite`
+  - Uses SQLite backup API, same as automatic/manual backups.
+  - Does NOT restore or overwrite the main database — this only creates a backup.
+  - Included in unified pruneBackups retention policy.
+- Added backup listing:
+  - `SQLiteBackupService.listBackups() -> [BackupInfo]`
+  - Scans only the backups directory.
+  - Identifies backup kind by filename prefix: automatic, manual, beforeRestore, unknown.
+  - BackupInfo includes: url, fileName, createdAt, fileSize, kind.
+- Updated retention:
+  - `pruneBackups(keepLatest:)` now uses `listBackupFilesRaw()` which recognizes all four backup kinds.
+  - Before-restore backups are included in the unified 14-backup retention policy.
+  - Delete logic only acts on files inside the backups directory matching naming rules.
+- New types:
+  - `BackupKind` (automatic / manual / beforeRestore / unknown)
+  - `BackupInfo` (url, fileName, createdAt, fileSize, kind)
+  - `BackupValidationStatus` (valid / fileNotFound / notSqliteExtension / outsideBackupsDirectory / cannotOpenReadOnly / integrityCheckFailed / missingRequiredTables / queryFailed)
+  - `BackupValidationResult` (status, backupURL, taskCount, moduleCount, message) with static factory methods for each failure case.
+- Current limitations (intentional):
+  - No backup restore.
+  - No automatic overwrite of current SQLite main database.
+  - No UI for validation, pre-restore backup, or backup listing.
+  - No PlannerStore changes.
+  - No changes to existing app pages or layout.
+  - No LAN sync, account system, or multi-user permissions.
+  - Future restore feature must call `createPreRestoreBackup()` before overwriting the main database.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - Real backup validation: integrity_check=ok, 5 required tables present, tasks=7, modules=5.
+  - Invalid .sqlite file test: fails gracefully with `file is not a database`.
+  - Read-only URI mode and immutable mode both work correctly.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after build.
 
 ## Latest Native UI Pass - 2026-06-16
 

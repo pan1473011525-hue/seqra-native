@@ -1,5 +1,28 @@
 # Changelog
 
+## Phase 2 Step 2 - Backup Validation And Pre-Restore Protection - 2026-06-18
+
+- Added backup validation capability to `SQLiteBackupService`:
+  - `validateBackup(at:) -> BackupValidationResult`
+  - Opens backup in SQLite read-only URI mode (`file:/path?mode=ro&immutable=1`).
+  - Validates: file existence, .sqlite extension, location inside backups directory, database openability, PRAGMA integrity_check, required tables (tasks/modules/users/projects/sync_state), tasks/modules row counts.
+  - Returns clear `BackupValidationStatus` and message for each failure case.
+  - Does NOT delete invalid backup files.
+  - Not called automatically at startup — methods are available for future UI.
+- Added pre-restore protection:
+  - `createPreRestoreBackup() throws -> BackupResult`
+  - Backs up current main database before a potential restore as `xiaoma-planner-before-restore-yyyyMMdd-HHmmss.sqlite`.
+  - Uses SQLite backup API; does NOT restore or overwrite main database.
+- Added backup listing:
+  - `listBackups() -> [BackupInfo]`
+  - Identifies backup kind: automatic / manual / beforeRestore / unknown.
+  - Returns url, fileName, createdAt, fileSize, kind.
+- Updated `pruneBackups` to include before-restore backups in unified 14-file retention.
+- New types: `BackupKind`, `BackupInfo`, `BackupValidationStatus`, `BackupValidationResult`.
+- Verified with real backup: integrity_check=ok, tasks=7, modules=5.
+- Invalid .sqlite test: fails gracefully without crash.
+- No UI, no auto-restore, no PlannerStore changes, no LAN sync.
+
 ## Data Layer Phase 2 SQLite Local Backups - 2026-06-18
 
 - Added local SQLite backup protection while keeping SQLite as the primary data source:
