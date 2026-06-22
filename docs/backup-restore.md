@@ -10,8 +10,8 @@ SQLiteBackupService 已提供完整的备份/恢复底层能力，但目前没�
 
 | 能力 | 方法 | 说明 |
 |------|------|------|
-| 每日自动备份 | `createAutomaticBackup()` | App 启动时自动执行 |
-| 手动备份 | `createManualBackup()` | 可调用，无 UI |
+| 每日自动备份 | `createDailyBackupIfNeeded(keepLatest:)` | App 启动时自动执行 |
+| 手动备份 | `createManualBackup(keepLatest:)` | 可调用，无 UI |
 | 备份校验 | `validateBackup(at:)` | 只读 immutable 模式校验 |
 | 恢复前保护备份 | `createPreRestoreBackup()` | 恢复前强制备份当前主库 |
 | 恢复核心流程 | `restoreFromBackup(at:)` | 6 步安全恢复 |

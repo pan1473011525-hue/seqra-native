@@ -5,8 +5,8 @@
 - Cleaned up handoff.md: removed stale Electron/WidgetKit history (archived to `docs/legacy-electron-and-widget.md`).
 - Updated all "Current branch" references to "Was on branch (merged)".
 - Added design documents: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
-- Current version: 1.1.1. Phase 3 added no code/UI changes requiring DMG rebuild.
-- No code changes, no UI changes, no data changes.
+- This documentation consolidation had no code/UI changes — no DMG rebuild needed for the doc pass itself.
+- Note: Phase 3 Step 4 previously added Mac App server connection code and sidebar UI; verify whether a DMG was rebuilt after that merge (current latest: `安装包/小马排期-1.1.1-arm64.dmg`).
 
 ## Phase 3 Step 5 - Win Server Deployment Docs - 2026-06-18
 
