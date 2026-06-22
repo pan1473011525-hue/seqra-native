@@ -1,5 +1,13 @@
 # Changelog
 
+## Documentation Consolidation - 2026-06-22
+
+- Cleaned up handoff.md: removed stale Electron/WidgetKit history (archived to `docs/legacy-electron-and-widget.md`).
+- Updated all "Current branch" references to "Was on branch (merged)".
+- Added design documents: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
+- Current version: 1.1.1. Phase 3 added no code/UI changes requiring DMG rebuild.
+- No code changes, no UI changes, no data changes.
+
 ## Phase 3 Step 5 - Win Server Deployment Docs - 2026-06-18
 
 - Added Windows deployment guide and helper scripts:

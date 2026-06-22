@@ -10,3 +10,4 @@ build/icon-source.png
 build/icon-normalized.png
 server/data/*.sqlite*
 !server/data/.gitkeep
+.reasonix/
