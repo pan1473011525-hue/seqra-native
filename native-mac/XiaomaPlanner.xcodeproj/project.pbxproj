@@ -202,7 +202,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = "小马排期";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -230,7 +230,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.1;
+				MARKETING_VERSION = 1.1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = "小马排期";
 				SWIFT_VERSION = 6.0;

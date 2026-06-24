@@ -5,8 +5,8 @@
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name/product name: `小马排期`.
-- Current package version: `1.1.1`.
-- Latest DMG: `安装包/小马排期-1.1.1-arm64.dmg`
+- Current package version: `1.1.2`.
+- Latest DMG: `安装包/小马排期-1.1.2-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
@@ -17,6 +17,16 @@
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+
+## Native macOS 1.1.2 Focus Polish - 2026-06-23
+
+- Bumped native macOS version metadata and packaging script to `1.1.2`.
+- Fixed startup focus behavior on default task cards:
+  - The `负责人` field now renders as a non-editing display pill until the user clicks it.
+  - Clicking `负责人` switches that field into a TextField and focuses it.
+  - Submitting, clicking outside, or receiving updated task data exits owner editing mode.
+  - This prevents macOS from automatically selecting the first card's owner text when the app opens.
+- This pass does not change SQLite schema, PlannerStore data flow, JSON import/export, Windows Tauri code, or task data.
 
 ## Latest Data Layer Pass - 2026-06-18
 

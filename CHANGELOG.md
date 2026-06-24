@@ -1,5 +1,14 @@
 # Changelog
 
+## Native macOS 1.1.2 Focus Polish - 2026-06-23
+
+- Bumped native macOS package metadata and packaging script to `1.1.2`.
+- Fixed the default task-card owner field focus:
+  - Owner fields now render as non-editing display pills by default.
+  - Clicking the owner field switches only that field into edit mode.
+  - App launch no longer opens with the first task card's owner text selected.
+- No task data, SQLite schema, JSON import/export, or Windows Tauri behavior changed.
+
 ## Documentation Consolidation - 2026-06-22
 
 - Cleaned up handoff.md: removed stale Electron/WidgetKit history (archived to `docs/legacy-electron-and-widget.md`).

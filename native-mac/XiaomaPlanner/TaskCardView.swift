@@ -7,6 +7,7 @@ struct TaskCardView: View {
     let onEdit: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
+    @State private var isOwnerEditing = false
     @FocusState private var isOwnerFocused: Bool
     private let fieldSpacing: CGFloat = 14
 
@@ -47,21 +48,7 @@ struct TaskCardView: View {
                     }
 
                     FieldColumn(title: "负责人") {
-                        TextField("负责人", text: $task.owner)
-                            .textFieldStyle(.plain)
-                            .font(.body.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .fieldPill(
-                                height: .plannerFieldHeight,
-                                background: ownerFieldBackground,
-                                stroke: ownerFieldStroke
-                            )
-                            .focused($isOwnerFocused)
-                            .onSubmit {
-                                persist()
-                                isOwnerFocused = false
-                            }
-                            .onChange(of: task.owner) { _, _ in persist() }
+                        ownerField
                     }
                 }
 
@@ -109,10 +96,12 @@ struct TaskCardView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            isOwnerFocused = false
+            finishOwnerEditing()
         }
         .onChange(of: sourceTask) { _, newValue in
             task = newValue
+            isOwnerEditing = false
+            isOwnerFocused = false
         }
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
@@ -130,6 +119,55 @@ struct TaskCardView: View {
 
     private func persist() {
         store.updateTask(task)
+    }
+
+    @ViewBuilder
+    private var ownerField: some View {
+        if isOwnerEditing {
+            TextField("负责人", text: $task.owner)
+                .textFieldStyle(.plain)
+                .font(.body.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fieldPill(
+                    height: .plannerFieldHeight,
+                    background: ownerFieldBackground,
+                    stroke: ownerFieldStroke
+                )
+                .focused($isOwnerFocused)
+                .onSubmit {
+                    finishOwnerEditing()
+                }
+                .onChange(of: task.owner) { _, _ in persist() }
+                .onChange(of: isOwnerFocused) { _, focused in
+                    if !focused {
+                        finishOwnerEditing()
+                    }
+                }
+        } else {
+            Button {
+                isOwnerEditing = true
+                DispatchQueue.main.async {
+                    isOwnerFocused = true
+                }
+            } label: {
+                Text(task.owner.isEmpty ? "我" : task.owner)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .fieldPill(
+                        height: .plannerFieldHeight,
+                        background: ownerFieldBackground,
+                        stroke: ownerFieldStroke
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func finishOwnerEditing() {
+        persist()
+        isOwnerFocused = false
+        isOwnerEditing = false
     }
 
     private var ownerFieldBackground: Color {
