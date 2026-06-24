@@ -585,16 +585,17 @@ struct ContentView: View {
         )
 
         return ZStack(alignment: .bottomTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    summaryPanel(tasks)
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                summaryPanel(tasks)
+
+                ScrollView {
                     taskGrid(tasks)
+                        .padding(.bottom, 20)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 20)
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
             .background(Color(red: 0.96, green: 0.96, blue: 0.95))
 
             Button {

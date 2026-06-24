@@ -6,8 +6,8 @@
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.1.3`.
-- Latest DMG: `安装包/Seqra-1.1.3-arm64.dmg`
+- Current package version: `1.1.4`.
+- Latest DMG: `安装包/Seqra-1.1.4-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.
@@ -20,6 +20,13 @@
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+
+## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
+
+- The add/edit task note color picker now uses wider, more visible color swatches so pale note colors are legible.
+- The right workspace layout keeps header controls and the summary panel fixed; only the task card grid scrolls vertically.
+- Version metadata was bumped to `1.1.4` for root package metadata, native Xcode `MARKETING_VERSION`, `AppBrand.version`, and native mac packaging.
+- Expected DMG output: `安装包/Seqra-1.1.4-arm64.dmg`.
 
 ## Native macOS Flat Glass Controls - 2026-06-24
 

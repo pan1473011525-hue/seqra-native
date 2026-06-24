@@ -1,5 +1,12 @@
 # Changelog
 
+## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
+
+- Packaged a new macOS DMG as `Seqra-1.1.4-arm64.dmg`.
+- Kept the top workspace controls and summary area fixed while only the task card grid scrolls.
+- Restored clearer, longer note color swatches in the add/edit task color picker.
+- Synchronized current macOS package/version metadata to `1.1.4`.
+
 ## Seqra 1.1.3 Product Rename And Icon Update - 2026-06-25
 
 - Product formally renamed from `小马排期` to `序格 Seqra`.

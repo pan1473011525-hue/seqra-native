@@ -13,7 +13,9 @@ struct TaskCardView: View {
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
     @State private var isOwnerEditing = false
+    @State private var isNoteEditing = false
     @FocusState private var isOwnerFocused: Bool
+    @FocusState private var isNoteFocused: Bool
     private let fieldSpacing: CGFloat = 14
 
     init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
@@ -27,7 +29,7 @@ struct TaskCardView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    finishOwnerEditingIfNeeded()
+                    finishInlineEditingIfNeeded()
                 }
 
             priorityStripFill
@@ -53,7 +55,7 @@ struct TaskCardView: View {
                         title: "模块",
                         value: task.module,
                         options: store.modules.map { SelectOption(title: $0) },
-                        onOpen: finishOwnerEditingIfNeeded
+                        onOpen: finishInlineEditingIfNeeded
                     ) { module in
                         task.module = module.title
                         persist()
@@ -69,7 +71,7 @@ struct TaskCardView: View {
                         title: "状态",
                         value: task.status.rawValue,
                         options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) },
-                        onOpen: finishOwnerEditingIfNeeded
+                        onOpen: finishInlineEditingIfNeeded
                     ) { option in
                         if let status = TaskStatus(rawValue: option.title) {
                             task.status = status
@@ -81,7 +83,7 @@ struct TaskCardView: View {
                         title: "颜色",
                         value: task.noteColor.title,
                         options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) },
-                        onOpen: finishOwnerEditingIfNeeded
+                        onOpen: finishInlineEditingIfNeeded
                     ) { option in
                         if let color = NoteColor.allCases.first(where: { $0.title == option.title }) {
                             task.noteColor = color
@@ -94,14 +96,7 @@ struct TaskCardView: View {
                     Text("▣ 便签")
                         .font(.callout.weight(.bold))
                         .foregroundStyle(.secondary)
-                    TextEditor(text: $task.note)
-                        .font(.body.weight(.semibold))
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 70, maxHeight: 70)
-                        .padding(8)
-                        .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
-                        .onChange(of: task.note) { _, _ in persist() }
+                    noteField
                 }
             }
             .padding(.vertical, 12)
@@ -113,6 +108,8 @@ struct TaskCardView: View {
             task = newValue
             isOwnerEditing = false
             isOwnerFocused = false
+            isNoteEditing = false
+            isNoteFocused = false
         }
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
@@ -195,11 +192,64 @@ struct TaskCardView: View {
     }
 
     @ViewBuilder
+    private var noteField: some View {
+        if isNoteEditing {
+            TextEditor(text: $task.note)
+                .font(.body.weight(.semibold))
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 70, maxHeight: 70)
+                .padding(8)
+                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .focused($isNoteFocused)
+                .onChange(of: task.note) { _, _ in persist() }
+                .onChange(of: isNoteFocused) { _, focused in
+                    if !focused {
+                        finishNoteEditing()
+                    }
+                }
+        } else {
+            Text(task.note.isEmpty ? "暂无便签" : task.note)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, minHeight: 70, maxHeight: 70, alignment: .topLeading)
+                .padding(8)
+                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+                .onTapGesture {
+                    finishOwnerEditingIfNeeded()
+                    isNoteEditing = true
+                    DispatchQueue.main.async {
+                        isNoteFocused = true
+                    }
+                }
+        }
+    }
+
+    private func finishNoteEditing() {
+        persist()
+        isNoteFocused = false
+        isNoteEditing = false
+    }
+
+    private func finishNoteEditingIfNeeded() {
+        guard isNoteEditing else { return }
+        finishNoteEditing()
+    }
+
+    private func finishInlineEditingIfNeeded() {
+        finishOwnerEditingIfNeeded()
+        finishNoteEditingIfNeeded()
+    }
+
+    @ViewBuilder
     private var cardActions: some View {
         HStack(spacing: 6) {
             if task.isDeleted {
                 Button {
-                    finishOwnerEditingIfNeeded()
+                    finishInlineEditingIfNeeded()
                     store.restore(task)
                     task.deletedAt = nil
                 } label: {
@@ -212,7 +262,7 @@ struct TaskCardView: View {
                 .help("恢复任务")
 
                 Button {
-                    finishOwnerEditingIfNeeded()
+                    finishInlineEditingIfNeeded()
                     isConfirmingPermanentDelete = true
                 } label: {
                     Image(systemName: "trash")
@@ -224,7 +274,7 @@ struct TaskCardView: View {
                 .help("彻底删除")
             } else {
                 Button {
-                    finishOwnerEditingIfNeeded()
+                    finishInlineEditingIfNeeded()
                     onEdit(task)
                 } label: {
                     Image(systemName: "square.and.pencil")
@@ -236,7 +286,7 @@ struct TaskCardView: View {
                 .help("编辑任务")
 
                 Button {
-                    finishOwnerEditingIfNeeded()
+                    finishInlineEditingIfNeeded()
                     store.moveToTrash(task)
                     task.deletedAt = Date().startOfDay
                 } label: {
@@ -261,7 +311,7 @@ struct TaskCardView: View {
 
     private var priorityStripHitArea: some View {
         Button {
-            finishOwnerEditingIfNeeded()
+            finishInlineEditingIfNeeded()
             dismissTextInputFocus()
             isPriorityPickerPresented.toggle()
         } label: {
@@ -274,7 +324,7 @@ struct TaskCardView: View {
         .buttonStyle(.plain)
         .popover(isPresented: $isPriorityPickerPresented, arrowEdge: .leading) {
             PriorityQuickPopover(selectedPriority: task.priority) { priority in
-                finishOwnerEditingIfNeeded()
+                finishInlineEditingIfNeeded()
                 dismissTextInputFocus()
                 task.priority = priority
                 persist()
@@ -509,7 +559,7 @@ struct SelectField: View {
             return 144
         }
         if options.contains(where: { $0.swatch != nil }) {
-            return 218
+            return 240
         }
         return 160
     }
@@ -531,7 +581,12 @@ struct SelectOptionRow: View {
             if let swatch = option.swatch {
                 RoundedRectangle(cornerRadius: option.isRail ? 4 : 5)
                     .fill(swatch)
-                    .frame(width: option.isRail ? 36 : 20, height: 16)
+                    .frame(width: option.isRail ? 36 : 78, height: option.isRail ? 16 : 20)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: option.isRail ? 4 : 5)
+                            .strokeBorder(option.stroke ?? Color.black.opacity(0.12), lineWidth: option.isRail ? 1 : 1.5)
+                    )
+                    .shadow(color: (option.stroke ?? Color.black).opacity(option.isRail ? 0.10 : 0.14), radius: 2, x: 0, y: 1)
             }
 
             Text(option.title)
@@ -551,7 +606,7 @@ struct SelectOptionRow: View {
         if option.isRail {
             return 124
         }
-        return option.swatch == nil ? 140 : 198
+        return option.swatch == nil ? 140 : 220
     }
 }
 
