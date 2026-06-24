@@ -1,7 +1,7 @@
 {
-  "name": "xiaoma-planner-lan-server",
+  "name": "seqra-lan-server",
   "version": "0.1.0",
-  "description": "小马排期 LAN server — lightweight Express server for multi-user collaboration",
+  "description": "序格 Seqra LAN server — lightweight Express server for multi-user collaboration",
   "private": true,
   "main": "src/index.js",
   "scripts": {

@@ -1,22 +1,236 @@
-# 小马排期 Handoff
+# 序格 Seqra Handoff
 
 ## Current State
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
-- App display name/product name: `小马排期`.
-- Current package version: `1.1.1`.
-- Latest DMG: `安装包/小马排期-1.1.1-arm64.dmg`
+- App display name: `序格`.
+- English product/build name: `Seqra`.
+- Current package version: `1.1.4`.
+- Latest DMG: `安装包/Seqra-1.1.4-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
-  - Native macOS source of truth: SQLite at `~/Library/Application Support/小马排期/xiaoma-planner.sqlite`.
-  - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
+  - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.
+  - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> seqra.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
-  - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `main`.
+  - Legacy JSON file remains named `native-planner.json` for import/export compatibility, now under `~/Library/Application Support/Seqra/`.
+  - On first 1.1.3 launch, if `~/Library/Application Support/Seqra/` is missing and the old support directory exists, the app copies the old directory into the new one and preserves the old directory.
+  - Bundle identifier remains `com.local.xiaomaplan.native` intentionally so macOS upgrade identity and existing preferences are not reset.
+- Current git branch: `codex/mac-flat-glass-controls`.
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+
+## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
+
+- The add/edit task note color picker now uses wider, more visible color swatches so pale note colors are legible.
+- The right workspace layout keeps header controls and the summary panel fixed; only the task card grid scrolls vertically.
+- Version metadata was bumped to `1.1.4` for root package metadata, native Xcode `MARKETING_VERSION`, `AppBrand.version`, and native mac packaging.
+- Expected DMG output: `安装包/Seqra-1.1.4-arm64.dmg`.
+
+## Native macOS Flat Glass Controls - 2026-06-24
+
+- Active branch for this appearance pass: `codex/mac-flat-glass-controls`.
+- Direction comes from memory note `2026-06-24-xiaoma-flat-glass-ui-direction.md`:
+  - Use restrained Apple-like flat glass controls, not heavy glassmorphism.
+  - Keep the app primarily flat and efficient.
+  - Preserve current layout, sidebar structure, task-board density, Chinese labels, and task-card information hierarchy.
+  - Do not change data flow and do not touch Windows Tauri behavior in this pass.
+- Implemented a reusable SwiftUI flat-glass control layer in `native-mac/XiaomaPlanner/ContentView.swift`:
+  - `PlannerGlass`
+  - `FlatGlassControlModifier`
+  - `FlatGlassCapsuleModifier`
+  - `FlatGlassIconButtonStyle`
+  - `FlatGlassTextButtonStyle`
+  - `FlatGlassCircleButtonStyle`
+- Applied it to interactive controls only:
+  - Sidebar module rows, quick-view icons, data tools, period segmented control, date navigation buttons, module add, header return, weekday buttons, `速览 / 默认`, date selector and calendar popover buttons.
+  - Task-card action buttons and selectable fields in `native-mac/XiaomaPlanner/TaskCardView.swift`.
+  - Floating add-task button.
+- Intentionally did not glassify task cards, summary panels, or the sidebar background; task cards remain soft sticky notes.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+- Packaging:
+  - `./scripts/package-native-mac.sh` passed.
+  - Final DMG: `安装包/小马排期-1.1.2-arm64.dmg` (about 3.1 MB).
+  - `hdiutil verify` reported the DMG checksum is valid.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after packaging.
+- Follow-up form polish from screenshot feedback:
+  - Add/edit task date fields now use the same 40pt control height as the other fields.
+  - Date fields and owner fields no longer carry the extra gray overlay, so they align visually with the module/status/color select fields.
+  - Add task bottom button now reads `添加排期` without the plus icon.
+  - Edit task bottom button now reads `确认修改` without the checkmark icon; the confirmation alert uses the same wording.
+  - Task-card owner editing no longer gets immediately canceled by the card tap gesture, so the owner field can be typed into.
+  - Owner-field focus now uses only light brightening and a subtle accent stroke instead of a strong blue highlight.
+  - Floating add button no longer draws the inner white highlight ring.
+  - Add/edit sheet animation is preserved; repeated `regularMaterial` usage was replaced with static light glass fills to reduce presentation-time compositing work.
+  - Repeated form-control and task-card shadows were reduced to lower GPU overdraw while keeping the flat-glass feel.
+- Latest follow-up flat-glass consistency pass:
+  - Task-card owner field default state now uses the same flat-glass surface as module/status/color fields; focus only adds a slight brighten and weak accent stroke.
+  - Shared `fieldPill` default stroke was softened so text inputs and selectable labels use the same baseline material.
+  - Priority/module/status/note-color popover rows now share one flat-glass row surface.
+  - Priority popover uses compact swatches instead of oversized color bars, matching the other pickers more closely.
+- Latest focus and popover correction:
+  - Added shared `dismissTextInputFocus()` for macOS first-responder cleanup.
+  - Any non-input click path in task cards, add task, and edit task now dismisses active text input.
+  - Task-card owner editing persists before exiting; blank owner still normalizes to `我` through existing save behavior.
+  - Date/select popovers and action buttons clear text focus before continuing.
+  - Priority/select popover swatches no longer draw dark outlines.
+  - Priority select popovers are narrower and center their short labels.
+- Latest native popover and segmented motion polish:
+  - Add/edit date, priority, module, status, and note-color popovers no longer set custom presentation backgrounds; they now rely on the same native popover rendering path as sidebar add-module.
+  - Calendar day cells use light strokes instead of dark outlines.
+  - `速览 / 默认` density toggle uses matched-geometry sliding highlight animation.
+  - Sidebar `周期视图` segmented control uses matched-geometry sliding highlight animation, including jumps across multiple segments.
+- Latest main-board priority and density animation polish:
+  - Main-board task priority quick picker now uses a compact native popover panel with title and small swatch rows instead of oversized color bars.
+  - `速览 / 默认` density toggle now uses a fixed-track spring slider so the blue highlight moves independently from the text layer.
+- Latest sidebar popover and sliding-selection polish:
+  - Sidebar add-module popover title was removed; the input placeholder is now `新增模块名称`, and the input's right edge aligns with the add button.
+  - Main-board priority quick picker is back to three textless color bars, but still uses the same native popover rendering path as sidebar add-module.
+  - Sidebar quick-view buttons, sidebar module filters, sidebar period view, header week strip, and `速览 / 默认` all use the same spring-based sliding selection behavior.
+  - Horizontal selectors use fixed-track sliders so the blue block glides on cross-segment clicks instead of rebuilding each selected button background.
+- Latest verification:
+  - `./scripts/build-native-mac.sh` passed after the latest sidebar popover and sliding-selection polish.
+- Remaining before merge:
+  - Visually inspect the running app after the latest DMG install.
+
+## Seqra 1.1.3 Product Rename And Icon Update - 2026-06-25
+
+- Product rename target:
+  - Chinese name: `序格`
+  - English name: `Seqra`
+  - Positioning: lightweight local work scheduling board.
+- Branding implementation:
+  - Added `native-mac/XiaomaPlanner/AppBrand.swift` for centralized names, version, data directory names, and server compatibility constants.
+  - Native app display name is `序格`; app bundle/product output is `Seqra.app`.
+  - Sidebar brand text is `序格`; sidebar icon now uses the same Seqra source image as the app icon.
+  - Version is `1.1.3` in root package metadata, native Xcode `MARKETING_VERSION`, and package script.
+- Icon implementation:
+  - Source PNG: `/Users/monarch/Downloads/排期图标待转矢量图.png`
+  - Workspace source copy: `build/seqra-icon-source.png`
+  - Asset catalog: `native-mac/XiaomaPlanner/Assets.xcassets/AppIcon.appiconset`
+  - Sidebar asset: `native-mac/XiaomaPlanner/Assets.xcassets/SidebarIcon.imageset`
+  - `iconutil` still reports `Invalid Iconset` on this machine, so the authoritative `.icns` verification is Xcode's generated `Seqra.app/Contents/Resources/AppIcon.icns`.
+- Data migration:
+  - New support directory: `~/Library/Application Support/Seqra/`
+  - Legacy support directory: `~/Library/Application Support/小马排期/`
+  - Startup migration copies the old directory to the new directory only if the new directory does not already exist.
+  - The old directory is not deleted.
+  - `xiaoma-planner.sqlite`, `-wal`, and `-shm` are copied to `seqra.sqlite`, `seqra.sqlite-wal`, and `seqra.sqlite-shm` when present.
+  - Existing `backups/` and `native-planner.json` are carried over.
+  - New backup files use `seqra-` prefixes; old `xiaoma-planner-` backup files are still listed and restorable.
+- Compatibility decisions:
+  - Native macOS bundle identifier remains `com.local.xiaomaplan.native` to avoid macOS treating this as a separate app identity during upgrade.
+  - Mac server connection accepts both `seqra-lan-server` and the legacy `xiaoma-planner-lan-server` service names.
+  - Windows localStorage key remains `xiaoma-planner.windows.local-data.v1` to avoid making existing Windows dev data look empty.
+
+## Native macOS 1.1.2 Focus Polish - 2026-06-23
+
+- Bumped native macOS version metadata and packaging script to `1.1.2`.
+- Fixed startup focus behavior on default task cards:
+  - The `负责人` field now renders as a non-editing display pill until the user clicks it.
+  - Clicking `负责人` switches that field into a TextField and focuses it.
+  - Submitting, clicking outside, or receiving updated task data exits owner editing mode.
+  - This prevents macOS from automatically selecting the first card's owner text when the app opens.
+- This pass does not change SQLite schema, PlannerStore data flow, JSON import/export, Windows Tauri code, or task data.
+
+## Windows Tauri App Start - 2026-06-23
+
+- Active branch for this work: `feature/windows-tauri-app`.
+- Product direction comes from memory note `2026-06-23-xiaoma-windows-tauri-decision.md`:
+  - Windows client uses Tauri 2.x, not WinUI 3.
+  - UI should closely preserve the current macOS visual language and interactions, not return to the retired Electron look and not become overly Windows-native.
+  - Data access must keep the Repository boundary; UI must not directly read/write SQLite or JSON.
+  - LAN sync, account system, and multi-user permissions remain out of scope unless a later phase explicitly reopens them.
+- Added independent `windows-tauri/` project:
+  - React + TypeScript + Vite frontend.
+  - Tauri 2.x Rust shell under `windows-tauri/src-tauri/`.
+  - Static first-pass UI covering sidebar, period switch, quick views, search, modules, week header, `速览 / 默认`, summary, task grid, default-card actions, and floating add button.
+  - Frontend repository interface lives in `windows-tauri/src/repositories/plannerRepository.ts`; browser dev falls back to mock data, Tauri runtime calls `load_planner_data`.
+  - Rust currently exposes a mock `load_planner_data` command and carries the macOS SQLite schema in `windows-tauri/src-tauri/src/schema.rs` for the next repository implementation step.
+- Dependency state:
+  - `npm install` completed inside `windows-tauri/` and generated `windows-tauri/package-lock.json`.
+  - Current frontend/Tauri npm line: `vite@8.0.16`, `@vitejs/plugin-react@6.0.2`, `@tauri-apps/api@2.11.1`, `@tauri-apps/cli@2.11.3`, explicit `esbuild@0.28.1`.
+  - `npm install` / `npm audit` currently report 0 vulnerabilities.
+  - `npm run build` passed for the React/Vite frontend.
+  - `cargo check` and Windows installer packaging could not run on this machine because `cargo` is not installed in PATH.
+  - This machine is Apple Silicon macOS and the local Tauri CLI only exposes macOS bundle types (`app`, `dmg`) here, not Windows `nsis`/`msi`.
+  - Local Vite page returned `HTTP/1.1 200 OK` at `http://127.0.0.1:1420/`; the dev server was stopped afterward.
+- Windows dev packaging state:
+  - Version has been changed to `1.1.1-dev` in `windows-tauri/package.json`, `windows-tauri/src-tauri/Cargo.toml`, and `windows-tauri/src-tauri/tauri.conf.json`.
+  - Added `windows-tauri/scripts/package-windows.ps1`.
+  - On a Windows machine with Node.js and Rust installed, run `npm run dist:win` from repo root or `npm run dist:win` inside `windows-tauri/`.
+  - The script runs Tauri build and copies generated `.exe` / `.msi` installers into root `安装包/` as `小马排期-1.1.1-dev-windows-installer.exe` and/or `小马排期-1.1.1-dev-windows-msi.msi`.
+- Root npm scripts:
+  - `npm run win:dev`
+  - `npm run win:web:build`
+  - `npm run win:build`
+  - `npm run dist:win` (Windows host)
+  - `npm run dist:win:mac-cross` (macOS cross-build host with Rust, Homebrew, NSIS, LLVM, and cargo-xwin installed)
+- Next Windows Tauri steps:
+  1. Replace the localStorage bridge with a `rusqlite` repository that opens `%APPDATA%/小马排期/xiaoma-planner.sqlite`.
+  2. Add JSON import/export compatibility using the existing `PlannerData` shape.
+  3. Add backup/restore UI and validation hooks.
+  4. Rebuild the Windows dev installer after each functional pass and copy it into `安装包/`.
+
+## Windows Tauri Local Functionality Pass - 2026-06-23
+
+- The first installable Tauri build was too static. This pass makes the Windows UI functional enough for local daily testing.
+- Data persistence now uses `windows-tauri/src/repositories/plannerRepository.ts` with Tauri WebView `localStorage`:
+  - It seeds from `mockPlannerRepository` only on first launch or invalid saved data.
+  - It saves every committed UI change.
+  - This is intentionally a bridge until the Rust/SQLite repository replaces it.
+- Implemented user-facing interactions in `windows-tauri/src/App.tsx`:
+  - Task create/edit dialog.
+  - Soft delete to trash.
+  - Restore and permanent delete from trash.
+  - Module add/rename/delete, with deleted-module tasks moved to `其他`.
+  - Search across title/module/owner/status/note.
+  - Selected date, today, previous/next period, week buttons.
+  - Week/month/quarter/all view filtering.
+  - `速览` right-click edit/restore.
+  - `默认` edit/delete/restore/permanent-delete and up/down ordering controls.
+  - Drag-over-card ordering for visible tasks.
+- Updated CSS for the functional controls, modal, empty state, module actions, date input, swatches, and card actions.
+- Verification:
+  - `npm run build` passed in `windows-tauri/`.
+- Packaging:
+  - `npm run dist:win:mac-cross` passed after the functional pass.
+  - Final Windows dev installer: `安装包/小马排期-1.1.1-dev-windows-installer.exe`.
+  - Size on disk: about 1.9 MB.
+  - `file` result: `PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive`.
+- Remaining Windows Tauri gaps:
+  - Replace localStorage with Rust SQLite repository.
+  - Add import/export and backup/restore UI.
+  - Rebuild the Windows dev installer after each follow-up functional pass and copy it into `安装包/`.
+
+## Latest Native UI Fix - 2026-06-22
+
+- Temporarily hid the sidebar LAN server settings UI because server deployment is paused. The underlying server connection service remains in code for future phases.
+- Moved `速览 / 默认` back into a right-side header control group beside `指定日期`, with a 12pt gap, instead of centering it between week buttons and date selection.
+- Polished task overview interactions after the density-switch pass:
+  - Enlarged effective hit areas for header controls, sidebar controls, data-tool buttons, module add, and the floating add button so clicks do not have to land exactly on text or icons.
+  - Centered `速览 / 默认` between the week strip and date selector with equal flexible spacing.
+  - Raised week day buttons to the same height as the density switch and date selector.
+  - Changed the card drag handle from always-visible to hover-visible while preserving the top-edge drag zone and reorder behavior.
+  - Narrowed the drag handle hit area to a small centered top zone to avoid conflicts with compact-card edit/delete buttons.
+  - Removed always-visible edit/delete actions from compact overview cards; `速览` cards now use right-click context menu actions for edit/delete, and restore/permanent-delete in trash.
+  - Fixed compact-card date positioning so dates stay in a consistent row above module/owner/status pills instead of following title wrapping.
+- Added task-card density switching:
+  - Main header now has a `速览 / 默认` segmented control aligned to the surrounding header controls.
+  - `默认` keeps the existing full task-card editing layout.
+  - `速览` uses `CompactTaskCardView` to show smaller sticky-note cards with title, date range, priority strip, module, owner, status, and note preview.
+  - `速览` intentionally does not show the note-color field; color remains part of the full/default card.
+  - Compact grid uses a smaller adaptive minimum width so weeks with more than six tasks can be scanned more easily in the default window.
+- Restored task-card drag sorting after the card/layout refactors had dropped the drag gesture:
+  - `ContentView.taskGrid` now adds a top-edge drag handle to each task card.
+  - `TaskReorderDropDelegate` reorders the currently visible task list as the dragged card enters another card.
+  - `PlannerStore.reorderTasks(visibleTasks:dragging:target:)` updates task `order` values and saves through the active `PlannerRepository`, so SQLite `sort_order` persists the new order.
+  - `visibleTasks(...)` now sorts by `order` before date for all modes, including `全览`; default order remains date-like because `normalizeOrder()` initializes order from start date.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty.
 
 ## Latest Data Layer Pass - 2026-06-18
 

@@ -133,9 +133,12 @@ final class SQLiteBackupService {
         let date: Date
     }
 
-    private static let automaticPrefix = "xiaoma-planner-"
-    private static let manualPrefix = "xiaoma-planner-manual-"
-    private static let beforeRestorePrefix = "xiaoma-planner-before-restore-"
+    private static let automaticPrefix = "seqra-"
+    private static let manualPrefix = "seqra-manual-"
+    private static let beforeRestorePrefix = "seqra-before-restore-"
+    private static let legacyAutomaticPrefix = "xiaoma-planner-"
+    private static let legacyManualPrefix = "xiaoma-planner-manual-"
+    private static let legacyBeforeRestorePrefix = "xiaoma-planner-before-restore-"
     private static let fileExtension = ".sqlite"
 
     private let database: SQLiteDatabase
@@ -545,9 +548,15 @@ final class SQLiteBackupService {
     private static func backupKind(from fileName: String) -> BackupKind? {
         guard fileName.hasSuffix(fileExtension) else { return nil }
 
-        if fileName.hasPrefix(beforeRestorePrefix) { return .beforeRestore }
-        if fileName.hasPrefix(manualPrefix) { return .manual }
-        if fileName.hasPrefix(automaticPrefix) { return .automatic }
+        if fileName.hasPrefix(beforeRestorePrefix) || fileName.hasPrefix(legacyBeforeRestorePrefix) {
+            return .beforeRestore
+        }
+        if fileName.hasPrefix(manualPrefix) || fileName.hasPrefix(legacyManualPrefix) {
+            return .manual
+        }
+        if fileName.hasPrefix(automaticPrefix) || fileName.hasPrefix(legacyAutomaticPrefix) {
+            return .automatic
+        }
         return .unknown
     }
 
@@ -560,11 +569,10 @@ final class SQLiteBackupService {
         return try existingBackupFiles()
             .contains { backup in
                 let fileName = backup.url.lastPathComponent
-                guard fileName.hasPrefix(Self.automaticPrefix),
-                      !fileName.hasPrefix(Self.manualPrefix) else {
+                guard let prefix = Self.automaticDatePrefix(for: fileName) else {
                     return false
                 }
-                return fileName.dropFirst(Self.automaticPrefix.count).hasPrefix(today)
+                return fileName.dropFirst(prefix.count).hasPrefix(today)
             }
     }
 
@@ -648,12 +656,41 @@ final class SQLiteBackupService {
             return parseTimestamp(from: fileName, prefix: Self.beforeRestorePrefix)
         }
 
+        if fileName.hasPrefix(Self.legacyBeforeRestorePrefix) {
+            return parseTimestamp(from: fileName, prefix: Self.legacyBeforeRestorePrefix)
+        }
+
         if fileName.hasPrefix(Self.manualPrefix) {
             return parseTimestamp(from: fileName, prefix: Self.manualPrefix)
         }
 
+        if fileName.hasPrefix(Self.legacyManualPrefix) {
+            return parseTimestamp(from: fileName, prefix: Self.legacyManualPrefix)
+        }
+
         if fileName.hasPrefix(Self.automaticPrefix) {
             return parseTimestamp(from: fileName, prefix: Self.automaticPrefix)
+        }
+
+        if fileName.hasPrefix(Self.legacyAutomaticPrefix) {
+            return parseTimestamp(from: fileName, prefix: Self.legacyAutomaticPrefix)
+        }
+
+        return nil
+    }
+
+    private static func automaticDatePrefix(for fileName: String) -> String? {
+        if fileName.hasPrefix(manualPrefix) || fileName.hasPrefix(beforeRestorePrefix) ||
+            fileName.hasPrefix(legacyManualPrefix) || fileName.hasPrefix(legacyBeforeRestorePrefix) {
+            return nil
+        }
+
+        if fileName.hasPrefix(automaticPrefix) {
+            return automaticPrefix
+        }
+
+        if fileName.hasPrefix(legacyAutomaticPrefix) {
+            return legacyAutomaticPrefix
         }
 
         return nil

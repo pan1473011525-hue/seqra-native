@@ -1,4 +1,4 @@
-# Sync Design: 小马排期 LAN Server ↔ Mac App
+# Sync Design: 序格 Seqra LAN Server ↔ Mac App
 
 **状态：设计草案，尚未实现。**
 

@@ -2,8 +2,22 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+private enum TaskDensityMode: String, CaseIterable, Identifiable {
+    case overview = "速览"
+    case standard = "默认"
+
+    var id: String { rawValue }
+}
+
+private let plannerSelectionAnimation = Animation.interactiveSpring(
+    response: 0.30,
+    dampingFraction: 0.90,
+    blendDuration: 0.06
+)
+
 struct ContentView: View {
     @EnvironmentObject private var store: PlannerStore
+    @Namespace private var moduleSelectionNamespace
 
     @State private var viewMode: PlannerViewMode = .week
     @State private var quickView: PlannerQuickView = .current
@@ -29,6 +43,9 @@ struct ContentView: View {
     @State private var serverURL = ""
     @State private var serverStatusText = ""
     @State private var isCheckingServer = false
+    @State private var draggingTaskID: UUID?
+    @State private var hoveringDragHandleID: UUID?
+    @State private var taskDensity: TaskDensityMode = .standard
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -102,7 +119,7 @@ struct ContentView: View {
             Text("“\(pendingDeleteModule)”已被任务使用。请先新增另一个模块，再选择替换目标后删除。")
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
-            isAddingTask = true
+            presentAddTask()
         }
     }
 
@@ -114,7 +131,6 @@ struct ContentView: View {
             searchField
             moduleSection
             dataTools
-            serverSection
         }
         .padding(14)
         .background(Color(red: 0.93, green: 0.93, blue: 0.91))
@@ -130,7 +146,7 @@ struct ContentView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text("小马排期")
+                Text(AppBrand.nameCN)
                     .font(.headline)
                     .fontWeight(.bold)
             }
@@ -188,13 +204,45 @@ struct ContentView: View {
     }
 
     private var quickViewControls: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        let items: [(view: PlannerQuickView, icon: String)] = [
+            (.current, "calendar"),
+            (.past, "clock.arrow.circlepath"),
+            (.done, "checkmark.circle")
+        ]
+        let selectedIndex = items.firstIndex { $0.view == quickView } ?? 0
+
+        return VStack(alignment: .leading, spacing: 6) {
             SectionLabel("快速查看")
-            HStack(spacing: 6) {
-                quickIconButton(.current, icon: "calendar")
-                quickIconButton(.past, icon: "clock.arrow.circlepath")
-                quickIconButton(.done, icon: "checkmark.circle")
+            ZStack(alignment: .leading) {
+                SlidingSelectionBackground(
+                    count: items.count,
+                    selectedIndex: selectedIndex,
+                    cornerRadius: 7,
+                    inset: 2
+                )
+
+                SegmentDividers(count: items.count, color: .white.opacity(0.38), height: sidebarControlHeight * 0.46)
+
+                HStack(spacing: 0) {
+                    ForEach(Array(items.enumerated()), id: \.element.view.id) { _, item in
+                        Button {
+                            withAnimation(plannerSelectionAnimation) {
+                                quickView = item.view
+                            }
+                        } label: {
+                            Image(systemName: item.icon)
+                                .font(.system(size: 15, weight: .semibold))
+                                .frame(maxWidth: .infinity, minHeight: sidebarControlHeight, maxHeight: sidebarControlHeight)
+                                .foregroundStyle(quickView == item.view ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(item.view.rawValue)
+                    }
+                }
             }
+            .frame(height: sidebarControlHeight)
+            .flatGlassCapsule(cornerRadius: 8)
         }
     }
 
@@ -236,8 +284,10 @@ struct ContentView: View {
                     isAddingModule = true
                 } label: {
                     Image(systemName: "plus")
+                        .frame(width: 34, height: 26)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .controlSize(.small)
                 .popover(isPresented: $isAddingModule, arrowEdge: .bottom) {
                     AddModulePopover(name: $newModuleName) {
@@ -262,34 +312,56 @@ struct ContentView: View {
 
     private func moduleButton(_ module: String, count: Int) -> some View {
         Button {
-            activeModule = module
+            withAnimation(plannerSelectionAnimation) {
+                activeModule = module
+            }
         } label: {
+            sidebarModuleLabel(module, count: count)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func sidebarModuleLabel(_ module: String, count: Int) -> some View {
+        let isActive = activeModule == module
+
+        return ZStack {
+            if isActive {
+                RoundedRectangle(cornerRadius: 7)
+                    .fill(PlannerGlass.accentMaterial)
+                    .matchedGeometryEffect(id: "moduleSelection", in: moduleSelectionNamespace)
+            }
+
             HStack {
                 Text(module)
                     .lineLimit(1)
                 Spacer()
                 Text("\(count)")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(isActive ? .white.opacity(0.78) : .secondary)
             }
+            .font(.subheadline.weight(.bold))
+            .padding(.horizontal, 12)
+            .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
         }
-        .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+        .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+        .contentShape(RoundedRectangle(cornerRadius: 7))
+        .background(Color.white.opacity(isActive ? 0 : 0.66), in: RoundedRectangle(cornerRadius: 7))
+        .overlay(
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(.white.opacity(isActive ? 0 : 0.42), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(isActive ? 0.14 : 0.05), radius: isActive ? 6 : 4, y: isActive ? 3 : 2)
     }
 
     private func moduleRow(_ module: String, count: Int) -> some View {
         Button {
-            activeModule = module
-        } label: {
-            HStack {
-                Text(module)
-                    .lineLimit(1)
-                Spacer()
-                Text("\(count)")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(activeModule == module ? .white.opacity(0.78) : .secondary)
+            withAnimation(plannerSelectionAnimation) {
+                activeModule = module
             }
+        } label: {
+            sidebarModuleLabel(module, count: count)
         }
-        .buttonStyle(SidebarButtonStyle(isActive: activeModule == module))
+        .buttonStyle(.plain)
         .contextMenu {
             Button("重命名") {
                 editingModuleName = module
@@ -410,8 +482,9 @@ struct ContentView: View {
             Image(systemName: icon)
                 .font(.system(size: 14, weight: .bold))
                 .frame(maxWidth: .infinity, minHeight: 30)
+                .contentShape(RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
         .help(title)
     }
 
@@ -440,9 +513,10 @@ struct ContentView: View {
                         Image(systemName: "arrow.trianglehead.2.clockwise")
                             .font(.system(size: 12, weight: .bold))
                             .frame(width: 28, height: 28)
+                            .contentShape(RoundedRectangle(cornerRadius: 7))
                     }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .disabled(isCheckingServer || serverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .help("测试连接")
             }
@@ -477,7 +551,7 @@ struct ContentView: View {
         }
 
         let service = ServerConnectionService()
-        guard let validated = validatedURL(trimmed, service: service) else { return }
+        guard validatedURL(trimmed, service: service) != nil else { return }
 
         isCheckingServer = true
         serverStatusText = ""
@@ -511,29 +585,28 @@ struct ContentView: View {
         )
 
         return ZStack(alignment: .bottomTrailing) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    header
-                    summaryPanel(tasks)
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                summaryPanel(tasks)
+
+                ScrollView {
                     taskGrid(tasks)
+                        .padding(.bottom, 20)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 14)
-                .padding(.bottom, 20)
             }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
             .background(Color(red: 0.96, green: 0.96, blue: 0.95))
 
             Button {
-                isAddingTask = true
+                presentAddTask()
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 26, weight: .semibold))
-                    .foregroundStyle(.white)
                     .frame(width: 58, height: 58)
-                    .background(Color(red: 0.12, green: 0.14, blue: 0.17), in: Circle())
-                    .shadow(color: .black.opacity(0.24), radius: 18, x: 0, y: 12)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(FlatGlassCircleButtonStyle())
+            .contentShape(Circle())
             .padding(24)
         }
     }
@@ -548,10 +621,9 @@ struct ContentView: View {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 18, weight: .semibold))
                             .frame(width: headerControlHeight, height: headerControlHeight)
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
-                    .buttonStyle(.plain)
-                    .background(Color.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.08)))
+                    .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
                     .help("返回")
                 }
 
@@ -565,43 +637,108 @@ struct ContentView: View {
                 weekStrip
             }
 
-            Spacer(minLength: 8)
-            DateSelectorButton(title: "指定日期", date: $anchorDate)
-                .frame(width: quickView == .trash ? 260 : 320)
+            Spacer(minLength: 12)
+            HStack(spacing: 12) {
+                densityToggle
+                DateSelectorButton(title: "指定日期", date: $anchorDate)
+                    .frame(width: quickView == .trash ? 260 : 320)
+            }
         }
+    }
+
+    private var densityToggle: some View {
+        let modes = TaskDensityMode.allCases
+        let selectedIndex = modes.firstIndex(of: taskDensity) ?? 0
+
+        return ZStack(alignment: .leading) {
+            SlidingSelectionBackground(
+                count: modes.count,
+                selectedIndex: selectedIndex,
+                cornerRadius: 8,
+                inset: 3
+            )
+
+            SegmentDividers(count: modes.count, color: .white.opacity(0.42), height: 22)
+
+            HStack(spacing: 0) {
+                ForEach(modes) { mode in
+                    Button {
+                        withAnimation(plannerSelectionAnimation) {
+                            taskDensity = mode
+                        }
+                    } label: {
+                        Text(mode.rawValue)
+                            .font(.callout.weight(.bold))
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .foregroundStyle(taskDensity == mode ? .white : Color.primary)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(width: 128, height: headerControlHeight)
+        .flatGlassCapsule(cornerRadius: 9)
+        .help("切换任务卡片显示密度")
     }
 
     private var weekStrip: some View {
         let range = store.range(for: .week, anchor: anchorDate)
         let days = (0..<7).compactMap { Calendar.planner.date(byAdding: .day, value: $0, to: range.lowerBound) }
         let names = ["一", "二", "三", "四", "五", "六", "日"]
+        let selectedIndex = days.firstIndex { Calendar.planner.isDate($0, inSameDayAs: anchorDate) } ?? 0
+        let cellWidth: CGFloat = 58
+        let spacing: CGFloat = 6
 
-        return HStack(spacing: 6) {
-            ForEach(Array(days.enumerated()), id: \.offset) { index, date in
-                Button {
-                    anchorDate = date
-                } label: {
-                    VStack(spacing: 2) {
-                        Text("周\(names[index])")
-                            .font(.caption.weight(.bold))
-                        Text("\(Calendar.planner.component(.month, from: date))/\(Calendar.planner.component(.day, from: date))")
-                            .font(.caption)
-                    }
-                    .frame(width: 58, height: 38)
-                    .background(dayBackground(date), in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(Calendar.planner.isDate(date, inSameDayAs: anchorDate) ? .white : Color.primary)
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+        return ZStack(alignment: .leading) {
+            HStack(spacing: spacing) {
+                ForEach(Array(days.enumerated()), id: \.offset) { _, _ in
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(Color.white.opacity(0.70))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 8)
+                                .strokeBorder(.white.opacity(0.45), lineWidth: 1)
+                        )
+                        .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
+                        .frame(width: cellWidth, height: headerControlHeight)
                 }
-                .buttonStyle(.plain)
+            }
+
+            RoundedRectangle(cornerRadius: 8)
+                .fill(PlannerGlass.accentMaterial)
+                .frame(width: cellWidth, height: headerControlHeight)
+                .offset(x: CGFloat(selectedIndex) * (cellWidth + spacing))
+                .animation(plannerSelectionAnimation, value: selectedIndex)
+
+            HStack(spacing: spacing) {
+                ForEach(Array(days.enumerated()), id: \.offset) { index, date in
+                    let isActive = Calendar.planner.isDate(date, inSameDayAs: anchorDate)
+                    Button {
+                        withAnimation(plannerSelectionAnimation) {
+                            anchorDate = date
+                        }
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text("周\(names[index])")
+                                .font(.caption.weight(.bold))
+                            Text("\(Calendar.planner.component(.month, from: date))/\(Calendar.planner.component(.day, from: date))")
+                                .font(.caption)
+                        }
+                        .frame(width: cellWidth, height: headerControlHeight)
+                        .foregroundStyle(isActive ? .white : Color.primary)
+                        .contentShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
 
     private func dayBackground(_ date: Date) -> Color {
         if Calendar.planner.isDate(date, inSameDayAs: anchorDate) {
-            return Color(red: 0.16, green: 0.42, blue: 0.84)
+            return .clear
         }
-        return .white
+        return .clear
     }
 
     private func summaryPanel(_ tasks: [PlannerTask]) -> some View {
@@ -649,12 +786,36 @@ struct ContentView: View {
     }
 
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14)], spacing: 14) {
+        let isCompact = taskDensity == .overview
+        let spacing: CGFloat = isCompact ? 10 : 14
+        let minimumWidth: CGFloat = isCompact ? 220 : 300
+
+        return LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: spacing)], spacing: spacing) {
             ForEach(tasks) { task in
-                TaskCardView(task: task) { selectedTask in
-                    editingTask = selectedTask
+                Group {
+                    if isCompact {
+                        CompactTaskCardView(task: task) { selectedTask in
+                            presentEditTask(selectedTask)
+                        }
+                    } else {
+                        TaskCardView(task: task) { selectedTask in
+                            presentEditTask(selectedTask)
+                        }
+                    }
                 }
-                    .environmentObject(store)
+                .environmentObject(store)
+                .overlay(alignment: .top) {
+                    dragHandle(for: task)
+                }
+                .onDrop(
+                    of: [.text],
+                    delegate: TaskReorderDropDelegate(
+                        targetTask: task,
+                        visibleTasks: tasks,
+                        draggingTaskID: $draggingTaskID,
+                        store: store
+                    )
+                )
             }
         }
         .overlay {
@@ -670,6 +831,28 @@ struct ContentView: View {
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
             }
         }
+    }
+
+    private func dragHandle(for task: PlannerTask) -> some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Color.clear)
+            .frame(width: 72, height: 16)
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(Color.black.opacity(0.16))
+                    .frame(width: 52, height: 4)
+                    .padding(.top, 6)
+                    .opacity(hoveringDragHandleID == task.id || draggingTaskID == task.id ? 1 : 0)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .onHover { isHovering in
+                hoveringDragHandleID = isHovering ? task.id : nil
+            }
+            .onDrag {
+                draggingTaskID = task.id
+                return NSItemProvider(object: task.id.uuidString as NSString)
+            }
+            .help("拖动排序")
     }
 
     private var rangeTitle: String {
@@ -703,7 +886,7 @@ struct ContentView: View {
 
     private func exportData() {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = "小马排期-native-\(store.shortDateLabel(Date())).json"
+        panel.nameFieldStringValue = "Seqra-\(store.shortDateLabel(Date())).json"
         panel.allowedContentTypes = [.json]
         if panel.runModal() == .OK, let url = panel.url {
             store.exportData(to: url)
@@ -751,6 +934,128 @@ struct ContentView: View {
             break
         }
     }
+
+    private func presentAddTask() {
+        isAddingTask = true
+    }
+
+    private func presentEditTask(_ task: PlannerTask) {
+        editingTask = task
+    }
+}
+
+enum PlannerGlass {
+    static let accent = Color(red: 0.16, green: 0.42, blue: 0.84)
+    static let text = Color(red: 0.20, green: 0.22, blue: 0.24)
+    static let accentMaterial = accent.opacity(0.92)
+}
+
+private struct FlatGlassControlModifier: ViewModifier {
+    var isActive = false
+    var isPressed = false
+    var cornerRadius: CGFloat = 8
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .background(background, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(.white.opacity(isActive ? 0.15 : 0.30))
+                    .frame(height: 1)
+                    .padding(.horizontal, 1)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(stroke, lineWidth: 1)
+            )
+            .shadow(color: shadow, radius: isActive ? 5 : 3, x: 0, y: isActive ? 3 : 1)
+            .scaleEffect(isPressed && isEnabled ? 0.986 : 1)
+            .animation(.easeOut(duration: 0.16), value: isPressed)
+            .animation(.easeOut(duration: 0.16), value: isActive)
+    }
+
+    private var background: some ShapeStyle {
+        if isActive {
+            return AnyShapeStyle(PlannerGlass.accentMaterial)
+        }
+        return AnyShapeStyle(Color.white.opacity(0.58))
+    }
+
+    private var stroke: Color {
+        isActive ? .white.opacity(0.30) : .white.opacity(0.55)
+    }
+
+    private var shadow: Color {
+        isActive ? PlannerGlass.accent.opacity(0.16) : .black.opacity(0.055)
+    }
+}
+
+private struct FlatGlassCapsuleModifier: ViewModifier {
+    var cornerRadius: CGFloat = 8
+
+    func body(content: Content) -> some View {
+        content
+            .background(Color.white.opacity(0.46), in: RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+            .shadow(color: .black.opacity(0.035), radius: 3, x: 0, y: 1)
+    }
+}
+
+struct FlatGlassIconButtonStyle: ButtonStyle {
+    var isActive = false
+    var cornerRadius: CGFloat = 8
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(isActive ? .white : PlannerGlass.text)
+            .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: cornerRadius)
+            .opacity(isEnabled ? 1 : 0.48)
+    }
+}
+
+struct FlatGlassTextButtonStyle: ButtonStyle {
+    var isActive = false
+    var height: CGFloat = 34
+    var cornerRadius: CGFloat = 8
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.bold))
+            .foregroundStyle(isActive ? .white : PlannerGlass.text)
+            .padding(.horizontal, 13)
+            .frame(minHeight: height)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: cornerRadius)
+            .opacity(isEnabled ? 1 : 0.48)
+    }
+}
+
+struct FlatGlassCircleButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .background(PlannerGlass.accentMaterial, in: Circle())
+            .overlay(Circle().strokeBorder(.white.opacity(0.30), lineWidth: 1))
+            .shadow(color: PlannerGlass.accent.opacity(0.20), radius: 12, x: 0, y: 8)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.975 : 1)
+            .opacity(isEnabled ? 1 : 0.48)
+            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+    }
+}
+
+extension View {
+    func flatGlassControl(isActive: Bool = false, isPressed: Bool = false, cornerRadius: CGFloat = 8) -> some View {
+        modifier(FlatGlassControlModifier(isActive: isActive, isPressed: isPressed, cornerRadius: cornerRadius))
+    }
+
+    func flatGlassCapsule(cornerRadius: CGFloat = 8) -> some View {
+        modifier(FlatGlassCapsuleModifier(cornerRadius: cornerRadius))
+    }
 }
 
 struct SummaryBadge: View {
@@ -787,29 +1092,23 @@ struct AddModulePopover: View {
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("新增模块")
-                .font(.headline.weight(.bold))
-
-            TextField("模块名称", text: $name)
+        VStack(alignment: .trailing, spacing: 12) {
+            TextField("新增模块名称", text: $name)
                 .textFieldStyle(.plain)
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 10)
-                .frame(width: 210, height: 36)
+                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
                 .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                 .focused($isFocused)
                 .onSubmit(onAdd)
 
-            HStack {
-                Spacer()
-                Button("添加") {
-                    onAdd()
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
-                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button("添加") {
+                onAdd()
             }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: true, height: 30))
+            .controlSize(.small)
+            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
         .frame(width: 230)
         .onAppear {
@@ -848,7 +1147,7 @@ struct ModuleRenamePopover: View {
                 Button("保存") {
                     onSave()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true, height: 30))
                 .controlSize(.small)
                 .disabled(!canSave)
             }
@@ -890,7 +1189,7 @@ struct ModuleNameSheet: View {
                         .font(.headline)
                         .frame(width: 34, height: 30)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
             }
 
             TextField("模块名称", text: $name)
@@ -908,7 +1207,7 @@ struct ModuleNameSheet: View {
                 Button("保存") {
                     onSave()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true))
                 .disabled(!canSave)
             }
         }
@@ -951,7 +1250,7 @@ struct ModuleReplacementSheet: View {
                         .font(.headline)
                         .frame(width: 34, height: 30)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
             }
 
             SelectField(
@@ -967,7 +1266,7 @@ struct ModuleReplacementSheet: View {
                 Button("继续") {
                     onConfirm()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true))
                 .disabled(replacement.isEmpty)
             }
         }
@@ -984,9 +1283,9 @@ struct SidebarButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.bold))
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .contentShape(RoundedRectangle(cornerRadius: 7))
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
-            .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.55), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
+            .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
     }
 }
 
@@ -995,10 +1294,25 @@ struct SidebarSegmentedControl: View {
     let height: CGFloat
 
     var body: some View {
-        HStack(spacing: 0) {
+        let modes = PlannerViewMode.allCases
+        let selectedIndex = modes.firstIndex(of: selection) ?? 0
+
+        return ZStack(alignment: .leading) {
+            SlidingSelectionBackground(
+                count: modes.count,
+                selectedIndex: selectedIndex,
+                cornerRadius: 7,
+                inset: 2
+            )
+
+            SegmentDividers(count: modes.count, color: .white.opacity(0.42), height: height * 0.48)
+
+            HStack(spacing: 0) {
             ForEach(Array(PlannerViewMode.allCases.enumerated()), id: \.element.id) { index, mode in
                 Button {
-                    selection = mode
+                    withAnimation(plannerSelectionAnimation) {
+                        selection = mode
+                    }
                 } label: {
                     Text(mode.rawValue)
                         .font(.subheadline.weight(.bold))
@@ -1009,24 +1323,50 @@ struct SidebarSegmentedControl: View {
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(selection == mode ? .white : Color.black.opacity(0.88))
-                .background {
-                    if selection == mode {
-                        RoundedRectangle(cornerRadius: 7)
-                            .fill(Color(red: 0.16, green: 0.42, blue: 0.84))
-                            .padding(1)
-                    }
-                }
-
-                if index < PlannerViewMode.allCases.count - 1 {
-                    Rectangle()
-                        .fill(Color.black.opacity(0.10))
-                        .frame(width: 1, height: height * 0.48)
-                }
+            }
             }
         }
         .frame(maxWidth: .infinity, minHeight: height, maxHeight: height)
-        .background(Color.black.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-        .animation(.easeOut(duration: 0.16), value: selection)
+        .flatGlassCapsule(cornerRadius: 8)
+    }
+}
+
+struct SlidingSelectionBackground: View {
+    let count: Int
+    let selectedIndex: Int
+    let cornerRadius: CGFloat
+    let inset: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let segmentWidth = proxy.size.width / CGFloat(max(count, 1))
+
+            RoundedRectangle(cornerRadius: cornerRadius)
+                .fill(PlannerGlass.accentMaterial)
+                .frame(width: max(segmentWidth - inset * 2, 0), height: max(proxy.size.height - inset * 2, 0))
+                .offset(x: CGFloat(selectedIndex) * segmentWidth + inset, y: inset)
+                .animation(plannerSelectionAnimation, value: selectedIndex)
+        }
+    }
+}
+
+struct SegmentDividers: View {
+    let count: Int
+    let color: Color
+    let height: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let segmentWidth = proxy.size.width / CGFloat(max(count, 1))
+
+            ForEach(1..<max(count, 1), id: \.self) { index in
+                Rectangle()
+                    .fill(color)
+                    .frame(width: 1, height: height)
+                    .position(x: CGFloat(index) * segmentWidth, y: proxy.size.height / 2)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
@@ -1037,8 +1377,8 @@ struct SidebarIconButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
-            .background(isActive ? Color(red: 0.16, green: 0.42, blue: 0.84) : .white.opacity(configuration.isPressed ? 0.9 : 0.58), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(isActive ? 0 : 0.10)))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+            .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
@@ -1052,8 +1392,8 @@ struct SidebarUtilityButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(Color(red: 0.20, green: 0.22, blue: 0.24))
             .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
-            .background(.white.opacity(configuration.isPressed ? 0.90 : 0.58), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+            .flatGlassControl(isPressed: configuration.isPressed, cornerRadius: 7)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
             .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.46)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
@@ -1072,6 +1412,7 @@ struct DateSelectorButton: View {
 
     var body: some View {
         Button {
+            dismissTextInputFocus()
             visibleMonth = monthStart(for: date)
             isPresented.toggle()
         } label: {
@@ -1093,7 +1434,7 @@ struct DateSelectorButton: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .center)
-            .fieldPill(height: showsTitle ? 52 : 36)
+            .fieldPill(height: showsTitle ? 52 : .plannerFieldHeight)
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
@@ -1108,8 +1449,9 @@ struct DateSelectorButton: View {
                     shiftMonth(-1)
                 } label: {
                     Image(systemName: "chevron.left")
+                        .frame(width: 34, height: 30)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
 
                 Spacer()
 
@@ -1122,8 +1464,9 @@ struct DateSelectorButton: View {
                     shiftMonth(1)
                 } label: {
                     Image(systemName: "chevron.right")
+                        .frame(width: 34, height: 30)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
             }
 
             LazyVGrid(columns: columns, spacing: 8) {
@@ -1162,14 +1505,14 @@ struct DateSelectorButton: View {
                     visibleMonth = monthStart(for: today)
                     isPresented = false
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassTextButtonStyle())
 
                 Spacer()
 
                 Button("关闭") {
                     isPresented = false
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassTextButtonStyle())
                 .keyboardShortcut(.cancelAction)
             }
         }
@@ -1218,6 +1561,34 @@ struct DateSelectorButton: View {
     }
 
     private func dayStrokeColor(_ value: Date) -> Color {
-        Calendar.planner.isDateInToday(value) ? Color(red: 0.16, green: 0.42, blue: 0.84).opacity(0.35) : Color.black.opacity(0.08)
+        Calendar.planner.isDateInToday(value) ? PlannerGlass.accent.opacity(0.28) : .white.opacity(0.52)
+    }
+}
+
+private struct TaskReorderDropDelegate: DropDelegate {
+    let targetTask: PlannerTask
+    let visibleTasks: [PlannerTask]
+    @Binding var draggingTaskID: UUID?
+    let store: PlannerStore
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingTaskID, draggingTaskID != targetTask.id else { return }
+
+        withAnimation(.easeInOut(duration: 0.16)) {
+            store.reorderTasks(
+                visibleTasks: visibleTasks,
+                dragging: draggingTaskID,
+                target: targetTask.id
+            )
+        }
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingTaskID = nil
+        return true
     }
 }

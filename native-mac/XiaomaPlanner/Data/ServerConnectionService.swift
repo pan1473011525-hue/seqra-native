@@ -1,7 +1,7 @@
 import Foundation
 
 struct ServerConnectionService: @unchecked Sendable {
-    private static let defaultsKey = "xiaomaPlanner.serverBaseURL"
+    private static let defaultsKey = AppBrand.serverDefaultsKey
     private let urlSession: URLSession
     private let defaults: UserDefaults
 
@@ -89,7 +89,7 @@ struct ServerConnectionService: @unchecked Sendable {
         }
 
         guard let service = json["service"] as? String,
-              service == "xiaoma-planner-lan-server" else {
+              Self.isCompatibleServiceName(service) else {
             return .incompatible("service 不匹配")
         }
 
@@ -137,7 +137,7 @@ struct ServerConnectionService: @unchecked Sendable {
 
         guard let server = dataDict["server"] as? [String: Any],
               let service = server["service"] as? String,
-              service == "xiaoma-planner-lan-server" else {
+              Self.isCompatibleServiceName(service) else {
             return .incompatible("server.service 不匹配")
         }
 
@@ -157,6 +157,10 @@ struct ServerConnectionService: @unchecked Sendable {
             currentUserId: currentUserId ?? "unknown",
             counts: counts
         )
+    }
+
+    private static func isCompatibleServiceName(_ service: String) -> Bool {
+        service == AppBrand.serverServiceName || service == AppBrand.legacyServerServiceName
     }
 }
 

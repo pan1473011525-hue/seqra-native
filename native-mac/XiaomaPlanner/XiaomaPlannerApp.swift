@@ -5,6 +5,7 @@ struct XiaomaPlannerApp: App {
     @StateObject private var store: PlannerStore
 
     init() {
+        AppBrandMigration.migrateSupportDirectoryIfNeeded()
         let legacyRepository = LegacyJSONPlannerRepository()
         let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
         _store = StateObject(wrappedValue: PlannerStore(repository: repository))

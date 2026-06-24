@@ -1,0 +1,31 @@
+{
+  "name": "seqra-windows-tauri",
+  "version": "1.1.4-dev",
+  "private": true,
+  "description": "序格 Seqra Windows Tauri client.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "dist:win": "powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1",
+    "dist:win:mac-cross": "./scripts/package-windows-from-macos.sh"
+  },
+  "dependencies": {
+    "@tauri-apps/api": "^2.11.1",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.11.3",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^6.0.2",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.5.4",
+    "vite": "^8.0.16"
+  }
+}

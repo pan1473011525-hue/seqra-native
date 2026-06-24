@@ -1,0 +1,142 @@
+<svg width="1600" height="1000" viewBox="0 0 1600 1000" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="1600" height="1000" fill="#F4F4F2"/>
+  <rect x="26" y="28" width="1548" height="944" rx="18" fill="#FAFAF9" stroke="#D8D8D4"/>
+  <rect x="26" y="28" width="1548" height="42" rx="18" fill="#F7F7F6"/>
+  <circle cx="48" cy="49" r="5" fill="#8C8C89"/>
+  <text x="72" y="55" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#464744">小马排期</text>
+  <rect x="1488" y="43" width="14" height="2" rx="1" fill="#70716D"/>
+  <rect x="1526" y="40" width="12" height="10" rx="1.5" stroke="#70716D" stroke-width="2"/>
+  <path d="M1560 39L1572 51M1572 39L1560 51" stroke="#70716D" stroke-width="2" stroke-linecap="round"/>
+
+  <rect x="26" y="70" width="300" height="902" fill="#F1F2EF"/>
+  <line x1="326" y1="70" x2="326" y2="972" stroke="#D9DAD6"/>
+  <rect x="54" y="104" width="54" height="54" rx="12" fill="#FFFFFF" stroke="#D8DAD6"/>
+  <rect x="65" y="113" width="32" height="34" rx="6" fill="#E7F0F8"/>
+  <circle cx="79" cy="130" r="11" fill="#D99557"/>
+  <path d="M69 121L75 111L82 121" fill="#5B4234"/>
+  <path d="M90 121L94 111L99 124" fill="#5B4234"/>
+  <circle cx="75" cy="129" r="2" fill="#1F2328"/>
+  <circle cx="85" cy="129" r="2" fill="#1F2328"/>
+  <rect x="94" y="117" width="10" height="10" rx="2" fill="#BFD1DD"/>
+  <rect x="94" y="132" width="10" height="10" rx="2" fill="#9BB8C8"/>
+  <text x="122" y="128" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#202124">小马排期</text>
+  <text x="122" y="153" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#7B7E79">Windows 原生版</text>
+  <line x1="52" y1="184" x2="298" y2="184" stroke="#DADBD7"/>
+
+  <text x="54" y="224" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#777B76">周期视图</text>
+  <rect x="54" y="242" width="244" height="42" rx="9" fill="#E2E3DF"/>
+  <rect x="56" y="244" width="60" height="38" rx="8" fill="#256FE3"/>
+  <text x="85" y="270" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="white">周</text>
+  <text x="146" y="270" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#161819">月</text>
+  <line x1="178" y1="250" x2="178" y2="276" stroke="#C8C9C4"/>
+  <text x="207" y="270" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#161819">季度</text>
+  <line x1="238" y1="250" x2="238" y2="276" stroke="#C8C9C4"/>
+  <text x="267" y="270" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#161819">全览</text>
+
+  <text x="54" y="323" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#777B76">国历周期</text>
+  <text x="176" y="363" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="24" font-weight="800" fill="#202124">26-6-22 - 26-6-28</text>
+  <rect x="54" y="382" width="72" height="44" rx="9" fill="#FFFFFF" stroke="#D9DAD6"/>
+  <text x="90" y="411" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" fill="#363A3D">‹</text>
+  <rect x="136" y="382" width="80" height="44" rx="9" fill="#FFFFFF" stroke="#D9DAD6"/>
+  <text x="176" y="410" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#363A3D">回到今天</text>
+  <rect x="226" y="382" width="72" height="44" rx="9" fill="#FFFFFF" stroke="#D9DAD6"/>
+  <text x="262" y="411" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="30" fill="#363A3D">›</text>
+
+  <text x="54" y="471" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#777B76">快速查看</text>
+  <rect x="54" y="489" width="76" height="44" rx="9" fill="#256FE3"/>
+  <text x="92" y="516" text-anchor="middle" font-family="Segoe UI Symbol, Segoe UI, Arial" font-size="19" fill="white">▦</text>
+  <rect x="138" y="489" width="76" height="44" rx="9" fill="#FFFFFF" stroke="#D9DAD6"/>
+  <text x="176" y="516" text-anchor="middle" font-family="Segoe UI Symbol, Segoe UI, Arial" font-size="19" fill="#565B5F">↺</text>
+  <rect x="222" y="489" width="76" height="44" rx="9" fill="#FFFFFF" stroke="#D9DAD6"/>
+  <text x="260" y="516" text-anchor="middle" font-family="Segoe UI Symbol, Segoe UI, Arial" font-size="19" fill="#565B5F">✓</text>
+
+  <text x="54" y="572" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#777B76">搜索</text>
+  <rect x="54" y="590" width="244" height="48" rx="10" fill="#FFFFFF" stroke="#D8DAD6"/>
+  <circle cx="76" cy="614" r="8" stroke="#737873" stroke-width="2"/>
+  <line x1="82" y1="620" x2="90" y2="628" stroke="#737873" stroke-width="2" stroke-linecap="round"/>
+  <text x="104" y="621" font-family="Segoe UI, Arial, sans-serif" font-size="18" fill="#8A8C87">搜索工作、模块、便签</text>
+
+  <text x="54" y="682" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="700" fill="#777B76">模块</text>
+  <rect x="256" y="660" width="42" height="30" rx="8" fill="#E2E3DF"/>
+  <text x="277" y="681" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" fill="#282B2E">＋</text>
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="16" font-weight="700">
+    <rect x="54" y="704" width="244" height="42" rx="9" fill="#256FE3"/><text x="72" y="731" fill="#fff">全部</text><text x="278" y="731" text-anchor="end" fill="#BBD3FF">7</text>
+    <rect x="54" y="754" width="244" height="42" rx="9" fill="#fff" stroke="#D9DAD6"/><text x="72" y="781" fill="#3F4448">内容生产</text><text x="278" y="781" text-anchor="end" fill="#8C908B">6</text>
+    <rect x="54" y="804" width="244" height="42" rx="9" fill="#fff" stroke="#D9DAD6"/><text x="72" y="831" fill="#3F4448">运营管理</text><text x="278" y="831" text-anchor="end" fill="#8C908B">1</text>
+    <rect x="54" y="854" width="244" height="42" rx="9" fill="#fff" stroke="#D9DAD6"/><text x="72" y="881" fill="#3F4448">个人事务</text><text x="278" y="881" text-anchor="end" fill="#8C908B">0</text>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="360" y="144" font-size="32" font-weight="800" fill="#1F2328">本周工作</text>
+    <g font-size="14" font-weight="700">
+      <rect x="508" y="94" width="70" height="62" rx="9" fill="#256FE3"/><text x="543" y="121" text-anchor="middle" fill="white">周一</text><text x="543" y="145" text-anchor="middle" fill="white">6/22</text>
+      <rect x="588" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="623" y="121" text-anchor="middle" fill="#202124">周二</text><text x="623" y="145" text-anchor="middle" fill="#5E6367">6/23</text>
+      <rect x="668" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="703" y="121" text-anchor="middle" fill="#202124">周三</text><text x="703" y="145" text-anchor="middle" fill="#5E6367">6/24</text>
+      <rect x="748" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="783" y="121" text-anchor="middle" fill="#202124">周四</text><text x="783" y="145" text-anchor="middle" fill="#5E6367">6/25</text>
+      <rect x="828" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="863" y="121" text-anchor="middle" fill="#202124">周五</text><text x="863" y="145" text-anchor="middle" fill="#5E6367">6/26</text>
+      <rect x="908" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="943" y="121" text-anchor="middle" fill="#202124">周六</text><text x="943" y="145" text-anchor="middle" fill="#5E6367">6/27</text>
+      <rect x="988" y="94" width="70" height="62" rx="9" fill="#fff" stroke="#D8DAD6"/><text x="1023" y="121" text-anchor="middle" fill="#202124">周日</text><text x="1023" y="145" text-anchor="middle" fill="#5E6367">6/28</text>
+    </g>
+    <rect x="1214" y="94" width="154" height="62" rx="10" fill="#E2E3DF"/>
+    <rect x="1218" y="98" width="73" height="54" rx="8" fill="#256FE3"/>
+    <text x="1254" y="132" text-anchor="middle" font-size="17" font-weight="800" fill="white">速览</text>
+    <text x="1329" y="132" text-anchor="middle" font-size="17" font-weight="800" fill="#202124">默认</text>
+    <rect x="1384" y="94" width="148" height="62" rx="10" fill="#E2E3DF" stroke="#D3D5D2"/>
+    <text x="1458" y="120" text-anchor="middle" font-size="13" font-weight="700" fill="#686D69">指定日期</text>
+    <text x="1458" y="145" text-anchor="middle" font-size="22" font-weight="800" fill="#202124">26-6-22</text>
+
+    <rect x="360" y="190" width="1172" height="138" rx="14" fill="#FFFFFF" stroke="#D8DAD6"/>
+    <rect x="384" y="216" width="150" height="88" rx="10" fill="#F0F0ED"/><text x="414" y="245" font-size="15" font-weight="700" fill="#737873">周期工作</text><text x="414" y="286" font-size="42" font-weight="800" fill="#202124">7</text>
+    <rect x="548" y="216" width="150" height="88" rx="10" fill="#F0F0ED"/><text x="578" y="245" font-size="15" font-weight="700" fill="#737873">推进中</text><text x="578" y="286" font-size="42" font-weight="800" fill="#202124">4</text>
+    <rect x="712" y="216" width="150" height="88" rx="10" fill="#F0F0ED"/><text x="742" y="245" font-size="15" font-weight="700" fill="#737873">已完成</text><text x="742" y="286" font-size="42" font-weight="800" fill="#202124">1</text>
+    <rect x="890" y="216" width="618" height="88" rx="10" fill="#EAF1FF"/>
+    <rect x="914" y="230" width="46" height="60" rx="8" fill="#256FE3"/>
+    <text x="937" y="255" text-anchor="middle" font-size="16" font-weight="800" fill="white">总</text><text x="937" y="278" text-anchor="middle" font-size="16" font-weight="800" fill="white">结</text>
+    <text x="982" y="269" font-size="18" font-weight="700" fill="#202124">周排期 共 7 项任务，覆盖 内容生产、运营管理。推进中 4 项，已完成 1 项。</text>
+  </g>
+
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <g transform="translate(360 354)">
+      <rect width="224" height="180" rx="10" fill="#FFF9ED" stroke="#E1D4B7"/>
+      <rect width="8" height="180" rx="4" fill="#E8302A"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">门店展厅竖版视频制作</text>
+      <text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-22</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#EEEAE1"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">内容生产</text>
+      <rect x="88" y="78" width="58" height="30" rx="7" fill="#EEEAE1"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text>
+      <rect x="154" y="78" width="50" height="30" rx="7" fill="#EEEAE1"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">推进中</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#E0DDD4"/><text x="34" y="146" font-size="13" font-weight="700" fill="#202124">将小马可两个横屏视频合并剪辑...</text>
+    </g>
+    <g transform="translate(602 354)">
+      <rect width="224" height="180" rx="10" fill="#FFF9ED" stroke="#E1D4B7"/><rect width="8" height="180" rx="4" fill="#F2B22A"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">剪辑制作小马可魔性短视频</text><text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-26</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#EEEAE1"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">内容生产</text><rect x="88" y="78" width="58" height="30" rx="7" fill="#EEEAE1"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text><rect x="154" y="78" width="50" height="30" rx="7" fill="#EEEAE1"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">推进中</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#E0DDD4"/><text x="34" y="146" font-size="13" font-weight="700" fill="#202124">第一期疯狂打字已经录制好了...</text>
+    </g>
+    <g transform="translate(844 354)">
+      <rect width="224" height="180" rx="10" fill="#F0F8F2" stroke="#C9DDCF"/><rect width="8" height="180" rx="4" fill="#F2B22A"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">剪辑研发系列视频切片一</text><text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-26</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#E2ECE5"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">内容生产</text><rect x="88" y="78" width="58" height="30" rx="7" fill="#E2ECE5"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text><rect x="154" y="78" width="50" height="30" rx="7" fill="#E2ECE5"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">规划中</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#D7E2D9"/><text x="34" y="146" font-size="13" font-weight="700" fill="#777">暂无便签</text>
+    </g>
+    <g transform="translate(1086 354)">
+      <rect width="224" height="180" rx="10" fill="#FFFFFF" stroke="#DADBD7"/><rect width="8" height="180" rx="4" fill="#F2B22A"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">官号认证信息更新</text><text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-24</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#F0F0ED"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">运营管理</text><rect x="88" y="78" width="58" height="30" rx="7" fill="#F0F0ED"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text><rect x="154" y="78" width="50" height="30" rx="7" fill="#F0F0ED"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">推进中</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#E0E0DC"/><text x="34" y="146" font-size="13" font-weight="700" fill="#202124">下午找白桦操作，已提交修改...</text>
+    </g>
+    <g transform="translate(360 558)">
+      <rect width="224" height="180" rx="10" fill="#FBEFEA" stroke="#E5CFC6"/><rect width="8" height="180" rx="4" fill="#36A96B"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">剪辑水花青年班录课视频</text><text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-26</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#EEE4DE"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">内容生产</text><rect x="88" y="78" width="58" height="30" rx="7" fill="#EEE4DE"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text><rect x="154" y="78" width="50" height="30" rx="7" fill="#EEE4DE"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">待开始</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#E4D6D0"/><text x="34" y="146" font-size="13" font-weight="700" fill="#202124">部分课程录音缺失，需要找任杰...</text>
+    </g>
+    <g transform="translate(602 558)">
+      <rect width="224" height="180" rx="10" fill="#EEF7FA" stroke="#C9DDE4"/><rect width="8" height="180" rx="4" fill="#36A96B"/>
+      <text x="22" y="32" font-size="17" font-weight="800" fill="#202124">优化尹婷的微光系列脚本</text><text x="22" y="56" font-size="14" font-weight="700" fill="#747974">2026-06-22 / 2026-06-26</text>
+      <rect x="22" y="78" width="58" height="30" rx="7" fill="#E2ECEF"/><text x="51" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">内容生产</text><rect x="88" y="78" width="58" height="30" rx="7" fill="#E2ECEF"/><text x="117" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">我</text><rect x="154" y="78" width="50" height="30" rx="7" fill="#E2ECEF"/><text x="179" y="98" text-anchor="middle" font-size="13" font-weight="800" fill="#202124">规划中</text>
+      <rect x="22" y="120" width="182" height="42" rx="7" fill="#FFFFFF" stroke="#D7E2E7"/><text x="34" y="146" font-size="13" font-weight="700" fill="#777">暂无便签</text>
+    </g>
+  </g>
+
+  <text x="1460" y="936" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#6B6F6B">WinUI 3 原生方向：更 Windows、更系统、更稳</text>
+</svg>

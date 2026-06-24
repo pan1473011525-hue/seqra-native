@@ -33,6 +33,26 @@ final class PlannerStore: ObservableObject {
         save()
     }
 
+    func reorderTasks(visibleTasks: [PlannerTask], dragging draggedTaskID: UUID, target targetTaskID: UUID) {
+        guard draggedTaskID != targetTaskID else { return }
+
+        var reorderedIDs = visibleTasks.map(\.id)
+        guard
+            let fromIndex = reorderedIDs.firstIndex(of: draggedTaskID),
+            let toIndex = reorderedIDs.firstIndex(of: targetTaskID)
+        else { return }
+
+        let movedID = reorderedIDs.remove(at: fromIndex)
+        reorderedIDs.insert(movedID, at: toIndex)
+
+        for (index, taskID) in reorderedIDs.enumerated() {
+            guard let taskIndex = tasks.firstIndex(where: { $0.id == taskID }) else { continue }
+            tasks[taskIndex].order = Double((index + 1) * 10)
+        }
+
+        save()
+    }
+
     func moveToTrash(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         tasks[index].deletedAt = Date().startOfDay
@@ -159,7 +179,7 @@ final class PlannerStore: ObservableObject {
                     .contains(normalizedQuery)
             }
             .sorted {
-                if mode != .all, $0.order != $1.order { return $0.order < $1.order }
+                if $0.order != $1.order { return $0.order < $1.order }
                 if $0.start != $1.start { return $0.start < $1.start }
                 if $0.end != $1.end { return $0.end < $1.end }
                 return $0.title < $1.title

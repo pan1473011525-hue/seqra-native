@@ -1,11 +1,11 @@
-# Start xiaoma-planner-lan-server
+# Start seqra-lan-server
 # Run from the server directory, e.g.:
-#   cd D:\帝王洁具（品牌部）\xiaoma-planner-server\server
+#   cd D:\帝王洁具（品牌部）\seqra-server\server
 #   .\scripts\start-server.ps1
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "[xiaoma-planner-lan-server] starting..." -ForegroundColor Cyan
+Write-Host "[seqra-lan-server] starting..." -ForegroundColor Cyan
 
 if (-not (Test-Path "package.json")) {
     Write-Error "请从 server 目录运行此脚本。当前目录: $PWD"

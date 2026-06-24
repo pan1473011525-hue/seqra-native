@@ -14,10 +14,8 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
     }
 
     static var defaultDataFileURL: URL {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return support
-            .appendingPathComponent("小马排期", isDirectory: true)
-            .appendingPathComponent("native-planner.json")
+        AppBrand.supportDirectoryURL
+            .appendingPathComponent(AppBrand.legacyJSONFileName)
     }
 
     var hasLegacyFile: Bool {

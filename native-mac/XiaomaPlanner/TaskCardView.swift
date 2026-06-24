@@ -1,5 +1,10 @@
 import SwiftUI
 
+@MainActor
+func dismissTextInputFocus() {
+    NSApp.keyWindow?.makeFirstResponder(nil)
+}
+
 struct TaskCardView: View {
     @EnvironmentObject private var store: PlannerStore
     let sourceTask: PlannerTask
@@ -7,7 +12,10 @@ struct TaskCardView: View {
     let onEdit: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
+    @State private var isOwnerEditing = false
+    @State private var isNoteEditing = false
     @FocusState private var isOwnerFocused: Bool
+    @FocusState private var isNoteFocused: Bool
     private let fieldSpacing: CGFloat = 14
 
     init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
@@ -18,6 +26,12 @@ struct TaskCardView: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    finishInlineEditingIfNeeded()
+                }
+
             priorityStripFill
             priorityStripHitArea
 
@@ -40,28 +54,15 @@ struct TaskCardView: View {
                     SelectField(
                         title: "模块",
                         value: task.module,
-                        options: store.modules.map { SelectOption(title: $0) }
+                        options: store.modules.map { SelectOption(title: $0) },
+                        onOpen: finishInlineEditingIfNeeded
                     ) { module in
                         task.module = module.title
                         persist()
                     }
 
                     FieldColumn(title: "负责人") {
-                        TextField("负责人", text: $task.owner)
-                            .textFieldStyle(.plain)
-                            .font(.body.weight(.semibold))
-                            .multilineTextAlignment(.center)
-                            .fieldPill(
-                                height: .plannerFieldHeight,
-                                background: ownerFieldBackground,
-                                stroke: ownerFieldStroke
-                            )
-                            .focused($isOwnerFocused)
-                            .onSubmit {
-                                persist()
-                                isOwnerFocused = false
-                            }
-                            .onChange(of: task.owner) { _, _ in persist() }
+                        ownerField
                     }
                 }
 
@@ -69,7 +70,8 @@ struct TaskCardView: View {
                     SelectField(
                         title: "状态",
                         value: task.status.rawValue,
-                        options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) }
+                        options: TaskStatus.allCases.map { SelectOption(title: $0.rawValue) },
+                        onOpen: finishInlineEditingIfNeeded
                     ) { option in
                         if let status = TaskStatus(rawValue: option.title) {
                             task.status = status
@@ -80,7 +82,8 @@ struct TaskCardView: View {
                     SelectField(
                         title: "颜色",
                         value: task.noteColor.title,
-                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) }
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) },
+                        onOpen: finishInlineEditingIfNeeded
                     ) { option in
                         if let color = NoteColor.allCases.first(where: { $0.title == option.title }) {
                             task.noteColor = color
@@ -93,14 +96,7 @@ struct TaskCardView: View {
                     Text("▣ 便签")
                         .font(.callout.weight(.bold))
                         .foregroundStyle(.secondary)
-                    TextEditor(text: $task.note)
-                        .font(.body.weight(.semibold))
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 70, maxHeight: 70)
-                        .padding(8)
-                        .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
-                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
-                        .onChange(of: task.note) { _, _ in persist() }
+                    noteField
                 }
             }
             .padding(.vertical, 12)
@@ -108,16 +104,17 @@ struct TaskCardView: View {
             .padding(.trailing, 12)
         }
         .contentShape(Rectangle())
-        .onTapGesture {
-            isOwnerFocused = false
-        }
         .onChange(of: sourceTask) { _, newValue in
             task = newValue
+            isOwnerEditing = false
+            isOwnerFocused = false
+            isNoteEditing = false
+            isNoteFocused = false
         }
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
-        .shadow(color: .black.opacity(0.035), radius: 10, x: 0, y: 6)
+        .shadow(color: .black.opacity(0.026), radius: 5, x: 0, y: 3)
         .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
             Button("取消", role: .cancel) {}
             Button("彻底删除", role: .destructive) {
@@ -132,12 +129,119 @@ struct TaskCardView: View {
         store.updateTask(task)
     }
 
+    @ViewBuilder
+    private var ownerField: some View {
+        if isOwnerEditing {
+            TextField("负责人", text: $task.owner)
+                .textFieldStyle(.plain)
+                .font(.body.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .fieldPill(
+                    height: .plannerFieldHeight,
+                    background: ownerFieldBackground,
+                    stroke: ownerFieldStroke
+                )
+                .focused($isOwnerFocused)
+                .onSubmit {
+                    finishOwnerEditing()
+                }
+                .onChange(of: task.owner) { _, _ in persist() }
+                .onChange(of: isOwnerFocused) { _, focused in
+                    if !focused {
+                        finishOwnerEditing()
+                    }
+                }
+        } else {
+            Button {
+                isOwnerEditing = true
+                DispatchQueue.main.async {
+                    isOwnerFocused = true
+                }
+            } label: {
+                Text(task.owner.isEmpty ? "我" : task.owner)
+                    .font(.body.weight(.semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .fieldPill(
+                        height: .plannerFieldHeight,
+                        background: ownerFieldBackground,
+                        stroke: ownerFieldStroke
+                    )
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    private func finishOwnerEditing() {
+        persist()
+        isOwnerFocused = false
+        isOwnerEditing = false
+    }
+
+    private func finishOwnerEditingIfNeeded() {
+        guard isOwnerEditing else { return }
+        finishOwnerEditing()
+    }
+
     private var ownerFieldBackground: Color {
-        isOwnerFocused ? .white : Color.black.opacity(0.045)
+        isOwnerFocused ? Color.white.opacity(0.12) : .clear
     }
 
     private var ownerFieldStroke: Color {
-        isOwnerFocused ? Color.accentColor.opacity(0.65) : Color.black.opacity(0.075)
+        isOwnerFocused ? PlannerGlass.accent.opacity(0.18) : .clear
+    }
+
+    @ViewBuilder
+    private var noteField: some View {
+        if isNoteEditing {
+            TextEditor(text: $task.note)
+                .font(.body.weight(.semibold))
+                .scrollContentBackground(.hidden)
+                .frame(minHeight: 70, maxHeight: 70)
+                .padding(8)
+                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .focused($isNoteFocused)
+                .onChange(of: task.note) { _, _ in persist() }
+                .onChange(of: isNoteFocused) { _, focused in
+                    if !focused {
+                        finishNoteEditing()
+                    }
+                }
+        } else {
+            Text(task.note.isEmpty ? "暂无便签" : task.note)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, minHeight: 70, maxHeight: 70, alignment: .topLeading)
+                .padding(8)
+                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+                .onTapGesture {
+                    finishOwnerEditingIfNeeded()
+                    isNoteEditing = true
+                    DispatchQueue.main.async {
+                        isNoteFocused = true
+                    }
+                }
+        }
+    }
+
+    private func finishNoteEditing() {
+        persist()
+        isNoteFocused = false
+        isNoteEditing = false
+    }
+
+    private func finishNoteEditingIfNeeded() {
+        guard isNoteEditing else { return }
+        finishNoteEditing()
+    }
+
+    private func finishInlineEditingIfNeeded() {
+        finishOwnerEditingIfNeeded()
+        finishNoteEditingIfNeeded()
     }
 
     @ViewBuilder
@@ -145,45 +249,53 @@ struct TaskCardView: View {
         HStack(spacing: 6) {
             if task.isDeleted {
                 Button {
+                    finishInlineEditingIfNeeded()
                     store.restore(task)
                     task.deletedAt = nil
                 } label: {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("恢复任务")
 
                 Button {
+                    finishInlineEditingIfNeeded()
                     isConfirmingPermanentDelete = true
                 } label: {
                     Image(systemName: "trash")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("彻底删除")
             } else {
                 Button {
+                    finishInlineEditingIfNeeded()
                     onEdit(task)
                 } label: {
                     Image(systemName: "square.and.pencil")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("编辑任务")
 
                 Button {
+                    finishInlineEditingIfNeeded()
                     store.moveToTrash(task)
                     task.deletedAt = Date().startOfDay
                 } label: {
                     Image(systemName: "delete.left")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("移入回收站")
             }
         }
@@ -199,6 +311,8 @@ struct TaskCardView: View {
 
     private var priorityStripHitArea: some View {
         Button {
+            finishInlineEditingIfNeeded()
+            dismissTextInputFocus()
             isPriorityPickerPresented.toggle()
         } label: {
             Color.clear
@@ -209,23 +323,150 @@ struct TaskCardView: View {
         }
         .buttonStyle(.plain)
         .popover(isPresented: $isPriorityPickerPresented, arrowEdge: .leading) {
-            VStack(spacing: 6) {
-                ForEach(TaskPriority.allCases) { priority in
-                    Button {
-                        task.priority = priority
-                        persist()
-                        isPriorityPickerPresented = false
-                    } label: {
-                        RoundedRectangle(cornerRadius: 5)
-                            .fill(priority.stripColor)
-                            .frame(width: 132, height: 26)
-                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.black.opacity(0.10)))
-                    }
-                    .buttonStyle(.plain)
+            PriorityQuickPopover(selectedPriority: task.priority) { priority in
+                finishInlineEditingIfNeeded()
+                dismissTextInputFocus()
+                task.priority = priority
+                persist()
+                isPriorityPickerPresented = false
+            }
+            .padding(12)
+        }
+    }
+}
+
+struct PriorityQuickPopover: View {
+    let selectedPriority: TaskPriority
+    let onSelect: (TaskPriority) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(TaskPriority.allCases) { priority in
+                Button {
+                    onSelect(priority)
+                } label: {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(priority.stripColor.opacity(selectedPriority == priority ? 1 : 0.90))
+                        .frame(width: 168, height: 34)
+                        .shadow(color: priority.stripColor.opacity(selectedPriority == priority ? 0.24 : 0.10), radius: 4, y: 2)
+                        .contentShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .frame(width: 168)
+    }
+}
+
+struct CompactTaskCardView: View {
+    @EnvironmentObject private var store: PlannerStore
+    let sourceTask: PlannerTask
+    @State private var task: PlannerTask
+    let onEdit: (PlannerTask) -> Void
+    @State private var isConfirmingPermanentDelete = false
+
+    init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+        self.sourceTask = task
+        _task = State(initialValue: task)
+        self.onEdit = onEdit
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Rectangle()
+                .fill(task.priority.stripColor)
+                .frame(width: 8)
+                .frame(maxHeight: .infinity)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8))
+
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .font(.callout.weight(.bold))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .topLeading)
+                    Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 54, alignment: .top)
+
+                HStack(spacing: 6) {
+                    compactPill(task.module)
+                    compactPill(task.owner)
+                    compactPill(task.status.rawValue)
+                }
+
+                Text(task.note.isEmpty ? "暂无便签" : task.note)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
+            }
+            .padding(.vertical, 10)
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+        }
+        .onChange(of: sourceTask) { _, newValue in
+            task = newValue
+        }
+        .frame(minHeight: 142, alignment: .topLeading)
+        .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+        .shadow(color: .black.opacity(0.022), radius: 4, x: 0, y: 2)
+        .contextMenu {
+            if task.isDeleted {
+                Button {
+                    store.restore(task)
+                    task.deletedAt = nil
+                } label: {
+                    Label("恢复任务", systemImage: "arrow.uturn.backward")
+                }
+                Button(role: .destructive) {
+                    isConfirmingPermanentDelete = true
+                } label: {
+                    Label("彻底删除", systemImage: "trash")
+                }
+            } else {
+                Button {
+                    onEdit(task)
+                } label: {
+                    Label("编辑任务", systemImage: "square.and.pencil")
+                }
+                Button {
+                    store.moveToTrash(task)
+                    task.deletedAt = Date().startOfDay
+                } label: {
+                    Label("移入回收站", systemImage: "delete.left")
                 }
             }
-            .padding(10)
         }
+        .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
+            Button("取消", role: .cancel) {}
+            Button("彻底删除", role: .destructive) {
+                store.permanentlyDelete(task)
+            }
+        } message: {
+            Text("此操作会永久删除“\(task.title)”，无法从回收站恢复。")
+        }
+    }
+
+    private func compactPill(_ value: String) -> some View {
+        Text(value.isEmpty ? "-" : value)
+            .font(.caption.weight(.bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .center)
+            .padding(.horizontal, 6)
+            .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.075)))
     }
 }
 
@@ -276,12 +517,15 @@ struct SelectField: View {
     let value: String
     var width: CGFloat? = nil
     let options: [SelectOption]
+    var onOpen: () -> Void = {}
     let onSelect: (SelectOption) -> Void
     @State private var isPresented = false
 
     var body: some View {
         FieldColumn(title: title, width: width) {
             Button {
+                onOpen()
+                dismissTextInputFocus()
                 isPresented.toggle()
             } label: {
                 SelectFieldLabel(
@@ -292,9 +536,10 @@ struct SelectField: View {
             }
             .buttonStyle(.plain)
             .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .center, spacing: 6) {
                     ForEach(options) { option in
                         Button {
+                            dismissTextInputFocus()
                             onSelect(option)
                             isPresented = false
                         } label: {
@@ -303,9 +548,20 @@ struct SelectField: View {
                         .buttonStyle(.plain)
                     }
                 }
-                .padding(8)
+                .padding(10)
+                .frame(width: popoverWidth)
             }
         }
+    }
+
+    private var popoverWidth: CGFloat {
+        if options.contains(where: { $0.isRail }) {
+            return 144
+        }
+        if options.contains(where: { $0.swatch != nil }) {
+            return 240
+        }
+        return 160
     }
 
     private func compactValue(_ raw: String) -> String {
@@ -321,31 +577,36 @@ struct SelectOptionRow: View {
     let option: SelectOption
 
     var body: some View {
-        if let swatch = option.swatch {
-            HStack(spacing: 12) {
-                HStack {
-                    Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: option.isRail ? 5 : 4)
-                        .fill(swatch)
-                        .frame(width: option.isRail ? 132 : 88, height: option.isRail ? 26 : 22)
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(option.stroke ?? Color.black.opacity(0.12), lineWidth: 1.5))
-                }
-                .frame(width: option.isRail ? 142 : 104)
-
-                Text(option.title)
-                    .font(.body.weight(.semibold))
-                    .frame(width: 82, alignment: .leading)
+        HStack(spacing: 10) {
+            if let swatch = option.swatch {
+                RoundedRectangle(cornerRadius: option.isRail ? 4 : 5)
+                    .fill(swatch)
+                    .frame(width: option.isRail ? 36 : 78, height: option.isRail ? 16 : 20)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: option.isRail ? 4 : 5)
+                            .strokeBorder(option.stroke ?? Color.black.opacity(0.12), lineWidth: option.isRail ? 1 : 1.5)
+                    )
+                    .shadow(color: (option.stroke ?? Color.black).opacity(option.isRail ? 0.10 : 0.14), radius: 2, x: 0, y: 1)
             }
-            .padding(.horizontal, 10)
-            .frame(width: option.isRail ? 246 : 218, height: 42, alignment: .center)
-            .contentShape(Rectangle())
-        } else {
+
             Text(option.title)
                 .font(.body.weight(.semibold))
-                .frame(width: 160, height: 38, alignment: .center)
-                .padding(.horizontal, 10)
-                .contentShape(Rectangle())
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: option.isRail || option.swatch == nil ? .center : .leading)
         }
+        .padding(.horizontal, 12)
+        .frame(width: rowWidth, height: 38)
+        .background(Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+        .shadow(color: .black.opacity(0.026), radius: 2, x: 0, y: 1)
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private var rowWidth: CGFloat {
+        if option.isRail {
+            return 124
+        }
+        return option.swatch == nil ? 140 : 220
     }
 }
 
@@ -357,8 +618,9 @@ struct SelectFieldLabel: View {
     var body: some View {
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.black.opacity(0.075))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .fill(Color.white.opacity(0.58))
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+                .shadow(color: .black.opacity(0.028), radius: 2, x: 0, y: 1)
 
             if let railColor {
                 Rectangle()
@@ -381,13 +643,16 @@ struct SelectFieldLabel: View {
 }
 
 extension View {
-    func fieldPill(height: CGFloat = .plannerFieldHeight, width: CGFloat? = nil, background: Color = Color.black.opacity(0.075), stroke: Color = Color.black.opacity(0.10)) -> some View {
+    func fieldPill(height: CGFloat = .plannerFieldHeight, width: CGFloat? = nil, background: Color = .clear, stroke: Color = .clear) -> some View {
         self
             .padding(.horizontal, 12)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .center)
-            .background(background, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(stroke))
+            .background(Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).fill(background.opacity(0.55)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(stroke, lineWidth: 1))
+            .shadow(color: .black.opacity(0.026), radius: 2, x: 0, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }

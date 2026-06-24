@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+export NSISDIR="${NSISDIR:-/Users/monarch/.homebrew/share/nsis}"
+exec /Users/monarch/.homebrew/bin/makensis "$@"

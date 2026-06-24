@@ -106,17 +106,23 @@ struct AddTaskView: View {
             HStack {
                 Spacer()
                 Button {
+                    dismissTextInputFocus()
                     addTask()
                 } label: {
-                    Label("添加排期", systemImage: "plus")
+                    Text("添加排期")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(20)
         .frame(width: 660)
-        .background(Color(red: 0.93, green: 0.93, blue: 0.91))
+        .background(
+            Color(red: 0.93, green: 0.93, blue: 0.91)
+                .onTapGesture {
+                    dismissTextInputFocus()
+                }
+        )
         .onAppear {
             if !store.modules.contains(module) {
                 module = store.modules.first ?? "内容生产"
@@ -166,13 +172,14 @@ struct AddTaskView: View {
             Spacer()
 
             Button {
+                dismissTextInputFocus()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .frame(width: 30, height: 30)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
         }
         .padding(.bottom, 10)
         .overlay(alignment: .bottom) {
@@ -198,6 +205,7 @@ struct AddTaskSectionLabel: View {
 struct AddTaskTextField: View {
     let title: String
     @Binding var text: String
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -208,7 +216,13 @@ struct AddTaskTextField: View {
                 .textFieldStyle(.plain)
                 .font(.body.weight(.semibold))
                 .multilineTextAlignment(.center)
-                .fieldPill(height: .plannerFieldHeight, width: nil)
+                .fieldPill(
+                    height: .plannerFieldHeight,
+                    width: nil,
+                    background: isFocused ? Color.white.opacity(0.12) : .clear,
+                    stroke: isFocused ? PlannerGlass.accent.opacity(0.18) : .clear
+                )
+                .focused($isFocused)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -343,30 +357,37 @@ struct EditTaskView: View {
             HStack {
                 Spacer()
                 Button("取消") {
+                    dismissTextInputFocus()
                     dismiss()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassTextButtonStyle())
 
                 Button {
+                    dismissTextInputFocus()
                     isConfirmingApply = true
                 } label: {
-                    Label("应用修改", systemImage: "checkmark")
+                    Text("确认修改")
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
         .padding(20)
         .frame(width: 660)
-        .background(Color(red: 0.93, green: 0.93, blue: 0.91))
+        .background(
+            Color(red: 0.93, green: 0.93, blue: 0.91)
+                .onTapGesture {
+                    dismissTextInputFocus()
+                }
+        )
         .onAppear {
             if !store.modules.contains(module) {
                 module = store.modules.first ?? "内容生产"
             }
         }
-        .alert("确认应用修改？", isPresented: $isConfirmingApply) {
+        .alert("确认修改？", isPresented: $isConfirmingApply) {
             Button("取消", role: .cancel) {}
-            Button("应用") {
+            Button("确认修改") {
                 applyChanges()
             }
         } message: {
@@ -394,13 +415,14 @@ struct EditTaskView: View {
             Spacer()
 
             Button {
+                dismissTextInputFocus()
                 dismiss()
             } label: {
                 Image(systemName: "xmark")
                     .font(.headline)
                     .frame(width: 30, height: 30)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
         }
         .padding(.bottom, 10)
         .overlay(alignment: .bottom) {

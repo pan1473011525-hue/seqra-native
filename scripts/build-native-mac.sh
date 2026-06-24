@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 MODULE_CACHE="$ROOT/.swift-module-cache"
 DERIVED_DATA="$ROOT/native-mac/build/DerivedData"
-APP_PATH="$ROOT/native-mac/build/Debug/小马排期.app"
+APP_PATH="$ROOT/native-mac/build/Debug/Seqra.app"
 KEEP_NATIVE_APP="${KEEP_NATIVE_APP:-0}"
 
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA"
