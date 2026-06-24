@@ -60,7 +60,7 @@ if (( ${#artifacts[@]} == 0 )); then
 fi
 
 for artifact in "${artifacts[@]}"; do
-  target="$PACKAGE_DIR/小马排期-$VERSION-windows-installer.exe"
+  target="$PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
   cp -f "$artifact" "$target"
   echo "Copied $target"
 done

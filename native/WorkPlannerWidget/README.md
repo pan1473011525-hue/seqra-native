@@ -9,7 +9,7 @@ This folder contains the WidgetKit implementation that should be embedded as a m
 The Electron app already writes widget data to:
 
 ```text
-~/Library/Application Support/小马排期/widget/week-notes.json
+~/Library/Application Support/序格/widget/week-notes.json
 ```
 
 The widget keeps a legacy fallback for older local builds:
@@ -34,7 +34,7 @@ The widget source prefers an App Group container when a paid Apple Developer acc
 Create an Xcode app extension target from these sources, set the bundle id to `com.local.xiaomaplan.widget`, and embed the produced `.appex` under the Electron app bundle at:
 
 ```text
-小马排期.app/Contents/PlugIns/WorkPlannerWidget.appex
+序格.app/Contents/PlugIns/WorkPlannerWidget.appex
 ```
 
 For distribution, configure signing and the App Group:

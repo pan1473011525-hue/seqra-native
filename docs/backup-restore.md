@@ -1,4 +1,4 @@
-# Backup & Restore: 小马排期 Mac App
+# Backup & Restore: 序格 Seqra Mac App
 
 **状态：底层能力已完成，UI 入口待实现。**
 
@@ -17,7 +17,7 @@ SQLiteBackupService 已提供完整的备份/恢复底层能力，但目前没�
 | 恢复核心流程 | `restoreFromBackup(at:)` | 6 步安全恢复 |
 | 备份列表 | `listBackups()` | 返回所有备份文件信息 |
 | 自动清理 | `pruneBackups(keepLatest:)` | 保留最新 14 个备份 |
-| 备份目录 | `~/Library/Application Support/小马排期/backups/` | |
+| 备份目录 | `~/Library/Application Support/Seqra/backups/` | 1.1.3 会从旧 `小马排期` 目录复制迁移。 |
 
 ## 6 步恢复流程（已实现）
 

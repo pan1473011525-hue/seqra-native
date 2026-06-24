@@ -40,7 +40,7 @@ if ($Artifacts.Count -eq 0) {
 foreach ($Artifact in $Artifacts) {
   $Extension = $Artifact.Extension.ToLowerInvariant()
   $Kind = if ($Extension -eq ".exe") { "windows-installer" } else { "windows-msi" }
-  $Target = Join-Path $PackageDir ("小马排期-$Version-$Kind$Extension")
+  $Target = Join-Path $PackageDir ("Seqra-$Version-$Kind$Extension")
   Copy-Item $Artifact.FullName $Target -Force
   Write-Host "Copied $Target"
 }

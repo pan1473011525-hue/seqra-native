@@ -1,4 +1,4 @@
-# Server Security Design: 小马排期 LAN Server
+# Server Security Design: 序格 Seqra LAN Server
 
 **状态：设计草案，尚未实现。**
 
@@ -58,7 +58,7 @@ Authorization: Bearer <server_token>
 ## 4. Windows 防火墙
 
 ```
-New-NetFirewallRule -DisplayName "Xiaoma Planner LAN Server 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow
+New-NetFirewallRule -DisplayName "Seqra LAN Server 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow
 ```
 
 - 只允许 TCP 3100。
@@ -73,7 +73,7 @@ New-NetFirewallRule -DisplayName "Xiaoma Planner LAN Server 3100" -Direction Inb
 
 ## 6. SQLite 安全
 
-- `server/data/xiaoma-planner-server.sqlite` 只能由 Win 主机上的 Node 进程读写。
+- `server/data/seqra-server.sqlite` 只能由 Win 主机上的 Node 进程读写。
 - **不要把数据库文件放到 Windows 共享目录让客户端直接访问。**
 - Mac App 只通过 HTTP API 访问数据。
 - 数据库文件权限：Windows 上限制为只有运行 Node 的用户可读写。

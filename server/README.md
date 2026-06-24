@@ -1,4 +1,4 @@
-# 小马排期 LAN Server
+# 序格 Seqra LAN Server
 
 轻量局域网服务端骨架，用于后续多用户协同和同步。
 
@@ -83,7 +83,7 @@ Windows 防火墙默认会拦截 Node.js。需要手动放行：
 或者直接放行端口 3100：
 
 ```powershell
-netsh advfirewall firewall add rule name="小马排期 LAN Server" dir=in action=allow protocol=TCP localport=3100
+netsh advfirewall firewall add rule name="序格 Seqra LAN Server" dir=in action=allow protocol=TCP localport=3100
 ```
 
 ## 数据库
@@ -91,7 +91,7 @@ netsh advfirewall firewall add rule name="小马排期 LAN Server" dir=in action
 服务端数据库路径：
 
 ```
-server/data/xiaoma-planner-server.sqlite
+server/data/seqra-server.sqlite
 ```
 
 ### Schema (v2)
@@ -171,7 +171,7 @@ curl "http://127.0.0.1:3100/api/v1/tasks?ownerId=local_user&includeDeleted=1"
 ### 推荐目录结构
 
 ```
-D:\帝王洁具（品牌部）\xiaoma-planner-server\
+D:\帝王洁具（品牌部）\seqra-server\
   server\              ← 本目录（package.json 所在）
   data\                ← SQLite 数据库（自动创建）
   logs\                ← 日志（预留）
@@ -188,7 +188,7 @@ D:\帝王洁具（品牌部）\xiaoma-planner-server\
 
 3. **安装依赖**
    ```powershell
-   cd D:\帝王洁具（品牌部）\xiaoma-planner-server\server
+   cd D:\帝王洁具（品牌部）\seqra-server\server
    npm install
    ```
 
@@ -221,7 +221,7 @@ D:\帝王洁具（品牌部）\xiaoma-planner-server\
 **方式 A — 放行端口 3100：**
 
 ```powershell
-New-NetFirewallRule -DisplayName "Xiaoma Planner LAN Server 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow
+New-NetFirewallRule -DisplayName "Seqra LAN Server 3100" -Direction Inbound -Protocol TCP -LocalPort 3100 -Action Allow
 ```
 
 **方式 B — 放行 Node.js：**

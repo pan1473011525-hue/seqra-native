@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// Health check helper for xiaoma-planner-lan-server.
+// Health check helper for seqra-lan-server.
 // Usage:
 //   node scripts/check-health.js
 //   SERVER_URL=http://10.100.11.86:3100 node scripts/check-health.js

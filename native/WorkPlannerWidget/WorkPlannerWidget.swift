@@ -125,7 +125,7 @@ struct WorkPlannerWidgetEntryView: View {
             Text("本周暂无便签")
                 .font(.caption)
                 .fontWeight(.semibold)
-            Text("在小马排期里添加任务后会显示在这里。")
+            Text("在序格里添加任务后会显示在这里。")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
@@ -193,7 +193,7 @@ struct WorkPlannerWidget: Widget {
         StaticConfiguration(kind: kind, provider: PlannerProvider()) { entry in
             WorkPlannerWidgetEntryView(entry: entry)
         }
-        .configurationDisplayName("小马排期")
+        .configurationDisplayName("序格")
         .description("在桌面查看本周任务便签。")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
@@ -285,6 +285,10 @@ extension PlannerWidgetPayload {
         let xiaomaSupport = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/小马排期/widget/week-notes.json")
         urls.append(xiaomaSupport)
+
+        let seqraSupport = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/Seqra/widget/week-notes.json")
+        urls.insert(seqraSupport, at: 0)
 
         let userSupport = FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/work-planner-local/widget/week-notes.json")

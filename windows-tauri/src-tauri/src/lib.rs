@@ -74,5 +74,5 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![load_planner_data])
         .run(tauri::generate_context!())
-        .expect("error while running Xiaoma Planner Windows Tauri app");
+        .expect("error while running Seqra Windows Tauri app");
 }

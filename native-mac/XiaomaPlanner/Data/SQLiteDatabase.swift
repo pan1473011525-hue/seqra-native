@@ -20,10 +20,8 @@ final class SQLiteDatabase {
             return customDatabaseURL
         }
 
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        return support
-            .appendingPathComponent("小马排期", isDirectory: true)
-            .appendingPathComponent("xiaoma-planner.sqlite")
+        return AppBrand.supportDirectoryURL
+            .appendingPathComponent(AppBrand.sqliteFileName)
     }
 
     func open() throws {

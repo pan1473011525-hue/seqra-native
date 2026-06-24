@@ -156,7 +156,7 @@ export function App() {
 
   return (
     <main className="app-shell">
-      <aside className="sidebar" aria-label="小马排期导航">
+      <aside className="sidebar" aria-label="序格导航">
         <Brand />
         <section className="side-section">
           <h2>周期视图</h2>
@@ -284,7 +284,7 @@ function Brand() {
     <div className="brand">
       <div className="brand-mark" aria-hidden="true">马</div>
       <div>
-        <strong>小马排期</strong>
+        <strong>序格</strong>
         <span>Windows Tauri 版</span>
       </div>
     </div>

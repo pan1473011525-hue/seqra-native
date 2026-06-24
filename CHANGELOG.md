@@ -1,5 +1,25 @@
 # Changelog
 
+## Seqra 1.1.3 Product Rename And Icon Update - 2026-06-25
+
+- Product formally renamed from `小马排期` to `序格 Seqra`.
+- Updated native macOS app metadata:
+  - App display name: `序格`
+  - Bundle product name / app file name: `Seqra.app`
+  - Package version: `1.1.3`
+  - DMG output: `安装包/Seqra-1.1.3-arm64.dmg`
+- Added centralized branding constants in `AppBrand.swift` for Chinese name, English name, version, data directory names, and server compatibility identifiers.
+- Replaced the macOS AppIcon and sidebar brand icon with the provided Seqra PNG source.
+- Updated sidebar brand text to `序格` while keeping the existing sidebar size and layout.
+- Added safe local data directory migration:
+  - New support directory: `~/Library/Application Support/Seqra/`
+  - On first launch, if the new directory is missing but the legacy directory exists, the app copies the old directory into the new location and preserves the old directory.
+  - The main SQLite file is copied from `xiaoma-planner.sqlite` to `seqra.sqlite`; WAL/SHM sidecars are copied when present.
+  - Existing `backups/` and `native-planner.json` are carried over.
+- Backup files created from 1.1.3 use the `seqra-` prefix while existing `xiaoma-planner-` backups remain visible and restorable.
+- Kept the native macOS bundle identifier unchanged (`com.local.xiaomaplan.native`) to avoid macOS treating the app as a separate identity during upgrade.
+- Updated visible Windows/Tauri and LAN server branding to Seqra while preserving current data compatibility boundaries.
+
 ## Native macOS Flat Glass Controls - 2026-06-24
 
 - Started the appearance pass on `codex/mac-flat-glass-controls` following the remembered flat glass UI direction.
@@ -10,6 +30,42 @@
 - Preserved the current layout, task-board density, sidebar structure, task-card sticky-note surfaces, SQLite data path, JSON import/export behavior, and Windows Tauri files.
 - Verification:
   - `./scripts/build-native-mac.sh` passed.
+  - `./scripts/package-native-mac.sh` passed and produced `安装包/小马排期-1.1.2-arm64.dmg`.
+  - `hdiutil verify` reported the DMG checksum is valid.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after packaging.
+- Follow-up form polish:
+  - Synced add/edit task date fields to the same height as other form fields.
+  - Removed the extra gray overlay from date and owner form fields so they match the module/status/color select fields more closely.
+  - Removed redundant icons from the add and edit confirmation buttons; edit now reads `确认修改`.
+  - Fixed task-card owner editing so the field can stay focused for typing.
+  - Reduced owner-field focus treatment to a light brighten and subtle accent stroke.
+  - Removed the floating add button's inner white highlight ring.
+  - Preserved the native add/edit sheet animation while replacing repeated live material layers with static light glass fills to reduce presentation-time compositing work.
+  - Reduced repeated control and card shadow blur so modal presentation has less GPU overdraw.
+- Follow-up flat-glass consistency pass:
+  - Matched the task-card owner field default surface to module/status/color fields by removing the default dark overlay.
+  - Kept owner/text-field focus as a slight brighten plus weak accent stroke only.
+  - Unified select popover rows for priority, module, status, and note color to the same flat-glass row surface.
+  - Replaced priority popover's oversized color bars with compact swatches so its texture matches the other pickers.
+- Follow-up focus and popover correction:
+  - Any non-input click in task cards, add task, or edit task now dismisses active text input focus.
+  - Task-card owner editing saves the current owner text before leaving edit mode; unchanged text remains unchanged.
+  - Opening date/select popovers or action buttons now clears text focus first.
+  - Removed dark swatch outlines from priority/select popovers.
+  - Narrowed priority popovers and centered their short labels.
+- Follow-up native popover and segmented motion polish:
+  - Removed custom popover presentation backgrounds from task selection popovers so date, priority, module, status, and note-color popovers use the same native rendering path as the sidebar add-module popover.
+  - Replaced date-cell dark strokes with light flat-glass strokes.
+  - Added matched-geometry sliding highlights for the `速览 / 默认` density toggle.
+  - Added matched-geometry sliding highlights for the sidebar `周期视图` segmented control, including cross-segment jumps.
+- Follow-up main-board priority and density animation polish:
+  - Reworked the main-board priority quick picker from large color bars into a compact native popover panel with title and small swatch rows.
+  - Optimized the `速览 / 默认` blue selection highlight to a fixed-track spring animation so only the slider moves, reducing visual stutter.
+- Follow-up sidebar popover and sliding-selection polish:
+  - Removed the sidebar add-module popover title, changed its placeholder to `新增模块名称`, and aligned the text field's right edge with the add button.
+  - Restored the main-board priority quick picker to three textless color bars while keeping the native popover rendering path used by sidebar add-module.
+  - Unified sliding blue selection highlights for sidebar quick-view buttons, sidebar module filters, sidebar period view, the header week strip, and `速览 / 默认`.
+  - Switched the horizontal selectors to fixed-track spring sliders so cross-segment clicks animate the blue block instead of rebuilding button backgrounds.
 
 ## Native macOS 1.1.2 Focus Polish - 2026-06-23
 

@@ -1,6 +1,6 @@
-# 小马排期 Windows Tauri 版
+# 序格 Windows Tauri 版
 
-这是 Windows 版的新工程骨架，目标是用 Tauri 2.x + React + TypeScript 复刻当前 macOS SwiftUI 版的小马排期体验。
+这是 Windows 版的新工程骨架，目标是用 Tauri 2.x + React + TypeScript 复刻当前 macOS SwiftUI 版的序格体验。
 
 ## 技术路线
 
