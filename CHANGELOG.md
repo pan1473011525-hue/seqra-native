@@ -1,5 +1,16 @@
 # Changelog
 
+## Native macOS Flat Glass Controls - 2026-06-24
+
+- Started the appearance pass on `codex/mac-flat-glass-controls` following the remembered flat glass UI direction.
+- Added a reusable SwiftUI flat-glass styling layer for native macOS interactive controls:
+  - Sidebar module rows, quick-view icons, utility buttons, period segmented control, header weekday buttons, density switch, date selector, date popover buttons, task-card action buttons, selectable task fields, and floating add button.
+  - Selected states keep the current blue accent with a subtle material depth.
+  - Default states use restrained material, thin light borders, and light shadows rather than heavy glassmorphism.
+- Preserved the current layout, task-board density, sidebar structure, task-card sticky-note surfaces, SQLite data path, JSON import/export behavior, and Windows Tauri files.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+
 ## Native macOS 1.1.2 Focus Polish - 2026-06-23
 
 - Bumped native macOS package metadata and packaging script to `1.1.2`.
@@ -8,6 +19,99 @@
   - Clicking the owner field switches only that field into edit mode.
   - App launch no longer opens with the first task card's owner text selected.
 - No task data, SQLite schema, JSON import/export, or Windows Tauri behavior changed.
+
+## Windows Tauri Local Functionality Pass - 2026-06-23
+
+- Replaced the Windows Tauri static/mock interaction shell with a functional local-first planner flow:
+  - Task create, edit, soft delete, trash restore, permanent delete.
+  - Module add, rename, delete; deleting a module moves its tasks to `其他`.
+  - Search filters title, module, owner, status, and note.
+  - Week/month/quarter/all filtering now uses the selected date.
+  - Week day buttons, previous/next period, today, and date input now update the visible period.
+  - `速览` cards support right-click edit/restore; `默认` cards expose edit/delete/restore/permanent-delete and move up/down actions.
+  - Dragging cards over another card reorders visible tasks.
+- Added a local repository implementation backed by Tauri WebView `localStorage` so the installed app persists user edits while the native SQLite repository is still pending.
+- Verification:
+  - `npm run build` passed in `windows-tauri/`.
+  - `npm run dist:win:mac-cross` passed and produced `安装包/小马排期-1.1.1-dev-windows-installer.exe`.
+  - `file` identifies the installer as a Windows NSIS self-extracting GUI archive.
+
+## Windows Tauri App Start - 2026-06-23
+
+- Started the Windows Tauri branch on `feature/windows-tauri-app`.
+- Set the Windows Tauri dev package version to `1.1.1-dev`.
+- Added independent `windows-tauri/` app skeleton:
+  - Tauri 2.x config and Rust entry point.
+  - React + TypeScript + Vite frontend.
+  - Repository boundary for planner data; UI falls back to mock data outside the Tauri runtime.
+  - Static first-pass UI for the macOS-like layout: sidebar, period controls, quick views, modules, week header, `速览 / 默认`, summary bar, task-card grid, default-card actions, and floating add button.
+- Added Rust schema placeholder matching the current macOS SQLite tables so the next pass can implement the Windows SQLite repository without changing UI boundaries.
+- Installed Windows Tauri npm dependencies and generated `windows-tauri/package-lock.json`.
+  - Updated to the current Vite/Tauri 2 line (`vite@8.0.16`, `@vitejs/plugin-react@6.0.2`, `@tauri-apps/api@2.11.1`, `@tauri-apps/cli@2.11.3`) and added explicit `esbuild@0.28.1`.
+- Added root scripts:
+  - `npm run win:dev`
+  - `npm run win:web:build`
+  - `npm run win:build`
+  - `npm run dist:win`
+  - `npm run dist:win:mac-cross`
+- Added `windows-tauri/scripts/package-windows.ps1` for Windows-host packaging:
+  - Runs Tauri build.
+  - Copies generated `.exe` / `.msi` installers into root `安装包/`.
+  - Uses dev artifact names such as `小马排期-1.1.1-dev-windows-installer.exe`.
+- Added `windows-tauri/scripts/package-windows-from-macos.sh` for macOS NSIS cross-builds using Rust, NSIS, LLVM, and `cargo-xwin`.
+- Verification:
+  - `npm run build` passed in `windows-tauri/`.
+  - `npm audit` reports 0 vulnerabilities.
+  - Local Vite page returned `HTTP/1.1 200 OK` at `http://127.0.0.1:1420/`.
+  - Rust `cargo check` / Windows installer packaging could not run because `cargo` is not installed in PATH on this machine; this Apple Silicon macOS Tauri CLI only exposes macOS bundle types locally.
+- No `native-mac/` source files were changed by this Windows Tauri skeleton pass.
+
+## Task Overview Interaction Polish - 2026-06-22
+
+- Hid the sidebar LAN server settings block while server deployment is paused; server connection code remains in place for later phases.
+- Repositioned the `速览 / 默认` switch into a right-side header control group next to `指定日期`, using a restrained 12pt gap instead of centering it between the week strip and date selector.
+- Improved clickable hit areas across the native workspace:
+  - `速览 / 默认` now treats the full segment area as clickable.
+  - Header return, week day buttons, sidebar module rows, sidebar utility buttons, data tools, module add, and the floating add button now expose full-button hit areas instead of requiring precise text/icon clicks.
+- Polished header alignment:
+  - `速览 / 默认` is centered between the week strip and the date selector using equal flexible spacing.
+  - Week day buttons now match the height of the density switch and date selector.
+- Refined task drag handle behavior:
+  - The top drag handle remains functional but is hidden by default.
+  - The handle fades in only while hovering the card's top drag zone or while dragging that card.
+  - Narrowed the drag hit area to a small centered top handle zone so compact-card edit/delete buttons do not conflict with drag sorting.
+- Refined compact overview cards:
+  - Removed always-visible edit/delete or restore/permanent-delete buttons from `速览` cards.
+  - Added right-click context menu actions for edit/delete, and restore/permanent-delete while viewing the trash.
+  - The title/date area gets more horizontal room, so task names prefer a wider first line before wrapping.
+  - The compact-card date line now has a fixed position above the module/owner/status pills and no longer shifts downward when task titles wrap.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+
+## Task Overview Density Toggle - 2026-06-22
+
+- Added a workspace density switch in the main header:
+  - `速览 / 默认` sits between the flexible header space and the date selector, using the same height as neighboring header controls and equal horizontal spacing on both sides.
+  - Default state remains `默认`, preserving the existing full task-card editing layout.
+- Added `速览` task cards:
+  - Uses a compact sticky-note card for scanning weeks with more than six tasks.
+  - Keeps title, date range, priority strip, module, owner, status, note preview, and compact edit/delete or restore/permanent-delete actions.
+  - Omits the note-color field in overview mode; note color remains editable only in the full/default card.
+  - Uses a denser adaptive grid so more weekly tasks fit in the default window.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - Debug `.app` was cleaned by the build script.
+
+## Task Card Drag Sorting Fix - 2026-06-22
+
+- Restored native task-card drag sorting:
+  - Task cards now expose a top-edge drag handle again.
+  - Dragging a card over another visible card reorders the visible board with a restrained animation.
+  - Reordering writes back through `PlannerStore.reorderTasks(...)`, persists to SQLite via the repository path, and updates `sort_order`.
+  - `全览` now respects persisted task `order` first; default order remains chronological because `normalizeOrder()` initializes order by start date.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty.
 
 ## Documentation Consolidation - 2026-06-22
 

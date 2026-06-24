@@ -2,6 +2,8 @@
 release/
 安装包/
 node_modules/
+windows-tauri/dist/
+windows-tauri/src-tauri/target/
 native/build/
 native-mac/build/
 .swift-module-cache/

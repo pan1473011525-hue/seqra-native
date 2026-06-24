@@ -1,0 +1,70 @@
+pub const SCHEMA_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS users (
+    id TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS projects (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS tasks (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    module TEXT NOT NULL,
+    status TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    note_color TEXT NOT NULL,
+    owner_id TEXT NOT NULL DEFAULT 'local_user',
+    owner_name TEXT NOT NULL DEFAULT '我',
+    project_id TEXT,
+    start_date TEXT NOT NULL,
+    due_date TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT,
+    version INTEGER NOT NULL DEFAULT 1,
+    last_modified_by TEXT NOT NULL DEFAULT 'local_user',
+    sync_status TEXT NOT NULL DEFAULT 'synced',
+    sort_order REAL NOT NULL DEFAULT 0,
+    FOREIGN KEY(owner_id) REFERENCES users(id),
+    FOREIGN KEY(project_id) REFERENCES projects(id)
+);
+
+CREATE TABLE IF NOT EXISTS modules (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    sort_order REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS sync_state (
+    id TEXT PRIMARY KEY,
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL,
+    local_version INTEGER NOT NULL DEFAULT 1,
+    remote_version INTEGER,
+    sync_status TEXT NOT NULL,
+    last_synced_at TEXT,
+    last_error TEXT,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(sort_order);
+CREATE INDEX IF NOT EXISTS idx_tasks_sync_status ON tasks(sync_status);
+CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
+"#;

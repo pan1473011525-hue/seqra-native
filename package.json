@@ -6,6 +6,11 @@
   "scripts": {
     "build:mac": "./scripts/build-native-mac.sh",
     "dist:mac": "./scripts/package-native-mac.sh",
+    "win:dev": "npm --prefix windows-tauri run tauri:dev",
+    "win:build": "npm --prefix windows-tauri run tauri:build",
+    "win:web:build": "npm --prefix windows-tauri run build",
+    "dist:win": "powershell -ExecutionPolicy Bypass -File windows-tauri/scripts/package-windows.ps1",
+    "dist:win:mac-cross": "./windows-tauri/scripts/package-windows-from-macos.sh",
     "dist": "./scripts/package-native-mac.sh"
   }
 }

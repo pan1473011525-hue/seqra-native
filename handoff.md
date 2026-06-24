@@ -13,10 +13,36 @@
   - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> xiaoma-planner.sqlite`.
   - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
   - Legacy JSON file remains `~/Library/Application Support/小马排期/native-planner.json`; do not delete it during data-layer work.
-- Current git branch: `main`.
+- Current git branch: `codex/mac-flat-glass-controls`.
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+
+## Native macOS Flat Glass Controls - 2026-06-24
+
+- Active branch for this appearance pass: `codex/mac-flat-glass-controls`.
+- Direction comes from memory note `2026-06-24-xiaoma-flat-glass-ui-direction.md`:
+  - Use restrained Apple-like flat glass controls, not heavy glassmorphism.
+  - Keep the app primarily flat and efficient.
+  - Preserve current layout, sidebar structure, task-board density, Chinese labels, and task-card information hierarchy.
+  - Do not change data flow and do not touch Windows Tauri behavior in this pass.
+- Implemented a reusable SwiftUI flat-glass control layer in `native-mac/XiaomaPlanner/ContentView.swift`:
+  - `PlannerGlass`
+  - `FlatGlassControlModifier`
+  - `FlatGlassCapsuleModifier`
+  - `FlatGlassIconButtonStyle`
+  - `FlatGlassTextButtonStyle`
+  - `FlatGlassCircleButtonStyle`
+- Applied it to interactive controls only:
+  - Sidebar module rows, quick-view icons, data tools, period segmented control, date navigation buttons, module add, header return, weekday buttons, `速览 / 默认`, date selector and calendar popover buttons.
+  - Task-card action buttons and selectable fields in `native-mac/XiaomaPlanner/TaskCardView.swift`.
+  - Floating add-task button.
+- Intentionally did not glassify task cards, summary panels, or the sidebar background; task cards remain soft sticky notes.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+- Remaining before merge/package:
+  - Visually inspect the running app.
+  - Run `./scripts/package-native-mac.sh`, confirm `hdiutil verify`, and confirm `native-mac` has no residual `.app` bundles.
 
 ## Native macOS 1.1.2 Focus Polish - 2026-06-23
 
@@ -27,6 +53,103 @@
   - Submitting, clicking outside, or receiving updated task data exits owner editing mode.
   - This prevents macOS from automatically selecting the first card's owner text when the app opens.
 - This pass does not change SQLite schema, PlannerStore data flow, JSON import/export, Windows Tauri code, or task data.
+
+## Windows Tauri App Start - 2026-06-23
+
+- Active branch for this work: `feature/windows-tauri-app`.
+- Product direction comes from memory note `2026-06-23-xiaoma-windows-tauri-decision.md`:
+  - Windows client uses Tauri 2.x, not WinUI 3.
+  - UI should closely preserve the current macOS visual language and interactions, not return to the retired Electron look and not become overly Windows-native.
+  - Data access must keep the Repository boundary; UI must not directly read/write SQLite or JSON.
+  - LAN sync, account system, and multi-user permissions remain out of scope unless a later phase explicitly reopens them.
+- Added independent `windows-tauri/` project:
+  - React + TypeScript + Vite frontend.
+  - Tauri 2.x Rust shell under `windows-tauri/src-tauri/`.
+  - Static first-pass UI covering sidebar, period switch, quick views, search, modules, week header, `速览 / 默认`, summary, task grid, default-card actions, and floating add button.
+  - Frontend repository interface lives in `windows-tauri/src/repositories/plannerRepository.ts`; browser dev falls back to mock data, Tauri runtime calls `load_planner_data`.
+  - Rust currently exposes a mock `load_planner_data` command and carries the macOS SQLite schema in `windows-tauri/src-tauri/src/schema.rs` for the next repository implementation step.
+- Dependency state:
+  - `npm install` completed inside `windows-tauri/` and generated `windows-tauri/package-lock.json`.
+  - Current frontend/Tauri npm line: `vite@8.0.16`, `@vitejs/plugin-react@6.0.2`, `@tauri-apps/api@2.11.1`, `@tauri-apps/cli@2.11.3`, explicit `esbuild@0.28.1`.
+  - `npm install` / `npm audit` currently report 0 vulnerabilities.
+  - `npm run build` passed for the React/Vite frontend.
+  - `cargo check` and Windows installer packaging could not run on this machine because `cargo` is not installed in PATH.
+  - This machine is Apple Silicon macOS and the local Tauri CLI only exposes macOS bundle types (`app`, `dmg`) here, not Windows `nsis`/`msi`.
+  - Local Vite page returned `HTTP/1.1 200 OK` at `http://127.0.0.1:1420/`; the dev server was stopped afterward.
+- Windows dev packaging state:
+  - Version has been changed to `1.1.1-dev` in `windows-tauri/package.json`, `windows-tauri/src-tauri/Cargo.toml`, and `windows-tauri/src-tauri/tauri.conf.json`.
+  - Added `windows-tauri/scripts/package-windows.ps1`.
+  - On a Windows machine with Node.js and Rust installed, run `npm run dist:win` from repo root or `npm run dist:win` inside `windows-tauri/`.
+  - The script runs Tauri build and copies generated `.exe` / `.msi` installers into root `安装包/` as `小马排期-1.1.1-dev-windows-installer.exe` and/or `小马排期-1.1.1-dev-windows-msi.msi`.
+- Root npm scripts:
+  - `npm run win:dev`
+  - `npm run win:web:build`
+  - `npm run win:build`
+  - `npm run dist:win` (Windows host)
+  - `npm run dist:win:mac-cross` (macOS cross-build host with Rust, Homebrew, NSIS, LLVM, and cargo-xwin installed)
+- Next Windows Tauri steps:
+  1. Replace the localStorage bridge with a `rusqlite` repository that opens `%APPDATA%/小马排期/xiaoma-planner.sqlite`.
+  2. Add JSON import/export compatibility using the existing `PlannerData` shape.
+  3. Add backup/restore UI and validation hooks.
+  4. Rebuild the Windows dev installer after each functional pass and copy it into `安装包/`.
+
+## Windows Tauri Local Functionality Pass - 2026-06-23
+
+- The first installable Tauri build was too static. This pass makes the Windows UI functional enough for local daily testing.
+- Data persistence now uses `windows-tauri/src/repositories/plannerRepository.ts` with Tauri WebView `localStorage`:
+  - It seeds from `mockPlannerRepository` only on first launch or invalid saved data.
+  - It saves every committed UI change.
+  - This is intentionally a bridge until the Rust/SQLite repository replaces it.
+- Implemented user-facing interactions in `windows-tauri/src/App.tsx`:
+  - Task create/edit dialog.
+  - Soft delete to trash.
+  - Restore and permanent delete from trash.
+  - Module add/rename/delete, with deleted-module tasks moved to `其他`.
+  - Search across title/module/owner/status/note.
+  - Selected date, today, previous/next period, week buttons.
+  - Week/month/quarter/all view filtering.
+  - `速览` right-click edit/restore.
+  - `默认` edit/delete/restore/permanent-delete and up/down ordering controls.
+  - Drag-over-card ordering for visible tasks.
+- Updated CSS for the functional controls, modal, empty state, module actions, date input, swatches, and card actions.
+- Verification:
+  - `npm run build` passed in `windows-tauri/`.
+- Packaging:
+  - `npm run dist:win:mac-cross` passed after the functional pass.
+  - Final Windows dev installer: `安装包/小马排期-1.1.1-dev-windows-installer.exe`.
+  - Size on disk: about 1.9 MB.
+  - `file` result: `PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive`.
+- Remaining Windows Tauri gaps:
+  - Replace localStorage with Rust SQLite repository.
+  - Add import/export and backup/restore UI.
+  - Rebuild the Windows dev installer after each follow-up functional pass and copy it into `安装包/`.
+
+## Latest Native UI Fix - 2026-06-22
+
+- Temporarily hid the sidebar LAN server settings UI because server deployment is paused. The underlying server connection service remains in code for future phases.
+- Moved `速览 / 默认` back into a right-side header control group beside `指定日期`, with a 12pt gap, instead of centering it between week buttons and date selection.
+- Polished task overview interactions after the density-switch pass:
+  - Enlarged effective hit areas for header controls, sidebar controls, data-tool buttons, module add, and the floating add button so clicks do not have to land exactly on text or icons.
+  - Centered `速览 / 默认` between the week strip and date selector with equal flexible spacing.
+  - Raised week day buttons to the same height as the density switch and date selector.
+  - Changed the card drag handle from always-visible to hover-visible while preserving the top-edge drag zone and reorder behavior.
+  - Narrowed the drag handle hit area to a small centered top zone to avoid conflicts with compact-card edit/delete buttons.
+  - Removed always-visible edit/delete actions from compact overview cards; `速览` cards now use right-click context menu actions for edit/delete, and restore/permanent-delete in trash.
+  - Fixed compact-card date positioning so dates stay in a consistent row above module/owner/status pills instead of following title wrapping.
+- Added task-card density switching:
+  - Main header now has a `速览 / 默认` segmented control aligned to the surrounding header controls.
+  - `默认` keeps the existing full task-card editing layout.
+  - `速览` uses `CompactTaskCardView` to show smaller sticky-note cards with title, date range, priority strip, module, owner, status, and note preview.
+  - `速览` intentionally does not show the note-color field; color remains part of the full/default card.
+  - Compact grid uses a smaller adaptive minimum width so weeks with more than six tasks can be scanned more easily in the default window.
+- Restored task-card drag sorting after the card/layout refactors had dropped the drag gesture:
+  - `ContentView.taskGrid` now adds a top-edge drag handle to each task card.
+  - `TaskReorderDropDelegate` reorders the currently visible task list as the dragged card enters another card.
+  - `PlannerStore.reorderTasks(visibleTasks:dragging:target:)` updates task `order` values and saves through the active `PlannerRepository`, so SQLite `sort_order` persists the new order.
+  - `visibleTasks(...)` now sorts by `order` before date for all modes, including `全览`; default order remains date-like because `normalizeOrder()` initializes order from start date.
+- Verification:
+  - `./scripts/build-native-mac.sh` passed.
+  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty.
 
 ## Latest Data Layer Pass - 2026-06-18
 

@@ -189,8 +189,9 @@ struct TaskCardView: View {
                     Image(systemName: "arrow.uturn.backward")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("恢复任务")
 
                 Button {
@@ -199,8 +200,9 @@ struct TaskCardView: View {
                     Image(systemName: "trash")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("彻底删除")
             } else {
                 Button {
@@ -209,8 +211,9 @@ struct TaskCardView: View {
                     Image(systemName: "square.and.pencil")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("编辑任务")
 
                 Button {
@@ -220,8 +223,9 @@ struct TaskCardView: View {
                     Image(systemName: "delete.left")
                         .font(.headline)
                         .frame(width: 28, height: 28)
+                        .contentShape(RoundedRectangle(cornerRadius: 7))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .help("移入回收站")
             }
         }
@@ -264,6 +268,118 @@ struct TaskCardView: View {
             }
             .padding(10)
         }
+    }
+}
+
+struct CompactTaskCardView: View {
+    @EnvironmentObject private var store: PlannerStore
+    let sourceTask: PlannerTask
+    @State private var task: PlannerTask
+    let onEdit: (PlannerTask) -> Void
+    @State private var isConfirmingPermanentDelete = false
+
+    init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+        self.sourceTask = task
+        _task = State(initialValue: task)
+        self.onEdit = onEdit
+    }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Rectangle()
+                .fill(task.priority.stripColor)
+                .frame(width: 8)
+                .frame(maxHeight: .infinity)
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 8, bottomLeadingRadius: 8))
+
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .font(.callout.weight(.bold))
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .topLeading)
+                    Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(height: 54, alignment: .top)
+
+                HStack(spacing: 6) {
+                    compactPill(task.module)
+                    compactPill(task.owner)
+                    compactPill(task.status.rawValue)
+                }
+
+                Text(task.note.isEmpty ? "暂无便签" : task.note)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 7)
+                    .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
+            }
+            .padding(.vertical, 10)
+            .padding(.leading, 18)
+            .padding(.trailing, 10)
+        }
+        .onChange(of: sourceTask) { _, newValue in
+            task = newValue
+        }
+        .frame(minHeight: 142, alignment: .topLeading)
+        .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+        .shadow(color: .black.opacity(0.028), radius: 8, x: 0, y: 5)
+        .contextMenu {
+            if task.isDeleted {
+                Button {
+                    store.restore(task)
+                    task.deletedAt = nil
+                } label: {
+                    Label("恢复任务", systemImage: "arrow.uturn.backward")
+                }
+                Button(role: .destructive) {
+                    isConfirmingPermanentDelete = true
+                } label: {
+                    Label("彻底删除", systemImage: "trash")
+                }
+            } else {
+                Button {
+                    onEdit(task)
+                } label: {
+                    Label("编辑任务", systemImage: "square.and.pencil")
+                }
+                Button {
+                    store.moveToTrash(task)
+                    task.deletedAt = Date().startOfDay
+                } label: {
+                    Label("移入回收站", systemImage: "delete.left")
+                }
+            }
+        }
+        .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
+            Button("取消", role: .cancel) {}
+            Button("彻底删除", role: .destructive) {
+                store.permanentlyDelete(task)
+            }
+        } message: {
+            Text("此操作会永久删除“\(task.title)”，无法从回收站恢复。")
+        }
+    }
+
+    private func compactPill(_ value: String) -> some View {
+        Text(value.isEmpty ? "-" : value)
+            .font(.caption.weight(.bold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .center)
+            .padding(.horizontal, 6)
+            .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.075)))
     }
 }
 
@@ -395,8 +511,9 @@ struct SelectFieldLabel: View {
     var body: some View {
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.black.opacity(0.075))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .fill(.regularMaterial)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+                .shadow(color: .black.opacity(0.04), radius: 4, x: 0, y: 2)
 
             if let railColor {
                 Rectangle()
@@ -424,8 +541,11 @@ extension View {
             .padding(.horizontal, 12)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .center)
-            .background(background, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(stroke))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).fill(background.opacity(0.55)))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(stroke, lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.36), lineWidth: 1))
+            .shadow(color: .black.opacity(0.035), radius: 4, x: 0, y: 2)
             .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }
