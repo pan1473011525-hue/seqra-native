@@ -16,7 +16,7 @@
   - Legacy JSON file remains named `native-planner.json` for import/export compatibility, now under `~/Library/Application Support/Seqra/`.
   - On first 1.1.3 launch, if `~/Library/Application Support/Seqra/` is missing and the old support directory exists, the app copies the old directory into the new one and preserves the old directory.
   - Bundle identifier remains `com.local.xiaomaplan.native` intentionally so macOS upgrade identity and existing preferences are not reset.
-- Current git branch: `codex/mac-flat-glass-controls`.
+- Current git branch: `main`.
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
@@ -28,6 +28,24 @@
 - Version metadata was bumped to `1.1.4` for root package metadata, native Xcode `MARKETING_VERSION`, `AppBrand.version`, and native mac packaging.
 - Expected DMG output: `安装包/Seqra-1.1.4-arm64.dmg`.
 
+## Seqra Development Naming Cleanup - 2026-06-25
+
+- Native macOS development naming was cleaned up without changing product behavior, data models, UI layout, or SQLite schema.
+- Xcode project path is now `native-mac/Seqra.xcodeproj`.
+- Native source folder is now `native-mac/Seqra/`.
+- Xcode target/scheme name is now `Seqra`.
+- Swift app entry file/type is now `native-mac/Seqra/SeqraApp.swift` / `SeqraApp`.
+- Build scripts now build/package `native-mac/Seqra.xcodeproj` with scheme `Seqra`.
+- DMG staging copies the built product as `序格.app` so Finder/Applications displays the Chinese product name after install.
+- Windows Tauri shell crate entry was renamed from the old Xiaoma development name to `seqra_windows_tauri_lib`.
+- Current design preview asset filenames now use `seqra-` prefixes and visible preview branding says `序格`.
+- Compatibility names intentionally retained:
+  - Native macOS bundle identifier remains `com.local.xiaomaplan.native` to avoid resetting macOS app identity and preferences during upgrade.
+  - Legacy support directory/file names remain readable for migration from `~/Library/Application Support/小马排期/` and `xiaoma-planner.sqlite`.
+  - Legacy backup prefixes remain restorable.
+  - Legacy LAN service/defaults keys remain accepted.
+  - Windows localStorage key remains unchanged so existing Windows dev data does not appear empty.
+
 ## Native macOS Flat Glass Controls - 2026-06-24
 
 - Active branch for this appearance pass: `codex/mac-flat-glass-controls`.
@@ -36,7 +54,7 @@
   - Keep the app primarily flat and efficient.
   - Preserve current layout, sidebar structure, task-board density, Chinese labels, and task-card information hierarchy.
   - Do not change data flow and do not touch Windows Tauri behavior in this pass.
-- Implemented a reusable SwiftUI flat-glass control layer in `native-mac/XiaomaPlanner/ContentView.swift`:
+- Implemented a reusable SwiftUI flat-glass control layer in `native-mac/Seqra/ContentView.swift`:
   - `PlannerGlass`
   - `FlatGlassControlModifier`
   - `FlatGlassCapsuleModifier`
@@ -45,14 +63,14 @@
   - `FlatGlassCircleButtonStyle`
 - Applied it to interactive controls only:
   - Sidebar module rows, quick-view icons, data tools, period segmented control, date navigation buttons, module add, header return, weekday buttons, `速览 / 默认`, date selector and calendar popover buttons.
-  - Task-card action buttons and selectable fields in `native-mac/XiaomaPlanner/TaskCardView.swift`.
+  - Task-card action buttons and selectable fields in `native-mac/Seqra/TaskCardView.swift`.
   - Floating add-task button.
 - Intentionally did not glassify task cards, summary panels, or the sidebar background; task cards remain soft sticky notes.
 - Verification:
   - `./scripts/build-native-mac.sh` passed.
 - Packaging:
   - `./scripts/package-native-mac.sh` passed.
-  - Final DMG: `安装包/小马排期-1.1.2-arm64.dmg` (about 3.1 MB).
+  - Final DMG: `安装包/小马排期-1.1.2-arm64.dmg` (historical artifact from before the Seqra rename).
   - `hdiutil verify` reported the DMG checksum is valid.
   - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after packaging.
 - Follow-up form polish from screenshot feedback:
@@ -102,15 +120,15 @@
   - English name: `Seqra`
   - Positioning: lightweight local work scheduling board.
 - Branding implementation:
-  - Added `native-mac/XiaomaPlanner/AppBrand.swift` for centralized names, version, data directory names, and server compatibility constants.
+  - Added `native-mac/Seqra/AppBrand.swift` for centralized names, version, data directory names, and server compatibility constants.
   - Native app display name is `序格`; app bundle/product output is `Seqra.app`.
   - Sidebar brand text is `序格`; sidebar icon now uses the same Seqra source image as the app icon.
   - Version is `1.1.3` in root package metadata, native Xcode `MARKETING_VERSION`, and package script.
 - Icon implementation:
   - Source PNG: `/Users/monarch/Downloads/排期图标待转矢量图.png`
   - Workspace source copy: `build/seqra-icon-source.png`
-  - Asset catalog: `native-mac/XiaomaPlanner/Assets.xcassets/AppIcon.appiconset`
-  - Sidebar asset: `native-mac/XiaomaPlanner/Assets.xcassets/SidebarIcon.imageset`
+  - Asset catalog: `native-mac/Seqra/Assets.xcassets/AppIcon.appiconset`
+  - Sidebar asset: `native-mac/Seqra/Assets.xcassets/SidebarIcon.imageset`
   - `iconutil` still reports `Invalid Iconset` on this machine, so the authoritative `.icns` verification is Xcode's generated `Seqra.app/Contents/Resources/AppIcon.icns`.
 - Data migration:
   - New support directory: `~/Library/Application Support/Seqra/`
@@ -240,8 +258,8 @@
   - `phase1-sqlite-storage-merged -> 0859242`
 - Phase 2 first small step was on branch `phase2/sqlite-backup` (merged).
 - Added local SQLite backup protection:
-  - New service: `native-mac/XiaomaPlanner/Data/SQLiteBackupService.swift`.
-  - Backup directory: `~/Library/Application Support/小马排期/backups/`.
+  - New service: `native-mac/Seqra/Data/SQLiteBackupService.swift`.
+  - Current backup directory: `~/Library/Application Support/Seqra/backups/`; legacy backups from `~/Library/Application Support/小马排期/backups/` remain discoverable after migration.
   - Automatic backups run after SQLite initialization and startup migration succeed.
   - Automatic backup filename: `xiaoma-planner-yyyyMMdd-HHmmss.sqlite`.
   - Manual backup method is reserved as `SQLiteBackupService.createManualBackup()`.

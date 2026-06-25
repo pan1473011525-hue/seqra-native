@@ -10,8 +10,8 @@ KEEP_NATIVE_APP="${KEEP_NATIVE_APP:-0}"
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA"
 
 xcodebuild \
-  -project "$ROOT/native-mac/XiaomaPlanner.xcodeproj" \
-  -scheme XiaomaPlanner \
+  -project "$ROOT/native-mac/Seqra.xcodeproj" \
+  -scheme Seqra \
   -configuration Debug \
   -derivedDataPath "$DERIVED_DATA" \
   SYMROOT="$ROOT/native-mac/build" \

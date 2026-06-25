@@ -19,7 +19,7 @@
   <path d="M72 153C76 157 84 157 88 153" stroke="#5A3D2E" stroke-width="2" stroke-linecap="round"/>
   <rect x="95" y="128" width="9" height="9" rx="2" fill="#BFD1DD"/>
   <rect x="95" y="142" width="9" height="9" rx="2" fill="#9BB8C8"/>
-  <text x="126" y="140" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="23" font-weight="800" fill="#202124">小马排期</text>
+  <text x="126" y="140" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="23" font-weight="800" fill="#202124">序格</text>
   <text x="126" y="166" font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="15" font-weight="650" fill="#757B73">跨平台轻量版</text>
   <line x1="50" y1="200" x2="298" y2="200" stroke="#D8DED5"/>
 

@@ -1,6 +1,7 @@
 import { mockPlannerRepository } from "../data/mockPlannerRepository";
 import type { PlannerData, PlannerRepository } from "../types";
 
+// Legacy compatibility: keep the original localStorage key so existing Windows dev data stays visible.
 const storageKey = "xiaoma-planner.windows.local-data.v1";
 
 class LocalPlannerRepository implements PlannerRepository {

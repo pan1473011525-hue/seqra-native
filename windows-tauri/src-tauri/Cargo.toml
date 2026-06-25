@@ -6,7 +6,7 @@ authors = ["Seqra"]
 edition = "2021"
 
 [lib]
-name = "xiaoma_planner_windows_tauri_lib"
+name = "seqra_windows_tauri_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

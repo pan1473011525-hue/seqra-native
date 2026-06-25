@@ -29,7 +29,7 @@
 
   <rect x="64" y="112" width="44" height="44" rx="10" fill="#1d2229"/>
   <text x="77" y="142" font-size="25" font-weight="850" fill="#fff">排</text>
-  <text x="126" y="130" class="body" font-weight="800">小马排期</text>
+  <text x="126" y="130" class="body" font-weight="800">序格</text>
   <text x="126" y="153" class="tiny muted">原生工作台</text>
   <line x1="64" y1="184" x2="312" y2="184" stroke="#d8d8d3"/>
 

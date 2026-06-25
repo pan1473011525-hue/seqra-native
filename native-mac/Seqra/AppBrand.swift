@@ -6,6 +6,7 @@ enum AppBrand {
     static let version = "1.1.4"
 
     static let applicationSupportDirectoryName = nameEN
+    // Legacy compatibility: keep old product paths and keys readable for safe in-place upgrades.
     static let legacyApplicationSupportDirectoryName = "小马排期"
 
     static let sqliteFileName = "seqra.sqlite"

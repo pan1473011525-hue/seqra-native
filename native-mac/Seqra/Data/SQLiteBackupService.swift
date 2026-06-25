@@ -136,6 +136,7 @@ final class SQLiteBackupService {
     private static let automaticPrefix = "seqra-"
     private static let manualPrefix = "seqra-manual-"
     private static let beforeRestorePrefix = "seqra-before-restore-"
+    // Legacy compatibility: older backups used the xiaoma-planner prefix and remain restorable.
     private static let legacyAutomaticPrefix = "xiaoma-planner-"
     private static let legacyManualPrefix = "xiaoma-planner-manual-"
     private static let legacyBeforeRestorePrefix = "xiaoma-planner-before-restore-"

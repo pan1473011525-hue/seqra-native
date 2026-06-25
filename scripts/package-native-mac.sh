@@ -6,6 +6,7 @@ MODULE_CACHE="$ROOT/.swift-module-cache"
 DERIVED_DATA="$ROOT/native-mac/build/DerivedData"
 CONFIGURATION="Release"
 APP_NAME="Seqra"
+INSTALL_APP_NAME="序格"
 VERSION="1.1.4"
 APP_PATH="$ROOT/native-mac/build/$CONFIGURATION/$APP_NAME.app"
 STAGING="$ROOT/native-mac/build/dmg-staging"
@@ -16,8 +17,8 @@ DEBUG_APP_PATH="$ROOT/native-mac/build/Debug/$APP_NAME.app"
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
 
 xcodebuild \
-  -project "$ROOT/native-mac/XiaomaPlanner.xcodeproj" \
-  -scheme XiaomaPlanner \
+  -project "$ROOT/native-mac/Seqra.xcodeproj" \
+  -scheme Seqra \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
   SYMROOT="$ROOT/native-mac/build" \
@@ -34,7 +35,7 @@ codesign \
 
 rm -rf "$STAGING" "$DMG_PATH"
 mkdir -p "$STAGING"
-ditto "$APP_PATH" "$STAGING/$APP_NAME.app"
+ditto "$APP_PATH" "$STAGING/$INSTALL_APP_NAME.app"
 ln -s /Applications "$STAGING/Applications"
 
 hdiutil create \

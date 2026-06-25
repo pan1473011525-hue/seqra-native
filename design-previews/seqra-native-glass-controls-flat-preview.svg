@@ -2,49 +2,39 @@
   <defs>
     <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1">
       <stop offset="0" stop-color="#f7f7f3"/>
-      <stop offset="1" stop-color="#eff1ec"/>
+      <stop offset="1" stop-color="#f0f1ed"/>
     </linearGradient>
-    <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity=".72"/>
-      <stop offset=".55" stop-color="#f3f4f1" stop-opacity=".50"/>
-      <stop offset="1" stop-color="#d9ddd7" stop-opacity=".42"/>
+    <linearGradient id="flatGlass" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".64"/>
+      <stop offset="1" stop-color="#e8e9e5" stop-opacity=".56"/>
     </linearGradient>
-    <linearGradient id="glassBlue" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#4f8fff"/>
-      <stop offset="1" stop-color="#2168dd"/>
+    <linearGradient id="flatBlue" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#3478f6"/>
+      <stop offset="1" stop-color="#2d6ddd"/>
     </linearGradient>
-    <linearGradient id="glassDark" x1="0" x2="1" y1="0" y2="1">
-      <stop offset="0" stop-color="#242a32"/>
-      <stop offset="1" stop-color="#161b22"/>
-    </linearGradient>
-    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="160%">
-      <feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#15191f" flood-opacity=".09"/>
-    </filter>
-    <filter id="buttonShadow" x="-20%" y="-20%" width="140%" height="160%">
-      <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="#111827" flood-opacity=".10"/>
+    <filter id="tinyShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#111827" flood-opacity=".055"/>
     </filter>
     <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#111827" flood-opacity=".06"/>
+      <feDropShadow dx="0" dy="7" stdDeviation="12" flood-color="#111827" flood-opacity=".055"/>
     </filter>
     <style>
       .ui { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", Arial, sans-serif; }
-      .label { fill:#70757c; font-size:18px; font-weight:700; }
-      .ink { fill:#1f242b; }
-      .muted { fill:#6d7379; }
-      .tiny { font-size:15px; font-weight:700; }
-      .body { font-size:20px; font-weight:800; }
-      .glass { fill:url(#glass); stroke:rgba(255,255,255,.82); stroke-width:1.5; filter:url(#buttonShadow); }
-      .glassStroke { fill:none; stroke:#cfd3cd; stroke-width:1.2; opacity:.72; }
-      .blue { fill:url(#glassBlue); filter:url(#buttonShadow); }
-      .pillText { font-size:21px; font-weight:850; fill:#24272d; }
-      .btnText { font-size:18px; font-weight:850; fill:#1f242b; }
+      .ink { fill:#20242a; }
+      .muted { fill:#73787d; }
+      .label { fill:#70757b; font-size:18px; font-weight:750; }
+      .tiny { font-size:15px; font-weight:750; }
+      .title { font-size:22px; font-weight:900; fill:#20242a; }
+      .control { fill:url(#flatGlass); stroke:#d3d5d0; stroke-width:1; filter:url(#tinyShadow); }
+      .controlLine { fill:none; stroke:#ffffff; stroke-width:1; opacity:.72; }
+      .selected { fill:url(#flatBlue); filter:url(#tinyShadow); }
+      .btnText { font-size:18px; font-weight:850; fill:#20242a; }
       .selectedText { fill:#fff; font-size:18px; font-weight:900; }
-      .note { stroke:rgba(31,36,43,.12); stroke-width:1.2; filter:url(#cardShadow); }
-      .noteText { fill:#1e242b; font-size:21px; font-weight:900; }
+      .pillText { font-size:21px; font-weight:850; fill:#24272d; }
+      .note { stroke:rgba(31,36,43,.115); stroke-width:1.1; filter:url(#cardShadow); }
       .dateText { fill:#70757c; font-size:17px; font-weight:800; }
     </style>
   </defs>
-
   <rect width="1800" height="1040" rx="32" fill="url(#bg)"/>
   <g class="ui">
     <rect x="0" y="0" width="330" height="1040" rx="28" fill="#eeefeb"/>
@@ -53,70 +43,62 @@
     <circle cx="58" cy="31" r="9" fill="#ffbd2e"/>
     <circle cx="86" cy="31" r="9" fill="#28c840"/>
 
-    <rect x="30" y="76" width="52" height="52" rx="13" fill="url(#glass)" stroke="#cfd3cd" filter="url(#buttonShadow)"/>
-    <text x="96" y="105" class="body ink">小马排期</text>
+    <rect x="30" y="76" width="52" height="52" rx="13" class="control"/>
+    <text x="96" y="105" class="ink" font-size="20" font-weight="900">序格</text>
     <text x="96" y="130" class="label" font-size="15">本地工作台</text>
     <line x1="30" y1="162" x2="300" y2="162" stroke="#d7d9d3"/>
 
     <text x="38" y="204" class="label">周期视图</text>
-    <rect x="28" y="220" width="274" height="48" rx="14" fill="url(#glass)" stroke="#d7dcd5" filter="url(#buttonShadow)"/>
-    <rect x="30" y="222" width="66" height="44" rx="12" class="blue"/>
+    <rect x="28" y="220" width="274" height="48" rx="14" class="control"/>
+    <rect x="31" y="223" width="64" height="42" rx="12" class="selected"/>
     <text x="63" y="251" text-anchor="middle" class="selectedText">周</text>
     <text x="134" y="251" text-anchor="middle" class="btnText">月</text>
     <text x="204" y="251" text-anchor="middle" class="btnText">季度</text>
     <text x="272" y="251" text-anchor="middle" class="btnText">全览</text>
-    <line x1="167" y1="229" x2="167" y2="259" stroke="#c9ccc7"/>
-    <line x1="239" y1="229" x2="239" y2="259" stroke="#c9ccc7"/>
+    <line x1="167" y1="230" x2="167" y2="258" stroke="#cfd1cc"/>
+    <line x1="239" y1="230" x2="239" y2="258" stroke="#cfd1cc"/>
 
     <text x="38" y="315" class="label">国历周期</text>
     <text x="165" y="354" text-anchor="middle" class="ink" font-size="28" font-weight="900">26-6-22 - 26-6-28</text>
-    <rect x="28" y="376" width="84" height="48" rx="14" class="glass"/>
-    <text x="70" y="408" text-anchor="middle" class="ink" font-size="32" font-weight="600">‹</text>
-    <rect x="122" y="376" width="86" height="48" rx="14" class="glass"/>
+    <rect x="28" y="376" width="84" height="48" rx="14" class="control"/><rect x="122" y="376" width="86" height="48" rx="14" class="control"/><rect x="218" y="376" width="84" height="48" rx="14" class="control"/>
+    <text x="70" y="408" text-anchor="middle" class="ink" font-size="32" font-weight="500">‹</text>
     <text x="165" y="407" text-anchor="middle" class="btnText">回到今天</text>
-    <rect x="218" y="376" width="84" height="48" rx="14" class="glass"/>
-    <text x="260" y="408" text-anchor="middle" class="ink" font-size="32" font-weight="600">›</text>
+    <text x="260" y="408" text-anchor="middle" class="ink" font-size="32" font-weight="500">›</text>
 
     <text x="38" y="484" class="label">快速查看</text>
-    <rect x="28" y="502" width="84" height="48" rx="14" class="blue"/>
+    <rect x="28" y="502" width="84" height="48" rx="14" class="selected"/>
+    <rect x="122" y="502" width="84" height="48" rx="14" class="control"/>
+    <rect x="218" y="502" width="84" height="48" rx="14" class="control"/>
     <text x="70" y="532" text-anchor="middle" class="selectedText">▦</text>
-    <rect x="122" y="502" width="84" height="48" rx="14" class="glass"/>
     <text x="164" y="532" text-anchor="middle" class="btnText">↺</text>
-    <rect x="218" y="502" width="84" height="48" rx="14" class="glass"/>
     <text x="260" y="532" text-anchor="middle" class="btnText">✓</text>
 
     <text x="38" y="600" class="label">模块</text>
-    <rect x="270" y="578" width="32" height="32" rx="10" class="glass"/>
+    <rect x="270" y="578" width="32" height="32" rx="10" class="control"/>
     <text x="286" y="602" text-anchor="middle" class="btnText">+</text>
-    <rect x="28" y="620" width="274" height="44" rx="12" class="blue"/>
+    <rect x="28" y="620" width="274" height="44" rx="12" class="selected"/>
     <text x="48" y="648" class="selectedText">全部</text>
     <text x="282" y="648" text-anchor="end" class="selectedText" opacity=".75">7</text>
-    <g class="btnText">
-      <rect x="28" y="676" width="274" height="40" rx="12" class="glass"/>
-      <text x="48" y="702">内容生产</text><text x="282" y="702" text-anchor="end" opacity=".55">6</text>
-      <rect x="28" y="726" width="274" height="40" rx="12" class="glass"/>
-      <text x="48" y="752">客户交付</text><text x="282" y="752" text-anchor="end" opacity=".55">0</text>
-      <rect x="28" y="776" width="274" height="40" rx="12" class="glass"/>
-      <text x="48" y="802">效率工具</text><text x="282" y="802" text-anchor="end" opacity=".55">0</text>
-    </g>
+    <rect x="28" y="676" width="274" height="40" rx="12" fill="#fff" stroke="#d9dbd5"/>
+    <rect x="28" y="726" width="274" height="40" rx="12" fill="#fff" stroke="#d9dbd5"/>
+    <rect x="28" y="776" width="274" height="40" rx="12" fill="#fff" stroke="#d9dbd5"/>
+    <text x="48" y="702" class="btnText">内容生产</text><text x="282" y="702" text-anchor="end" class="btnText" opacity=".55">6</text>
+    <text x="48" y="752" class="btnText">客户交付</text><text x="282" y="752" text-anchor="end" class="btnText" opacity=".55">0</text>
+    <text x="48" y="802" class="btnText">效率工具</text><text x="282" y="802" text-anchor="end" class="btnText" opacity=".55">0</text>
 
     <text x="38" y="948" class="label">个人数据</text>
-    <rect x="28" y="966" width="84" height="48" rx="14" class="glass"/>
-    <rect x="122" y="966" width="84" height="48" rx="14" class="glass"/>
-    <rect x="218" y="966" width="84" height="48" rx="14" class="glass"/>
-    <text x="70" y="997" text-anchor="middle" class="btnText">⌫</text>
-    <text x="164" y="997" text-anchor="middle" class="btnText">⇧</text>
-    <text x="260" y="997" text-anchor="middle" class="btnText">⇩</text>
+    <rect x="28" y="966" width="84" height="48" rx="14" class="control"/><rect x="122" y="966" width="84" height="48" rx="14" class="control"/><rect x="218" y="966" width="84" height="48" rx="14" class="control"/>
+    <text x="70" y="997" text-anchor="middle" class="btnText">⌫</text><text x="164" y="997" text-anchor="middle" class="btnText">⇧</text><text x="260" y="997" text-anchor="middle" class="btnText">⇩</text>
 
     <text x="360" y="126" class="ink" font-size="34" font-weight="950">本周工作</text>
     <g>
-      <rect x="490" y="86" width="82" height="64" rx="14" class="glass"/>
-      <rect x="580" y="86" width="82" height="64" rx="14" class="blue"/>
-      <rect x="670" y="86" width="82" height="64" rx="14" class="glass"/>
-      <rect x="760" y="86" width="82" height="64" rx="14" class="glass"/>
-      <rect x="850" y="86" width="82" height="64" rx="14" class="glass"/>
-      <rect x="940" y="86" width="82" height="64" rx="14" class="glass"/>
-      <rect x="1030" y="86" width="82" height="64" rx="14" class="glass"/>
+      <rect x="490" y="86" width="82" height="64" rx="14" class="control"/>
+      <rect x="580" y="86" width="82" height="64" rx="14" class="selected"/>
+      <rect x="670" y="86" width="82" height="64" rx="14" class="control"/>
+      <rect x="760" y="86" width="82" height="64" rx="14" class="control"/>
+      <rect x="850" y="86" width="82" height="64" rx="14" class="control"/>
+      <rect x="940" y="86" width="82" height="64" rx="14" class="control"/>
+      <rect x="1030" y="86" width="82" height="64" rx="14" class="control"/>
       <text x="531" y="112" text-anchor="middle" class="tiny muted">周一</text><text x="531" y="136" text-anchor="middle" class="btnText">6/22</text>
       <text x="621" y="112" text-anchor="middle" class="selectedText">周二</text><text x="621" y="136" text-anchor="middle" class="selectedText">6/23</text>
       <text x="711" y="112" text-anchor="middle" class="tiny muted">周三</text><text x="711" y="136" text-anchor="middle" class="btnText">6/24</text>
@@ -125,17 +107,16 @@
       <text x="981" y="112" text-anchor="middle" class="tiny muted">周六</text><text x="981" y="136" text-anchor="middle" class="btnText">6/27</text>
       <text x="1071" y="112" text-anchor="middle" class="tiny muted">周日</text><text x="1071" y="136" text-anchor="middle" class="btnText">6/28</text>
     </g>
-    <rect x="1240" y="86" width="154" height="64" rx="16" class="glass"/>
-    <rect x="1244" y="90" width="74" height="56" rx="13" fill="url(#glass)" opacity=".65"/>
-    <rect x="1318" y="90" width="72" height="56" rx="13" class="blue"/>
+    <rect x="1240" y="86" width="154" height="64" rx="16" class="control"/>
+    <rect x="1319" y="91" width="70" height="54" rx="13" class="selected"/>
     <text x="1281" y="127" text-anchor="middle" class="btnText">速览</text>
     <text x="1354" y="127" text-anchor="middle" class="selectedText">默认</text>
-    <rect x="1414" y="86" width="330" height="64" rx="16" class="glass"/>
+    <rect x="1414" y="86" width="330" height="64" rx="16" class="control"/>
     <text x="1535" y="114" text-anchor="middle" class="tiny muted">指定日期</text>
     <text x="1535" y="140" text-anchor="middle" class="ink" font-size="24" font-weight="950">26-6-23</text>
     <text x="1482" y="130" text-anchor="middle" class="ink" font-size="28">▦</text>
 
-    <rect x="360" y="170" width="1390" height="132" rx="16" fill="#fff" stroke="#d9ddd7" filter="url(#softShadow)"/>
+    <rect x="360" y="170" width="1390" height="132" rx="16" fill="#fff" stroke="#d9ddd7"/>
     <rect x="376" y="186" width="156" height="100" rx="14" fill="#efefec"/>
     <rect x="548" y="186" width="156" height="100" rx="14" fill="#efefec"/>
     <rect x="720" y="186" width="156" height="100" rx="14" fill="#efefec"/>
@@ -143,60 +124,51 @@
     <text x="592" y="220" class="label">推进中</text><text x="592" y="264" class="ink" font-size="36" font-weight="950">3</text>
     <text x="764" y="220" class="label">已完成</text><text x="764" y="264" class="ink" font-size="36" font-weight="950">1</text>
     <rect x="900" y="186" width="826" height="100" rx="14" fill="#eaf0ff"/>
-    <rect x="920" y="202" width="48" height="68" rx="11" class="blue"/>
-    <text x="944" y="231" text-anchor="middle" class="selectedText">总</text>
-    <text x="944" y="256" text-anchor="middle" class="selectedText">结</text>
+    <rect x="920" y="202" width="48" height="68" rx="11" class="selected"/>
+    <text x="944" y="231" text-anchor="middle" class="selectedText">总</text><text x="944" y="256" text-anchor="middle" class="selectedText">结</text>
     <text x="990" y="244" class="ink" font-size="22" font-weight="850">周排期 共 7 项任务，覆盖 内容生产、运营管理。推进中 3 项，已完成 1 项。</text>
 
     <g transform="translate(360,320)">
       <rect width="470" height="330" rx="12" fill="#fff8e9" class="note"/>
       <rect width="9" height="330" rx="6" fill="#ef2f2a"/>
-      <text x="30" y="36" class="noteText">门店展厅竖版视频制作</text>
+      <text x="30" y="36" class="title">门店展厅竖版视频制作</text>
       <text x="30" y="68" class="dateText">2026-06-22 / 2026-06-22</text>
-      <rect x="330" y="22" width="56" height="48" rx="12" class="glass"/>
-      <rect x="396" y="22" width="56" height="48" rx="12" class="glass"/>
+      <rect x="330" y="22" width="56" height="48" rx="12" class="control"/>
+      <rect x="396" y="22" width="56" height="48" rx="12" class="control"/>
       <text x="358" y="54" text-anchor="middle" class="btnText">✎</text><text x="424" y="54" text-anchor="middle" class="btnText">⌫</text>
       <text x="30" y="104" class="label">模块</text><text x="250" y="104" class="label">负责人</text>
-      <rect x="30" y="116" width="205" height="50" rx="11" class="glass"/><rect x="250" y="116" width="190" height="50" rx="11" class="glass"/>
+      <rect x="30" y="116" width="205" height="50" rx="11" class="control"/><rect x="250" y="116" width="190" height="50" rx="11" class="control"/>
       <text x="132" y="148" text-anchor="middle" class="pillText">内容生产</text><text x="345" y="148" text-anchor="middle" class="pillText">我</text>
       <text x="30" y="198" class="label">状态</text><text x="250" y="198" class="label">颜色</text>
-      <rect x="30" y="210" width="205" height="50" rx="11" class="glass"/><rect x="250" y="210" width="190" height="50" rx="11" class="glass"/>
+      <rect x="30" y="210" width="205" height="50" rx="11" class="control"/><rect x="250" y="210" width="190" height="50" rx="11" class="control"/>
       <text x="132" y="242" text-anchor="middle" class="pillText">已完成</text><text x="345" y="242" text-anchor="middle" class="pillText">浅麦</text>
       <rect x="30" y="278" width="410" height="38" rx="9" fill="#fff" stroke="#d7d9d3"/>
       <text x="45" y="304" class="ink" font-size="17" font-weight="800">将小马可两个横屏视频合并剪辑为一个...</text>
     </g>
-
     <g transform="translate(850,320)">
-      <rect width="470" height="330" rx="12" fill="#fff8e9" class="note"/>
-      <rect width="9" height="330" rx="6" fill="#f5ae22"/>
-      <text x="30" y="36" class="noteText">剪辑制作小马可魔性短视频</text>
-      <text x="30" y="68" class="dateText">2026-06-22 / 2026-06-26</text>
-      <rect x="330" y="22" width="56" height="48" rx="12" class="glass"/>
-      <rect x="396" y="22" width="56" height="48" rx="12" class="glass"/>
+      <rect width="470" height="330" rx="12" fill="#fff8e9" class="note"/><rect width="9" height="330" rx="6" fill="#f5ae22"/>
+      <text x="30" y="36" class="title">剪辑制作小马可魔性短视频</text><text x="30" y="68" class="dateText">2026-06-22 / 2026-06-26</text>
+      <rect x="330" y="22" width="56" height="48" rx="12" class="control"/><rect x="396" y="22" width="56" height="48" rx="12" class="control"/>
       <text x="358" y="54" text-anchor="middle" class="btnText">✎</text><text x="424" y="54" text-anchor="middle" class="btnText">⌫</text>
-      <rect x="30" y="116" width="205" height="50" rx="11" class="glass"/><rect x="250" y="116" width="190" height="50" rx="11" class="glass"/>
+      <rect x="30" y="116" width="205" height="50" rx="11" class="control"/><rect x="250" y="116" width="190" height="50" rx="11" class="control"/>
       <text x="132" y="148" text-anchor="middle" class="pillText">内容生产</text><text x="345" y="148" text-anchor="middle" class="pillText">我</text>
-      <rect x="30" y="210" width="205" height="50" rx="11" class="glass"/><rect x="250" y="210" width="190" height="50" rx="11" class="glass"/>
+      <rect x="30" y="210" width="205" height="50" rx="11" class="control"/><rect x="250" y="210" width="190" height="50" rx="11" class="control"/>
       <text x="132" y="242" text-anchor="middle" class="pillText">推进中</text><text x="345" y="242" text-anchor="middle" class="pillText">浅麦</text>
       <rect x="30" y="278" width="410" height="38" rx="9" fill="#fff" stroke="#d7d9d3"/>
       <text x="45" y="304" class="ink" font-size="17" font-weight="800">第一期疯狂打字已经录制好了视频...</text>
     </g>
-
     <g transform="translate(1340,320)">
-      <rect width="410" height="330" rx="12" fill="#effaf0" class="note"/>
-      <rect width="9" height="330" rx="6" fill="#f5ae22"/>
-      <text x="30" y="36" class="noteText">剪辑研发系列视频切片一</text>
-      <text x="30" y="68" class="dateText">2026-06-22 / 2026-06-26</text>
-      <rect x="280" y="22" width="50" height="48" rx="12" class="glass"/>
-      <rect x="338" y="22" width="50" height="48" rx="12" class="glass"/>
+      <rect width="410" height="330" rx="12" fill="#effaf0" class="note"/><rect width="9" height="330" rx="6" fill="#f5ae22"/>
+      <text x="30" y="36" class="title">剪辑研发系列视频切片一</text><text x="30" y="68" class="dateText">2026-06-22 / 2026-06-26</text>
+      <rect x="280" y="22" width="50" height="48" rx="12" class="control"/><rect x="338" y="22" width="50" height="48" rx="12" class="control"/>
       <text x="305" y="54" text-anchor="middle" class="btnText">✎</text><text x="363" y="54" text-anchor="middle" class="btnText">⌫</text>
-      <rect x="30" y="116" width="170" height="50" rx="11" class="glass"/><rect x="215" y="116" width="165" height="50" rx="11" class="glass"/>
+      <rect x="30" y="116" width="170" height="50" rx="11" class="control"/><rect x="215" y="116" width="165" height="50" rx="11" class="control"/>
       <text x="115" y="148" text-anchor="middle" class="pillText">内容生产</text><text x="298" y="148" text-anchor="middle" class="pillText">我</text>
-      <rect x="30" y="210" width="170" height="50" rx="11" class="glass"/><rect x="215" y="210" width="165" height="50" rx="11" class="glass"/>
+      <rect x="30" y="210" width="170" height="50" rx="11" class="control"/><rect x="215" y="210" width="165" height="50" rx="11" class="control"/>
       <text x="115" y="242" text-anchor="middle" class="pillText">规划中</text><text x="298" y="242" text-anchor="middle" class="pillText">鼠尾草绿</text>
     </g>
-
-    <circle cx="1710" cy="950" r="42" fill="url(#glassDark)" filter="url(#softShadow)"/>
+    <circle cx="1710" cy="950" r="42" fill="#1c2129" filter="url(#tinyShadow)"/>
+    <circle cx="1710" cy="950" r="41" fill="url(#flatGlass)" opacity=".12"/>
     <text x="1710" y="965" text-anchor="middle" fill="#fff" font-size="48" font-weight="300">+</text>
   </g>
 </svg>

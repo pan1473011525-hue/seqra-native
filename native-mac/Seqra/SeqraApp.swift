@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct XiaomaPlannerApp: App {
+struct SeqraApp: App {
     @StateObject private var store: PlannerStore
 
     init() {
@@ -37,7 +37,7 @@ extension Notification.Name {
     static let openAddTaskSheet = Notification.Name("openAddTaskSheet")
 }
 
-private extension XiaomaPlannerApp {
+private extension SeqraApp {
     static func makeStartupRepository(legacyRepository: LegacyJSONPlannerRepository) -> PlannerRepository {
         do {
             let database = SQLiteDatabase()
@@ -67,7 +67,7 @@ private extension XiaomaPlannerApp {
 }
 
 #if DEBUG
-private extension XiaomaPlannerApp {
+private extension SeqraApp {
     func runDebugMigrationVerificationIfRequested() {
         guard ProcessInfo.processInfo.arguments.contains("--migrate-json-to-sqlite") else {
             return

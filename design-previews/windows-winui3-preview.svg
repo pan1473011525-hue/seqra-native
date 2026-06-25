@@ -3,7 +3,7 @@
   <rect x="26" y="28" width="1548" height="944" rx="18" fill="#FAFAF9" stroke="#D8D8D4"/>
   <rect x="26" y="28" width="1548" height="42" rx="18" fill="#F7F7F6"/>
   <circle cx="48" cy="49" r="5" fill="#8C8C89"/>
-  <text x="72" y="55" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#464744">小马排期</text>
+  <text x="72" y="55" font-family="Segoe UI, Arial, sans-serif" font-size="14" font-weight="600" fill="#464744">序格</text>
   <rect x="1488" y="43" width="14" height="2" rx="1" fill="#70716D"/>
   <rect x="1526" y="40" width="12" height="10" rx="1.5" stroke="#70716D" stroke-width="2"/>
   <path d="M1560 39L1572 51M1572 39L1560 51" stroke="#70716D" stroke-width="2" stroke-linecap="round"/>
@@ -19,7 +19,7 @@
   <circle cx="85" cy="129" r="2" fill="#1F2328"/>
   <rect x="94" y="117" width="10" height="10" rx="2" fill="#BFD1DD"/>
   <rect x="94" y="132" width="10" height="10" rx="2" fill="#9BB8C8"/>
-  <text x="122" y="128" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#202124">小马排期</text>
+  <text x="122" y="128" font-family="Segoe UI, Arial, sans-serif" font-size="22" font-weight="700" fill="#202124">序格</text>
   <text x="122" y="153" font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" fill="#7B7E79">Windows 原生版</text>
   <line x1="52" y1="184" x2="298" y2="184" stroke="#DADBD7"/>
 

@@ -1,5 +1,18 @@
 # Changelog
 
+## Seqra Development Naming Cleanup - 2026-06-25
+
+- Renamed low-risk native macOS development identifiers from the old Xiaoma naming to Seqra:
+  - Xcode project path is now `native-mac/Seqra.xcodeproj`.
+  - Source folder is now `native-mac/Seqra/`.
+  - Target/scheme name is now `Seqra`.
+  - App entry file/type is now `SeqraApp.swift` / `SeqraApp`.
+- Updated native build and packaging scripts to use the `Seqra` project and scheme.
+- Updated the DMG-installed app bundle name to `序格.app` so Finder/Applications shows the Chinese product name while the build target remains `Seqra`.
+- Renamed the Windows Tauri Rust library entry to `seqra_windows_tauri_lib`.
+- Updated current design preview assets and visible preview branding to `序格`.
+- Preserved legacy compatibility identifiers for app identity, old data migration, old backup discovery, LAN defaults, and Windows dev localStorage.
+
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
 
 - Packaged a new macOS DMG as `Seqra-1.1.4-arm64.dmg`.
