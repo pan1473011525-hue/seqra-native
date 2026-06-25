@@ -331,6 +331,7 @@ struct TaskCardView: View {
                 isPriorityPickerPresented = false
             }
             .padding(12)
+            .presentationBackground(.regularMaterial)
         }
     }
 }

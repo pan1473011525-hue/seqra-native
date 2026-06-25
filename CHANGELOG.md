@@ -13,6 +13,11 @@
 - Updated current design preview assets and visible preview branding to `序格`.
 - Preserved legacy compatibility identifiers for app identity, old data migration, old backup discovery, LAN defaults, and Windows dev localStorage.
 
+## Seqra Priority Quick Popover Material Polish - 2026-06-25
+
+- Updated only the main-board priority quick-change popover material to match the sidebar add-module popover more closely.
+- Kept the three priority color bars' layout and size unchanged.
+
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
 
 - Packaged a new macOS DMG as `Seqra-1.1.4-arm64.dmg`.

@@ -46,6 +46,12 @@
   - Legacy LAN service/defaults keys remain accepted.
   - Windows localStorage key remains unchanged so existing Windows dev data does not appear empty.
 
+## Priority Quick Popover Material Polish - 2026-06-25
+
+- Main-board task priority quick-change popover now uses `regularMaterial` presentation background to better match the sidebar add-module popover texture.
+- The priority quick picker still keeps the same three textless color bars, with unchanged bar width/height and vertical layout.
+- Verification: `./scripts/build-native-mac.sh` passed.
+
 ## Native macOS Flat Glass Controls - 2026-06-24
 
 - Active branch for this appearance pass: `codex/mac-flat-glass-controls`.
