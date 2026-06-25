@@ -114,7 +114,6 @@ struct TaskCardView: View {
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
-        .shadow(color: .black.opacity(0.026), radius: 5, x: 0, y: 3)
         .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
             Button("取消", role: .cancel) {}
             Button("彻底删除", role: .destructive) {
@@ -421,7 +420,6 @@ struct CompactTaskCardView: View {
         .frame(minHeight: 142, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
-        .shadow(color: .black.opacity(0.022), radius: 4, x: 0, y: 2)
         .contextMenu {
             if task.isDeleted {
                 Button {
@@ -621,7 +619,6 @@ struct SelectFieldLabel: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Color.white.opacity(0.58))
                 .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
-                .shadow(color: .black.opacity(0.028), radius: 2, x: 0, y: 1)
 
             if let railColor {
                 Rectangle()
@@ -653,7 +650,6 @@ extension View {
             .overlay(RoundedRectangle(cornerRadius: 8).fill(background.opacity(0.55)))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(stroke, lineWidth: 1))
-            .shadow(color: .black.opacity(0.026), radius: 2, x: 0, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 8))
     }
 }

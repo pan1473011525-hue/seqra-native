@@ -52,6 +52,13 @@
 - The priority quick picker still keeps the same three textless color bars, with unchanged bar width/height and vertical layout.
 - Verification: `./scripts/build-native-mac.sh` passed.
 
+## Task Grid Scroll Performance Polish - 2026-06-25
+
+- Task-grid vertical scrolling was optimized without changing business logic, data shape, card layout, or drag-sorting behavior.
+- Removed repeated real-time shadows from task-card containers and reusable field pills/select labels in the card grid; cards keep their sticky-note background color and thin border.
+- Replaced the parent-level `hoveringDragHandleID` state with local `TaskDragHandle` state so moving across card drag handles does not refresh the full `LazyVGrid`.
+- Verification: `./scripts/build-native-mac.sh` passed.
+
 ## Native macOS Flat Glass Controls - 2026-06-24
 
 - Active branch for this appearance pass: `codex/mac-flat-glass-controls`.

@@ -44,7 +44,6 @@ struct ContentView: View {
     @State private var serverStatusText = ""
     @State private var isCheckingServer = false
     @State private var draggingTaskID: UUID?
-    @State private var hoveringDragHandleID: UUID?
     @State private var taskDensity: TaskDensityMode = .standard
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
@@ -834,25 +833,7 @@ struct ContentView: View {
     }
 
     private func dragHandle(for task: PlannerTask) -> some View {
-        RoundedRectangle(cornerRadius: 8)
-            .fill(Color.clear)
-            .frame(width: 72, height: 16)
-            .overlay(alignment: .top) {
-                Capsule()
-                    .fill(Color.black.opacity(0.16))
-                    .frame(width: 52, height: 4)
-                    .padding(.top, 6)
-                    .opacity(hoveringDragHandleID == task.id || draggingTaskID == task.id ? 1 : 0)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 8))
-            .onHover { isHovering in
-                hoveringDragHandleID = isHovering ? task.id : nil
-            }
-            .onDrag {
-                draggingTaskID = task.id
-                return NSItemProvider(object: task.id.uuidString as NSString)
-            }
-            .help("拖动排序")
+        TaskDragHandle(taskID: task.id, draggingTaskID: $draggingTaskID)
     }
 
     private var rangeTitle: String {
@@ -1055,6 +1036,34 @@ extension View {
 
     func flatGlassCapsule(cornerRadius: CGFloat = 8) -> some View {
         modifier(FlatGlassCapsuleModifier(cornerRadius: cornerRadius))
+    }
+}
+
+struct TaskDragHandle: View {
+    let taskID: UUID
+    @Binding var draggingTaskID: UUID?
+    @State private var isHovering = false
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(Color.clear)
+            .frame(width: 72, height: 16)
+            .overlay(alignment: .top) {
+                Capsule()
+                    .fill(Color.black.opacity(0.16))
+                    .frame(width: 52, height: 4)
+                    .padding(.top, 6)
+                    .opacity(isHovering || draggingTaskID == taskID ? 1 : 0)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8))
+            .onHover { hover in
+                isHovering = hover
+            }
+            .onDrag {
+                draggingTaskID = taskID
+                return NSItemProvider(object: taskID.uuidString as NSString)
+            }
+            .help("拖动排序")
     }
 }
 

@@ -18,6 +18,12 @@
 - Updated only the main-board priority quick-change popover material to match the sidebar add-module popover more closely.
 - Kept the three priority color bars' layout and size unchanged.
 
+## Seqra Task Grid Scroll Performance Polish - 2026-06-25
+
+- Reduced task-grid scrolling compositing work by removing repeated real-time shadows from task cards and card field pills.
+- Moved task drag-handle hover state into a lightweight per-handle view so pointer hover no longer invalidates the whole task grid.
+- Preserved task card layout, drag sorting behavior, note colors, and field interactions.
+
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
 
 - Packaged a new macOS DMG as `Seqra-1.1.4-arm64.dmg`.
