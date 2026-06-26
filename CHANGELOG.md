@@ -2,10 +2,9 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Added rotation via drag handle + right-click menu using existing `rotation` field.
-- Reduced rotation sensitivity with delta-based angle calculation.
-- Fixed dragging direction for rotated items: translation now counter-rotated so screen direction matches visual movement.
-- Redesigned rotate (arrow circle) and resize (square chevron) handles with distinct visuals and tooltips.
+- Fixed empty canvas add-text/add-image buttons by moving emptyState into top-level ZStack (zIndex:10000) and guarding background gestures when canvas is empty.
+- Redesigned resize handle (square chevron) with tooltip.
+- Unified coordinate model: all items use screenCenter = worldCenter × canvasScale + canvasOffset; rotation anchor explicitly .center on item-local container.
 
 ## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
 

@@ -76,7 +76,7 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
             text_font_size, text_color, text_bold, text_italic, text_alignment,
             created_at, updated_at, deleted_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             task_id = excluded.task_id,
             item_type = excluded.item_type,

@@ -23,9 +23,8 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- 旋转交互修复：使用 start-angle delta 算法降低灵敏度，跨越角度边界不跳变。拖动已旋转素材时自动反旋转 translation，拖动方向符合屏幕方向。旋转/缩放手柄外观已区分（旋转=箭头圆圈，缩放=方块斜箭头）。
-- 选中元素时顶部显示旋转手柄，拖动可实时旋转，松手保存。
-- 右键菜单新增：向左旋转 15°、向右旋转 15°、重置旋转。
+- emptyState 修复：已从 overlay 移入 ZStack 顶层（zIndex:10000），背景 pan/tap 在空画布时禁用，添加按钮恢复正常。
+- 坐标系统统一：所有元素使用统一 world-to-screen 模型（screenCenter = worldCenter × canvasScale + canvasOffset，screenSize = worldSize × canvasScale）。rotationEffect 显式 anchor: .center 作用于素材自身局部容器。
 - 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
 - 复制/粘贴保留 rotation。
 - 不新增 SQLite 字段。

@@ -83,7 +83,9 @@ struct TaskCanvasView: View {
             Spacer()
 
             // Group 1: Add content
-            Button { addTextItem() } label: {
+            Button {
+                addTextItem()
+            } label: {
                 HStack(spacing: 5) {
                     Text("Tt")
                         .font(.system(size: 13, weight: .bold, design: .serif))
@@ -95,7 +97,9 @@ struct TaskCanvasView: View {
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
             .keyboardShortcut("t", modifiers: [])
 
-            Button { addImageItem() } label: {
+            Button {
+                addImageItem()
+            } label: {
                 Label("添加图片", systemImage: "photo")
                     .font(.body.weight(.semibold))
             }
@@ -194,14 +198,17 @@ struct TaskCanvasView: View {
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 5)
                         .updating($canvasPanDelta) { value, state, _ in
+                            guard !items.isEmpty else { return }
                             state = value.translation
                         }
                         .onEnded { value in
+                            guard !items.isEmpty else { return }
                             canvasOffset.width += value.translation.width
                             canvasOffset.height += value.translation.height
                         }
                 )
                 .onTapGesture {
+                    guard !items.isEmpty else { return }
                     selectedItemID = nil
                     editingItemID = nil
                     isCanvasFocused = true
@@ -248,11 +255,14 @@ struct TaskCanvasView: View {
                     )
                 }
 
-                if items.isEmpty {
-                    emptyState
-                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if items.isEmpty {
+                emptyState
+                    .contentShape(Rectangle())
+                    .zIndex(10000)
+            }
         }
         .clipped()
     }
@@ -267,8 +277,13 @@ struct TaskCanvasView: View {
                 Button {
                     addTextItem()
                 } label: {
-                    Label("添加文字", systemImage: "textformat")
-                        .font(.body.weight(.semibold))
+                    HStack(spacing: 5) {
+                        Text("Tt")
+                            .font(.system(size: 13, weight: .bold, design: .serif))
+                            .italic()
+                        Text("添加文字")
+                            .font(.body.weight(.semibold))
+                    }
                 }
                 .buttonStyle(FlatGlassTextButtonStyle(isActive: true, cornerRadius: 8))
 
@@ -280,6 +295,8 @@ struct TaskCanvasView: View {
                 }
                 .buttonStyle(FlatGlassTextButtonStyle(isActive: true, cornerRadius: 8))
             }
+
+            Text("DEBUG items: \(items.count)").font(.caption2).foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -468,7 +485,9 @@ struct TaskCanvasView: View {
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
 
-        guard panel.runModal() == .OK, let sourceURL = panel.url else { return }
+        guard panel.runModal() == .OK, let sourceURL = panel.url else {
+            return
+        }
 
         do {
             let copiedPath = try assetService.copyImage(from: sourceURL)
@@ -672,29 +691,30 @@ private struct CanvasItemView: View {
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
-    @State private var rotationDelta: Double = 0
-    @State private var dragStart: CGPoint?
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
     @State private var imageLoadFailed: Bool = false
 
     var body: some View {
+        // World-to-screen coordinate model:
+        //   screenCenter = (itemCx * canvasScale + canvasOffset.x, itemCy * canvasScale + canvasOffset.y)
+        //   screenSize   = (itemWidth  * canvasScale, itemHeight * canvasScale)
+        //   All visual layout uses screen coordinates. Touch deltas are divided by canvasScale for world storage.
+
         let baseSize = itemBaseSize
-        let scaledBaseW = max(44, baseSize.width * canvasScale)
-        let scaledBaseH = max(32, baseSize.height * canvasScale)
-        let displayWidth = scaledBaseW + Double(resizeTranslation.width)
-        let displayHeight = scaledBaseH + Double(resizeTranslation.height)
-        let displayX = item.x * canvasScale + canvasOffset.width + Double(dragTranslation.width)
-        let displayY = item.y * canvasScale + canvasOffset.height + Double(dragTranslation.height)
+        let screenW = max(44, (baseSize.width  * canvasScale) + Double(resizeTranslation.width))
+        let screenH = max(32, (baseSize.height * canvasScale) + Double(resizeTranslation.height))
+        let screenCX = (item.x + item.width / 2) * canvasScale + canvasOffset.width  + Double(dragTranslation.width)
+        let screenCY = (item.y + item.height / 2) * canvasScale + canvasOffset.height + Double(dragTranslation.height)
 
         ZStack(alignment: .bottomTrailing) {
             itemContent(
-                width: displayWidth,
-                height: displayHeight,
+                width: screenW,
+                height: screenH,
                 worldWidth: baseSize.width,
                 worldHeight: baseSize.height
             )
-                .frame(width: displayWidth, height: displayHeight)
+                .frame(width: screenW, height: screenH)
                 .background(itemBackground)
 
             if isSelected && !isEditing && item.itemType == .image {
@@ -703,16 +723,14 @@ private struct CanvasItemView: View {
             }
         }
         .overlay(alignment: .top) {
-            if isSelected && !isEditing {
-                rotationHandle
-                    .offset(y: -20)
-            }
+            // Rotation handle temporarily disabled — use right-click menu for rotation
+            EmptyView()
         }
-        .frame(width: displayWidth, height: displayHeight)
+        .frame(width: screenW, height: screenH)
         .compositingGroup()
-        .position(x: displayX + displayWidth / 2, y: displayY + displayHeight / 2)
-        .shadow(color: itemShadowColor(isResizing: resizeTranslation != .zero), radius: itemShadowRadius(isResizing: resizeTranslation != .zero), y: 3)
+        .position(x: screenCX, y: screenCY)
         .rotationEffect(.degrees(item.rotation), anchor: .center)
+        .shadow(color: itemShadowColor(isResizing: resizeTranslation != .zero), radius: itemShadowRadius(isResizing: resizeTranslation != .zero), y: 3)
         .zIndex(Double(item.zIndex))
         .gesture(
             TapGesture()
@@ -892,52 +910,6 @@ private struct CanvasItemView: View {
     private func itemShadowRadius(isResizing: Bool) -> CGFloat {
         guard item.itemType == .text && isEditing else { return 0 }
         return isResizing ? 8 : 5
-    }
-
-    private var rotationHandle: some View {
-        let centerX = (item.x + item.width / 2) * canvasScale + canvasOffset.width
-        let centerY = (item.y + item.height / 2) * canvasScale + canvasOffset.height
-
-        return ZStack {
-            Circle()
-                .fill(Color.white.opacity(0.66))
-                .frame(width: 18, height: 18)
-                .overlay(Circle().stroke(.black.opacity(0.12), lineWidth: 1))
-                .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
-
-            Image(systemName: "arrow.trianglehead.2.clockwise")
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(PlannerGlass.accent)
-        }
-        .gesture(
-            DragGesture(minimumDistance: 1)
-                .onChanged { value in
-                    let dx = value.location.x - centerX
-                    let dy = value.location.y - centerY
-                    let currentAngle = atan2(dy, dx) * 180 / .pi
-                    let startAngle: Double
-                    if let start = dragStart {
-                        startAngle = (start.y - centerY) == 0 && (start.x - centerX) == 0
-                            ? currentAngle
-                            : atan2(start.y - centerY, start.x - centerX) * 180 / .pi
-                        var delta = currentAngle - startAngle
-                        if delta > 180 { delta -= 360 }
-                        if delta < -180 { delta += 360 }
-                        if abs(delta) > 0.3 {
-                            let newRotation = item.rotation + delta
-                            onRotate(newRotation)
-                            dragStart = value.location
-                        }
-                    } else {
-                        dragStart = value.location
-                    }
-                }
-                .onEnded { _ in
-                    dragStart = nil
-                    onRotateEnd()
-                }
-        )
-        .help("旋转")
     }
 
     private var resizeHandle: some View {
