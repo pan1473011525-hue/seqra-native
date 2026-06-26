@@ -2,6 +2,13 @@
 
 ## Current State
 
+- Current git branch: `feature/windows-sqlite-repository`.
+- Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
+- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
+- Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
+- Browser dev keeps `localStorage` fallback.
+- No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
+
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
@@ -21,11 +28,22 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
-## Seqra Task Canvas v1.4 Rotation - 2026-06-26
+## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
 
-- 图片等比缩放加主轴锁定：手势开始时确定一次 `resizeUseWidth`，整个手势期间不切换，消除频繁切换主轴导致的跳变。
-- 坐标系统统一：所有元素使用统一 world-to-screen 模型（screenCenter = worldCenter × canvasScale + canvasOffset，screenSize = worldSize × canvasScale）。rotationEffect 显式 anchor: .center 作用于素材自身局部容器。
-- 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
+- Current branch: `feature/windows-sqlite-repository`.
+- Replaced localStorage persistence with Rust SQLite repository in the Tauri backend.
+- Added `rusqlite` (bundled) to `Cargo.toml`.
+- Created `src-tauri/src/db.rs`: Database struct with Mutex<Connection>, schema init, default seed, load/save tasks+modules.
+- Added `load_planner_data` and `save_planner_data` Tauri commands reading/writing SQLite.
+- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows), `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
+- Legacy migration: if new DB missing and `%APPDATA%/小马排期/xiaoma-planner.sqlite` exists, copy to new path (does not delete legacy).
+- Frontend `plannerRepository.ts` now has `TauriPlannerRepository` that invokes Tauri commands; falls back to `localStorage` for browser dev.
+- `App.tsx` unchanged — still goes through `plannerRepository` boundary.
+- Schema: `CREATE TABLE IF NOT EXISTS` for users/tasks/modules/projects/sync_state, with `CREATE INDEX IF NOT EXISTS`.
+- No LAN sync, account system, Task Canvas, or backup/restore UI in this phase.
+- Verification: `cargo check` passed, `npm run build` passed.
+
+## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 - 复制/粘贴保留 rotation。
 - 不新增 SQLite 字段。
 - 当前仍不支持多选、精确旋转碰撞、旋转后裁切、导出画布。

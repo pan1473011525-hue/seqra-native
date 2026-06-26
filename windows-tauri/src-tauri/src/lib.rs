@@ -1,14 +1,12 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 
+mod db;
 mod schema;
 
-#[derive(Serialize)]
-struct PlannerData {
-    tasks: Vec<PlannerTask>,
-    modules: Vec<String>,
-}
+use db::{Database, TaskRow};
 
-#[derive(Serialize)]
+#[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 struct PlannerTask {
     id: String,
@@ -22,57 +20,91 @@ struct PlannerTask {
     status: String,
     note_color: String,
     note: String,
+    #[serde(default)]
     deleted_at: Option<String>,
 }
 
-#[tauri::command]
-fn load_planner_data() -> PlannerData {
-    let _schema_ready_for_sqlite_repository = schema::SCHEMA_SQL;
+#[derive(Serialize, Deserialize, Clone)]
+struct PlannerData {
+    tasks: Vec<PlannerTask>,
+    modules: Vec<String>,
+}
 
-    PlannerData {
-        modules: vec![
-            "内容生产".into(),
-            "客户交付".into(),
-            "运营管理".into(),
-            "效率工具".into(),
-            "其他".into(),
-        ],
-        tasks: vec![
-            PlannerTask {
-                id: "a4c3e2d2-5a8a-41f1-a40a-001".into(),
-                title: "门店展厅竖版视频制作".into(),
-                module: "内容生产".into(),
-                owner: "我".into(),
-                start: "2026-06-22".into(),
-                end: "2026-06-22".into(),
-                order: 10.0,
-                priority: "高".into(),
-                status: "推进中".into(),
-                note_color: "wheat".into(),
-                note: "将小马可两个横屏视频合并剪辑，优先处理开场节奏。".into(),
-                deleted_at: None,
-            },
-            PlannerTask {
-                id: "a4c3e2d2-5a8a-41f1-a40a-002".into(),
-                title: "剪辑制作小马可魔性短视频".into(),
-                module: "内容生产".into(),
-                owner: "我".into(),
-                start: "2026-06-22".into(),
-                end: "2026-06-26".into(),
-                order: 20.0,
-                priority: "中".into(),
-                status: "推进中".into(),
-                note_color: "wheat".into(),
-                note: "第一期疯狂打字已经录制好了，今天对齐节奏点。".into(),
-                deleted_at: None,
-            },
-        ],
+impl From<TaskRow> for PlannerTask {
+    fn from(row: TaskRow) -> Self {
+        PlannerTask {
+            id: row.id,
+            title: row.title,
+            module: row.module,
+            owner: row.owner,
+            start: row.start,
+            end: row.end,
+            order: row.order,
+            priority: row.priority,
+            status: row.status,
+            note_color: row.note_color,
+            note: row.note,
+            deleted_at: row.deleted_at,
+        }
     }
 }
 
+impl From<&PlannerTask> for TaskRow {
+    fn from(task: &PlannerTask) -> Self {
+        TaskRow {
+            id: task.id.clone(),
+            title: task.title.clone(),
+            note: task.note.clone(),
+            module: task.module.clone(),
+            status: task.status.clone(),
+            priority: task.priority.clone(),
+            note_color: task.note_color.clone(),
+            owner: task.owner.clone(),
+            start: task.start.clone(),
+            end: task.end.clone(),
+            order: task.order,
+            deleted_at: task.deleted_at.clone(),
+        }
+    }
+}
+
+struct AppState {
+    db: Database,
+}
+
+#[tauri::command]
+fn load_planner_data(state: tauri::State<'_, Mutex<AppState>>) -> Result<PlannerData, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let tasks: Vec<PlannerTask> = state
+        .db
+        .load_tasks()?
+        .into_iter()
+        .map(PlannerTask::from)
+        .collect();
+    let modules = state.db.load_modules()?;
+    Ok(PlannerData { tasks, modules })
+}
+
+#[tauri::command]
+fn save_planner_data(
+    state: tauri::State<'_, Mutex<AppState>>,
+    data: PlannerData,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    state.db.save_tasks(&rows)?;
+    state.db.save_modules(&data.modules)?;
+    Ok(())
+}
+
 pub fn run() {
+    let db = Database::open().expect("Failed to initialize SQLite database");
+
+    let app_state = Mutex::new(AppState { db });
+
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_planner_data])
+        .manage(app_state)
+        .invoke_handler(tauri::generate_handler![load_planner_data, save_planner_data])
         .run(tauri::generate_context!())
         .expect("error while running Seqra Windows Tauri app");
 }

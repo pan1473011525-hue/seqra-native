@@ -1,5 +1,13 @@
 # Changelog
 
+## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
+
+- Replaced Windows Tauri localStorage bridge with Rust SQLite (rusqlite bundled).
+- Added `load_planner_data` / `save_planner_data` Tauri commands backed by SQLite.
+- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` with legacy copy-migration.
+- Frontend `TauriPlannerRepository` invokes Tauri commands; browser dev keeps localStorage fallback.
+- `App.tsx` still uses `plannerRepository` boundary. No LAN sync/account/canvas/backup.
+
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
 - Image resize now locks the primary axis at gesture start to prevent width/height driver switching during drag, eliminating jumpy size changes.

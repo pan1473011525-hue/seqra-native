@@ -1,0 +1,279 @@
+use rusqlite::{Connection};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+pub struct Database {
+    pub conn: Mutex<Connection>,
+}
+
+impl Database {
+    pub fn open() -> Result<Self, String> {
+        let path = db_path()?;
+        // Ensure parent directory exists
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create data dir: {}", e))?;
+        }
+
+        // Legacy migration: copy old DB if new one doesn't exist
+        Self::migrate_legacy_if_needed(&path);
+
+        let conn = Connection::open(&path)
+            .map_err(|e| format!("Failed to open SQLite: {}", e))?;
+
+        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
+            .map_err(|e| format!("Failed to set pragmas: {}", e))?;
+
+        let db = Database {
+            conn: Mutex::new(conn),
+        };
+        db.create_schema()?;
+        db.seed_defaults()?;
+        Ok(db)
+    }
+
+    fn create_schema(&self) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        conn.execute_batch(super::schema::SCHEMA_SQL)
+            .map_err(|e| format!("Schema init failed: {}", e))?;
+        Ok(())
+    }
+
+    fn seed_defaults(&self) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        // Ensure default user exists
+        conn.execute(
+            "INSERT OR IGNORE INTO users (id, display_name, created_at, updated_at)
+             VALUES ('local_user', '我', ?1, ?1)",
+            rusqlite::params![now],
+        )
+        .map_err(|e| format!("Seed user failed: {}", e))?;
+
+        let defaults: [(&str, f64); 5] = [
+            ("内容生产", 10.0),
+            ("客户交付", 20.0),
+            ("运营管理", 30.0),
+            ("效率工具", 40.0),
+            ("其他", 50.0),
+        ];
+
+        for (name, order) in defaults {
+            let module_id = uuid::Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT OR IGNORE INTO modules (id, name, sort_order, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?4)",
+                rusqlite::params![module_id, name, order, now],
+            )
+            .map_err(|e| format!("Seed module '{}' failed: {}", name, e))?;
+        }
+
+        Ok(())
+    }
+
+    fn migrate_legacy_if_needed(new_path: &PathBuf) {
+        if new_path.exists() {
+            return;
+        }
+        let legacy = legacy_db_path();
+        if legacy.exists() {
+            let _ = std::fs::copy(&legacy, new_path);
+        }
+    }
+
+    pub fn load_tasks(&self) -> Result<Vec<TaskRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, title, description, module, status, priority, note_color,
+                        owner_name, start_date, due_date, sort_order, deleted_at,
+                        created_at, updated_at
+                 FROM tasks ORDER BY sort_order ASC, created_at ASC",
+            )
+            .map_err(|e| format!("Prepare load_tasks: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(TaskRow {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    note: row.get::<_, String>(2).unwrap_or_default(),
+                    module: row.get(3)?,
+                    status: row.get(4)?,
+                    priority: row.get(5)?,
+                    note_color: row.get(6)?,
+                    owner: row.get::<_, String>(7).unwrap_or_else(|_| "我".into()),
+                    start: row.get(8)?,
+                    end: row.get(9)?,
+                    order: row.get(10)?,
+                    deleted_at: row.get(11)?,
+                })
+            })
+            .map_err(|e| format!("Query tasks: {}", e))?;
+
+        let mut tasks = Vec::new();
+        for row in rows {
+            tasks.push(row.map_err(|e| format!("Row error: {}", e))?);
+        }
+        Ok(tasks)
+    }
+
+    pub fn save_tasks(&self, tasks: &[TaskRow]) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        for task in tasks {
+            conn.execute(
+                "INSERT INTO tasks (id, title, description, module, status, priority, note_color,
+                                   owner_name, start_date, due_date, sort_order, deleted_at,
+                                   created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+                 ON CONFLICT(id) DO UPDATE SET
+                     title = excluded.title,
+                     description = excluded.description,
+                     module = excluded.module,
+                     status = excluded.status,
+                     priority = excluded.priority,
+                     note_color = excluded.note_color,
+                     owner_name = excluded.owner_name,
+                     start_date = excluded.start_date,
+                     due_date = excluded.due_date,
+                     sort_order = excluded.sort_order,
+                     deleted_at = excluded.deleted_at,
+                     updated_at = excluded.updated_at",
+                rusqlite::params![
+                    task.id,
+                    task.title,
+                    task.note,
+                    task.module,
+                    task.status,
+                    task.priority,
+                    task.note_color,
+                    task.owner,
+                    task.start,
+                    task.end,
+                    task.order,
+                    task.deleted_at,
+                    now,
+                ],
+            )
+            .map_err(|e| format!("Save task '{}': {}", task.id, e))?;
+        }
+        Ok(())
+    }
+
+    pub fn load_modules(&self) -> Result<Vec<String>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT name FROM modules WHERE deleted_at IS NULL ORDER BY sort_order ASC",
+            )
+            .map_err(|e| format!("Prepare load_modules: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| row.get::<_, String>(0))
+            .map_err(|e| format!("Query modules: {}", e))?;
+
+        let mut modules = Vec::new();
+        for row in rows {
+            modules.push(row.map_err(|e| format!("Row error: {}", e))?);
+        }
+        Ok(modules)
+    }
+
+    pub fn save_modules(&self, module_names: &[String]) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        // Soft-delete existing modules not in the new list
+        let placeholders: Vec<String> = module_names.iter().enumerate().map(|(i, _)| format!("?{}", i + 1)).collect();
+        let sql = format!(
+            "UPDATE modules SET deleted_at = ? WHERE deleted_at IS NULL AND name NOT IN ({})",
+            placeholders.join(",")
+        );
+        let mut params: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
+        params.push(Box::new(now.clone()));
+        for name in module_names {
+            params.push(Box::new(name.clone()));
+        }
+        let param_refs: Vec<&dyn rusqlite::types::ToSql> = params.iter().map(|p| p.as_ref()).collect();
+        conn.execute(&sql, param_refs.as_slice())
+            .map_err(|e| format!("Soft-delete modules: {}", e))?;
+
+        // Restore deleted modules that are in the new list
+        let restore_placeholders: Vec<String> = module_names.iter().enumerate().map(|(i, _)| format!("?{}", i + 1)).collect();
+        let restore_sql = format!(
+            "UPDATE modules SET deleted_at = NULL, updated_at = ? WHERE name IN ({})",
+            restore_placeholders.join(",")
+        );
+        let mut restore_params: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
+        restore_params.push(Box::new(now.clone()));
+        for name in module_names {
+            restore_params.push(Box::new(name.clone()));
+        }
+        let restore_refs: Vec<&dyn rusqlite::types::ToSql> = restore_params.iter().map(|p| p.as_ref()).collect();
+        conn.execute(&restore_sql, restore_refs.as_slice())
+            .map_err(|e| format!("Restore modules: {}", e))?;
+
+        // Upsert modules in order
+        for (i, name) in module_names.iter().enumerate() {
+            let module_id = uuid::Uuid::new_v4().to_string();
+            conn.execute(
+                "INSERT INTO modules (id, name, sort_order, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?4)
+                 ON CONFLICT(name) DO UPDATE SET
+                     sort_order = excluded.sort_order,
+                     updated_at = excluded.updated_at,
+                     deleted_at = NULL",
+                rusqlite::params![module_id, name, (i as f64 + 1.0) * 10.0, now],
+            )
+            .map_err(|e| format!("Upsert module '{}': {}", name, e))?;
+        }
+
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct TaskRow {
+    pub id: String,
+    pub title: String,
+    #[serde(default)]
+    pub note: String,
+    pub module: String,
+    pub status: String,
+    pub priority: String,
+    pub note_color: String,
+    #[serde(default)]
+    pub owner: String,
+    pub start: String,
+    pub end: String,
+    pub order: f64,
+    #[serde(default)]
+    pub deleted_at: Option<String>,
+}
+
+fn db_path() -> Result<PathBuf, String> {
+    let base = dirs_sys_path()?;
+    Ok(base.join("Seqra").join("seqra.sqlite"))
+}
+
+fn legacy_db_path() -> PathBuf {
+    let base = dirs_sys_path().unwrap_or_else(|_| PathBuf::from("."));
+    base.join("小马排期").join("xiaoma-planner.sqlite")
+}
+
+#[cfg(target_os = "windows")]
+fn dirs_sys_path() -> Result<PathBuf, String> {
+    std::env::var("APPDATA")
+        .map(PathBuf::from)
+        .map_err(|_| "APPDATA not set".into())
+}
+
+#[cfg(not(target_os = "windows"))]
+fn dirs_sys_path() -> Result<PathBuf, String> {
+    let home = std::env::var("HOME").map_err(|_| "HOME not set")?;
+    Ok(PathBuf::from(home).join("Library").join("Application Support"))
+}
