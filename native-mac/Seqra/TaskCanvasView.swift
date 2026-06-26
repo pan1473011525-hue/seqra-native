@@ -214,7 +214,7 @@ struct TaskCanvasView: View {
                     isCanvasFocused = true
                 }
 
-            // Content — each item computes its own scaled position/size
+            // World layer — all items in world coordinates, scaled & offset once
             ZStack(alignment: .topLeading) {
                 ForEach(items.sorted { lhs, rhs in
                     lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
@@ -254,9 +254,9 @@ struct TaskCanvasView: View {
                         }
                     )
                 }
-
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .scaleEffect(canvasScale, anchor: .topLeading)
+            .offset(effectiveOffset)
 
             if items.isEmpty {
                 emptyState
@@ -727,31 +727,21 @@ private struct CanvasItemView: View {
     let onRotateEnd: () -> Void
 
     @GestureState private var dragTranslation = CGSize.zero
-    @GestureState private var resizeTranslation = CGSize.zero
+    @State private var activeResizeTranslation = CGSize.zero
+    @State private var isResizeActive = false
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
     @State private var imageLoadFailed: Bool = false
 
     var body: some View {
-        // World-to-screen coordinate model:
-        //   screenCenter = (itemCx * canvasScale + canvasOffset.x, itemCy * canvasScale + canvasOffset.y)
-        //   screenSize   = (itemWidth  * canvasScale, itemHeight * canvasScale)
-        //   All visual layout uses screen coordinates. Touch deltas are divided by canvasScale for world storage.
-
-        let baseSize = itemBaseSize
-        let screenW = max(44, (baseSize.width  * canvasScale) + Double(resizeTranslation.width))
-        let screenH = max(32, (baseSize.height * canvasScale) + Double(resizeTranslation.height))
-        let screenCX = (item.x + baseSize.width / 2) * canvasScale + canvasOffset.width  + Double(dragTranslation.width)
-        let screenCY = (item.y + baseSize.height / 2) * canvasScale + canvasOffset.height + Double(dragTranslation.height)
+        let worldW = max(44, item.width + (isResizeActive ? activeResizeTranslation.width : 0))
+        let worldH = max(32, item.height + (isResizeActive ? activeResizeTranslation.height : 0))
+        let worldCX = item.x + item.width / 2
+        let worldCY = item.y + item.height / 2
 
         ZStack(alignment: .bottomTrailing) {
-            itemContent(
-                width: screenW,
-                height: screenH,
-                worldWidth: baseSize.width,
-                worldHeight: baseSize.height
-            )
-                .frame(width: screenW, height: screenH)
+            itemContent(width: worldW, height: worldH)
+                .frame(width: worldW, height: worldH)
                 .background(itemBackground)
 
             if isSelected && !isEditing && item.itemType == .image {
@@ -759,15 +749,10 @@ private struct CanvasItemView: View {
                     .offset(x: 8, y: 8)
             }
         }
-        .overlay(alignment: .top) {
-            // Rotation handle temporarily disabled — use right-click menu for rotation
-            EmptyView()
-        }
-        .frame(width: screenW, height: screenH)
-        .compositingGroup()
-        .position(x: screenCX, y: screenCY)
+        .frame(width: worldW, height: worldH)
+        .position(x: worldCX, y: worldCY)
         .rotationEffect(.degrees(item.rotation), anchor: .center)
-        .shadow(color: itemShadowColor(isResizing: resizeTranslation != .zero), radius: itemShadowRadius(isResizing: resizeTranslation != .zero), y: 3)
+        .shadow(color: itemShadowColor(isResizing: isResizeActive), radius: itemShadowRadius(isResizing: isResizeActive), y: 3)
         .zIndex(Double(item.zIndex))
         .gesture(
             TapGesture()
@@ -775,7 +760,7 @@ private struct CanvasItemView: View {
                 .simultaneously(with: dragGesture(enabled: !isEditing))
         )
         .animation(.none, value: dragTranslation)
-        .animation(.none, value: resizeTranslation)
+        .animation(.none, value: activeResizeTranslation)
         .contextMenu {
             Button("复制") { onCopy() }
             Divider()
@@ -791,12 +776,11 @@ private struct CanvasItemView: View {
     }
 
     @ViewBuilder
-    private func itemContent(width: Double, height: Double, worldWidth: Double, worldHeight: Double) -> some View {
+    private func itemContent(width: Double, height: Double) -> some View {
         switch item.itemType {
         case .text:
             textContent
-                .frame(width: max(44, worldWidth), height: max(32, worldHeight), alignment: .topLeading)
-                .scaleEffect(canvasScale, anchor: .topLeading)
+                .frame(width: width, height: height, alignment: .topLeading)
         case .image:
             imageContent
                 .frame(width: width, height: height)
@@ -964,15 +948,14 @@ private struct CanvasItemView: View {
         }
         .gesture(
             DragGesture(minimumDistance: 1)
-                .updating($resizeTranslation) { value, state, _ in
-                    state = value.translation
+                .onChanged { value in
+                    if !isResizeActive { isResizeActive = true }
+                    activeResizeTranslation = value.translation
                 }
                 .onEnded { value in
-                    let worldDelta = CGSize(
-                        width: value.translation.width / canvasScale,
-                        height: value.translation.height / canvasScale
-                    )
-                    onResizeEnded(worldDelta)
+                    isResizeActive = false
+                    activeResizeTranslation = .zero
+                    onResizeEnded(value.translation)
                 }
         )
         .help("缩放")
@@ -1000,11 +983,7 @@ private struct CanvasItemView: View {
                 let sinA = sin(rad)
                 let screenDx = value.translation.width * cosA - value.translation.height * sinA
                 let screenDy = value.translation.width * sinA + value.translation.height * cosA
-                let worldTranslation = CGSize(
-                    width: screenDx / canvasScale,
-                    height: screenDy / canvasScale
-                )
-                onDragEnded(worldTranslation)
+                onDragEnded(CGSize(width: screenDx, height: screenDy))
             }
     }
 }
