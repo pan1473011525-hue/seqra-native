@@ -425,9 +425,11 @@ private struct CanvasItemView: View {
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
+    @State private var cachedImage: NSImage?
+    @State private var cachedImagePath: String?
+    @State private var imageLoadFailed: Bool = false
 
     var body: some View {
-        let isResizing = resizeTranslation != .zero
         let baseSize = itemBaseSize
         let displayWidth = max(44, baseSize.width + Double(resizeTranslation.width))
         let displayHeight = max(32, baseSize.height + Double(resizeTranslation.height))
@@ -445,15 +447,18 @@ private struct CanvasItemView: View {
             }
         }
         .frame(width: displayWidth, height: displayHeight)
+        .compositingGroup()
         .position(x: displayX + displayWidth / 2, y: displayY + displayHeight / 2)
         .rotationEffect(.degrees(item.rotation))
-        .shadow(color: itemShadowColor(isResizing: isResizing), radius: itemShadowRadius(isResizing: isResizing), y: 3)
+        .shadow(color: itemShadowColor(isResizing: resizeTranslation != .zero), radius: itemShadowRadius(isResizing: resizeTranslation != .zero), y: 3)
         .zIndex(Double(item.zIndex))
         .gesture(
             TapGesture()
                 .onEnded { onSelect() }
                 .simultaneously(with: dragGesture(enabled: !isEditing))
         )
+        .animation(.none, value: dragTranslation)
+        .animation(.none, value: resizeTranslation)
         .contextMenu {
             Button("复制") { onCopy() }
             Button("置于顶层") { onBringToFront() }
@@ -470,14 +475,21 @@ private struct CanvasItemView: View {
             textContent
                 .frame(width: width, height: height, alignment: .topLeading)
         case .image:
-            if let imagePath = item.imagePath,
-               FileManager.default.fileExists(atPath: imagePath),
-               let image = NSImage(contentsOfFile: imagePath) {
+            imageContent
+                .frame(width: width, height: height)
+                .onAppear { ensureImageLoaded() }
+                .onChange(of: item.imagePath ?? "") { _, _ in ensureImageLoaded() }
+        }
+    }
+
+    private var imageContent: some View {
+        Group {
+            if let image = cachedImage {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: width, height: height)
-            } else {
+                    .transaction { $0.animation = nil }
+            } else if imageLoadFailed {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
                         .fill(Color.gray.opacity(0.15))
@@ -490,8 +502,34 @@ private struct CanvasItemView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                .frame(width: width, height: height)
+            } else {
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color.gray.opacity(0.08))
             }
+        }
+    }
+
+    private func ensureImageLoaded() {
+        guard item.itemType == .image else { return }
+        let path = item.imagePath ?? ""
+
+        if path.isEmpty {
+            cachedImage = nil
+            imageLoadFailed = true
+            return
+        }
+
+        guard cachedImagePath != path else { return }
+
+        cachedImagePath = path
+
+        if FileManager.default.fileExists(atPath: path),
+           let image = NSImage(contentsOfFile: path) {
+            cachedImage = image
+            imageLoadFailed = false
+        } else {
+            cachedImage = nil
+            imageLoadFailed = true
         }
     }
 

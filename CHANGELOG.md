@@ -8,6 +8,8 @@
 - Added keyboard shortcuts: Delete, ⌘C, ⌘V, Esc, ⌘Enter.
 - Text editing: Esc/⌘Enter to finish, placeholder "双击编辑文字", save on edit end only.
 - Image missing protection: gray placeholder block when image file is missing; element remains selectable/draggable/resizable/deletable.
+- Clarified that canvas images are displayed from copied canvas-assets files; deleting the original imported image does not break canvas images.
+- Fixed image resize flicker by caching NSImage and using compositingGroup layer isolation; minor residual jitter under slow/fast drag remains acknowledged.
 
 ## Seqra Task Canvas First Pass - 2026-06-25
 
