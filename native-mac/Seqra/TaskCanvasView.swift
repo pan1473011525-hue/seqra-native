@@ -295,8 +295,6 @@ struct TaskCanvasView: View {
                 }
                 .buttonStyle(FlatGlassTextButtonStyle(isActive: true, cornerRadius: 8))
             }
-
-            Text("DEBUG items: \(items.count)").font(.caption2).foregroundStyle(.tertiary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -317,7 +315,11 @@ struct TaskCanvasView: View {
         return HStack(spacing: 6) {
             // Font size
             Button {
-                mutateItem(id: item.id) { $0.textFontSize = max(10, $0.textFontSize - 2) }
+                let oldSize = item.textFontSize
+                mutateItem(id: item.id, save: false) { $0.textFontSize = max(10, $0.textFontSize - 2) }
+                if let idx = items.firstIndex(where: { $0.id == item.id }) {
+                    autoResizeTextItem(index: idx, oldFontSize: oldSize)
+                }
             } label: {
                 Image(systemName: "textformat.size.smaller")
                     .font(.system(size: 14, weight: .semibold))
@@ -331,7 +333,11 @@ struct TaskCanvasView: View {
                 .frame(minWidth: 22, alignment: .center)
 
             Button {
-                mutateItem(id: item.id) { $0.textFontSize = min(72, $0.textFontSize + 2) }
+                let oldSize = item.textFontSize
+                mutateItem(id: item.id, save: false) { $0.textFontSize = min(72, $0.textFontSize + 2) }
+                if let idx = items.firstIndex(where: { $0.id == item.id }) {
+                    autoResizeTextItem(index: idx, oldFontSize: oldSize)
+                }
             } label: {
                 Image(systemName: "textformat.size.larger")
                     .font(.system(size: 14, weight: .semibold))
@@ -651,6 +657,37 @@ struct TaskCanvasView: View {
         try? repository.saveItem(items[index])
     }
 
+    private func autoResizeTextItem(index: Int, oldFontSize: Double) {
+        guard items[index].itemType == .text else { return }
+        let text = items[index].textContent ?? "双击编辑文字"
+        let fontSize = items[index].textFontSize
+
+        let lines = text.components(separatedBy: .newlines)
+        let maxLineLen = lines.map(\.count).max() ?? 0
+        let lineCount = max(lines.count, 1)
+
+        let estimatedW = min(max(Double(maxLineLen) * fontSize * 0.62 + 34, 80), 480)
+        let estimatedH = min(max(Double(lineCount) * fontSize * 1.55 + 26, 42), 400)
+
+        let oldW = items[index].width
+        let oldH = items[index].height
+        let oldCX = items[index].x + oldW / 2
+        let oldCY = items[index].y + oldH / 2
+
+        items[index].width = max(oldW, estimatedW)
+        items[index].height = max(oldH, estimatedH)
+        items[index].x = oldCX - items[index].width / 2
+        items[index].y = oldCY - items[index].height / 2
+        items[index].updatedAt = Date()
+
+        do {
+            try repository.saveItem(items[index])
+            statusMessage = ""
+        } catch {
+            statusMessage = "画布保存失败：\(error.localizedDescription)"
+        }
+    }
+
     private func mutateItem(id: UUID, save: Bool = true, _ mutation: (inout TaskCanvasItem) -> Void) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         mutation(&items[index])
@@ -879,7 +916,7 @@ private struct CanvasItemView: View {
         case .image:
             return CGSize(width: max(80, item.width), height: max(60, item.height))
         case .text:
-            return adaptiveTextSize(for: item.textContent ?? "")
+            return CGSize(width: max(80, item.width), height: max(42, item.height))
         }
     }
 
@@ -897,8 +934,9 @@ private struct CanvasItemView: View {
         let fallback = text.isEmpty ? "双击编辑文字" : text
         let lines = fallback.components(separatedBy: .newlines)
         let longestLine = lines.map(\.count).max() ?? 0
-        let width = min(max(CGFloat(longestLine) * 13 + 34, 72), 460)
-        let height = min(max(CGFloat(max(lines.count, 1)) * 24 + 26, 42), 260)
+        let fs = max(item.textFontSize, 10)
+        let width = min(max(CGFloat(longestLine) * fs * 0.62 + 34, 72), 480)
+        let height = min(max(CGFloat(max(lines.count, 1)) * fs * 1.55 + 26, 42), 400)
         return CGSize(width: width, height: height)
     }
 

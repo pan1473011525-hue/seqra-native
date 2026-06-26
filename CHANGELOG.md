@@ -2,7 +2,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Fixed canvas zoom drift: all items now use baseSize for both screenCenter and screenSize, ensuring text and images share the same world-to-screen formula.
+- Fixed canvas zoom position drift: text items now use item.width/height directly for baseSize (same as images), eliminating the divergence between adaptiveTextSize recomputed frame and stored dimensions.
 - Redesigned resize handle (square chevron) with tooltip.
 - Unified coordinate model: all items use screenCenter = worldCenter × canvasScale + canvasOffset; rotation anchor explicitly .center on item-local container.
 

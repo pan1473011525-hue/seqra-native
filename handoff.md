@@ -23,7 +23,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- 缩放稳定性修复：所有元素统一使用 baseSize 计算 screenCenter 和 screenSize，文字和图片坐标模型一致，缩放/平移后相对位置不变。
+- 文字字号自适应 + 缩放稳定性：文字 itemBaseSize 改为直接使用 item.width/item.height（与图片一致），消除 adaptiveTextSize 与 autoResize 后尺寸分歧导致的缩放漂移。调大字号时自动扩展框体并保持视觉中心。
 - 坐标系统统一：所有元素使用统一 world-to-screen 模型（screenCenter = worldCenter × canvasScale + canvasOffset，screenSize = worldSize × canvasScale）。rotationEffect 显式 anchor: .center 作用于素材自身局部容器。
 - 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
 - 复制/粘贴保留 rotation。
