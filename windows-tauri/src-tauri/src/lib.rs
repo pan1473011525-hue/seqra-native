@@ -4,7 +4,7 @@ use std::sync::Mutex;
 mod db;
 mod schema;
 
-use db::{Database, TaskRow};
+use db::{Database, TaskRow, BackupInfo};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -97,6 +97,49 @@ fn save_planner_data(
     Ok(())
 }
 
+#[tauri::command]
+fn export_planner_json(state: tauri::State<'_, Mutex<AppState>>) -> Result<String, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let tasks: Vec<PlannerTask> = state
+        .db
+        .load_tasks()?
+        .into_iter()
+        .map(PlannerTask::from)
+        .collect();
+    let modules = state.db.load_modules()?;
+    let data = PlannerData { tasks, modules };
+    serde_json::to_string_pretty(&data).map_err(|e| format!("Serialization failed: {}", e))
+}
+
+#[tauri::command]
+fn import_planner_json(
+    state: tauri::State<'_, Mutex<AppState>>,
+    json: String,
+) -> Result<(), String> {
+    let data: PlannerData =
+        serde_json::from_str(&json).map_err(|e| format!("Invalid JSON: {}", e))?;
+    if data.modules.is_empty() {
+        return Err("JSON must contain a modules array".into());
+    }
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    state.db.save_tasks(&rows)?;
+    state.db.save_modules(&data.modules)?;
+    Ok(())
+}
+
+#[tauri::command]
+fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>) -> Result<BackupInfo, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.create_manual_backup()
+}
+
+#[tauri::command]
+fn list_backups(state: tauri::State<'_, Mutex<AppState>>) -> Result<Vec<BackupInfo>, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.list_backups()
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
 
@@ -104,7 +147,14 @@ pub fn run() {
 
     tauri::Builder::default()
         .manage(app_state)
-        .invoke_handler(tauri::generate_handler![load_planner_data, save_planner_data])
+        .invoke_handler(tauri::generate_handler![
+            load_planner_data,
+            save_planner_data,
+            export_planner_json,
+            import_planner_json,
+            create_manual_backup,
+            list_backups
+        ])
         .run(tauri::generate_context!())
         .expect("error while running Seqra Windows Tauri app");
 }

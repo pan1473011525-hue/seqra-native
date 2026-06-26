@@ -234,6 +234,88 @@ impl Database {
 
         Ok(())
     }
+
+    // ── Backup ──────────────────────────────────────────────
+
+    pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
+        let path = db_path()?;
+        let backup_dir = path.parent().unwrap().join("backups");
+        std::fs::create_dir_all(&backup_dir)
+            .map_err(|e| format!("Failed to create backup dir: {}", e))?;
+
+        let now = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+        let backup_path = backup_dir.join(format!("seqra-manual-{}.sqlite", now));
+
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        conn.execute_batch(&format!("VACUUM INTO '{}'", backup_path.to_string_lossy()))
+            .map_err(|e| format!("Backup failed: {}", e))?;
+        drop(conn);
+
+        self.prune_backups(14)?;
+
+        let file_size = std::fs::metadata(&backup_path)
+            .map(|m| m.len())
+            .unwrap_or(0);
+
+        Ok(BackupInfo {
+            file_name: backup_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string(),
+            path: backup_path.to_string_lossy().to_string(),
+            file_size,
+            created_at: now,
+        })
+    }
+
+    pub fn list_backups(&self) -> Result<Vec<BackupInfo>, String> {
+        let path = db_path()?;
+        let backup_dir = path.parent().unwrap().join("backups");
+        if !backup_dir.exists() {
+            return Ok(Vec::new());
+        }
+
+        let mut infos = Vec::new();
+        let entries = std::fs::read_dir(&backup_dir)
+            .map_err(|e| format!("Failed to read backup dir: {}", e))?;
+
+        for entry in entries.flatten() {
+            let file_name = entry.file_name().to_string_lossy().to_string();
+            if !file_name.ends_with(".sqlite") {
+                continue;
+            }
+            let metadata = entry.metadata().ok();
+            infos.push(BackupInfo {
+                file_name,
+                path: entry.path().to_string_lossy().to_string(),
+                file_size: metadata.as_ref().map(|m| m.len()).unwrap_or(0),
+                created_at: String::new(),
+            });
+        }
+
+        infos.sort_by(|a, b| b.file_name.cmp(&a.file_name));
+        Ok(infos)
+    }
+
+    fn prune_backups(&self, keep: usize) -> Result<(), String> {
+        let all = self.list_backups()?;
+        if all.len() <= keep {
+            return Ok(());
+        }
+        for info in all.iter().skip(keep) {
+            let _ = std::fs::remove_file(&info.path);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct BackupInfo {
+    pub file_name: String,
+    pub path: String,
+    pub file_size: u64,
+    pub created_at: String,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
