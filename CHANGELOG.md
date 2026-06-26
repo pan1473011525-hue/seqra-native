@@ -1,5 +1,18 @@
 # Changelog
 
+## Seqra Task Canvas First Pass - 2026-06-25
+
+- Prepared a `1.2.0-dev` macOS development package for the task canvas feature.
+- Added a native macOS per-task free canvas opened by double-clicking a task card title/date area.
+- Canvas supports adding text, double-click text editing, adding images, selecting, dragging, resizing, Delete-key removal, and per-task persistence.
+- Canvas mode now hides the planner sidebar for a focused task-editing workspace.
+- Fixed item selection after adding new text/images so active text editing is committed before another item is selected, and existing canvas items can be selected and brought forward normally.
+- Removed default canvas item card borders/backgrounds; images now sit directly on the canvas, and text only shows an adaptive editing box while being edited.
+- Added `task_canvas_items` as an independent SQLite table without modifying existing planner tables.
+- Added `TaskCanvasRepository`, `SQLiteTaskCanvasRepository`, and `CanvasAssetService`; canvas UI continues to go through repository boundaries instead of direct SQLite access.
+- Canvas images are copied into `~/Library/Application Support/Seqra/canvas-assets/` and SQLite stores local paths only.
+- Verified with `./scripts/build-native-mac.sh`.
+
 ## Seqra Development Naming Cleanup - 2026-06-25
 
 - Renamed low-risk native macOS development identifiers from the old Xiaoma naming to Seqra:

@@ -3,11 +3,13 @@ import SwiftUI
 @main
 struct SeqraApp: App {
     @StateObject private var store: PlannerStore
+    private let canvasRepository: TaskCanvasRepository
 
     init() {
         AppBrandMigration.migrateSupportDirectoryIfNeeded()
         let legacyRepository = LegacyJSONPlannerRepository()
         let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
+        canvasRepository = Self.makeTaskCanvasRepository()
         _store = StateObject(wrappedValue: PlannerStore(repository: repository))
 
         #if DEBUG
@@ -17,7 +19,7 @@ struct SeqraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            ContentView(canvasRepository: canvasRepository)
                 .environmentObject(store)
                 .frame(minWidth: 1120, minHeight: 720)
         }
@@ -62,6 +64,15 @@ private extension SeqraApp {
             NSLog("[PlannerStorage] SQLite backups directory: \(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL.path)")
             NSLog("[PlannerStorage] Backup restore is not automatic; choose-backup restore is reserved for a later phase.")
             return legacyRepository
+        }
+    }
+
+    static func makeTaskCanvasRepository() -> TaskCanvasRepository {
+        do {
+            return try SQLiteTaskCanvasRepository()
+        } catch {
+            NSLog("[TaskCanvas] SQLite repository unavailable: \(error.localizedDescription)")
+            return DisabledTaskCanvasRepository(error: error)
         }
     }
 }

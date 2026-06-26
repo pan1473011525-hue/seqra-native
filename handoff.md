@@ -6,8 +6,8 @@
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.1.4`.
-- Latest DMG: `安装包/Seqra-1.1.4-arm64.dmg`
+- Current package version: `1.2.0-dev`.
+- Latest DMG: `安装包/Seqra-1.2.0-dev-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.
@@ -20,6 +20,32 @@
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+
+## Task Canvas First Pass - 2026-06-25
+
+- Added a native macOS per-task free canvas without changing the existing planner task/module/user/project/sync tables.
+- Development package target: `1.2.0-dev` DMG (`Seqra-1.2.0-dev-arm64.dmg`); Xcode `MARKETING_VERSION` uses `1.2.0` while `AppBrand.version` and package metadata carry the `-dev` suffix.
+- Entry: double-click a task card title/date area to open that task's canvas in the main detail area; use `返回排期` to return to the planner.
+- New SQLite table: `task_canvas_items`.
+  - Columns: `id`, `task_id`, `item_type`, `text_content`, `image_path`, `x`, `y`, `width`, `height`, `z_index`, `rotation`, `created_at`, `updated_at`, `deleted_at`.
+  - `item_type` currently supports `text` and `image`.
+  - Existing planner schema and task models remain unchanged.
+- Repository boundary:
+  - `TaskCanvasRepository` defines `loadItems(taskId:)`, `saveItem(_:)`, `updateItems(_:)`, and `deleteItem(id:)`.
+  - `SQLiteTaskCanvasRepository` owns all SQLite reads/writes for canvas items.
+  - UI does not read or write SQLite directly.
+- Asset storage:
+  - `CanvasAssetService` copies user-selected images into `~/Library/Application Support/Seqra/canvas-assets/`.
+  - SQLite stores the copied local file path only; image blobs are not stored in SQLite.
+- UI scope:
+  - `TaskCanvasView` supports adding text, editing text by double-clicking, adding images, selecting items, dragging items, resizing items, deleting the selected item with Delete, and restoring saved canvas contents per task.
+  - Opening a canvas now switches the root detail experience into a focused full-window canvas view instead of keeping the left planner sidebar visible.
+  - Canvas item selection exits any active text editor before selecting another item, brings the clicked item to the front, and uses simultaneous tap/drag gestures so newly added items do not trap selection away from existing items.
+  - Canvas items no longer render default material cards or borders: images are placed directly, and text only shows an adaptive editing box while the text is being edited.
+  - Drag/resize writes are saved only when the gesture ends, not on every frame.
+- First-pass limitations:
+  - No multi-select, grouping, rotation controls, drawing tools, connectors, alignment guides, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
+- Verification: `./scripts/build-native-mac.sh` passed after the first-pass implementation.
 
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
 

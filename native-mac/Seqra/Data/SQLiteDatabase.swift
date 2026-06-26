@@ -133,6 +133,23 @@ final class SQLiteDatabase {
         updated_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS task_canvas_items (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        item_type TEXT NOT NULL,
+        text_content TEXT,
+        image_path TEXT,
+        x REAL NOT NULL,
+        y REAL NOT NULL,
+        width REAL NOT NULL,
+        height REAL NOT NULL,
+        z_index INTEGER NOT NULL DEFAULT 0,
+        rotation REAL NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT
+    );
+
     CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
     CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
@@ -140,5 +157,6 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(sort_order);
     CREATE INDEX IF NOT EXISTS idx_tasks_sync_status ON tasks(sync_status);
     CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
+    CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
     """
 }

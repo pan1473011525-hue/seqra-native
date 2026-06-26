@@ -10,6 +10,7 @@ struct TaskCardView: View {
     let sourceTask: PlannerTask
     @State private var task: PlannerTask
     let onEdit: (PlannerTask) -> Void
+    let onOpenCanvas: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
     @State private var isOwnerEditing = false
@@ -18,10 +19,15 @@ struct TaskCardView: View {
     @FocusState private var isNoteFocused: Bool
     private let fieldSpacing: CGFloat = 14
 
-    init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+    init(
+        task: PlannerTask,
+        onEdit: @escaping (PlannerTask) -> Void = { _ in },
+        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in }
+    ) {
         self.sourceTask = task
         _task = State(initialValue: task)
         self.onEdit = onEdit
+        self.onOpenCanvas = onOpenCanvas
     }
 
     var body: some View {
@@ -44,6 +50,11 @@ struct TaskCardView: View {
                         Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
                             .font(.callout.weight(.semibold))
                             .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) {
+                        finishInlineEditingIfNeeded()
+                        onOpenCanvas(task)
                     }
                     Spacer()
 
@@ -363,12 +374,18 @@ struct CompactTaskCardView: View {
     let sourceTask: PlannerTask
     @State private var task: PlannerTask
     let onEdit: (PlannerTask) -> Void
+    let onOpenCanvas: (PlannerTask) -> Void
     @State private var isConfirmingPermanentDelete = false
 
-    init(task: PlannerTask, onEdit: @escaping (PlannerTask) -> Void = { _ in }) {
+    init(
+        task: PlannerTask,
+        onEdit: @escaping (PlannerTask) -> Void = { _ in },
+        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in }
+    ) {
         self.sourceTask = task
         _task = State(initialValue: task)
         self.onEdit = onEdit
+        self.onOpenCanvas = onOpenCanvas
     }
 
     var body: some View {
@@ -393,6 +410,10 @@ struct CompactTaskCardView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .frame(height: 54, alignment: .top)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    onOpenCanvas(task)
+                }
 
                 HStack(spacing: 6) {
                     compactPill(task.module)

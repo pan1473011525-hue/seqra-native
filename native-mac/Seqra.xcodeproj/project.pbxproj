@@ -24,6 +24,11 @@
 		B1000000000000000000000E /* SQLiteBackupService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001E /* SQLiteBackupService.swift */; };
 		B1000000000000000000000F /* ServerConnectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000001F /* ServerConnectionModels.swift */; };
 		B10000000000000000000010 /* ServerConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000021 /* ServerConnectionService.swift */; };
+		B10000000000000000000024 /* TaskCanvasModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000029 /* TaskCanvasModels.swift */; };
+		B10000000000000000000025 /* TaskCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002A /* TaskCanvasView.swift */; };
+		B10000000000000000000026 /* TaskCanvasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002B /* TaskCanvasRepository.swift */; };
+		B10000000000000000000027 /* SQLiteTaskCanvasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */; };
+		B10000000000000000000028 /* CanvasAssetService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002D /* CanvasAssetService.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -44,6 +49,11 @@
 		B1000000000000000000001F /* ServerConnectionModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionModels.swift; sourceTree = "<group>"; };
 		B10000000000000000000021 /* ServerConnectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServerConnectionService.swift; sourceTree = "<group>"; };
 		B10000000000000000000023 /* AppBrand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBrand.swift; sourceTree = "<group>"; };
+		B10000000000000000000029 /* TaskCanvasModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCanvasModels.swift; sourceTree = "<group>"; };
+		B1000000000000000000002A /* TaskCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCanvasView.swift; sourceTree = "<group>"; };
+		B1000000000000000000002B /* TaskCanvasRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCanvasRepository.swift; sourceTree = "<group>"; };
+		B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteTaskCanvasRepository.swift; sourceTree = "<group>"; };
+		B1000000000000000000002D /* CanvasAssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasAssetService.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -65,6 +75,8 @@
 				B10000000000000000000013 /* PlannerStore.swift */,
 				B10000000000000000000014 /* ContentView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
+				B10000000000000000000029 /* TaskCanvasModels.swift */,
+				B1000000000000000000002A /* TaskCanvasView.swift */,
 				B10000000000000000000016 /* AddTaskView.swift */,
 				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
@@ -84,6 +96,9 @@
 				B1000000000000000000001E /* SQLiteBackupService.swift */,
 				B1000000000000000000001F /* ServerConnectionModels.swift */,
 				B10000000000000000000021 /* ServerConnectionService.swift */,
+				B1000000000000000000002B /* TaskCanvasRepository.swift */,
+				B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */,
+				B1000000000000000000002D /* CanvasAssetService.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
@@ -180,6 +195,11 @@
 				B1000000000000000000000F /* ServerConnectionModels.swift in Sources */,
 				B10000000000000000000010 /* ServerConnectionService.swift in Sources */,
 				B10000000000000000000022 /* AppBrand.swift in Sources */,
+				B10000000000000000000024 /* TaskCanvasModels.swift in Sources */,
+				B10000000000000000000025 /* TaskCanvasView.swift in Sources */,
+				B10000000000000000000026 /* TaskCanvasRepository.swift in Sources */,
+				B10000000000000000000027 /* SQLiteTaskCanvasRepository.swift in Sources */,
+				B10000000000000000000028 /* CanvasAssetService.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -206,7 +226,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.4;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -234,7 +254,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.4;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_VERSION = 6.0;

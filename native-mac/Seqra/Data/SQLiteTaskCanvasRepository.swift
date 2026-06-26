@@ -1,0 +1,216 @@
+import Foundation
+import SQLite3
+
+final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
+    enum RepositoryError: Error {
+        case databaseUnavailable
+        case prepareFailed(String)
+        case stepFailed(String)
+        case bindFailed(String)
+        case invalidItemType(String)
+    }
+
+    private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+
+    private let database: SQLiteDatabase
+    private let timestampFormatter = ISO8601DateFormatter()
+
+    init(database: SQLiteDatabase = SQLiteDatabase()) throws {
+        self.database = database
+        try database.open()
+    }
+
+    func loadItems(taskId: UUID) throws -> [TaskCanvasItem] {
+        let sql = """
+        SELECT id, task_id, item_type, text_content, image_path,
+               x, y, width, height, z_index, rotation,
+               created_at, updated_at, deleted_at
+        FROM task_canvas_items
+        WHERE task_id = ? AND deleted_at IS NULL
+        ORDER BY z_index ASC, created_at ASC;
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        try bind(taskId.uuidString, to: statement, at: 1)
+
+        var items: [TaskCanvasItem] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            let rawType = requiredText(statement, 2)
+            guard let itemType = TaskCanvasItemType(rawValue: rawType) else {
+                throw RepositoryError.invalidItemType(rawType)
+            }
+
+            items.append(TaskCanvasItem(
+                id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
+                taskId: UUID(uuidString: requiredText(statement, 1)) ?? taskId,
+                itemType: itemType,
+                textContent: optionalText(statement, 3),
+                imagePath: optionalText(statement, 4),
+                x: sqlite3_column_double(statement, 5),
+                y: sqlite3_column_double(statement, 6),
+                width: sqlite3_column_double(statement, 7),
+                height: sqlite3_column_double(statement, 8),
+                zIndex: Int(sqlite3_column_int(statement, 9)),
+                rotation: sqlite3_column_double(statement, 10),
+                createdAt: decodeDate(requiredText(statement, 11)),
+                updatedAt: decodeDate(requiredText(statement, 12)),
+                deletedAt: optionalText(statement, 13).map(decodeDate)
+            ))
+        }
+
+        return items
+    }
+
+    func saveItem(_ item: TaskCanvasItem) throws {
+        let sql = """
+        INSERT INTO task_canvas_items (
+            id, task_id, item_type, text_content, image_path,
+            x, y, width, height, z_index, rotation,
+            created_at, updated_at, deleted_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            task_id = excluded.task_id,
+            item_type = excluded.item_type,
+            text_content = excluded.text_content,
+            image_path = excluded.image_path,
+            x = excluded.x,
+            y = excluded.y,
+            width = excluded.width,
+            height = excluded.height,
+            z_index = excluded.z_index,
+            rotation = excluded.rotation,
+            updated_at = excluded.updated_at,
+            deleted_at = excluded.deleted_at;
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        try bind(item.id.uuidString, to: statement, at: 1)
+        try bind(item.taskId.uuidString, to: statement, at: 2)
+        try bind(item.itemType.rawValue, to: statement, at: 3)
+        try bind(item.textContent, to: statement, at: 4)
+        try bind(item.imagePath, to: statement, at: 5)
+        try bind(item.x, to: statement, at: 6)
+        try bind(item.y, to: statement, at: 7)
+        try bind(item.width, to: statement, at: 8)
+        try bind(item.height, to: statement, at: 9)
+        try bind(item.zIndex, to: statement, at: 10)
+        try bind(item.rotation, to: statement, at: 11)
+        try bind(date: item.createdAt, to: statement, at: 12)
+        try bind(date: item.updatedAt, to: statement, at: 13)
+        try bind(date: item.deletedAt, to: statement, at: 14)
+        try stepDone(statement)
+    }
+
+    func updateItems(_ items: [TaskCanvasItem]) throws {
+        try transaction {
+            for item in items {
+                try saveItem(item)
+            }
+        }
+    }
+
+    func deleteItem(id: UUID) throws {
+        let sql = """
+        UPDATE task_canvas_items
+        SET deleted_at = ?, updated_at = ?
+        WHERE id = ?;
+        """
+        let now = Date()
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        try bind(date: now, to: statement, at: 1)
+        try bind(date: now, to: statement, at: 2)
+        try bind(id.uuidString, to: statement, at: 3)
+        try stepDone(statement)
+    }
+
+    private func transaction(_ work: () throws -> Void) throws {
+        try execute("BEGIN IMMEDIATE TRANSACTION;")
+        do {
+            try work()
+            try execute("COMMIT;")
+        } catch {
+            try? execute("ROLLBACK;")
+            throw error
+        }
+    }
+
+    private func execute(_ sql: String) throws {
+        do {
+            try database.execute(sql)
+        } catch {
+            throw RepositoryError.stepFailed(error.localizedDescription)
+        }
+    }
+
+    private func prepare(_ sql: String) throws -> OpaquePointer? {
+        guard let connection = database.connection else {
+            throw RepositoryError.databaseUnavailable
+        }
+
+        var statement: OpaquePointer?
+        if sqlite3_prepare_v2(connection, sql, -1, &statement, nil) != SQLITE_OK {
+            throw RepositoryError.prepareFailed(lastErrorMessage)
+        }
+        return statement
+    }
+
+    private func stepDone(_ statement: OpaquePointer?) throws {
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+    }
+
+    private func bind(_ value: String?, to statement: OpaquePointer?, at index: Int32) throws {
+        let result: Int32
+        if let value {
+            result = sqlite3_bind_text(statement, index, value, -1, Self.transient)
+        } else {
+            result = sqlite3_bind_null(statement, index)
+        }
+        guard result == SQLITE_OK else {
+            throw RepositoryError.bindFailed(lastErrorMessage)
+        }
+    }
+
+    private func bind(_ value: Int, to statement: OpaquePointer?, at index: Int32) throws {
+        guard sqlite3_bind_int(statement, index, Int32(value)) == SQLITE_OK else {
+            throw RepositoryError.bindFailed(lastErrorMessage)
+        }
+    }
+
+    private func bind(_ value: Double, to statement: OpaquePointer?, at index: Int32) throws {
+        guard sqlite3_bind_double(statement, index, value) == SQLITE_OK else {
+            throw RepositoryError.bindFailed(lastErrorMessage)
+        }
+    }
+
+    private func bind(date: Date?, to statement: OpaquePointer?, at index: Int32) throws {
+        try bind(date.map { timestampFormatter.string(from: $0) }, to: statement, at: index)
+    }
+
+    private func requiredText(_ statement: OpaquePointer?, _ index: Int32) -> String {
+        guard let cString = sqlite3_column_text(statement, index) else { return "" }
+        return String(cString: cString)
+    }
+
+    private func optionalText(_ statement: OpaquePointer?, _ index: Int32) -> String? {
+        guard sqlite3_column_type(statement, index) != SQLITE_NULL else { return nil }
+        return requiredText(statement, index)
+    }
+
+    private func decodeDate(_ text: String) -> Date {
+        timestampFormatter.date(from: text) ?? Date()
+    }
+
+    private var lastErrorMessage: String {
+        guard let connection = database.connection, let message = sqlite3_errmsg(connection) else {
+            return "Unknown SQLite error"
+        }
+        return String(cString: message)
+    }
+}

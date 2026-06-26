@@ -18,6 +18,7 @@ private let plannerSelectionAnimation = Animation.interactiveSpring(
 struct ContentView: View {
     @EnvironmentObject private var store: PlannerStore
     @Namespace private var moduleSelectionNamespace
+    private let canvasRepository: TaskCanvasRepository
 
     @State private var viewMode: PlannerViewMode = .week
     @State private var quickView: PlannerQuickView = .current
@@ -45,15 +46,23 @@ struct ContentView: View {
     @State private var isCheckingServer = false
     @State private var draggingTaskID: UUID?
     @State private var taskDensity: TaskDensityMode = .standard
+    @State private var canvasTask: PlannerTask?
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
+    init(canvasRepository: TaskCanvasRepository) {
+        self.canvasRepository = canvasRepository
+    }
+
     var body: some View {
-        NavigationSplitView {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
-        } detail: {
-            workspace
+        Group {
+            if let canvasTask {
+                TaskCanvasView(task: canvasTask, repository: canvasRepository) {
+                    self.canvasTask = nil
+                }
+            } else {
+                plannerShell
+            }
         }
         .sheet(isPresented: $isAddingTask) {
             AddTaskView(anchorDate: anchorDate)
@@ -118,7 +127,17 @@ struct ContentView: View {
             Text("“\(pendingDeleteModule)”已被任务使用。请先新增另一个模块，再选择替换目标后删除。")
         }
         .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
+            guard canvasTask == nil else { return }
             presentAddTask()
+        }
+    }
+
+    private var plannerShell: some View {
+        NavigationSplitView {
+            sidebar
+                .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
+        } detail: {
+            workspace
         }
     }
 
@@ -795,10 +814,14 @@ struct ContentView: View {
                     if isCompact {
                         CompactTaskCardView(task: task) { selectedTask in
                             presentEditTask(selectedTask)
+                        } onOpenCanvas: { selectedTask in
+                            canvasTask = selectedTask
                         }
                     } else {
                         TaskCardView(task: task) { selectedTask in
                             presentEditTask(selectedTask)
+                        } onOpenCanvas: { selectedTask in
+                            canvasTask = selectedTask
                         }
                     }
                 }
