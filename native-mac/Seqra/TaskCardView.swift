@@ -116,11 +116,7 @@ struct TaskCardView: View {
         }
         .contentShape(Rectangle())
         .onChange(of: sourceTask) { _, newValue in
-            task = newValue
-            isOwnerEditing = false
-            isOwnerFocused = false
-            isNoteEditing = false
-            isNoteFocused = false
+            syncFromSourceTask(newValue)
         }
         .frame(minHeight: 224, alignment: .topLeading)
         .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
@@ -212,7 +208,6 @@ struct TaskCardView: View {
                 .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
                 .focused($isNoteFocused)
-                .onChange(of: task.note) { _, _ in persist() }
                 .onChange(of: isNoteFocused) { _, focused in
                     if !focused {
                         finishNoteEditing()
@@ -252,6 +247,26 @@ struct TaskCardView: View {
     private func finishInlineEditingIfNeeded() {
         finishOwnerEditingIfNeeded()
         finishNoteEditingIfNeeded()
+    }
+
+    private func syncFromSourceTask(_ newValue: PlannerTask) {
+        guard isOwnerEditing || isNoteEditing else {
+            task = newValue
+            isOwnerEditing = false
+            isOwnerFocused = false
+            isNoteEditing = false
+            isNoteFocused = false
+            return
+        }
+
+        var mergedTask = newValue
+        if isOwnerEditing {
+            mergedTask.owner = task.owner
+        }
+        if isNoteEditing {
+            mergedTask.note = task.note
+        }
+        task = mergedTask
     }
 
     @ViewBuilder

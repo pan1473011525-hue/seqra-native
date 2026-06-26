@@ -8,6 +8,8 @@
 - Canvas mode now hides the planner sidebar for a focused task-editing workspace.
 - Fixed item selection after adding new text/images so active text editing is committed before another item is selected, and existing canvas items can be selected and brought forward normally.
 - Removed default canvas item card borders/backgrounds; images now sit directly on the canvas, and text only shows an adaptive editing box while being edited.
+- Fixed canvas item selection and drag so previously added items can be selected and dragged; removed the oversized content-shape rectangle and switched to a combined tap+drag gesture that does not leak to the canvas background.
+- Fixed task-card note editing so pressing space or using IME input no longer exits the note field; notes now save when editing finishes instead of on every keystroke.
 - Added `task_canvas_items` as an independent SQLite table without modifying existing planner tables.
 - Added `TaskCanvasRepository`, `SQLiteTaskCanvasRepository`, and `CanvasAssetService`; canvas UI continues to go through repository boundaries instead of direct SQLite access.
 - Canvas images are copied into `~/Library/Application Support/Seqra/canvas-assets/` and SQLite stores local paths only.

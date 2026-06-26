@@ -40,9 +40,13 @@
 - UI scope:
   - `TaskCanvasView` supports adding text, editing text by double-clicking, adding images, selecting items, dragging items, resizing items, deleting the selected item with Delete, and restoring saved canvas contents per task.
   - Opening a canvas now switches the root detail experience into a focused full-window canvas view instead of keeping the left planner sidebar visible.
-  - Canvas item selection exits any active text editor before selecting another item, brings the clicked item to the front, and uses simultaneous tap/drag gestures so newly added items do not trap selection away from existing items.
+  - Canvas item selection exits any active text editor before selecting another item, brings the clicked item to the front, and uses a combined tap+drag gesture that prevents the canvas background deselect handler from intercepting item taps.
+  - Removed the oversized content-shape rectangle from canvas items so hit areas match actual rendered content and do not trap clicks from older or overlapping items.
   - Canvas items no longer render default material cards or borders: images are placed directly, and text only shows an adaptive editing box while the text is being edited.
   - Drag/resize writes are saved only when the gesture ends, not on every frame.
+- Task-card note editing fix:
+  - Main-board task notes now save when note editing finishes instead of writing through `PlannerStore` on every keystroke.
+  - External task refreshes preserve active owner/note drafts, preventing space or IME input from canceling the note editor mid-entry.
 - First-pass limitations:
   - No multi-select, grouping, rotation controls, drawing tools, connectors, alignment guides, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
 - Verification: `./scripts/build-native-mac.sh` passed after the first-pass implementation.

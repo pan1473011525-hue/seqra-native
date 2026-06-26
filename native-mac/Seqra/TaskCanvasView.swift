@@ -302,15 +302,12 @@ private struct CanvasItemView: View {
         .position(x: displayX + displayWidth / 2, y: displayY + displayHeight / 2)
         .rotationEffect(.degrees(item.rotation))
         .shadow(color: itemShadowColor(isResizing: isResizing), radius: itemShadowRadius(isResizing: isResizing), y: 3)
-        .contentShape(Rectangle())
         .zIndex(Double(item.zIndex))
-        .simultaneousGesture(
-            TapGesture(count: 1)
-                .onEnded {
-                    onSelect()
-                }
+        .gesture(
+            TapGesture()
+                .onEnded { onSelect() }
+                .simultaneously(with: dragGesture(enabled: !isEditing))
         )
-        .simultaneousGesture(dragGesture(enabled: !isEditing))
     }
 
     @ViewBuilder
