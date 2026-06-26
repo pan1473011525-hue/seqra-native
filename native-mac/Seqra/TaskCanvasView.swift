@@ -14,6 +14,14 @@ struct TaskCanvasView: View {
     @State private var canvasClipboard: TaskCanvasItem?
     @State private var canvasScale: CGFloat = 1.0
     @State private var canvasOffset: CGSize = .zero
+    @State private var dragStartX: Double = 0
+    @State private var dragStartY: Double = 0
+    @State private var dragItemID: UUID?
+    @State private var resizeStartX: Double = 0
+    @State private var resizeStartY: Double = 0
+    @State private var resizeStartW: Double = 0
+    @State private var resizeStartH: Double = 0
+    @State private var resizeItemID: UUID?
     @GestureState private var canvasPanDelta: CGSize = .zero
     @FocusState private var isCanvasFocused: Bool
 
@@ -236,11 +244,17 @@ struct TaskCanvasView: View {
                             }
                         },
                         onFinishEditing: { finishTextEditing(item.id) },
-                        onDragEnded: { worldTranslation in
-                            moveItem(id: item.id, translation: worldTranslation)
+                        onDragEnded: { _ in
+                            dragItemID = nil
+                            guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
+                            do { try repository.saveItem(items[idx]); statusMessage = "" }
+                            catch { statusMessage = "保存失败：\(error.localizedDescription)" }
                         },
-                        onResizeEnded: { worldDelta in
-                            resizeItem(id: item.id, delta: worldDelta)
+                        onResizeEnded: { _ in
+                            resizeItemID = nil
+                            guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
+                            do { try repository.saveItem(items[idx]); statusMessage = "" }
+                            catch { statusMessage = "保存失败：\(error.localizedDescription)" }
                         },
                         onCopy: { copySingleItem(item.id) },
                         onBringToFront: { bringToFront(item.id) },
@@ -251,6 +265,12 @@ struct TaskCanvasView: View {
                         },
                         onRotateEnd: {
                             saveRotation(id: item.id)
+                        },
+                        onDragLive: { delta in
+                            handleDragLive(itemID: item.id, delta: delta)
+                        },
+                        onResizeLive: { delta in
+                            handleResizeLive(itemID: item.id, delta: delta)
                         }
                     )
                 }
@@ -532,11 +552,30 @@ struct TaskCanvasView: View {
         isCanvasFocused = true
     }
 
-    private func moveItem(id: UUID, translation: CGSize) {
-        mutateItem(id: id) { item in
-            item.x = max(0, item.x + Double(translation.width))
-            item.y = max(0, item.y + Double(translation.height))
+    private func handleDragLive(itemID: UUID, delta: CGSize) {
+        guard let idx = items.firstIndex(where: { $0.id == itemID }) else { return }
+        if dragItemID != itemID {
+            dragItemID = itemID
+            dragStartX = items[idx].x
+            dragStartY = items[idx].y
         }
+        items[idx].x = max(0, dragStartX + delta.width)
+        items[idx].y = max(0, dragStartY + delta.height)
+    }
+
+    private func handleResizeLive(itemID: UUID, delta: CGSize) {
+        guard let idx = items.firstIndex(where: { $0.id == itemID }) else { return }
+        if resizeItemID != itemID {
+            resizeItemID = itemID
+            resizeStartX = items[idx].x
+            resizeStartY = items[idx].y
+            resizeStartW = items[idx].width
+            resizeStartH = items[idx].height
+        }
+        items[idx].width = max(80, resizeStartW + delta.width)
+        items[idx].height = max(60, resizeStartH + delta.height)
+        items[idx].x = resizeStartX
+        items[idx].y = resizeStartY
     }
 
     private func rotateItem(id: UUID, angle: Double, save: Bool) {
@@ -725,42 +764,46 @@ private struct CanvasItemView: View {
     let onDelete: () -> Void
     let onRotate: (Double) -> Void
     let onRotateEnd: () -> Void
+    let onDragLive: (CGSize) -> Void
+    let onResizeLive: (CGSize) -> Void
 
-    @GestureState private var dragTranslation = CGSize.zero
-    @State private var activeResizeTranslation = CGSize.zero
-    @State private var isResizeActive = false
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
     @State private var imageLoadFailed: Bool = false
 
     var body: some View {
-        let worldW = max(44, item.width + (isResizeActive ? activeResizeTranslation.width : 0))
-        let worldH = max(32, item.height + (isResizeActive ? activeResizeTranslation.height : 0))
+        let worldW = max(44, item.width)
+        let worldH = max(32, item.height)
         let worldCX = item.x + item.width / 2
         let worldCY = item.y + item.height / 2
 
+        // Layer 1&2: content (rotated) + controls (unrotated)
         ZStack(alignment: .bottomTrailing) {
+            // Layer 2: rotated content
             itemContent(width: worldW, height: worldH)
                 .frame(width: worldW, height: worldH)
+                .rotationEffect(.degrees(item.rotation), anchor: .center)
                 .background(itemBackground)
 
-            if isSelected && !isEditing && item.itemType == .image {
+            // Layer 3: controls (not rotated)
+            if isSelected && !isEditing {
                 resizeHandle
-                    .offset(x: 8, y: 8)
+                    .frame(width: 14, height: 14)
+                    .contentShape(Rectangle())
             }
         }
+        // Layer 1: fixed item-local frame + world placement
         .frame(width: worldW, height: worldH)
         .position(x: worldCX, y: worldCY)
-        .rotationEffect(.degrees(item.rotation), anchor: .center)
-        .shadow(color: itemShadowColor(isResizing: isResizeActive), radius: itemShadowRadius(isResizing: isResizeActive), y: 3)
+        .shadow(color: itemShadowColor(isResizing: false), radius: itemShadowRadius(isResizing: false), y: 3)
         .zIndex(Double(item.zIndex))
         .gesture(
             TapGesture()
                 .onEnded { onSelect() }
                 .simultaneously(with: dragGesture(enabled: !isEditing))
         )
-        .animation(.none, value: dragTranslation)
-        .animation(.none, value: activeResizeTranslation)
+        .animation(.none, value: item.width)
+        .animation(.none, value: item.height)
         .contextMenu {
             Button("复制") { onCopy() }
             Divider()
@@ -935,55 +978,37 @@ private struct CanvasItemView: View {
     }
 
     private var resizeHandle: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 3)
-                .fill(Color.white.opacity(0.72))
-                .frame(width: 14, height: 14)
-                .overlay(RoundedRectangle(cornerRadius: 3).stroke(.black.opacity(0.15), lineWidth: 1))
-                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
-
-            Image(systemName: "arrow.up.left.and.arrow.down.right")
-                .font(.system(size: 8, weight: .heavy))
-                .foregroundStyle(.secondary)
-        }
-        .gesture(
-            DragGesture(minimumDistance: 1)
-                .onChanged { value in
-                    if !isResizeActive { isResizeActive = true }
-                    activeResizeTranslation = value.translation
-                }
-                .onEnded { value in
-                    isResizeActive = false
-                    activeResizeTranslation = .zero
-                    onResizeEnded(value.translation)
-                }
-        )
-        .help("缩放")
+        RoundedRectangle(cornerRadius: 3)
+            .fill(Color.white.opacity(0.72))
+            .frame(width: 14, height: 14)
+            .overlay(RoundedRectangle(cornerRadius: 3).stroke(.black.opacity(0.15), lineWidth: 1))
+            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        onResizeLive(value.translation)
+                    }
+                    .onEnded { _ in
+                        onResizeEnded(CGSize.zero)
+                    }
+            )
     }
 
     private func dragGesture(enabled: Bool) -> some Gesture {
         DragGesture(minimumDistance: enabled ? 2 : 1_000_000)
-            .updating($dragTranslation) { value, state, _ in
+            .onChanged { value in
+                guard enabled else { return }
                 let rad = -item.rotation * .pi / 180
                 let cosA = cos(rad)
                 let sinA = sin(rad)
-                state = CGSize(
-                    width: value.translation.width * cosA - value.translation.height * sinA,
-                    height: value.translation.width * sinA + value.translation.height * cosA
-                )
+                let dx = value.translation.width * cosA - value.translation.height * sinA
+                let dy = value.translation.width * sinA + value.translation.height * cosA
+                onDragLive(CGSize(width: dx, height: dy))
             }
-            .onChanged { _ in
+            .onEnded { _ in
                 guard enabled else { return }
                 onSelect()
-            }
-            .onEnded { value in
-                guard enabled else { return }
-                let rad = -item.rotation * .pi / 180
-                let cosA = cos(rad)
-                let sinA = sin(rad)
-                let screenDx = value.translation.width * cosA - value.translation.height * sinA
-                let screenDy = value.translation.width * sinA + value.translation.height * cosA
-                onDragEnded(CGSize(width: screenDx, height: screenDy))
+                onDragEnded(CGSize.zero)
             }
     }
 }

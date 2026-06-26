@@ -23,7 +23,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- 渲染重构为世界坐标层模型：所有 item 在 world ZStack 中以世界坐标排列，父层统一 scaleEffect+offset 一次。移除每个 item 内部的 canvasScale/canvasOffset 乘法，文字不再使用 scaleEffect 和 compositingGroup。拖动/缩放 translation 不再重复除 canvasScale。
+- 三层容器重构：rotationEffect 只作用在内容层固定 frame 上，position 只做世界定位，resizeHandle 在 frame 右下角。旋转锚点修正为素材自身中心。
 - 坐标系统统一：所有元素使用统一 world-to-screen 模型（screenCenter = worldCenter × canvasScale + canvasOffset，screenSize = worldSize × canvasScale）。rotationEffect 显式 anchor: .center 作用于素材自身局部容器。
 - 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
 - 复制/粘贴保留 rotation。

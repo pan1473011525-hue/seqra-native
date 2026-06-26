@@ -2,7 +2,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Reworked canvas rendering to unified world coordinate layer: all items placed at world positions, parent applies canvasScale+canvasOffset once. Removed per-item scale/offset multiplication and compositingGroup from text.
+- Rebuilt item container as three-layer structure: content (rotated), controls (unrotated at bottomTrailing), world placement (frame+position). Fixed rotation anchor to item center and resize handle to frame edges.
 - Redesigned resize handle (square chevron) with tooltip.
 - Unified coordinate model: all items use screenCenter = worldCenter × canvasScale + canvasOffset; rotation anchor explicitly .center on item-local container.
 
