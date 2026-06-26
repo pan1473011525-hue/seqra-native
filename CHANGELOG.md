@@ -2,7 +2,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Fixed empty canvas add-text/add-image buttons by moving emptyState into top-level ZStack (zIndex:10000) and guarding background gestures when canvas is empty.
+- Fixed canvas zoom drift: all items now use baseSize for both screenCenter and screenSize, ensuring text and images share the same world-to-screen formula.
 - Redesigned resize handle (square chevron) with tooltip.
 - Unified coordinate model: all items use screenCenter = worldCenter × canvasScale + canvasOffset; rotation anchor explicitly .center on item-local container.
 

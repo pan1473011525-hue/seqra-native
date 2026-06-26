@@ -704,8 +704,8 @@ private struct CanvasItemView: View {
         let baseSize = itemBaseSize
         let screenW = max(44, (baseSize.width  * canvasScale) + Double(resizeTranslation.width))
         let screenH = max(32, (baseSize.height * canvasScale) + Double(resizeTranslation.height))
-        let screenCX = (item.x + item.width / 2) * canvasScale + canvasOffset.width  + Double(dragTranslation.width)
-        let screenCY = (item.y + item.height / 2) * canvasScale + canvasOffset.height + Double(dragTranslation.height)
+        let screenCX = (item.x + baseSize.width / 2) * canvasScale + canvasOffset.width  + Double(dragTranslation.width)
+        let screenCY = (item.y + baseSize.height / 2) * canvasScale + canvasOffset.height + Double(dragTranslation.height)
 
         ZStack(alignment: .bottomTrailing) {
             itemContent(

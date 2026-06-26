@@ -23,7 +23,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- emptyState 修复：已从 overlay 移入 ZStack 顶层（zIndex:10000），背景 pan/tap 在空画布时禁用，添加按钮恢复正常。
+- 缩放稳定性修复：所有元素统一使用 baseSize 计算 screenCenter 和 screenSize，文字和图片坐标模型一致，缩放/平移后相对位置不变。
 - 坐标系统统一：所有元素使用统一 world-to-screen 模型（screenCenter = worldCenter × canvasScale + canvasOffset，screenSize = worldSize × canvasScale）。rotationEffect 显式 anchor: .center 作用于素材自身局部容器。
 - 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
 - 复制/粘贴保留 rotation。
