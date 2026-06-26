@@ -21,6 +21,18 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
+## Seqra 1.2.0-dev Task Canvas v1 - 2026-06-26
+
+- 双击任务标题/日期区域进入独立任务画布。
+- 画布隐藏左侧边栏，点击「返回排期」后恢复主界面。
+- 支持添加文字、编辑文字、添加图片。
+- 支持文字/图片拖动、缩放、选中置顶、Delete 删除。
+- 图片复制到 `~/Library/Application Support/Seqra/canvas-assets/`。
+- 画布内容保存到 SQLite 独立表 `task_canvas_items`。
+- 不修改现有任务/模块/用户等表结构。
+- 当前限制：canvas-assets 暂不纳入 SQLite 单文件备份；Windows Tauri 暂未实现；LAN sync 暂不同步；暂不支持多选/旋转/连线/画笔/导出。
+- 开发版 DMG：`安装包/Seqra-1.2.0-dev-arm64.dmg`。
+
 ## Task Canvas First Pass - 2026-06-25
 
 - Added a native macOS per-task free canvas without changing the existing planner task/module/user/project/sync tables.
