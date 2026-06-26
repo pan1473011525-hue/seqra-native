@@ -31,17 +31,18 @@
 ## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
 
 - Current branch: `feature/windows-sqlite-repository`.
-- Replaced localStorage persistence with Rust SQLite repository in the Tauri backend.
-- Added `rusqlite` (bundled) to `Cargo.toml`.
-- Created `src-tauri/src/db.rs`: Database struct with Mutex<Connection>, schema init, default seed, load/save tasks+modules.
-- Added `load_planner_data` and `save_planner_data` Tauri commands reading/writing SQLite.
+- Replaced localStorage persistence with Rust SQLite repository.
+- Added `rusqlite` (bundled), `uuid`, `chrono` to Cargo.toml.
+- `db.rs`: Database struct with Mutex<Connection>, schema init, default seed, load/save tasks+modules, backups, JSON export/import.
+- Tauri commands: `load_planner_data`, `save_planner_data`, `export_planner_json`, `import_planner_json`, `create_manual_backup`, `list_backups`.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows), `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
-- Legacy migration: if new DB missing and `%APPDATA%/小马排期/xiaoma-planner.sqlite` exists, copy to new path (does not delete legacy).
-- Frontend `plannerRepository.ts` now has `TauriPlannerRepository` that invokes Tauri commands; falls back to `localStorage` for browser dev.
-- `App.tsx` unchanged — still goes through `plannerRepository` boundary.
-- Schema: `CREATE TABLE IF NOT EXISTS` for users/tasks/modules/projects/sync_state, with `CREATE INDEX IF NOT EXISTS`.
-- No LAN sync, account system, Task Canvas, or backup/restore UI in this phase.
+- Legacy migration: copy `%APPDATA%/小马排期/xiaoma-planner.sqlite` → new path if new DB missing.
+- Frontend `TauriPlannerRepository` invokes Tauri commands; browser dev keeps localStorage fallback.
+- Backup: `create_manual_backup` uses VACUUM INTO, `list_backups` scans backups dir, prunes to 14.
+- All CRUD operations persisted through `save_planner_data`.
+- No LAN sync, account system, Task Canvas, or restore UI.
 - Verification: `cargo check` passed, `npm run build` passed.
+- Pending Windows host testing for full runtime and installer packaging.
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 - 复制/粘贴保留 rotation。

@@ -3,10 +3,9 @@
 ## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
 
 - Replaced Windows Tauri localStorage bridge with Rust SQLite (rusqlite bundled).
-- Added `load_planner_data` / `save_planner_data` Tauri commands backed by SQLite.
-- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` with legacy copy-migration.
-- Frontend `TauriPlannerRepository` invokes Tauri commands; browser dev keeps localStorage fallback.
-- `App.tsx` still uses `plannerRepository` boundary. No LAN sync/account/canvas/backup.
+- Added `export_planner_json` / `import_planner_json` Tauri commands for data portability.
+- Added `create_manual_backup` / `list_backups` Tauri commands with VACUUM INTO and 14-backup retention.
+- Pending: Windows host testing, installer packaging, Task Canvas port, restore UI, LAN sync.
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
