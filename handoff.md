@@ -21,6 +21,22 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
+## Seqra Task Canvas v1.1 Polish - 2026-06-26
+
+- 画布顶部工具栏优化：显示任务标题 + 日期/模块/负责人简要信息，保持 flat glass 风格。
+- 空画布状态优化：无元素时显示居中轻提示"添加文字或图片，整理这个任务的资料与灵感"，并带有添加文字/图片按钮。
+- 新增元素右键菜单：复制、置于顶层、置于底层、删除。
+  - 复制元素生成新 id，位置偏移 24px，自动选中并置顶。图片复用 imagePath。
+- 新增键盘快捷键：
+  - Delete：删除选中元素
+  - ⌘C：复制元素到画布剪贴板
+  - ⌘V：粘贴剪贴板元素（偏移 24px，选中置顶）
+  - Esc：退出文字编辑或取消选中
+  - ⌘Enter：完成文字编辑
+- 文字编辑体验优化：Esc/⌘Enter 完成编辑，文字为空时显示"双击编辑文字"，编辑时才写库。
+- 图片丢失保护：图片文件不存在时显示灰色占位块"图片文件不存在"，仍支持选中/拖动/缩放/删除。
+- 当前仍不支持：多选、旋转、画笔、连线、导出、Windows Tauri、LAN sync、canvas-assets 单文件备份。
+
 ## Seqra 1.2.0-dev Task Canvas v1 - 2026-06-26
 
 - 双击任务标题/日期区域进入独立任务画布。

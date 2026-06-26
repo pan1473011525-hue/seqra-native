@@ -11,6 +11,7 @@ struct TaskCanvasView: View {
     @State private var selectedItemID: UUID?
     @State private var editingItemID: UUID?
     @State private var statusMessage = ""
+    @State private var canvasClipboard: TaskCanvasItem?
     @FocusState private var isCanvasFocused: Bool
 
     private let assetService = CanvasAssetService()
@@ -31,6 +32,26 @@ struct TaskCanvasView: View {
         .onDeleteCommand {
             deleteSelectedItem()
         }
+        .onKeyPress(KeyEquivalent.escape) {
+            if editingItemID != nil {
+                finishTextEditing(editingItemID!)
+                return .handled
+            }
+            selectedItemID = nil
+            return .handled
+        }
+        .background(
+            Group {
+                Button("copy") { copySelectedToClipboard() }
+                    .keyboardShortcut("c", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+                Button("paste") { pasteFromClipboard() }
+                    .keyboardShortcut("v", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+            }
+        )
     }
 
     private var toolbar: some View {
@@ -45,22 +66,18 @@ struct TaskCanvasView: View {
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("任务画布")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
                 Text(task.title)
                     .font(.title3.weight(.bold))
                     .lineLimit(1)
+                if !taskInfo.isEmpty {
+                    Text(taskInfo)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
             }
 
             Spacer()
-
-            if !statusMessage.isEmpty {
-                Text(statusMessage)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
 
             Button {
                 addTextItem()
@@ -69,6 +86,7 @@ struct TaskCanvasView: View {
                     .font(.body.weight(.semibold))
             }
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .keyboardShortcut("t", modifiers: [])
 
             Button {
                 addImageItem()
@@ -79,8 +97,26 @@ struct TaskCanvasView: View {
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
         .background(.ultraThinMaterial)
+    }
+
+    private var taskInfo: String {
+        var parts: [String] = []
+        let fmt = DateFormatter()
+        fmt.dateFormat = "yyyy/M/d"
+        if task.start != task.end {
+            parts.append("\(fmt.string(from: task.start)) – \(fmt.string(from: task.end))")
+        } else {
+            parts.append(fmt.string(from: task.start))
+        }
+        if !task.module.isEmpty, task.module != "全部" {
+            parts.append(task.module)
+        }
+        if !task.owner.isEmpty {
+            parts.append(task.owner)
+        }
+        return parts.joined(separator: " · ")
     }
 
     private var canvas: some View {
@@ -121,11 +157,46 @@ struct TaskCanvasView: View {
                     },
                     onResizeEnded: { delta in
                         resizeItem(id: item.id, delta: delta)
-                    }
+                    },
+                    onCopy: { copySingleItem(item.id) },
+                    onBringToFront: { bringToFront(item.id) },
+                    onSendToBack: { sendToBack(item.id) },
+                    onDelete: { deleteItem(item.id) }
                 )
+            }
+
+            if items.isEmpty {
+                emptyState
             }
         }
         .clipped()
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 20) {
+            Text("添加文字或图片，整理这个任务的资料与灵感")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 12) {
+                Button {
+                    addTextItem()
+                } label: {
+                    Label("添加文字", systemImage: "textformat")
+                        .font(.body.weight(.semibold))
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true, cornerRadius: 8))
+
+                Button {
+                    addImageItem()
+                } label: {
+                    Label("添加图片", systemImage: "photo")
+                        .font(.body.weight(.semibold))
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: true, cornerRadius: 8))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func loadItems() {
@@ -247,6 +318,77 @@ struct TaskCanvasView: View {
         }
     }
 
+    private func deleteItem(_ id: UUID) {
+        selectItem(id)
+        deleteSelectedItem()
+    }
+
+    private func copySingleItem(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let source = items[index]
+        var copy = source
+        copy.id = UUID()
+        copy.x += 24
+        copy.y += 24
+        copy.zIndex = nextZIndex()
+        copy.createdAt = Date()
+        copy.updatedAt = Date()
+        canvasClipboard = copy
+
+        do {
+            try repository.saveItem(copy)
+            items.append(copy)
+            selectedItemID = copy.id
+            editingItemID = nil
+            statusMessage = ""
+            isCanvasFocused = true
+        } catch {
+            statusMessage = "复制失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func copySelectedToClipboard() {
+        guard let selectedItemID,
+              let index = items.firstIndex(where: { $0.id == selectedItemID }) else { return }
+        canvasClipboard = items[index]
+    }
+
+    private func pasteFromClipboard() {
+        guard var source = canvasClipboard else { return }
+        source.id = UUID()
+        source.x += 24
+        source.y += 24
+        source.zIndex = nextZIndex()
+        source.createdAt = Date()
+        source.updatedAt = Date()
+
+        do {
+            try repository.saveItem(source)
+            items.append(source)
+            selectedItemID = source.id
+            editingItemID = nil
+            statusMessage = ""
+            isCanvasFocused = true
+        } catch {
+            statusMessage = "粘贴失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func bringToFront(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        items[index].zIndex = nextZIndex()
+        items[index].updatedAt = Date()
+        try? repository.saveItem(items[index])
+    }
+
+    private func sendToBack(_ id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let minZ = (items.map(\.zIndex).min() ?? 0) - 1
+        items[index].zIndex = minZ
+        items[index].updatedAt = Date()
+        try? repository.saveItem(items[index])
+    }
+
     private func mutateItem(id: UUID, save: Bool = true, _ mutation: (inout TaskCanvasItem) -> Void) {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return }
         mutation(&items[index])
@@ -276,6 +418,10 @@ private struct CanvasItemView: View {
     let onFinishEditing: () -> Void
     let onDragEnded: (CGSize) -> Void
     let onResizeEnded: (CGSize) -> Void
+    let onCopy: () -> Void
+    let onBringToFront: () -> Void
+    let onSendToBack: () -> Void
+    let onDelete: () -> Void
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
@@ -308,6 +454,13 @@ private struct CanvasItemView: View {
                 .onEnded { onSelect() }
                 .simultaneously(with: dragGesture(enabled: !isEditing))
         )
+        .contextMenu {
+            Button("复制") { onCopy() }
+            Button("置于顶层") { onBringToFront() }
+            Button("置于底层") { onSendToBack() }
+            Divider()
+            Button("删除") { onDelete() }
+        }
     }
 
     @ViewBuilder
@@ -317,16 +470,27 @@ private struct CanvasItemView: View {
             textContent
                 .frame(width: width, height: height, alignment: .topLeading)
         case .image:
-            if let imagePath = item.imagePath, let image = NSImage(contentsOfFile: imagePath) {
+            if let imagePath = item.imagePath,
+               FileManager.default.fileExists(atPath: imagePath),
+               let image = NSImage(contentsOfFile: imagePath) {
                 Image(nsImage: image)
                     .resizable()
                     .scaledToFit()
                     .frame(width: width, height: height)
             } else {
-                Label("图片已丢失", systemImage: "exclamationmark.triangle")
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: width, height: height)
+                ZStack {
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.gray.opacity(0.15))
+                    VStack(spacing: 6) {
+                        Image(systemName: "exclamationmark.triangle")
+                            .font(.title2)
+                            .foregroundStyle(.secondary)
+                        Text("图片文件不存在")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(width: width, height: height)
             }
         }
     }
@@ -464,5 +628,15 @@ private struct CanvasTextEditor: View {
             .onDisappear {
                 onCommit()
             }
+            .onKeyPress(KeyEquivalent.escape) {
+                onCommit()
+                return .handled
+            }
+            .background(
+                Button("commit") { onCommit() }
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+            )
     }
 }

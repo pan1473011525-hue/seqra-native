@@ -1,5 +1,14 @@
 # Changelog
 
+## Seqra Task Canvas v1.1 Polish - 2026-06-26
+
+- Optimized canvas toolbar: now shows task title + date/module/owner info in flat glass style.
+- Empty canvas state: centered hint with add text / add image buttons when no items exist.
+- Added element context menu: copy, bring to front, send to back, delete.
+- Added keyboard shortcuts: Delete, ⌘C, ⌘V, Esc, ⌘Enter.
+- Text editing: Esc/⌘Enter to finish, placeholder "双击编辑文字", save on edit end only.
+- Image missing protection: gray placeholder block when image file is missing; element remains selectable/draggable/resizable/deletable.
+
 ## Seqra Task Canvas First Pass - 2026-06-25
 
 - Prepared a `1.2.0-dev` macOS development package for the task canvas feature.
