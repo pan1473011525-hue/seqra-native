@@ -238,7 +238,13 @@ struct TaskCanvasView: View {
                         onCopy: { copySingleItem(item.id) },
                         onBringToFront: { bringToFront(item.id) },
                         onSendToBack: { sendToBack(item.id) },
-                        onDelete: { deleteItem(item.id) }
+                        onDelete: { deleteItem(item.id) },
+                        onRotate: { angle in
+                            rotateItem(id: item.id, angle: angle, save: false)
+                        },
+                        onRotateEnd: {
+                            saveRotation(id: item.id)
+                        }
                     )
                 }
 
@@ -508,6 +514,22 @@ struct TaskCanvasView: View {
         }
     }
 
+    private func rotateItem(id: UUID, angle: Double, save: Bool) {
+        mutateItem(id: id, save: save) { item in
+            item.rotation = angle
+        }
+    }
+
+    private func saveRotation(id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        do {
+            try repository.saveItem(items[index])
+            statusMessage = ""
+        } catch {
+            statusMessage = "画布保存失败：\(error.localizedDescription)"
+        }
+    }
+
     private func resizeItem(id: UUID, delta: CGSize) {
         mutateItem(id: id) { item in
             item.width = max(80, item.width + Double(delta.width))
@@ -645,9 +667,12 @@ private struct CanvasItemView: View {
     let onBringToFront: () -> Void
     let onSendToBack: () -> Void
     let onDelete: () -> Void
+    let onRotate: (Double) -> Void
+    let onRotateEnd: () -> Void
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
+    @GestureState private var rotateAngle: Double = 0
     @State private var dragStart: CGPoint?
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
@@ -677,6 +702,12 @@ private struct CanvasItemView: View {
                     .offset(x: 8, y: 8)
             }
         }
+        .overlay(alignment: .top) {
+            if isSelected && !isEditing {
+                rotationHandle
+                    .offset(y: -20)
+            }
+        }
         .frame(width: displayWidth, height: displayHeight)
         .compositingGroup()
         .position(x: displayX + displayWidth / 2, y: displayY + displayHeight / 2)
@@ -692,8 +723,13 @@ private struct CanvasItemView: View {
         .animation(.none, value: resizeTranslation)
         .contextMenu {
             Button("复制") { onCopy() }
+            Divider()
             Button("置于顶层") { onBringToFront() }
             Button("置于底层") { onSendToBack() }
+            Divider()
+            Button("向左旋转 15°") { onRotate(item.rotation - 15); onRotateEnd() }
+            Button("向右旋转 15°") { onRotate(item.rotation + 15); onRotateEnd() }
+            Button("重置旋转") { onRotate(0); onRotateEnd() }
             Divider()
             Button("删除") { onDelete() }
         }
@@ -856,6 +892,30 @@ private struct CanvasItemView: View {
     private func itemShadowRadius(isResizing: Bool) -> CGFloat {
         guard item.itemType == .text && isEditing else { return 0 }
         return isResizing ? 8 : 5
+    }
+
+    private var rotationHandle: some View {
+        let centerX = (item.x + item.width / 2) * canvasScale + canvasOffset.width
+        let centerY = (item.y + item.height / 2) * canvasScale + canvasOffset.height
+
+        return Circle()
+            .fill(PlannerGlass.accent)
+            .frame(width: 12, height: 12)
+            .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
+            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .onChanged { value in
+                        let dx = value.location.x - centerX
+                        let dy = value.location.y - centerY
+                        let rawAngle = atan2(dy, dx) * 180 / .pi
+                        onRotate(rawAngle + 90)
+                    }
+                    .onEnded { _ in
+                        onRotateEnd()
+                    }
+            )
+            .help("旋转")
     }
 
     private var resizeHandle: some View {

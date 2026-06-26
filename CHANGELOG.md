@@ -1,5 +1,12 @@
 # Changelog
 
+## Seqra Task Canvas v1.4 Rotation - 2026-06-26
+
+- Added rotation for text and image canvas items using existing `rotation` field.
+- Rotation handle appears above selected items; drag to rotate, save on release.
+- Right-click menu: rotate left 15°, rotate right 15°, reset rotation.
+- Copy/paste preserves rotation. No new SQLite columns.
+
 ## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
 
 - Added Canvas Asset Rules: soft-delete only on item removal, copy/paste reuses imagePath, add-image creates new copy. Multiple items may share the same image file.

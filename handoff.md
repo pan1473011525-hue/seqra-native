@@ -21,6 +21,16 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
+## Seqra Task Canvas v1.4 Rotation - 2026-06-26
+
+- 文字和图片元素支持旋转，使用已有 `task_canvas_items.rotation` 字段（degrees）。
+- 选中元素时顶部显示旋转手柄，拖动可实时旋转，松手保存。
+- 右键菜单新增：向左旋转 15°、向右旋转 15°、重置旋转。
+- 旋转不改变 x/y/width/height 世界坐标，仅影响视觉旋转。
+- 复制/粘贴保留 rotation。
+- 不新增 SQLite 字段。
+- 当前仍不支持多选、精确旋转碰撞、旋转后裁切、导出画布。
+
 ## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
 
 - `task_canvas_items` 新增文字样式字段：text_font_size、text_color、text_bold、text_italic、text_alignment。
