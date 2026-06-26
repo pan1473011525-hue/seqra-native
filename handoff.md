@@ -2,7 +2,7 @@
 
 ## Current State
 
-- Current git branch: `feature/windows-sqlite-repository`.
+- Current git branch: `test/windows-installer-validation`.
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
@@ -30,8 +30,12 @@
 
 ## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
 
-- Current branch: `feature/windows-sqlite-repository`.
-- Replaced localStorage persistence with Rust SQLite repository.
+- Current branch: `test/windows-installer-validation`.
+- Branch purpose: verify Windows packaging and installer build readiness before Windows host testing.
+- Packaging: `npm run dist:win` (native Windows PS), `npm run dist:win:mac-cross` (macOS cross).
+- Bundle targets: NSIS + MSI.
+- Baseline verified: `npm run build` ✅, `cargo check` ✅.
+- Pending: full `tauri build` on Windows host for installer generation.
 - Added `rusqlite` (bundled), `uuid`, `chrono` to Cargo.toml.
 - `db.rs`: Database struct with Mutex<Connection>, schema init, default seed, load/save tasks+modules, backups, JSON export/import.
 - Tauri commands: `load_planner_data`, `save_planner_data`, `export_planner_json`, `import_planner_json`, `create_manual_backup`, `list_backups`.
