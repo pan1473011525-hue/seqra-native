@@ -21,6 +21,22 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
+## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
+
+- `task_canvas_items` 新增文字样式字段：text_font_size、text_color、text_bold、text_italic、text_alignment。
+- 向后兼容迁移：旧数据库启动时 ALTER TABLE 补齐字段，已有数据默认 17pt/黑色/左对齐。
+- 选中文字元素时工具栏显示样式控件：字号增减、B/I 切换、6 色色板、左中右对齐。
+- 文字渲染应用字号、加粗、斜体、颜色、对齐方式。
+- 复制/粘贴保留文字样式。
+- 不影响主任务表、图片元素。
+
+- 图片资产管理规则：
+  - 图片导入时复制到 `canvas-assets/`，SQLite 只存 imagePath。
+  - 删除元素只软删除记录，不删除 canvas-assets 文件。
+  - 复制/粘贴图片元素复用 imagePath，不重复复制。
+  - 多元素可引用同一 imagePath。
+  - 未来裁切不修改原图，优先保存裁切参数。
+
 ## Seqra Task Canvas v1.2 Viewport Controls - 2026-06-26
 
 - 画布缩放：支持 0.4–2.0 范围，工具栏按钮 +/-0.1 步进，显示当前比例（如 100%）。统一使用 Seqra flat glass 图标/文字按钮风格。

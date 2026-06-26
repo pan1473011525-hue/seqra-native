@@ -101,6 +101,13 @@ struct TaskCanvasView: View {
             }
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
 
+            if let selectedItemID,
+               let selectedIndex = items.firstIndex(where: { $0.id == selectedItemID }),
+               items[selectedIndex].itemType == .text {
+                Divider().frame(height: 20)
+                textFormatControls(for: selectedIndex)
+            }
+
             Divider().frame(height: 20)
 
             // Group 2: Zoom
@@ -269,6 +276,108 @@ struct TaskCanvasView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // MARK: - Text formatting
+
+    private func textFormatControls(for index: Int) -> some View {
+        let item = items[index]
+        let colors: [(String, Color)] = [
+            ("#1F1F1F", Color(hex: "#1F1F1F")),
+            ("#666666", Color(hex: "#666666")),
+            ("#D94A4A", Color(hex: "#D94A4A")),
+            ("#E59A2F", Color(hex: "#E59A2F")),
+            ("#2F80ED", Color(hex: "#2F80ED")),
+            ("#27AE60", Color(hex: "#27AE60")),
+        ]
+
+        return HStack(spacing: 6) {
+            // Font size
+            Button {
+                mutateItem(id: item.id) { $0.textFontSize = max(10, $0.textFontSize - 2) }
+            } label: {
+                Image(systemName: "textformat.size.smaller")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+            .disabled(item.textFontSize <= 10)
+
+            Text("\(Int(item.textFontSize))")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .frame(minWidth: 22, alignment: .center)
+
+            Button {
+                mutateItem(id: item.id) { $0.textFontSize = min(72, $0.textFontSize + 2) }
+            } label: {
+                Image(systemName: "textformat.size.larger")
+                    .font(.system(size: 14, weight: .semibold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+            .disabled(item.textFontSize >= 72)
+
+            // Bold
+            Button {
+                mutateItem(id: item.id) { $0.textBold.toggle() }
+            } label: {
+                Text("B")
+                    .font(.system(size: 15, weight: .bold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: item.textBold, cornerRadius: 7))
+
+            // Italic
+            Button {
+                mutateItem(id: item.id) { $0.textItalic.toggle() }
+            } label: {
+                Text("I")
+                    .font(.system(size: 15, weight: .semibold, design: .serif))
+                    .italic()
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: item.textItalic, cornerRadius: 7))
+
+            // Color palette
+            ForEach(colors, id: \.0) { hex, color in
+                Button {
+                    mutateItem(id: item.id) { $0.textColor = hex }
+                } label: {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 16, height: 16)
+                        .overlay(
+                            Circle()
+                                .stroke(item.textColor.uppercased() == hex.uppercased()
+                                    ? PlannerGlass.accent : .clear,
+                                    lineWidth: 2)
+                        )
+                }
+                .buttonStyle(.borderless)
+            }
+
+            // Alignment
+            Button {
+                mutateItem(id: item.id) { $0.textAlignment = "left" }
+            } label: {
+                Image(systemName: "text.alignleft")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: item.textAlignment == "left", cornerRadius: 7))
+
+            Button {
+                mutateItem(id: item.id) { $0.textAlignment = "center" }
+            } label: {
+                Image(systemName: "text.aligncenter")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: item.textAlignment == "center", cornerRadius: 7))
+
+            Button {
+                mutateItem(id: item.id) { $0.textAlignment = "right" }
+            } label: {
+                Image(systemName: "text.alignright")
+                    .font(.system(size: 13, weight: .semibold))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: item.textAlignment == "right", cornerRadius: 7))
+        }
     }
 
     private func zoomIn() {
@@ -664,6 +773,7 @@ private struct CanvasItemView: View {
                     onChange: onTextChanged,
                     onCommit: onFinishEditing
                 )
+                .font(.system(size: item.textFontSize))
                 .padding(8)
                 .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 7))
                 .overlay {
@@ -672,17 +782,41 @@ private struct CanvasItemView: View {
                 }
             } else {
                 Text(item.textContent ?? "")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(fontFromItem)
+                    .foregroundStyle(Color(hex: item.textColor))
+                    .multilineTextAlignment(itemAlignment)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 6)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: itemFrameAlignment)
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) {
                         onSelect()
                         onBeginEditing()
                     }
             }
+        }
+    }
+
+    private var fontFromItem: Font {
+        var font: Font = .system(size: item.textFontSize)
+        if item.textBold { font = font.bold() }
+        if item.textItalic { font = font.italic() }
+        return font
+    }
+
+    private var itemAlignment: TextAlignment {
+        switch item.textAlignment {
+        case "center": return .center
+        case "right": return .trailing
+        default: return .leading
+        }
+    }
+
+    private var itemFrameAlignment: Alignment {
+        switch item.textAlignment {
+        case "center": return .top
+        case "right": return .topTrailing
+        default: return .topLeading
         }
     }
 
@@ -807,5 +941,17 @@ private struct CanvasTextEditor: View {
                     .opacity(0)
                     .frame(width: 0, height: 0)
             )
+    }
+}
+
+private extension Color {
+    init(hex: String) {
+        let hex = hex.trimmingCharacters(in: CharacterSet.alphanumerics.inverted)
+        var int: UInt64 = 0
+        Scanner(string: hex).scanHexInt64(&int)
+        let r = Double((int >> 16) & 0xFF) / 255
+        let g = Double((int >> 8) & 0xFF) / 255
+        let b = Double(int & 0xFF) / 255
+        self.init(red: r, green: g, blue: b)
     }
 }

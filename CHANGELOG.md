@@ -1,5 +1,14 @@
 # Changelog
 
+## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
+
+- Added Canvas Asset Rules: soft-delete only on item removal, copy/paste reuses imagePath, add-image creates new copy. Multiple items may share the same image file.
+- Backward-compatible migration via ALTER TABLE; old items default to 17pt/#1F1F1F/normal/left.
+- Toolbar formatting controls appear when a text item is selected: font size +/-, bold, italic, 6-color palette, left/center/right alignment.
+- Text renders with the applied font size, weight, italic, color, and alignment.
+- Copy/paste preserves text formatting.
+- No changes to main task tables or PlannerStore.
+
 ## Seqra Task Canvas v1.2 Viewport Controls - 2026-06-26
 
 - Added canvas zoom (0.4–2.0) with +/- buttons, 100% reset, and scale display.
