@@ -2,10 +2,10 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Added rotation for text and image canvas items using existing `rotation` field.
-- Rotation handle appears above selected items; drag to rotate, save on release.
-- Right-click menu: rotate left 15°, rotate right 15°, reset rotation.
-- Copy/paste preserves rotation. No new SQLite columns.
+- Added rotation via drag handle + right-click menu using existing `rotation` field.
+- Reduced rotation sensitivity with delta-based angle calculation.
+- Fixed dragging direction for rotated items: translation now counter-rotated so screen direction matches visual movement.
+- Redesigned rotate (arrow circle) and resize (square chevron) handles with distinct visuals and tooltips.
 
 ## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
 

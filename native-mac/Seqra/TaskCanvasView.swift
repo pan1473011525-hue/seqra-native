@@ -672,7 +672,7 @@ private struct CanvasItemView: View {
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
-    @GestureState private var rotateAngle: Double = 0
+    @State private var rotationDelta: Double = 0
     @State private var dragStart: CGPoint?
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
@@ -711,8 +711,8 @@ private struct CanvasItemView: View {
         .frame(width: displayWidth, height: displayHeight)
         .compositingGroup()
         .position(x: displayX + displayWidth / 2, y: displayY + displayHeight / 2)
-        .rotationEffect(.degrees(item.rotation))
         .shadow(color: itemShadowColor(isResizing: resizeTranslation != .zero), radius: itemShadowRadius(isResizing: resizeTranslation != .zero), y: 3)
+        .rotationEffect(.degrees(item.rotation), anchor: .center)
         .zIndex(Double(item.zIndex))
         .gesture(
             TapGesture()
@@ -898,51 +898,86 @@ private struct CanvasItemView: View {
         let centerX = (item.x + item.width / 2) * canvasScale + canvasOffset.width
         let centerY = (item.y + item.height / 2) * canvasScale + canvasOffset.height
 
-        return Circle()
-            .fill(PlannerGlass.accent)
-            .frame(width: 12, height: 12)
-            .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
-            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .onChanged { value in
-                        let dx = value.location.x - centerX
-                        let dy = value.location.y - centerY
-                        let rawAngle = atan2(dy, dx) * 180 / .pi
-                        onRotate(rawAngle + 90)
+        return ZStack {
+            Circle()
+                .fill(Color.white.opacity(0.66))
+                .frame(width: 18, height: 18)
+                .overlay(Circle().stroke(.black.opacity(0.12), lineWidth: 1))
+                .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+
+            Image(systemName: "arrow.trianglehead.2.clockwise")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(PlannerGlass.accent)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .onChanged { value in
+                    let dx = value.location.x - centerX
+                    let dy = value.location.y - centerY
+                    let currentAngle = atan2(dy, dx) * 180 / .pi
+                    let startAngle: Double
+                    if let start = dragStart {
+                        startAngle = (start.y - centerY) == 0 && (start.x - centerX) == 0
+                            ? currentAngle
+                            : atan2(start.y - centerY, start.x - centerX) * 180 / .pi
+                        var delta = currentAngle - startAngle
+                        if delta > 180 { delta -= 360 }
+                        if delta < -180 { delta += 360 }
+                        if abs(delta) > 0.3 {
+                            let newRotation = item.rotation + delta
+                            onRotate(newRotation)
+                            dragStart = value.location
+                        }
+                    } else {
+                        dragStart = value.location
                     }
-                    .onEnded { _ in
-                        onRotateEnd()
-                    }
-            )
-            .help("旋转")
+                }
+                .onEnded { _ in
+                    dragStart = nil
+                    onRotateEnd()
+                }
+        )
+        .help("旋转")
     }
 
     private var resizeHandle: some View {
-        Circle()
-            .fill(PlannerGlass.accent)
-            .frame(width: 14, height: 14)
-            .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 2))
-            .shadow(color: .black.opacity(0.14), radius: 4, y: 2)
-            .gesture(
-                DragGesture(minimumDistance: 1)
-                    .updating($resizeTranslation) { value, state, _ in
-                        state = value.translation
-                    }
-                    .onEnded { value in
-                        let worldDelta = CGSize(
-                            width: value.translation.width / canvasScale,
-                            height: value.translation.height / canvasScale
-                        )
-                        onResizeEnded(worldDelta)
-                    }
-            )
+        ZStack {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(Color.white.opacity(0.72))
+                .frame(width: 14, height: 14)
+                .overlay(RoundedRectangle(cornerRadius: 3).stroke(.black.opacity(0.15), lineWidth: 1))
+                .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+
+            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                .font(.system(size: 8, weight: .heavy))
+                .foregroundStyle(.secondary)
+        }
+        .gesture(
+            DragGesture(minimumDistance: 1)
+                .updating($resizeTranslation) { value, state, _ in
+                    state = value.translation
+                }
+                .onEnded { value in
+                    let worldDelta = CGSize(
+                        width: value.translation.width / canvasScale,
+                        height: value.translation.height / canvasScale
+                    )
+                    onResizeEnded(worldDelta)
+                }
+        )
+        .help("缩放")
     }
 
     private func dragGesture(enabled: Bool) -> some Gesture {
         DragGesture(minimumDistance: enabled ? 2 : 1_000_000)
             .updating($dragTranslation) { value, state, _ in
-                state = value.translation
+                let rad = -item.rotation * .pi / 180
+                let cosA = cos(rad)
+                let sinA = sin(rad)
+                state = CGSize(
+                    width: value.translation.width * cosA - value.translation.height * sinA,
+                    height: value.translation.width * sinA + value.translation.height * cosA
+                )
             }
             .onChanged { _ in
                 guard enabled else { return }
@@ -950,9 +985,14 @@ private struct CanvasItemView: View {
             }
             .onEnded { value in
                 guard enabled else { return }
+                let rad = -item.rotation * .pi / 180
+                let cosA = cos(rad)
+                let sinA = sin(rad)
+                let screenDx = value.translation.width * cosA - value.translation.height * sinA
+                let screenDy = value.translation.width * sinA + value.translation.height * cosA
                 let worldTranslation = CGSize(
-                    width: value.translation.width / canvasScale,
-                    height: value.translation.height / canvasScale
+                    width: screenDx / canvasScale,
+                    height: screenDy / canvasScale
                 )
                 onDragEnded(worldTranslation)
             }
