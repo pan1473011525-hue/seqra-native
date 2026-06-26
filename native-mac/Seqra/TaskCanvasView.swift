@@ -21,6 +21,7 @@ struct TaskCanvasView: View {
     @State private var resizeStartY: Double = 0
     @State private var resizeStartW: Double = 0
     @State private var resizeStartH: Double = 0
+    @State private var resizeStartAspect: Double = 1.0
     @State private var resizeItemID: UUID?
     @GestureState private var canvasPanDelta: CGSize = .zero
     @FocusState private var isCanvasFocused: Bool
@@ -571,11 +572,20 @@ struct TaskCanvasView: View {
             resizeStartY = items[idx].y
             resizeStartW = items[idx].width
             resizeStartH = items[idx].height
+            resizeStartAspect = items[idx].height > 0 ? items[idx].width / items[idx].height : 1.0
         }
-        items[idx].width = max(80, resizeStartW + delta.width)
-        items[idx].height = max(60, resizeStartH + delta.height)
-        items[idx].x = resizeStartX
-        items[idx].y = resizeStartY
+        let scaleW = resizeStartW > 0 ? (resizeStartW + delta.width) / resizeStartW : 1.0
+        let scaleH = resizeStartH > 0 ? (resizeStartH + delta.height) / resizeStartH : 1.0
+        let scale = max(scaleW, scaleH)
+        let minW: Double = 48
+        let minScale = max(minW / max(resizeStartW, 1), 0.2)
+        let clamped = max(minScale, scale)
+        withTransaction(Transaction(animation: nil)) {
+            items[idx].width = resizeStartW * clamped
+            items[idx].height = resizeStartH * clamped
+            items[idx].x = resizeStartX
+            items[idx].y = resizeStartY
+        }
     }
 
     private func rotateItem(id: UUID, angle: Double, save: Bool) {
@@ -777,44 +787,76 @@ private struct CanvasItemView: View {
         let worldCX = item.x + item.width / 2
         let worldCY = item.y + item.height / 2
 
-        // Layer 1&2: content (rotated) + controls (unrotated)
-        ZStack(alignment: .bottomTrailing) {
-            // Layer 2: rotated content
-            itemContent(width: worldW, height: worldH)
-                .frame(width: worldW, height: worldH)
-                .rotationEffect(.degrees(item.rotation), anchor: .center)
-                .background(itemBackground)
+        // Item-local geometry container — single source of truth for frame
+        if item.itemType == .image {
+            ZStack(alignment: .topLeading) {
+                itemContent(width: worldW, height: worldH)
+                    .frame(width: worldW, height: worldH)
+                    .onAppear { ensureImageLoaded() }
+                    .onChange(of: item.imagePath ?? "") { _, _ in ensureImageLoaded() }
 
-            // Layer 3: controls (not rotated)
-            if isSelected && !isEditing {
-                resizeHandle
-                    .frame(width: 14, height: 14)
-                    .contentShape(Rectangle())
+                if isSelected && !isEditing {
+                    let hs: CGFloat = 16
+                    resizeHandle
+                        .frame(width: hs, height: hs)
+                        .position(x: worldW - hs / 2, y: worldH - hs / 2)
+                }
             }
-        }
-        // Layer 1: fixed item-local frame + world placement
-        .frame(width: worldW, height: worldH)
-        .position(x: worldCX, y: worldCY)
-        .shadow(color: itemShadowColor(isResizing: false), radius: itemShadowRadius(isResizing: false), y: 3)
-        .zIndex(Double(item.zIndex))
-        .gesture(
-            TapGesture()
-                .onEnded { onSelect() }
-                .simultaneously(with: dragGesture(enabled: !isEditing))
-        )
-        .animation(.none, value: item.width)
-        .animation(.none, value: item.height)
-        .contextMenu {
-            Button("复制") { onCopy() }
-            Divider()
-            Button("置于顶层") { onBringToFront() }
-            Button("置于底层") { onSendToBack() }
-            Divider()
-            Button("向左旋转 15°") { onRotate(item.rotation - 15); onRotateEnd() }
-            Button("向右旋转 15°") { onRotate(item.rotation + 15); onRotateEnd() }
-            Button("重置旋转") { onRotate(0); onRotateEnd() }
-            Divider()
-            Button("删除") { onDelete() }
+            .frame(width: worldW, height: worldH)
+            .rotationEffect(.degrees(item.rotation), anchor: .center)
+            .background(itemBackground)
+            .position(x: worldCX, y: worldCY)
+            .shadow(color: itemShadowColor(isResizing: false), radius: itemShadowRadius(isResizing: false), y: 3)
+            .zIndex(Double(item.zIndex))
+            .gesture(
+                TapGesture()
+                    .onEnded { onSelect() }
+                    .simultaneously(with: dragGesture(enabled: !isEditing))
+            )
+            .animation(.none, value: item.width)
+            .animation(.none, value: item.height)
+            .contextMenu {
+                Button("复制") { onCopy() }
+                Divider()
+                Button("置于顶层") { onBringToFront() }
+                Button("置于底层") { onSendToBack() }
+                Divider()
+                Button("向左旋转 15°") { onRotate(item.rotation - 15); onRotateEnd() }
+                Button("向右旋转 15°") { onRotate(item.rotation + 15); onRotateEnd() }
+                Button("重置旋转") { onRotate(0); onRotateEnd() }
+                Divider()
+                Button("删除") { onDelete() }
+            }
+        } else {
+            ZStack(alignment: .topLeading) {
+                itemContent(width: worldW, height: worldH)
+                    .frame(width: worldW, height: worldH)
+                    .rotationEffect(.degrees(item.rotation), anchor: .center)
+                    .background(itemBackground)
+            }
+            .frame(width: worldW, height: worldH)
+            .position(x: worldCX, y: worldCY)
+            .shadow(color: itemShadowColor(isResizing: false), radius: itemShadowRadius(isResizing: false), y: 3)
+            .zIndex(Double(item.zIndex))
+            .gesture(
+                TapGesture()
+                    .onEnded { onSelect() }
+                    .simultaneously(with: dragGesture(enabled: !isEditing))
+            )
+            .animation(.none, value: item.width)
+            .animation(.none, value: item.height)
+            .contextMenu {
+                Button("复制") { onCopy() }
+                Divider()
+                Button("置于顶层") { onBringToFront() }
+                Button("置于底层") { onSendToBack() }
+                Divider()
+                Button("向左旋转 15°") { onRotate(item.rotation - 15); onRotateEnd() }
+                Button("向右旋转 15°") { onRotate(item.rotation + 15); onRotateEnd() }
+                Button("重置旋转") { onRotate(0); onRotateEnd() }
+                Divider()
+                Button("删除") { onDelete() }
+            }
         }
     }
 
@@ -824,11 +866,11 @@ private struct CanvasItemView: View {
         case .text:
             textContent
                 .frame(width: width, height: height, alignment: .topLeading)
+                .clipped()
         case .image:
             imageContent
                 .frame(width: width, height: height)
-                .onAppear { ensureImageLoaded() }
-                .onChange(of: item.imagePath ?? "") { _, _ in ensureImageLoaded() }
+                .clipped()
         }
     }
 
@@ -837,7 +879,7 @@ private struct CanvasItemView: View {
             if let image = cachedImage {
                 Image(nsImage: image)
                     .resizable()
-                    .scaledToFit()
+                    .clipped()
                     .transaction { $0.animation = nil }
             } else if imageLoadFailed {
                 ZStack {
@@ -978,11 +1020,19 @@ private struct CanvasItemView: View {
     }
 
     private var resizeHandle: some View {
-        RoundedRectangle(cornerRadius: 3)
-            .fill(Color.white.opacity(0.72))
-            .frame(width: 14, height: 14)
-            .overlay(RoundedRectangle(cornerRadius: 3).stroke(.black.opacity(0.15), lineWidth: 1))
-            .shadow(color: .black.opacity(0.08), radius: 3, y: 1)
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .frame(width: 16, height: 16)
+            .background(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(.regularMaterial)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .stroke(Color.black.opacity(0.12), lineWidth: 1)
+            )
+            .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { value in
@@ -998,16 +1048,11 @@ private struct CanvasItemView: View {
         DragGesture(minimumDistance: enabled ? 2 : 1_000_000)
             .onChanged { value in
                 guard enabled else { return }
-                let rad = -item.rotation * .pi / 180
-                let cosA = cos(rad)
-                let sinA = sin(rad)
-                let dx = value.translation.width * cosA - value.translation.height * sinA
-                let dy = value.translation.width * sinA + value.translation.height * cosA
-                onDragLive(CGSize(width: dx, height: dy))
+                onSelect()
+                onDragLive(CGSize(width: value.translation.width, height: value.translation.height))
             }
             .onEnded { _ in
                 guard enabled else { return }
-                onSelect()
                 onDragEnded(CGSize.zero)
             }
     }

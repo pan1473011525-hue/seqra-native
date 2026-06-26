@@ -2,7 +2,7 @@
 
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
-- Rebuilt item container as three-layer structure: content (rotated), controls (unrotated at bottomTrailing), world placement (frame+position). Fixed rotation anchor to item center and resize handle to frame edges.
+- Image resize now locks the primary axis at gesture start to prevent width/height driver switching during drag, eliminating jumpy size changes.
 - Redesigned resize handle (square chevron) with tooltip.
 - Unified coordinate model: all items use screenCenter = worldCenter × canvasScale + canvasOffset; rotation anchor explicitly .center on item-local container.
 
