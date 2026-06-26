@@ -21,6 +21,19 @@
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
 
+## Seqra Task Canvas v1.2 Viewport Controls - 2026-06-26
+
+- 画布缩放：支持 0.4–2.0 范围，工具栏按钮 +/-0.1 步进，显示当前比例（如 100%）。统一使用 Seqra flat glass 图标/文字按钮风格。
+- 画布空白拖拽平移：在空白区域拖动画布视野，不改变元素坐标。
+- 回到中心：一键重置 scale=1.0, offset=0。
+- 适配视图：根据所有元素的 bounding box 计算合适的 scale 和 offset，让所有元素进入视野（scale 限制 0.4–1.2）。
+- 元素拖拽/缩放已适配 canvasScale：视觉拖动距离自动除以当前缩放比，保证不同缩放下的操作手感一致。
+- 背景修复：画布背景独立于缩放层，缩放/平移时不再出现拼接痕迹。
+- 层级逻辑修复：点击、拖动、缩放元素不再自动置顶。zIndex 仅在右键"置于顶层"/"置于底层"或新建/粘贴元素时改变。
+- 坐标系统：item.x/y/width/height 始终存储世界坐标（未缩放），屏幕显示 = 世界坐标 × canvasScale + canvasOffset。
+- 暂未支持 ⌘ + 滚轮 / 触控板手势缩放，当前通过工具栏按钮控制缩放。
+- 不修改 item 坐标存储结构。
+
 ## Seqra Task Canvas v1.1 Polish - 2026-06-26
 
 - 画布顶部工具栏优化：显示任务标题 + 日期/模块/负责人简要信息，保持 flat glass 风格。

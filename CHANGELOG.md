@@ -1,5 +1,17 @@
 # Changelog
 
+## Seqra Task Canvas v1.2 Viewport Controls - 2026-06-26
+
+- Added canvas zoom (0.4–2.0) with +/- buttons, 100% reset, and scale display.
+- Added canvas pan by dragging empty background area.
+- Added "回到中心" (reset view) and "适配视图" (fit to view) toolbar buttons, all in Seqra flat glass style.
+- Item drag/resize translations now scale by canvasScale for correct feel at any zoom.
+- Fixed canvas background tiling when zoomed out: background now fills the entire canvas independently of the scaled content layer.
+- Fixed canvas layer behavior so selecting, dragging, or resizing an item no longer changes its zIndex; layer order now changes only through explicit bring-to-front / send-to-back or when creating/pasting new items.
+- Fixed text layout changes during canvas zoom: text now always lays out at world width then visually scales via scaleEffect, so line wrapping stays consistent at any zoom level.
+- Fixed drag/resize coordinate conversion: screen translation now correctly divided by canvasScale, preventing position jumps after zoomed drags.
+- ⌘+scroll/trackpad zoom not yet supported; zoom is controlled via toolbar buttons only.
+
 ## Seqra Task Canvas v1.1 Polish - 2026-06-26
 
 - Optimized canvas toolbar: now shows task title + date/module/owner info in flat glass style.

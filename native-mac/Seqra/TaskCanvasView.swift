@@ -12,6 +12,9 @@ struct TaskCanvasView: View {
     @State private var editingItemID: UUID?
     @State private var statusMessage = ""
     @State private var canvasClipboard: TaskCanvasItem?
+    @State private var canvasScale: CGFloat = 1.0
+    @State private var canvasOffset: CGSize = .zero
+    @GestureState private var canvasPanDelta: CGSize = .zero
     @FocusState private var isCanvasFocused: Bool
 
     private let assetService = CanvasAssetService()
@@ -79,22 +82,73 @@ struct TaskCanvasView: View {
 
             Spacer()
 
-            Button {
-                addTextItem()
-            } label: {
-                Label("添加文字", systemImage: "textformat")
-                    .font(.body.weight(.semibold))
+            // Group 1: Add content
+            Button { addTextItem() } label: {
+                HStack(spacing: 5) {
+                    Text("Tt")
+                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .italic()
+                    Text("添加文字")
+                        .font(.body.weight(.semibold))
+                }
             }
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
             .keyboardShortcut("t", modifiers: [])
 
-            Button {
-                addImageItem()
-            } label: {
+            Button { addImageItem() } label: {
                 Label("添加图片", systemImage: "photo")
                     .font(.body.weight(.semibold))
             }
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+
+            Divider().frame(height: 20)
+
+            // Group 2: Zoom
+            Button { zoomOut() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "minus.magnifyingglass")
+                    Text("缩小")
+                }
+                .font(.body.weight(.semibold))
+            }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .disabled(canvasScale <= 0.4)
+
+            Text("\(Int(canvasScale * 100))%")
+                .font(.caption.weight(.semibold))
+                .monospacedDigit()
+                .frame(minWidth: 38, alignment: .center)
+
+            Button { zoomIn() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "plus.magnifyingglass")
+                    Text("放大")
+                }
+                .font(.body.weight(.semibold))
+            }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .disabled(canvasScale >= 2.0)
+
+            Button { resetZoom() } label: {
+                Text("100%")
+                    .font(.body.weight(.semibold))
+            }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .help("回到 100%")
+
+            Button { resetView() } label: {
+                Label("回到中心", systemImage: "scope")
+                    .font(.body.weight(.semibold))
+            }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .help("回到中心并重置缩放")
+
+            Button { fitToView() } label: {
+                Label("适配视图", systemImage: "arrow.down.left.and.arrow.up.right")
+                    .font(.body.weight(.semibold))
+            }
+            .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+            .help("缩放到适合所有内容")
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
@@ -120,54 +174,72 @@ struct TaskCanvasView: View {
     }
 
     private var canvas: some View {
-        ZStack(alignment: .topLeading) {
+        let effectiveOffset = CGSize(
+            width: canvasOffset.width + canvasPanDelta.width,
+            height: canvasOffset.height + canvasPanDelta.height
+        )
+
+        return ZStack(alignment: .topLeading) {
+            // Background — fills entire canvas, never scaled
             Color(red: 0.96, green: 0.96, blue: 0.94)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 5)
+                        .updating($canvasPanDelta) { value, state, _ in
+                            state = value.translation
+                        }
+                        .onEnded { value in
+                            canvasOffset.width += value.translation.width
+                            canvasOffset.height += value.translation.height
+                        }
+                )
                 .onTapGesture {
                     selectedItemID = nil
                     editingItemID = nil
                     isCanvasFocused = true
                 }
 
-            ForEach(items.sorted { lhs, rhs in
-                lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
-            }) { item in
-                CanvasItemView(
-                    item: item,
-                    isSelected: selectedItemID == item.id,
-                    isEditing: editingItemID == item.id,
-                    onSelect: {
-                        selectItem(item.id)
-                    },
-                    onBeginEditing: {
-                        selectItem(item.id)
-                        editingItemID = item.id
-                    },
-                    onTextChanged: { text in
-                        mutateItem(id: item.id, save: false) { canvasItem in
-                            canvasItem.textContent = text
-                        }
-                    },
-                    onFinishEditing: {
-                        finishTextEditing(item.id)
-                    },
-                    onDragEnded: { translation in
-                        moveItem(id: item.id, translation: translation)
-                    },
-                    onResizeEnded: { delta in
-                        resizeItem(id: item.id, delta: delta)
-                    },
-                    onCopy: { copySingleItem(item.id) },
-                    onBringToFront: { bringToFront(item.id) },
-                    onSendToBack: { sendToBack(item.id) },
-                    onDelete: { deleteItem(item.id) }
-                )
-            }
+            // Content — each item computes its own scaled position/size
+            ZStack(alignment: .topLeading) {
+                ForEach(items.sorted { lhs, rhs in
+                    lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
+                }) { item in
+                    CanvasItemView(
+                        item: item,
+                        isSelected: selectedItemID == item.id,
+                        isEditing: editingItemID == item.id,
+                        canvasScale: canvasScale,
+                        canvasOffset: effectiveOffset,
+                        onSelect: { selectItem(item.id) },
+                        onBeginEditing: {
+                            selectItem(item.id)
+                            editingItemID = item.id
+                        },
+                        onTextChanged: { text in
+                            mutateItem(id: item.id, save: false) { canvasItem in
+                                canvasItem.textContent = text
+                            }
+                        },
+                        onFinishEditing: { finishTextEditing(item.id) },
+                        onDragEnded: { worldTranslation in
+                            moveItem(id: item.id, translation: worldTranslation)
+                        },
+                        onResizeEnded: { worldDelta in
+                            resizeItem(id: item.id, delta: worldDelta)
+                        },
+                        onCopy: { copySingleItem(item.id) },
+                        onBringToFront: { bringToFront(item.id) },
+                        onSendToBack: { sendToBack(item.id) },
+                        onDelete: { deleteItem(item.id) }
+                    )
+                }
 
-            if items.isEmpty {
-                emptyState
+                if items.isEmpty {
+                    emptyState
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .clipped()
     }
@@ -197,6 +269,63 @@ struct TaskCanvasView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func zoomIn() {
+        canvasScale = min(2.0, canvasScale + 0.1)
+    }
+
+    private func zoomOut() {
+        canvasScale = max(0.4, canvasScale - 0.1)
+    }
+
+    private func resetZoom() {
+        canvasScale = 1.0
+    }
+
+    private func resetView() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            canvasOffset = .zero
+            canvasScale = 1.0
+        }
+    }
+
+    private func fitToView() {
+        guard !items.isEmpty else {
+            resetView()
+            return
+        }
+
+        let xs = items.map { $0.x }
+        let ys = items.map { $0.y }
+        let widths = items.map { max(80, $0.width) }
+        let heights = items.map { max(60, $0.height) }
+
+        guard let minX = xs.min(), let minY = ys.min(),
+              let maxW = xs.enumerated().map({ $0.element + widths[$0.offset] }).max(),
+              let maxH = ys.enumerated().map({ $0.element + heights[$0.offset] }).max() else {
+            resetView()
+            return
+        }
+
+        let contentWidth = maxW - minX + 80
+        let contentHeight = maxH - minY + 80
+
+        // Approximate visible area size (this isn't perfect since we don't have the exact canvas size)
+        let estimatedWidth: CGFloat = 800
+        let estimatedHeight: CGFloat = 600
+
+        let scaleX = estimatedWidth / max(contentWidth, 1)
+        let scaleY = estimatedHeight / max(contentHeight, 1)
+        let scale = min(max(0.4, min(scaleX, scaleY)), 1.2)
+
+        let offsetX = -(minX - 40) * scale
+        let offsetY = -(minY - 40) * scale
+
+        withAnimation(.easeOut(duration: 0.3)) {
+            canvasScale = scale
+            canvasOffset = CGSize(width: offsetX, height: offsetY)
+        }
     }
 
     private func loadItems() {
@@ -259,25 +388,8 @@ struct TaskCanvasView: View {
         if let editingItemID, editingItemID != id {
             finishTextEditing(editingItemID)
         }
-
         selectedItemID = id
         isCanvasFocused = true
-
-        guard editingItemID == nil else { return }
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-
-        let currentTopZIndex = items.map(\.zIndex).max() ?? 0
-        guard items[index].zIndex < currentTopZIndex else { return }
-
-        items[index].zIndex = currentTopZIndex + 1
-        items[index].updatedAt = Date()
-
-        do {
-            try repository.saveItem(items[index])
-            statusMessage = ""
-        } catch {
-            statusMessage = "画布保存失败：\(error.localizedDescription)"
-        }
     }
 
     private func moveItem(id: UUID, translation: CGSize) {
@@ -412,6 +524,8 @@ private struct CanvasItemView: View {
     let item: TaskCanvasItem
     let isSelected: Bool
     let isEditing: Bool
+    let canvasScale: CGFloat
+    let canvasOffset: CGSize
     let onSelect: () -> Void
     let onBeginEditing: () -> Void
     let onTextChanged: (String) -> Void
@@ -425,19 +539,27 @@ private struct CanvasItemView: View {
 
     @GestureState private var dragTranslation = CGSize.zero
     @GestureState private var resizeTranslation = CGSize.zero
+    @State private var dragStart: CGPoint?
     @State private var cachedImage: NSImage?
     @State private var cachedImagePath: String?
     @State private var imageLoadFailed: Bool = false
 
     var body: some View {
         let baseSize = itemBaseSize
-        let displayWidth = max(44, baseSize.width + Double(resizeTranslation.width))
-        let displayHeight = max(32, baseSize.height + Double(resizeTranslation.height))
-        let displayX = item.x + Double(dragTranslation.width)
-        let displayY = item.y + Double(dragTranslation.height)
+        let scaledBaseW = max(44, baseSize.width * canvasScale)
+        let scaledBaseH = max(32, baseSize.height * canvasScale)
+        let displayWidth = scaledBaseW + Double(resizeTranslation.width)
+        let displayHeight = scaledBaseH + Double(resizeTranslation.height)
+        let displayX = item.x * canvasScale + canvasOffset.width + Double(dragTranslation.width)
+        let displayY = item.y * canvasScale + canvasOffset.height + Double(dragTranslation.height)
 
         ZStack(alignment: .bottomTrailing) {
-            itemContent(width: displayWidth, height: displayHeight)
+            itemContent(
+                width: displayWidth,
+                height: displayHeight,
+                worldWidth: baseSize.width,
+                worldHeight: baseSize.height
+            )
                 .frame(width: displayWidth, height: displayHeight)
                 .background(itemBackground)
 
@@ -469,11 +591,12 @@ private struct CanvasItemView: View {
     }
 
     @ViewBuilder
-    private func itemContent(width: Double, height: Double) -> some View {
+    private func itemContent(width: Double, height: Double, worldWidth: Double, worldHeight: Double) -> some View {
         switch item.itemType {
         case .text:
             textContent
-                .frame(width: width, height: height, alignment: .topLeading)
+                .frame(width: max(44, worldWidth), height: max(32, worldHeight), alignment: .topLeading)
+                .scaleEffect(canvasScale, anchor: .topLeading)
         case .image:
             imageContent
                 .frame(width: width, height: height)
@@ -549,7 +672,7 @@ private struct CanvasItemView: View {
                 }
             } else {
                 Text(item.textContent ?? "")
-                    .font(.body.weight(.semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 6)
@@ -613,7 +736,11 @@ private struct CanvasItemView: View {
                         state = value.translation
                     }
                     .onEnded { value in
-                        onResizeEnded(value.translation)
+                        let worldDelta = CGSize(
+                            width: value.translation.width / canvasScale,
+                            height: value.translation.height / canvasScale
+                        )
+                        onResizeEnded(worldDelta)
                     }
             )
     }
@@ -629,7 +756,11 @@ private struct CanvasItemView: View {
             }
             .onEnded { value in
                 guard enabled else { return }
-                onDragEnded(value.translation)
+                let worldTranslation = CGSize(
+                    width: value.translation.width / canvasScale,
+                    height: value.translation.height / canvasScale
+                )
+                onDragEnded(worldTranslation)
             }
     }
 }
