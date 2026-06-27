@@ -1,5 +1,12 @@
 # Changelog
 
+## Seqra Motion Test Branch - 2026-06-27
+
+- Started `codex/motiontest` to unify native macOS motion without touching Windows packaging or data schemas.
+- Added shared `SeqraMotion` animation tokens for selection, press, hover, reveal, and task-grid changes.
+- Replaced scattered button/drag/viewport timing with shared motion tokens while keeping drag/resize frame-by-frame updates non-animated.
+- Added missing motion coverage for range navigation, return/current view, module selection updates, import reset, task-grid insert/remove/filter transitions, empty states, and task-card hover lift.
+
 ## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
 
 - Replaced Windows Tauri localStorage bridge with Rust SQLite (rusqlite bundled).
