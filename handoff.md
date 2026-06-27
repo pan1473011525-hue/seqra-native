@@ -8,6 +8,7 @@
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
 - Browser dev keeps `localStorage` fallback.
 - No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
+- Native main-board task note editor now shares the exact same outer container, padding, typography, and fixed height between display and editing states; entering note edit mode should only reveal the cursor without moving card content.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).

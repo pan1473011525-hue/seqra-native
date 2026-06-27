@@ -7,6 +7,12 @@
 - Added `create_manual_backup` / `list_backups` Tauri commands with VACUUM INTO and 14-backup retention.
 - Pending: Windows host testing, installer packaging, Task Canvas port, restore UI, LAN sync.
 
+## Seqra Task Card Note Editor Polish - 2026-06-27
+
+- Fixed task-card note editor visual jump between display and editing states.
+- Unified note display/editor container, padding, background, border, fixed height, font, and line spacing.
+- Removed the note editor's default text-view inset/background so entering edit mode only shows the cursor and does not move card content.
+
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 
 - Image resize now locks the primary axis at gesture start to prevent width/height driver switching during drag, eliminating jumpy size changes.

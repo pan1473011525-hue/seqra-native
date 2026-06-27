@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 @MainActor
 func dismissTextInputFocus() {
@@ -16,8 +17,14 @@ struct TaskCardView: View {
     @State private var isOwnerEditing = false
     @State private var isNoteEditing = false
     @FocusState private var isOwnerFocused: Bool
-    @FocusState private var isNoteFocused: Bool
+    @State private var isNoteFocused = false
     private let fieldSpacing: CGFloat = 14
+    private let noteHeight: CGFloat = 86
+    private let noteCornerRadius: CGFloat = 8
+    private let notePaddingH: CGFloat = 8
+    private let notePaddingV: CGFloat = 8
+    private let noteLineSpacing: CGFloat = 2
+    private let noteFontSize: CGFloat = 13
 
     init(
         task: PlannerTask,
@@ -199,44 +206,69 @@ struct TaskCardView: View {
 
     @ViewBuilder
     private var noteField: some View {
-        if isNoteEditing {
-            TextEditor(text: $task.note)
-                .font(.body.weight(.semibold))
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 70, maxHeight: 70)
-                .padding(8)
-                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
-                .focused($isNoteFocused)
-                .onChange(of: isNoteFocused) { _, focused in
-                    if !focused {
-                        finishNoteEditing()
-                    }
+        ZStack(alignment: .topLeading) {
+            if isNoteEditing {
+                PlainNoteTextView(
+                    text: $task.note,
+                    isFocused: $isNoteFocused,
+                    font: noteNSFont,
+                    lineSpacing: noteLineSpacing
+                ) {
+                    finishNoteEditing()
                 }
-        } else {
-            Text(task.note.isEmpty ? "暂无便签" : task.note)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
-                .lineLimit(3)
-                .frame(maxWidth: .infinity, minHeight: 70, maxHeight: 70, alignment: .topLeading)
-                .padding(8)
-                .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
-                .contentShape(RoundedRectangle(cornerRadius: 8))
-                .onTapGesture {
-                    finishOwnerEditingIfNeeded()
-                    isNoteEditing = true
-                    DispatchQueue.main.async {
-                        isNoteFocused = true
+                .padding(.horizontal, notePaddingH)
+                .padding(.vertical, notePaddingV)
+            } else {
+                Text(task.note.isEmpty ? "暂无便签" : task.note)
+                    .font(noteFont)
+                    .lineSpacing(noteLineSpacing)
+                    .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                    .lineLimit(3)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .padding(.horizontal, notePaddingH)
+                    .padding(.vertical, notePaddingV)
+                    .contentShape(RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
+                    .onTapGesture {
+                        startNoteEditing()
                     }
-                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .frame(height: noteHeight)
+        .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous)
+                .stroke(Color.black.opacity(0.12), lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
+        .transaction { transaction in
+            transaction.animation = nil
+        }
+    }
+
+    private var noteFont: Font {
+        .system(size: noteFontSize, weight: .semibold)
+    }
+
+    private var noteNSFont: NSFont {
+        .systemFont(ofSize: noteFontSize, weight: .semibold)
+    }
+
+    private func startNoteEditing() {
+        finishOwnerEditingIfNeeded()
+        withTransaction(Transaction(animation: nil)) {
+            isNoteEditing = true
+            isNoteFocused = true
         }
     }
 
     private func finishNoteEditing() {
+        guard isNoteEditing else { return }
         persist()
-        isNoteFocused = false
-        isNoteEditing = false
+        withTransaction(Transaction(animation: nil)) {
+            isNoteFocused = false
+            isNoteEditing = false
+        }
     }
 
     private func finishNoteEditingIfNeeded() {
@@ -381,6 +413,114 @@ struct PriorityQuickPopover: View {
             }
         }
         .frame(width: 168)
+    }
+}
+
+struct PlainNoteTextView: NSViewRepresentable {
+    @Binding var text: String
+    @Binding var isFocused: Bool
+    let font: NSFont
+    let lineSpacing: CGFloat
+    let onBlur: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scrollView = NSScrollView()
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.hasVerticalScroller = false
+        scrollView.hasHorizontalScroller = false
+        scrollView.autohidesScrollers = true
+
+        let textView = NSTextView()
+        textView.delegate = context.coordinator
+        textView.isRichText = false
+        textView.importsGraphics = false
+        textView.allowsUndo = true
+        textView.drawsBackground = false
+        textView.backgroundColor = .clear
+        textView.textContainerInset = .zero
+        textView.textContainer?.lineFragmentPadding = 0
+        textView.textContainer?.widthTracksTextView = true
+        textView.isHorizontallyResizable = false
+        textView.isVerticallyResizable = true
+        textView.autoresizingMask = [.width]
+        textView.minSize = NSSize(width: 0, height: 0)
+        textView.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textView.string = text
+
+        scrollView.documentView = textView
+        applyTextStyle(to: textView)
+        return scrollView
+    }
+
+    func updateNSView(_ scrollView: NSScrollView, context: Context) {
+        context.coordinator.parent = self
+        guard let textView = scrollView.documentView as? NSTextView else { return }
+
+        let selectedRanges = textView.selectedRanges
+        if textView.string != text {
+            textView.string = text
+            textView.selectedRanges = selectedRanges.filter { rangeValue in
+                let range = rangeValue.rangeValue
+                return range.location + range.length <= (text as NSString).length
+            }
+        }
+        applyTextStyle(to: textView)
+
+        if isFocused, scrollView.window?.firstResponder !== textView {
+            DispatchQueue.main.async {
+                scrollView.window?.makeFirstResponder(textView)
+            }
+        } else if !isFocused, scrollView.window?.firstResponder === textView {
+            DispatchQueue.main.async {
+                scrollView.window?.makeFirstResponder(nil)
+            }
+        }
+    }
+
+    private func applyTextStyle(to textView: NSTextView) {
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineSpacing = lineSpacing
+        textView.font = font
+        textView.textColor = .labelColor
+        textView.defaultParagraphStyle = paragraphStyle
+        textView.typingAttributes = [
+            .font: font,
+            .foregroundColor: NSColor.labelColor,
+            .paragraphStyle: paragraphStyle
+        ]
+
+        let fullRange = NSRange(location: 0, length: (textView.string as NSString).length)
+        guard fullRange.length > 0 else { return }
+        textView.textStorage?.addAttributes(textView.typingAttributes, range: fullRange)
+    }
+
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: PlainNoteTextView
+
+        init(_ parent: PlainNoteTextView) {
+            self.parent = parent
+        }
+
+        func textDidChange(_ notification: Notification) {
+            guard let textView = notification.object as? NSTextView else { return }
+            parent.text = textView.string
+        }
+
+        func textDidBeginEditing(_ notification: Notification) {
+            parent.isFocused = true
+        }
+
+        func textDidEndEditing(_ notification: Notification) {
+            parent.isFocused = false
+            DispatchQueue.main.async {
+                self.parent.onBlur()
+            }
+        }
     }
 }
 
