@@ -443,7 +443,7 @@ struct TaskCanvasView: View {
     }
 
     private func resetView() {
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(SeqraMotion.selection) {
             canvasOffset = .zero
             canvasScale = 1.0
         }
@@ -481,7 +481,7 @@ struct TaskCanvasView: View {
         let offsetX = -(minX - 40) * scale
         let offsetY = -(minY - 40) * scale
 
-        withAnimation(.easeOut(duration: 0.3)) {
+        withAnimation(SeqraMotion.selection) {
             canvasScale = scale
             canvasOffset = CGSize(width: offsetX, height: offsetY)
         }

@@ -29,6 +29,7 @@
 		B10000000000000000000026 /* TaskCanvasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002B /* TaskCanvasRepository.swift */; };
 		B10000000000000000000027 /* SQLiteTaskCanvasRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */; };
 		B10000000000000000000028 /* CanvasAssetService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002D /* CanvasAssetService.swift */; };
+		B1000000000000000000002E /* SeqraMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000002F /* SeqraMotion.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +55,7 @@
 		B1000000000000000000002B /* TaskCanvasRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCanvasRepository.swift; sourceTree = "<group>"; };
 		B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteTaskCanvasRepository.swift; sourceTree = "<group>"; };
 		B1000000000000000000002D /* CanvasAssetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasAssetService.swift; sourceTree = "<group>"; };
+		B1000000000000000000002F /* SeqraMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeqraMotion.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -73,6 +75,7 @@
 				B10000000000000000000023 /* AppBrand.swift */,
 				B10000000000000000000012 /* PlannerModels.swift */,
 				B10000000000000000000013 /* PlannerStore.swift */,
+				B1000000000000000000002F /* SeqraMotion.swift */,
 				B10000000000000000000014 /* ContentView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
 				B10000000000000000000029 /* TaskCanvasModels.swift */,
@@ -196,6 +199,7 @@
 				B10000000000000000000010 /* ServerConnectionService.swift in Sources */,
 				B10000000000000000000022 /* AppBrand.swift in Sources */,
 				B10000000000000000000024 /* TaskCanvasModels.swift in Sources */,
+				B1000000000000000000002E /* SeqraMotion.swift in Sources */,
 				B10000000000000000000025 /* TaskCanvasView.swift in Sources */,
 				B10000000000000000000026 /* TaskCanvasRepository.swift in Sources */,
 				B10000000000000000000027 /* SQLiteTaskCanvasRepository.swift in Sources */,

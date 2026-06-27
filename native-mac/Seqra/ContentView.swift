@@ -9,11 +9,7 @@ private enum TaskDensityMode: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
-private let plannerSelectionAnimation = Animation.interactiveSpring(
-    response: 0.30,
-    dampingFraction: 0.90,
-    blendDuration: 0.06
-)
+private let plannerSelectionAnimation = SeqraMotion.selection
 
 struct ContentView: View {
     @EnvironmentObject private var store: PlannerStore
@@ -200,8 +196,10 @@ struct ContentView: View {
                 .disabled(viewMode == .all)
 
                 Button("回到今天") {
-                    anchorDate = Date().startOfDay
-                    quickView = .current
+                    withAnimation(SeqraMotion.selection) {
+                        anchorDate = Date().startOfDay
+                        quickView = .current
+                    }
                 }
                 .font(.subheadline.weight(.semibold))
                 .buttonStyle(SidebarUtilityButtonStyle())
@@ -399,7 +397,9 @@ struct ContentView: View {
             return
         }
         store.ensureModule(trimmed)
-        activeModule = trimmed
+        withAnimation(SeqraMotion.selection) {
+            activeModule = trimmed
+        }
         newModuleName = ""
         isAddingModule = false
     }
@@ -429,8 +429,10 @@ struct ContentView: View {
         let oldName = pendingRenameModule
         let newName = pendingRenameTarget
         store.renameModule(oldName, to: newName)
-        if activeModule == oldName {
-            activeModule = newName
+        withAnimation(SeqraMotion.selection) {
+            if activeModule == oldName {
+                activeModule = newName
+            }
         }
         pendingRenameModule = ""
         pendingRenameTarget = ""
@@ -457,8 +459,10 @@ struct ContentView: View {
     private func deletePendingModule() {
         guard !pendingDeleteModule.isEmpty else { return }
         store.deleteModulePreset(pendingDeleteModule)
-        if activeModule == pendingDeleteModule {
-            activeModule = "全部"
+        withAnimation(SeqraMotion.selection) {
+            if activeModule == pendingDeleteModule {
+                activeModule = "全部"
+            }
         }
         pendingDeleteModule = ""
     }
@@ -468,8 +472,10 @@ struct ContentView: View {
         let deletedModule = pendingDeleteModule
         let replacement = replacementModuleForDelete
         store.deleteModulePreset(deletedModule, replacingTasksWith: replacement)
-        if activeModule == deletedModule {
-            activeModule = replacement
+        withAnimation(SeqraMotion.selection) {
+            if activeModule == deletedModule {
+                activeModule = replacement
+            }
         }
         pendingDeleteModule = ""
         replacementModuleForDelete = ""
@@ -487,7 +493,11 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionLabel("个人数据")
             HStack(spacing: 8) {
-                dataIcon("trash", title: "回收站") { quickView = .trash }
+                dataIcon("trash", title: "回收站") {
+                    withAnimation(SeqraMotion.selection) {
+                        quickView = .trash
+                    }
+                }
                 dataIcon("square.and.arrow.up", title: "导出") { exportData() }
                 dataIcon("square.and.arrow.down", title: "导入") { importData() }
             }
@@ -632,18 +642,23 @@ struct ContentView: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 12) {
             HStack(spacing: 8) {
-                if quickView != .current {
-                    Button {
-                        quickView = .current
-                    } label: {
-                        Image(systemName: "chevron.left")
-                            .font(.system(size: 18, weight: .semibold))
-                            .frame(width: headerControlHeight, height: headerControlHeight)
-                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                Group {
+                    if quickView != .current {
+                        Button {
+                            withAnimation(SeqraMotion.selection) {
+                                quickView = .current
+                            }
+                        } label: {
+                            Image(systemName: "chevron.left")
+                                .font(.system(size: 18, weight: .semibold))
+                                .frame(width: headerControlHeight, height: headerControlHeight)
+                                .contentShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
+                        .help("返回")
                     }
-                    .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
-                    .help("返回")
                 }
+                .transition(.opacity.combined(with: .move(edge: .leading)))
 
                 Text(workspaceTitle)
                     .font(.system(size: 24, weight: .bold))
@@ -752,13 +767,6 @@ struct ContentView: View {
         }
     }
 
-    private func dayBackground(_ date: Date) -> Color {
-        if Calendar.planner.isDate(date, inSameDayAs: anchorDate) {
-            return .clear
-        }
-        return .clear
-    }
-
     private func summaryPanel(_ tasks: [PlannerTask]) -> some View {
         HStack(spacing: 10) {
             metric("周期工作", tasks.count)
@@ -826,6 +834,8 @@ struct ContentView: View {
                     }
                 }
                 .environmentObject(store)
+                .motionHoverLift()
+                .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 .overlay(alignment: .top) {
                     dragHandle(for: task)
                 }
@@ -840,6 +850,10 @@ struct ContentView: View {
                 )
             }
         }
+        .animation(SeqraMotion.grid, value: tasks.map(\.id))
+        .animation(SeqraMotion.grid, value: taskDensity)
+        .animation(SeqraMotion.grid, value: quickView)
+        .animation(SeqraMotion.grid, value: viewMode)
         .overlay {
             if tasks.isEmpty {
                 VStack(spacing: 8) {
@@ -851,6 +865,7 @@ struct ContentView: View {
                 .frame(maxWidth: .infinity, minHeight: 220)
                 .background(.white, in: RoundedRectangle(cornerRadius: 8))
                 .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .transition(.opacity.combined(with: .scale(scale: 0.985)))
             }
         }
     }
@@ -904,8 +919,10 @@ struct ContentView: View {
         panel.canChooseDirectories = false
         if panel.runModal() == .OK, let url = panel.url {
             store.importData(from: url)
-            activeModule = "全部"
-            quickView = .current
+            withAnimation(SeqraMotion.selection) {
+                activeModule = "全部"
+                quickView = .current
+            }
         }
     }
 
@@ -925,17 +942,19 @@ struct ContentView: View {
     }
 
     private func moveRange(_ direction: Int) {
-        quickView = .current
-        let calendar = Calendar.planner
-        switch viewMode {
-        case .week:
-            anchorDate = calendar.date(byAdding: .day, value: direction * 7, to: anchorDate) ?? anchorDate
-        case .month:
-            anchorDate = calendar.date(byAdding: .month, value: direction, to: anchorDate) ?? anchorDate
-        case .quarter:
-            anchorDate = calendar.date(byAdding: .month, value: direction * 3, to: anchorDate) ?? anchorDate
-        case .all:
-            break
+        withAnimation(SeqraMotion.selection) {
+            quickView = .current
+            let calendar = Calendar.planner
+            switch viewMode {
+            case .week:
+                anchorDate = calendar.date(byAdding: .day, value: direction * 7, to: anchorDate) ?? anchorDate
+            case .month:
+                anchorDate = calendar.date(byAdding: .month, value: direction, to: anchorDate) ?? anchorDate
+            case .quarter:
+                anchorDate = calendar.date(byAdding: .month, value: direction * 3, to: anchorDate) ?? anchorDate
+            case .all:
+                break
+            }
         }
     }
 
@@ -975,8 +994,8 @@ private struct FlatGlassControlModifier: ViewModifier {
             )
             .shadow(color: shadow, radius: isActive ? 5 : 3, x: 0, y: isActive ? 3 : 1)
             .scaleEffect(isPressed && isEnabled ? 0.986 : 1)
-            .animation(.easeOut(duration: 0.16), value: isPressed)
-            .animation(.easeOut(duration: 0.16), value: isActive)
+            .animation(SeqraMotion.press, value: isPressed)
+            .animation(SeqraMotion.reveal, value: isActive)
     }
 
     private var background: some ShapeStyle {
@@ -1048,7 +1067,7 @@ struct FlatGlassCircleButtonStyle: ButtonStyle {
             .shadow(color: PlannerGlass.accent.opacity(0.20), radius: 12, x: 0, y: 8)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.975 : 1)
             .opacity(isEnabled ? 1 : 0.48)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -1077,10 +1096,14 @@ struct TaskDragHandle: View {
                     .frame(width: 52, height: 4)
                     .padding(.top, 6)
                     .opacity(isHovering || draggingTaskID == taskID ? 1 : 0)
+                    .animation(SeqraMotion.reveal, value: isHovering)
+                    .animation(SeqraMotion.reveal, value: draggingTaskID)
             }
             .contentShape(RoundedRectangle(cornerRadius: 8))
             .onHover { hover in
-                isHovering = hover
+                withAnimation(SeqraMotion.hover) {
+                    isHovering = hover
+                }
             }
             .onDrag {
                 draggingTaskID = taskID
@@ -1413,7 +1436,7 @@ struct SidebarIconButtonStyle: ButtonStyle {
             .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .opacity(isEnabled ? 1 : 0.48)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -1428,7 +1451,7 @@ struct SidebarUtilityButtonStyle: ButtonStyle {
             .flatGlassControl(isPressed: configuration.isPressed, cornerRadius: 7)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
             .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.46)
-            .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -1606,7 +1629,7 @@ private struct TaskReorderDropDelegate: DropDelegate {
     func dropEntered(info: DropInfo) {
         guard let draggingTaskID, draggingTaskID != targetTask.id else { return }
 
-        withAnimation(.easeInOut(duration: 0.16)) {
+        withAnimation(SeqraMotion.grid) {
             store.reorderTasks(
                 visibleTasks: visibleTasks,
                 dragging: draggingTaskID,

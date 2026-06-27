@@ -8,6 +8,12 @@
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
 - Browser dev keeps `localStorage` fallback.
 - No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
+- Native main-board task note editor now shares the exact same outer container, padding, typography, and fixed height between display and editing states; entering note edit mode should only reveal the cursor without moving card content.
+- Motion test branch:
+  - Active branch for motion work: `codex/motiontest`.
+  - `native-mac/Seqra/SeqraMotion.swift` centralizes selection, press, hover, reveal, and grid animations.
+  - Main-board range navigation, current-view return, module changes, import reset, task-grid filtering/insertion/removal, empty-state reveal, task-card hover, drag-handle reveal, and canvas reset/fit viewport now use the shared motion tokens.
+  - Drag/resize frame-by-frame updates remain non-animated to avoid jitter.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
@@ -23,7 +29,6 @@
   - Legacy JSON file remains named `native-planner.json` for import/export compatibility, now under `~/Library/Application Support/Seqra/`.
   - On first 1.1.3 launch, if `~/Library/Application Support/Seqra/` is missing and the old support directory exists, the app copies the old directory into the new one and preserves the old directory.
   - Bundle identifier remains `com.local.xiaomaplan.native` intentionally so macOS upgrade identity and existing preferences are not reset.
-- Current git branch: `main`.
 - Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
 - Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
 - Legacy history archived in: `docs/legacy-electron-and-widget.md`.
