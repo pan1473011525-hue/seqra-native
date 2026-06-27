@@ -2,25 +2,29 @@
 
 ## Current State
 
-- Current git branch: `test/windows-installer-validation`.
+- Current git branch: `main`.
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
 - Browser dev keeps `localStorage` fallback.
 - No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
 - Native main-board task note editor now shares the exact same outer container, padding, typography, and fixed height between display and editing states; entering note edit mode should only reveal the cursor without moving card content.
-- Motion test branch:
-  - Active branch for motion work: `codex/motiontest`.
+- Motion polish:
+  - `codex/motiontest` was merged into `main` with merge commit `397d76df`.
   - `native-mac/Seqra/SeqraMotion.swift` centralizes selection, press, hover, reveal, and grid animations.
   - Main-board range navigation, current-view return, module changes, import reset, task-grid filtering/insertion/removal, empty-state reveal, task-card hover, drag-handle reveal, and canvas reset/fit viewport now use the shared motion tokens.
   - Drag/resize frame-by-frame updates remain non-animated to avoid jitter.
+- Task card canvas entry polish:
+  - Canvas entry now works from passive card areas instead of relying on the date/header affordance alone.
+  - Main and compact task cards use a delayed hover reveal: a light tape tab is shown by default, then edit/delete or restore/delete buttons appear after a short hover delay.
+  - This is a main-board visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.2.0-dev`.
-- Latest DMG: `安装包/Seqra-1.2.0-dev-arm64.dmg`
+- Current package version: `1.2.3`.
+- Latest DMG target: `安装包/Seqra-1.2.3-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.

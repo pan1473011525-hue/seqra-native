@@ -1,5 +1,17 @@
 # Changelog
 
+## Seqra Task Card Canvas Entry Polish - 2026-06-28
+
+- Changed task canvas entry from a date/header-only affordance to passive card-area double-click while keeping interactive controls dedicated to their own actions.
+- Replaced always-visible task-card action buttons with a delayed hover reveal from a lightweight tape tab; recycle-bin cards use the same reveal pattern for restore/delete.
+- Reused existing `SeqraMotion` reveal timing and added a shared hover delay token to prevent accidental fly-by activation.
+
+## Seqra 1.2.3 Package - 2026-06-28
+
+- Bumped macOS package metadata to `1.2.3`.
+- Aligned native Xcode `MARKETING_VERSION` and package output version to `1.2.3`.
+- Prepared the macOS DMG target `Seqra-1.2.3-arm64.dmg`.
+
 ## Seqra Motion Test Branch - 2026-06-27
 
 - Started `codex/motiontest` to unify native macOS motion without touching Windows packaging or data schemas.

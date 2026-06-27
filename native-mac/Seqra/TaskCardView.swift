@@ -16,6 +16,8 @@ struct TaskCardView: View {
     @State private var isConfirmingPermanentDelete = false
     @State private var isOwnerEditing = false
     @State private var isNoteEditing = false
+    @State private var areActionsRevealed = false
+    @State private var actionRevealWorkItem: DispatchWorkItem?
     @FocusState private var isOwnerFocused: Bool
     @State private var isNoteFocused = false
     private let fieldSpacing: CGFloat = 14
@@ -44,6 +46,9 @@ struct TaskCardView: View {
                 .onTapGesture {
                     finishInlineEditingIfNeeded()
                 }
+                .onTapGesture(count: 2) {
+                    openCanvasFromPassiveArea()
+                }
 
             priorityStripFill
             priorityStripHitArea
@@ -60,13 +65,11 @@ struct TaskCardView: View {
                     }
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) {
-                        finishInlineEditingIfNeeded()
-                        onOpenCanvas(task)
+                        openCanvasFromPassiveArea()
                     }
                     Spacer()
-
-                    cardActions
                 }
+                .padding(.trailing, 54)
 
                 HStack(spacing: fieldSpacing) {
                     SelectField(
@@ -121,6 +124,32 @@ struct TaskCardView: View {
             .padding(.leading, 22)
             .padding(.trailing, 12)
         }
+        .overlay(alignment: .topTrailing) {
+            TaskCardActionReveal(
+                isDeleted: task.isDeleted,
+                isRevealed: areActionsRevealed,
+                onHoverChanged: updateActionHover,
+                onEdit: {
+                    finishInlineEditingIfNeeded()
+                    onEdit(task)
+                },
+                onMoveToTrash: {
+                    finishInlineEditingIfNeeded()
+                    store.moveToTrash(task)
+                    task.deletedAt = Date().startOfDay
+                },
+                onRestore: {
+                    finishInlineEditingIfNeeded()
+                    store.restore(task)
+                    task.deletedAt = nil
+                },
+                onPermanentDelete: {
+                    finishInlineEditingIfNeeded()
+                    isConfirmingPermanentDelete = true
+                }
+            )
+            .padding(.top, 10)
+        }
         .contentShape(Rectangle())
         .onChange(of: sourceTask) { _, newValue in
             syncFromSourceTask(newValue)
@@ -136,6 +165,11 @@ struct TaskCardView: View {
         } message: {
             Text("此操作会永久删除“\(task.title)”，无法从回收站恢复。")
         }
+    }
+
+    private func openCanvasFromPassiveArea() {
+        finishInlineEditingIfNeeded()
+        onOpenCanvas(task)
     }
 
     private func persist() {
@@ -301,60 +335,21 @@ struct TaskCardView: View {
         task = mergedTask
     }
 
-    @ViewBuilder
-    private var cardActions: some View {
-        HStack(spacing: 6) {
-            if task.isDeleted {
-                Button {
-                    finishInlineEditingIfNeeded()
-                    store.restore(task)
-                    task.deletedAt = nil
-                } label: {
-                    Image(systemName: "arrow.uturn.backward")
-                        .font(.headline)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: 7))
+    private func updateActionHover(_ isHovering: Bool) {
+        actionRevealWorkItem?.cancel()
+        if isHovering {
+            let workItem = DispatchWorkItem {
+                withAnimation(SeqraMotion.reveal) {
+                    areActionsRevealed = true
                 }
-                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-                .help("恢复任务")
-
-                Button {
-                    finishInlineEditingIfNeeded()
-                    isConfirmingPermanentDelete = true
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.headline)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: 7))
-                }
-                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-                .help("彻底删除")
-            } else {
-                Button {
-                    finishInlineEditingIfNeeded()
-                    onEdit(task)
-                } label: {
-                    Image(systemName: "square.and.pencil")
-                        .font(.headline)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: 7))
-                }
-                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-                .help("编辑任务")
-
-                Button {
-                    finishInlineEditingIfNeeded()
-                    store.moveToTrash(task)
-                    task.deletedAt = Date().startOfDay
-                } label: {
-                    Image(systemName: "delete.left")
-                        .font(.headline)
-                        .frame(width: 28, height: 28)
-                        .contentShape(RoundedRectangle(cornerRadius: 7))
-                }
-                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-                .help("移入回收站")
             }
+            actionRevealWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + SeqraMotion.actionRevealDelay, execute: workItem)
+        } else {
+            withAnimation(SeqraMotion.reveal) {
+                areActionsRevealed = false
+            }
+            actionRevealWorkItem = nil
         }
     }
 
@@ -413,6 +408,80 @@ struct PriorityQuickPopover: View {
             }
         }
         .frame(width: 168)
+    }
+}
+
+struct TaskCardActionReveal: View {
+    let isDeleted: Bool
+    let isRevealed: Bool
+    let onHoverChanged: (Bool) -> Void
+    let onEdit: () -> Void
+    let onMoveToTrash: () -> Void
+    let onRestore: () -> Void
+    let onPermanentDelete: () -> Void
+
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            tapeTab
+                .opacity(isRevealed ? 0 : 1)
+                .scaleEffect(isRevealed ? 0.94 : 1, anchor: .trailing)
+                .allowsHitTesting(!isRevealed)
+
+            actionButtons
+                .opacity(isRevealed ? 1 : 0)
+                .scaleEffect(isRevealed ? 1 : 0.96, anchor: .trailing)
+                .allowsHitTesting(isRevealed)
+        }
+        .frame(width: 72, height: 34, alignment: .trailing)
+        .contentShape(Rectangle())
+        .onHover(perform: onHoverChanged)
+        .animation(SeqraMotion.reveal, value: isRevealed)
+    }
+
+    private var tapeTab: some View {
+        RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.50),
+                        Color.white.opacity(0.28)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .frame(width: 18, height: 30)
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .stroke(Color.black.opacity(0.10), lineWidth: 1)
+            )
+            .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
+            .offset(x: 7)
+            .help(isDeleted ? "悬停显示恢复/删除" : "悬停显示编辑/回收")
+    }
+
+    private var actionButtons: some View {
+        HStack(spacing: 6) {
+            if isDeleted {
+                iconButton(systemName: "arrow.uturn.backward", help: "恢复任务", action: onRestore)
+                iconButton(systemName: "trash", help: "彻底删除", action: onPermanentDelete)
+            } else {
+                iconButton(systemName: "square.and.pencil", help: "编辑任务", action: onEdit)
+                iconButton(systemName: "delete.left", help: "移入回收站", action: onMoveToTrash)
+            }
+        }
+        .padding(.trailing, 8)
+    }
+
+    private func iconButton(systemName: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.headline)
+                .frame(width: 28, height: 28)
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+        .help(help)
     }
 }
 
@@ -531,6 +600,8 @@ struct CompactTaskCardView: View {
     let onEdit: (PlannerTask) -> Void
     let onOpenCanvas: (PlannerTask) -> Void
     @State private var isConfirmingPermanentDelete = false
+    @State private var areActionsRevealed = false
+    @State private var actionRevealWorkItem: DispatchWorkItem?
 
     init(
         task: PlannerTask,
@@ -545,6 +616,12 @@ struct CompactTaskCardView: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    onOpenCanvas(task)
+                }
+
             Rectangle()
                 .fill(task.priority.stripColor)
                 .frame(width: 8)
@@ -569,6 +646,7 @@ struct CompactTaskCardView: View {
                 .onTapGesture(count: 2) {
                     onOpenCanvas(task)
                 }
+                .padding(.trailing, 34)
 
                 HStack(spacing: 6) {
                     compactPill(task.module)
@@ -589,6 +667,28 @@ struct CompactTaskCardView: View {
             .padding(.vertical, 10)
             .padding(.leading, 18)
             .padding(.trailing, 10)
+        }
+        .overlay(alignment: .topTrailing) {
+            TaskCardActionReveal(
+                isDeleted: task.isDeleted,
+                isRevealed: areActionsRevealed,
+                onHoverChanged: updateActionHover,
+                onEdit: {
+                    onEdit(task)
+                },
+                onMoveToTrash: {
+                    store.moveToTrash(task)
+                    task.deletedAt = Date().startOfDay
+                },
+                onRestore: {
+                    store.restore(task)
+                    task.deletedAt = nil
+                },
+                onPermanentDelete: {
+                    isConfirmingPermanentDelete = true
+                }
+            )
+            .padding(.top, 8)
         }
         .onChange(of: sourceTask) { _, newValue in
             task = newValue
@@ -642,6 +742,24 @@ struct CompactTaskCardView: View {
             .padding(.horizontal, 6)
             .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.075)))
+    }
+
+    private func updateActionHover(_ isHovering: Bool) {
+        actionRevealWorkItem?.cancel()
+        if isHovering {
+            let workItem = DispatchWorkItem {
+                withAnimation(SeqraMotion.reveal) {
+                    areActionsRevealed = true
+                }
+            }
+            actionRevealWorkItem = workItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + SeqraMotion.actionRevealDelay, execute: workItem)
+        } else {
+            withAnimation(SeqraMotion.reveal) {
+                areActionsRevealed = false
+            }
+            actionRevealWorkItem = nil
+        }
     }
 }
 

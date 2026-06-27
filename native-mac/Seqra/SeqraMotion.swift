@@ -10,6 +10,7 @@ enum SeqraMotion {
     static let press = Animation.easeOut(duration: 0.14)
     static let hover = Animation.easeOut(duration: 0.16)
     static let reveal = Animation.easeOut(duration: 0.18)
+    static let actionRevealDelay: TimeInterval = 0.22
     static let grid = Animation.interactiveSpring(
         response: 0.34,
         dampingFraction: 0.88,
