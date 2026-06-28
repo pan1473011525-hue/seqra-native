@@ -12,7 +12,7 @@ enum PlannerViewMode: String, CaseIterable, Identifiable {
 
 enum PlannerQuickView: String, CaseIterable, Identifiable {
     case current = "当前周期"
-    case past = "过往任务"
+    case incomplete = "未完成"
     case done = "已完成"
     case trash = "回收站"
 

@@ -155,17 +155,19 @@ final class PlannerStore: ObservableObject {
     ) -> [PlannerTask] {
         let range = range(for: mode, anchor: anchor)
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let today = Date().startOfDay
-
         return tasks
             .filter { task in
                 switch quickView {
                 case .trash:
                     return task.isDeleted
-                case .past:
-                    return !task.isDeleted && task.end.startOfDay < today
+                case .incomplete:
+                    return !task.isDeleted
+                        && task.status != .done
+                        && (mode == .all || taskOverlaps(task, range: range))
                 case .done:
-                    return !task.isDeleted && task.status == .done
+                    return !task.isDeleted
+                        && task.status == .done
+                        && (mode == .all || taskOverlaps(task, range: range))
                 case .current:
                     return !task.isDeleted && (mode == .all || taskOverlaps(task, range: range))
                 }

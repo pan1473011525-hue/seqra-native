@@ -9,6 +9,8 @@
 - Browser dev keeps `localStorage` fallback.
 - No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
 - Native main-board task note editor now shares the exact same outer container, padding, typography, and fixed height between display and editing states; entering note edit mode should only reveal the cursor without moving card content.
+- Sidebar quick views now follow a range-first workflow: `当前周期`, `未完成`, and `已完成`. `未完成` / `已完成` respect the selected week/month/quarter/all range.
+- The floating add-task button uses a custom task-card-plus glyph instead of the generic system plus icon.
 - Motion polish:
   - `codex/motiontest` was merged into `main` with merge commit `397d76df`.
   - `native-mac/Seqra/SeqraMotion.swift` centralizes selection, press, hover, reveal, and grid animations.

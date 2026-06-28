@@ -222,7 +222,7 @@ struct ContentView: View {
     private var quickViewControls: some View {
         let items: [(view: PlannerQuickView, icon: String)] = [
             (.current, "calendar"),
-            (.past, "clock.arrow.circlepath"),
+            (.incomplete, "circle.dashed"),
             (.done, "checkmark.circle")
         ]
         let selectedIndex = items.firstIndex { $0.view == quickView } ?? 0
@@ -629,8 +629,7 @@ struct ContentView: View {
             Button {
                 presentAddTask()
             } label: {
-                Image(systemName: "plus")
-                    .font(.system(size: 26, weight: .semibold))
+                AddTaskGlyph()
                     .frame(width: 58, height: 58)
             }
             .buttonStyle(FlatGlassCircleButtonStyle())
@@ -1068,6 +1067,46 @@ struct FlatGlassCircleButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && isEnabled ? 0.975 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(SeqraMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct AddTaskGlyph: View {
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(.white.opacity(0.95), lineWidth: 2)
+                .frame(width: 25, height: 24)
+                .overlay(alignment: .leading) {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(.white.opacity(0.95))
+                        .frame(width: 4, height: 17)
+                        .padding(.leading, 4)
+                }
+                .overlay(alignment: .topTrailing) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Capsule()
+                            .fill(.white.opacity(0.90))
+                            .frame(width: 9, height: 2)
+                        Capsule()
+                            .fill(.white.opacity(0.72))
+                            .frame(width: 12, height: 2)
+                    }
+                    .padding(.top, 6)
+                    .padding(.trailing, 5)
+                }
+
+            ZStack {
+                Circle()
+                    .fill(.white.opacity(0.98))
+                    .frame(width: 18, height: 18)
+                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+                Image(systemName: "plus")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(PlannerGlass.accent)
+            }
+            .offset(x: 11, y: 11)
+        }
+        .accessibilityLabel("新增任务")
     }
 }
 

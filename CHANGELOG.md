@@ -1,5 +1,11 @@
 # Changelog
 
+## Seqra Quick View Filter Polish - 2026-06-28
+
+- Replaced the sidebar quick-view `过往任务` shortcut with `未完成`, matching the daily workflow of checking unfinished versus completed work.
+- `未完成` and `已完成` now respect the selected week/month/quarter/all range instead of acting as disconnected global history filters.
+- Reworked the floating add-task button icon into a compact task-card-plus glyph that better matches the Seqra task-card visual language.
+
 ## Seqra Task Card Canvas Entry Polish - 2026-06-28
 
 - Changed task canvas entry from a date/header-only affordance to passive card-area double-click while keeping interactive controls dedicated to their own actions.
