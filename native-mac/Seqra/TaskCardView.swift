@@ -148,7 +148,7 @@ struct TaskCardView: View {
                     isConfirmingPermanentDelete = true
                 }
             )
-            .padding(.top, 10)
+            .padding(.top, 4)
         }
         .contentShape(Rectangle())
         .onChange(of: sourceTask) { _, newValue in
@@ -432,31 +432,31 @@ struct TaskCardActionReveal: View {
                 .scaleEffect(isRevealed ? 1 : 0.96, anchor: .trailing)
                 .allowsHitTesting(isRevealed)
         }
-        .frame(width: 72, height: 34, alignment: .trailing)
+        .frame(width: 94, height: 52, alignment: .trailing)
         .contentShape(Rectangle())
         .onHover(perform: onHoverChanged)
         .animation(SeqraMotion.reveal, value: isRevealed)
     }
 
     private var tapeTab: some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
+        Capsule(style: .continuous)
             .fill(
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(0.50),
-                        Color.white.opacity(0.28)
+                        Color.white.opacity(0.78),
+                        Color.white.opacity(0.46)
                     ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
+                    startPoint: .leading,
+                    endPoint: .trailing
                 )
             )
-            .frame(width: 18, height: 30)
+            .frame(width: 7, height: 36)
             .overlay(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .stroke(Color.black.opacity(0.10), lineWidth: 1)
+                Capsule(style: .continuous)
+                    .stroke(Color.black.opacity(0.08), lineWidth: 0.6)
             )
-            .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
-            .offset(x: 7)
+            .shadow(color: .black.opacity(0.09), radius: 4, x: -1, y: 2)
+            .offset(x: 4)
             .help(isDeleted ? "悬停显示恢复/删除" : "悬停显示编辑/回收")
     }
 
@@ -600,8 +600,6 @@ struct CompactTaskCardView: View {
     let onEdit: (PlannerTask) -> Void
     let onOpenCanvas: (PlannerTask) -> Void
     @State private var isConfirmingPermanentDelete = false
-    @State private var areActionsRevealed = false
-    @State private var actionRevealWorkItem: DispatchWorkItem?
 
     init(
         task: PlannerTask,
@@ -646,7 +644,6 @@ struct CompactTaskCardView: View {
                 .onTapGesture(count: 2) {
                     onOpenCanvas(task)
                 }
-                .padding(.trailing, 34)
 
                 HStack(spacing: 6) {
                     compactPill(task.module)
@@ -667,28 +664,6 @@ struct CompactTaskCardView: View {
             .padding(.vertical, 10)
             .padding(.leading, 18)
             .padding(.trailing, 10)
-        }
-        .overlay(alignment: .topTrailing) {
-            TaskCardActionReveal(
-                isDeleted: task.isDeleted,
-                isRevealed: areActionsRevealed,
-                onHoverChanged: updateActionHover,
-                onEdit: {
-                    onEdit(task)
-                },
-                onMoveToTrash: {
-                    store.moveToTrash(task)
-                    task.deletedAt = Date().startOfDay
-                },
-                onRestore: {
-                    store.restore(task)
-                    task.deletedAt = nil
-                },
-                onPermanentDelete: {
-                    isConfirmingPermanentDelete = true
-                }
-            )
-            .padding(.top, 8)
         }
         .onChange(of: sourceTask) { _, newValue in
             task = newValue
@@ -742,24 +717,6 @@ struct CompactTaskCardView: View {
             .padding(.horizontal, 6)
             .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.075)))
-    }
-
-    private func updateActionHover(_ isHovering: Bool) {
-        actionRevealWorkItem?.cancel()
-        if isHovering {
-            let workItem = DispatchWorkItem {
-                withAnimation(SeqraMotion.reveal) {
-                    areActionsRevealed = true
-                }
-            }
-            actionRevealWorkItem = workItem
-            DispatchQueue.main.asyncAfter(deadline: .now() + SeqraMotion.actionRevealDelay, execute: workItem)
-        } else {
-            withAnimation(SeqraMotion.reveal) {
-                areActionsRevealed = false
-            }
-            actionRevealWorkItem = nil
-        }
     }
 }
 

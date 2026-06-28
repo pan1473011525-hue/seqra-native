@@ -16,8 +16,10 @@
   - Drag/resize frame-by-frame updates remain non-animated to avoid jitter.
 - Task card canvas entry polish:
   - Canvas entry now works from passive card areas instead of relying on the date/header affordance alone.
-  - Main and compact task cards use a delayed hover reveal: a light tape tab is shown by default, then edit/delete or restore/delete buttons appear after a short hover delay.
-  - This is a main-board visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
+  - Full task cards use a delayed hover reveal: a slim vertical side pill is shown by default, then edit/delete or restore/delete buttons appear after a short hover delay.
+  - Compact overview cards intentionally do not use this hover reveal; they keep the simpler context-menu flow.
+  - Canvas text items now rotate around their own center, matching image item rotation.
+  - This is a visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).

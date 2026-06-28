@@ -5,6 +5,8 @@
 - Changed task canvas entry from a date/header-only affordance to passive card-area double-click while keeping interactive controls dedicated to their own actions.
 - Replaced always-visible task-card action buttons with a delayed hover reveal from a lightweight tape tab; recycle-bin cards use the same reveal pattern for restore/delete.
 - Reused existing `SeqraMotion` reveal timing and added a shared hover delay token to prevent accidental fly-by activation.
+- Refined the reveal affordance into a slim vertical side pill on full task cards only; compact overview cards keep their simpler context-menu behavior.
+- Fixed text canvas item rotation so text now rotates around its own center, matching image item behavior.
 
 ## Seqra 1.2.3 Package - 2026-06-28
 

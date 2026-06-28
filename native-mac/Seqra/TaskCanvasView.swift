@@ -831,10 +831,10 @@ private struct CanvasItemView: View {
             ZStack(alignment: .topLeading) {
                 itemContent(width: worldW, height: worldH)
                     .frame(width: worldW, height: worldH)
-                    .rotationEffect(.degrees(item.rotation), anchor: .center)
-                    .background(itemBackground)
             }
             .frame(width: worldW, height: worldH)
+            .rotationEffect(.degrees(item.rotation), anchor: .center)
+            .background(itemBackground)
             .position(x: worldCX, y: worldCY)
             .shadow(color: itemShadowColor(isResizing: false), radius: itemShadowRadius(isResizing: false), y: 3)
             .zIndex(Double(item.zIndex))
