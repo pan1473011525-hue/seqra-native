@@ -21,14 +21,15 @@
   - Full task cards use a delayed hover reveal: a slim vertical side pill is shown by default, then edit/delete or restore/delete buttons appear after a short hover delay.
   - Compact overview cards intentionally do not use this hover reveal; they keep the simpler context-menu flow.
   - Canvas text items now rotate around their own center, matching image item rotation.
+  - Known follow-up: text rotation is usable, but the apparent anchor can still sit closer to the text baseline/bottom center than the true glyph visual center. Later polish should measure the displayed glyph bounds more precisely and rotate around the intersection of the actual horizontal and vertical visual midlines.
   - This is a visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.2.3`.
-- Latest DMG target: `安装包/Seqra-1.2.3-arm64.dmg`
+- Current package version: `1.2.4`.
+- Latest DMG target: `安装包/Seqra-1.2.4-arm64.dmg`
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.

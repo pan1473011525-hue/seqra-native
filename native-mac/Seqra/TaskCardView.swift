@@ -148,7 +148,8 @@ struct TaskCardView: View {
                     isConfirmingPermanentDelete = true
                 }
             )
-            .padding(.top, 4)
+            .padding(.top, 8)
+            .padding(.trailing, 8)
         }
         .contentShape(Rectangle())
         .onChange(of: sourceTask) { _, newValue in
@@ -432,32 +433,34 @@ struct TaskCardActionReveal: View {
                 .scaleEffect(isRevealed ? 1 : 0.96, anchor: .trailing)
                 .allowsHitTesting(isRevealed)
         }
-        .frame(width: 94, height: 52, alignment: .trailing)
+        .frame(width: 112, height: 58, alignment: .trailing)
         .contentShape(Rectangle())
         .onHover(perform: onHoverChanged)
         .animation(SeqraMotion.reveal, value: isRevealed)
     }
 
     private var tapeTab: some View {
-        Capsule(style: .continuous)
-            .fill(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(0.78),
-                        Color.white.opacity(0.46)
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
+        ZStack(alignment: .trailing) {
+            Color.clear
+
+            Capsule(style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.96),
+                            Color.white.opacity(0.72)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
                 )
-            )
-            .frame(width: 7, height: 36)
-            .overlay(
-                Capsule(style: .continuous)
-                    .stroke(Color.black.opacity(0.08), lineWidth: 0.6)
-            )
-            .shadow(color: .black.opacity(0.09), radius: 4, x: -1, y: 2)
-            .offset(x: 4)
-            .help(isDeleted ? "悬停显示恢复/删除" : "悬停显示编辑/回收")
+                .frame(width: 6, height: 34)
+                .shadow(color: .white.opacity(0.38), radius: 3, x: 0, y: 0)
+                .shadow(color: .black.opacity(0.08), radius: 4, x: -1, y: 2)
+        }
+        .frame(width: 34, height: 52, alignment: .trailing)
+        .contentShape(Rectangle())
+        .help(isDeleted ? "悬停显示恢复/删除" : "悬停显示编辑/回收")
     }
 
     private var actionButtons: some View {
@@ -470,7 +473,6 @@ struct TaskCardActionReveal: View {
                 iconButton(systemName: "delete.left", help: "移入回收站", action: onMoveToTrash)
             }
         }
-        .padding(.trailing, 8)
     }
 
     private func iconButton(systemName: String, help: String, action: @escaping () -> Void) -> some View {

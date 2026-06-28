@@ -630,7 +630,7 @@ struct ContentView: View {
                 presentAddTask()
             } label: {
                 AddTaskGlyph()
-                    .frame(width: 58, height: 58)
+                    .frame(width: 52, height: 52)
             }
             .buttonStyle(FlatGlassCircleButtonStyle())
             .contentShape(Circle())
@@ -1061,9 +1061,37 @@ struct FlatGlassCircleButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .foregroundStyle(.white)
-            .background(PlannerGlass.accentMaterial, in: Circle())
-            .overlay(Circle().strokeBorder(.white.opacity(0.30), lineWidth: 1))
-            .shadow(color: PlannerGlass.accent.opacity(0.20), radius: 12, x: 0, y: 8)
+            .background(
+                ZStack {
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    PlannerGlass.accent.opacity(0.94),
+                                    PlannerGlass.accent.opacity(0.88),
+                                    PlannerGlass.accent.opacity(0.96)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                    Circle()
+                        .fill(
+                            LinearGradient(
+                                colors: [
+                                    .white.opacity(0.22),
+                                    .white.opacity(0.05),
+                                    .black.opacity(0.04)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                        )
+                }
+            )
+            .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.8))
+            .shadow(color: PlannerGlass.accent.opacity(0.24), radius: 13, x: 0, y: 8)
+            .shadow(color: .white.opacity(0.22), radius: 2, x: -1, y: -1)
             .scaleEffect(configuration.isPressed && isEnabled ? 0.975 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(SeqraMotion.press, value: configuration.isPressed)
@@ -1073,40 +1101,89 @@ struct FlatGlassCircleButtonStyle: ButtonStyle {
 struct AddTaskGlyph: View {
     var body: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .strokeBorder(.white.opacity(0.95), lineWidth: 2)
-                .frame(width: 25, height: 24)
-                .overlay(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(.white.opacity(0.95))
-                        .frame(width: 4, height: 17)
-                        .padding(.leading, 4)
-                }
-                .overlay(alignment: .topTrailing) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Capsule()
-                            .fill(.white.opacity(0.90))
-                            .frame(width: 9, height: 2)
-                        Capsule()
-                            .fill(.white.opacity(0.72))
-                            .frame(width: 12, height: 2)
-                    }
-                    .padding(.top, 6)
-                    .padding(.trailing, 5)
-                }
+            CurvedAddPlusShape()
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.98),
+                            .white.opacity(0.86),
+                            .white.opacity(0.72)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .shadow(color: .white.opacity(0.24), radius: 2.5, x: 0, y: 0)
+                .shadow(color: PlannerGlass.accent.opacity(0.12), radius: 1.2, x: 0, y: 1)
 
-            ZStack {
-                Circle()
-                    .fill(.white.opacity(0.98))
-                    .frame(width: 18, height: 18)
-                    .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
-                Image(systemName: "plus")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(PlannerGlass.accent)
-            }
-            .offset(x: 11, y: 11)
+            CurvedAddPlusHighlightShape()
+                .stroke(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(0.72),
+                            .white.opacity(0.00)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    style: StrokeStyle(lineWidth: 1.1, lineCap: .round, lineJoin: .round)
+                )
+                .opacity(0.72)
         }
+        .frame(width: 28, height: 28)
         .accessibilityLabel("新增任务")
+    }
+}
+
+private struct CurvedAddPlusShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 52
+        let offsetX = rect.midX - 26 * scale
+        let offsetY = rect.midY - 26 * scale
+
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: offsetX + x * scale, y: offsetY + y * scale)
+        }
+
+        var path = Path()
+        path.move(to: p(26, 12.8))
+        path.addCurve(to: p(28.95, 15.75), control1: p(27.65, 12.8), control2: p(28.95, 14.1))
+        path.addLine(to: p(28.95, 22.95))
+        path.addLine(to: p(36.25, 22.95))
+        path.addCurve(to: p(39.2, 25.9), control1: p(37.9, 22.95), control2: p(39.2, 24.25))
+        path.addCurve(to: p(36.25, 28.85), control1: p(39.2, 27.55), control2: p(37.9, 28.85))
+        path.addLine(to: p(28.95, 28.85))
+        path.addLine(to: p(28.95, 36.25))
+        path.addCurve(to: p(26, 39.2), control1: p(28.95, 37.9), control2: p(27.65, 39.2))
+        path.addCurve(to: p(23.05, 36.25), control1: p(24.35, 39.2), control2: p(23.05, 37.9))
+        path.addLine(to: p(23.05, 28.85))
+        path.addLine(to: p(15.75, 28.85))
+        path.addCurve(to: p(12.8, 25.9), control1: p(14.1, 28.85), control2: p(12.8, 27.55))
+        path.addCurve(to: p(15.75, 22.95), control1: p(12.8, 24.25), control2: p(14.1, 22.95))
+        path.addLine(to: p(23.05, 22.95))
+        path.addLine(to: p(23.05, 15.75))
+        path.addCurve(to: p(26, 12.8), control1: p(23.05, 14.1), control2: p(24.35, 12.8))
+        path.closeSubpath()
+        return path
+    }
+}
+
+private struct CurvedAddPlusHighlightShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 52
+        let offsetX = rect.midX - 26 * scale
+        let offsetY = rect.midY - 26 * scale
+
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: offsetX + x * scale, y: offsetY + y * scale)
+        }
+
+        var path = Path()
+        path.move(to: p(25.9, 14.8))
+        path.addCurve(to: p(27.35, 16.25), control1: p(26.7, 14.8), control2: p(27.35, 15.45))
+        path.addLine(to: p(27.35, 23.95))
+        path.addLine(to: p(35.2, 23.95))
+        return path
     }
 }
 

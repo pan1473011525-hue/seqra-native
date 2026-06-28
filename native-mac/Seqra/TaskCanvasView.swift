@@ -782,10 +782,11 @@ private struct CanvasItemView: View {
     @State private var imageLoadFailed: Bool = false
 
     var body: some View {
-        let worldW = max(44, item.width)
-        let worldH = max(32, item.height)
-        let worldCX = item.x + item.width / 2
-        let worldCY = item.y + item.height / 2
+        let renderSize = itemRenderSize
+        let worldW = renderSize.width
+        let worldH = renderSize.height
+        let worldCX = item.x + worldW / 2
+        let worldCY = item.y + worldH / 2
 
         // Item-local geometry container — single source of truth for frame
         if item.itemType == .image {
@@ -989,6 +990,18 @@ private struct CanvasItemView: View {
         }
     }
 
+    private var itemRenderSize: CGSize {
+        switch item.itemType {
+        case .image:
+            return CGSize(width: max(44, item.width), height: max(32, item.height))
+        case .text:
+            if isEditing {
+                return CGSize(width: max(80, item.width), height: max(42, item.height))
+            }
+            return measuredTextFrameSize()
+        }
+    }
+
     @ViewBuilder
     private var itemBackground: some View {
         if item.itemType == .text && isEditing {
@@ -1007,6 +1020,41 @@ private struct CanvasItemView: View {
         let width = min(max(CGFloat(longestLine) * fs * 0.62 + 34, 72), 480)
         let height = min(max(CGFloat(max(lines.count, 1)) * fs * 1.55 + 26, 42), 400)
         return CGSize(width: width, height: height)
+    }
+
+    private func measuredTextFrameSize() -> CGSize {
+        let text = (item.textContent ?? "").isEmpty ? "双击编辑文字" : (item.textContent ?? "")
+        let fontSize = max(item.textFontSize, 10)
+        let baseFont = NSFont.systemFont(
+            ofSize: fontSize,
+            weight: item.textBold ? .bold : .regular
+        )
+        let font = item.textItalic
+            ? NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
+            : baseFont
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.alignment = {
+            switch item.textAlignment {
+            case "center": return .center
+            case "right": return .right
+            default: return .left
+            }
+        }()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .paragraphStyle: paragraphStyle
+        ]
+        let attributed = NSAttributedString(string: text, attributes: attributes)
+        let bounds = attributed.boundingRect(
+            with: CGSize(width: 800, height: CGFloat.greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let horizontalPadding: CGFloat = 12
+        let verticalPadding: CGFloat = 8
+        return CGSize(
+            width: max(24, ceil(bounds.width) + horizontalPadding),
+            height: max(24, ceil(bounds.height) + verticalPadding)
+        )
     }
 
     private func itemShadowColor(isResizing: Bool) -> Color {

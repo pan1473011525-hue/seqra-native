@@ -1,5 +1,17 @@
 # Changelog
 
+## Seqra UI Detail Polish - 2026-06-28
+
+- Refined the full task-card hover reveal affordance into an inset vertical white home-indicator-style strip with a larger hidden hover target.
+- Simplified the floating add-task button into a smaller, more transparent blue flat-glass circle with a custom curved white glass plus mark.
+- Documented the current Task Canvas text-rotation limitation: text rotation is usable, but the anchor still needs a later glyph-bounds pass to align exactly to the visual center.
+
+## Seqra 1.2.4 Package - 2026-06-28
+
+- Bumped macOS package metadata to `1.2.4`.
+- Aligned native Xcode `MARKETING_VERSION`, `AppBrand.version`, and package output version to `1.2.4`.
+- Prepared the macOS DMG target `Seqra-1.2.4-arm64.dmg`.
+
 ## Seqra Quick View Filter Polish - 2026-06-28
 
 - Replaced the sidebar quick-view `过往任务` shortcut with `未完成`, matching the daily workflow of checking unfinished versus completed work.
