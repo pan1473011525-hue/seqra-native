@@ -151,7 +151,8 @@ final class PlannerStore: ObservableObject {
         quickView: PlannerQuickView,
         anchor: Date,
         activeModule: String,
-        query: String
+        query: String,
+        showCompletedInCurrent: Bool = true
     ) -> [PlannerTask] {
         let range = range(for: mode, anchor: anchor)
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -169,7 +170,9 @@ final class PlannerStore: ObservableObject {
                         && task.status == .done
                         && (mode == .all || taskOverlaps(task, range: range))
                 case .current:
-                    return !task.isDeleted && (mode == .all || taskOverlaps(task, range: range))
+                    return !task.isDeleted
+                        && (showCompletedInCurrent || task.status != .done)
+                        && (mode == .all || taskOverlaps(task, range: range))
                 }
             }
             .filter { activeModule == "全部" || $0.module == activeModule }

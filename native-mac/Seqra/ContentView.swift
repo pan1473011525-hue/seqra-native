@@ -13,6 +13,9 @@ private let plannerSelectionAnimation = SeqraMotion.selection
 
 struct ContentView: View {
     @EnvironmentObject private var store: PlannerStore
+    @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
+    @AppStorage(AppSettings.Keys.showCompletedInCurrent) private var showCompletedInCurrent = true
+    @AppStorage(AppSettings.Keys.taskDensity) private var preferredTaskDensity = SeqraTaskDensitySetting.standard.rawValue
     @Namespace private var moduleSelectionNamespace
     private let canvasRepository: TaskCanvasRepository
 
@@ -48,6 +51,10 @@ struct ContentView: View {
 
     init(canvasRepository: TaskCanvasRepository) {
         self.canvasRepository = canvasRepository
+        let startupFocus = AppSettings.startupFocus
+        _viewMode = State(initialValue: startupFocus == .all ? .all : AppSettings.defaultViewMode)
+        _quickView = State(initialValue: startupFocus == .incomplete ? .incomplete : .current)
+        _taskDensity = State(initialValue: AppSettings.taskDensity == .overview ? .overview : .standard)
     }
 
     var body: some View {
@@ -126,6 +133,12 @@ struct ContentView: View {
             guard canvasTask == nil else { return }
             presentAddTask()
         }
+        .preferredColorScheme((SeqraAppearanceMode(rawValue: appearanceMode) ?? .system).colorScheme)
+        .onChange(of: preferredTaskDensity) { _, newValue in
+            withAnimation(SeqraMotion.selection) {
+                taskDensity = SeqraTaskDensitySetting(rawValue: newValue) == .overview ? .overview : .standard
+            }
+        }
     }
 
     private var plannerShell: some View {
@@ -147,7 +160,7 @@ struct ContentView: View {
             dataTools
         }
         .padding(14)
-        .background(Color(red: 0.93, green: 0.93, blue: 0.91))
+        .background(SeqraTheme.sidebarBackground)
     }
 
     private var brand: some View {
@@ -157,7 +170,7 @@ struct ContentView: View {
                 .scaledToFill()
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text(AppBrand.nameCN)
@@ -249,7 +262,7 @@ struct ContentView: View {
                             Image(systemName: item.icon)
                                 .font(.system(size: 15, weight: .semibold))
                                 .frame(maxWidth: .infinity, minHeight: sidebarControlHeight, maxHeight: sidebarControlHeight)
-                                .foregroundStyle(quickView == item.view ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+                                .foregroundStyle(quickView == item.view ? .white : SeqraTheme.text)
                                 .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -279,14 +292,14 @@ struct ContentView: View {
             SectionLabel("搜索")
             HStack {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SeqraTheme.secondaryText)
                 TextField("搜索工作、模块、便签", text: $query)
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
             .frame(height: 34)
-            .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
         }
     }
 
@@ -306,10 +319,12 @@ struct ContentView: View {
                 .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
                 .controlSize(.small)
                 .popover(isPresented: $isAddingModule, arrowEdge: .bottom) {
-                    AddModulePopover(name: $newModuleName) {
+                    AddModulePopover(name: $newModuleName, onCancel: {
+                        newModuleName = ""
+                        isAddingModule = false
+                    }) {
                         addNamedModule()
                     }
-                    .padding(12)
                 }
             }
 
@@ -353,18 +368,18 @@ struct ContentView: View {
                 Spacer()
                 Text("\(count)")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(isActive ? .white.opacity(0.78) : .secondary)
+                    .foregroundStyle(isActive ? .white.opacity(0.78) : SeqraTheme.secondaryText)
             }
             .font(.subheadline.weight(.bold))
             .padding(.horizontal, 12)
-            .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+            .foregroundStyle(isActive ? .white : SeqraTheme.text)
         }
         .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
         .contentShape(RoundedRectangle(cornerRadius: 7))
-        .background(Color.white.opacity(isActive ? 0 : 0.66), in: RoundedRectangle(cornerRadius: 7))
+        .background(isActive ? Color.clear : SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 7))
         .overlay(
             RoundedRectangle(cornerRadius: 7)
-                .strokeBorder(.white.opacity(isActive ? 0 : 0.42), lineWidth: 1)
+                .strokeBorder(isActive ? Color.clear : SeqraTheme.controlStroke, lineWidth: 1)
         )
         .shadow(color: .black.opacity(isActive ? 0.14 : 0.05), radius: isActive ? 6 : 4, y: isActive ? 3 : 2)
     }
@@ -526,8 +541,8 @@ struct ContentView: View {
                     .font(.caption)
                     .padding(.horizontal, 8)
                     .frame(height: 30)
-                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.black.opacity(0.12)))
+                    .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(RoundedRectangle(cornerRadius: 6).stroke(SeqraTheme.fieldStroke))
                     .disabled(isCheckingServer)
 
                 Button {
@@ -568,7 +583,7 @@ struct ContentView: View {
     private var serverStatusColor: Color {
         if serverStatusText.contains("成功") { return .green }
         if serverStatusText.contains("失败") || serverStatusText.contains("无法") || serverStatusText.contains("无效") || serverStatusText.contains("不兼容") { return .red }
-        return .secondary
+        return SeqraTheme.secondaryText
     }
 
     private func checkServer() {
@@ -609,7 +624,8 @@ struct ContentView: View {
             quickView: quickView,
             anchor: anchorDate,
             activeModule: activeModule,
-            query: query
+            query: query,
+            showCompletedInCurrent: showCompletedInCurrent
         )
 
         return ZStack(alignment: .bottomTrailing) {
@@ -624,7 +640,7 @@ struct ContentView: View {
             }
             .padding(.horizontal, 20)
             .padding(.top, 14)
-            .background(Color(red: 0.96, green: 0.96, blue: 0.95))
+            .background(SeqraTheme.appBackground)
 
             Button {
                 presentAddTask()
@@ -697,12 +713,15 @@ struct ContentView: View {
                     Button {
                         withAnimation(plannerSelectionAnimation) {
                             taskDensity = mode
+                            preferredTaskDensity = mode == .overview
+                                ? SeqraTaskDensitySetting.overview.rawValue
+                                : SeqraTaskDensitySetting.standard.rawValue
                         }
                     } label: {
                         Text(mode.rawValue)
                             .font(.callout.weight(.bold))
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .foregroundStyle(taskDensity == mode ? .white : Color.primary)
+                            .foregroundStyle(taskDensity == mode ? .white : SeqraTheme.text)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -726,10 +745,10 @@ struct ContentView: View {
             HStack(spacing: spacing) {
                 ForEach(Array(days.enumerated()), id: \.offset) { _, _ in
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.white.opacity(0.70))
+                        .fill(SeqraTheme.controlFill)
                         .overlay(
                             RoundedRectangle(cornerRadius: 8)
-                                .strokeBorder(.white.opacity(0.45), lineWidth: 1)
+                                .strokeBorder(SeqraTheme.controlStroke, lineWidth: 1)
                         )
                         .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
                         .frame(width: cellWidth, height: headerControlHeight)
@@ -757,7 +776,7 @@ struct ContentView: View {
                                 .font(.caption)
                         }
                         .frame(width: cellWidth, height: headerControlHeight)
-                        .foregroundStyle(isActive ? .white : Color.primary)
+                        .foregroundStyle(isActive ? .white : SeqraTheme.text)
                         .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
@@ -783,18 +802,18 @@ struct ContentView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 82, alignment: .center)
-            .background(Color(red: 0.92, green: 0.94, blue: 0.99), in: RoundedRectangle(cornerRadius: 8))
+            .background(SeqraTheme.summaryBackground, in: RoundedRectangle(cornerRadius: 8))
         }
         .padding(10)
-        .background(.white, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
     }
 
     private func metric(_ title: String, _ value: Int) -> some View {
         VStack(alignment: .center, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SeqraTheme.secondaryText)
                 .multilineTextAlignment(.center)
                 .lineLimit(1)
             Text("\(value)")
@@ -807,7 +826,7 @@ struct ContentView: View {
         .frame(width: 104, alignment: .center)
         .frame(minHeight: 82, alignment: .center)
         .padding(.horizontal, 10)
-        .background(Color(red: 0.94, green: 0.94, blue: 0.92), in: RoundedRectangle(cornerRadius: 8))
+        .background(SeqraTheme.metricBackground, in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func taskGrid(_ tasks: [PlannerTask]) -> some View {
@@ -858,12 +877,12 @@ struct ContentView: View {
                 VStack(spacing: 8) {
                     Text("这个范围还没有任务")
                         .font(.headline)
-                    Text("点击右下角添加任务，原生版会保存到本地 JSON。")
-                        .foregroundStyle(.secondary)
+                    Text("点击右下角添加任务，序格会保存到本地数据库。")
+                        .foregroundStyle(SeqraTheme.secondaryText)
                 }
                 .frame(maxWidth: .infinity, minHeight: 220)
-                .background(.white, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
                 .transition(.opacity.combined(with: .scale(scale: 0.985)))
             }
         }
@@ -968,7 +987,7 @@ struct ContentView: View {
 
 enum PlannerGlass {
     static let accent = Color(red: 0.16, green: 0.42, blue: 0.84)
-    static let text = Color(red: 0.20, green: 0.22, blue: 0.24)
+    static let text = SeqraTheme.text
     static let accentMaterial = accent.opacity(0.92)
 }
 
@@ -981,12 +1000,6 @@ private struct FlatGlassControlModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(background, in: RoundedRectangle(cornerRadius: cornerRadius))
-            .overlay(alignment: .top) {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .fill(.white.opacity(isActive ? 0.15 : 0.30))
-                    .frame(height: 1)
-                    .padding(.horizontal, 1)
-            }
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius)
                     .strokeBorder(stroke, lineWidth: 1)
@@ -1001,11 +1014,11 @@ private struct FlatGlassControlModifier: ViewModifier {
         if isActive {
             return AnyShapeStyle(PlannerGlass.accentMaterial)
         }
-        return AnyShapeStyle(Color.white.opacity(0.58))
+        return AnyShapeStyle(SeqraTheme.controlFill)
     }
 
     private var stroke: Color {
-        isActive ? .white.opacity(0.30) : .white.opacity(0.55)
+        isActive ? .white.opacity(0.30) : SeqraTheme.controlStroke
     }
 
     private var shadow: Color {
@@ -1018,8 +1031,8 @@ private struct FlatGlassCapsuleModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .background(Color.white.opacity(0.46), in: RoundedRectangle(cornerRadius: cornerRadius))
-            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+            .background(SeqraTheme.controlCapsuleFill, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .overlay(RoundedRectangle(cornerRadius: cornerRadius).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
             .shadow(color: .black.opacity(0.035), radius: 3, x: 0, y: 1)
     }
 }
@@ -1252,39 +1265,56 @@ struct SectionLabel: View {
     var body: some View {
         Text(text)
             .font(.caption.weight(.bold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SeqraTheme.secondaryText)
             .padding(.horizontal, 8)
     }
 }
 
 struct AddModulePopover: View {
     @Binding var name: String
+    let onCancel: () -> Void
     let onAdd: () -> Void
     @FocusState private var isFocused: Bool
 
     var body: some View {
-        VStack(alignment: .trailing, spacing: 12) {
+        HStack(spacing: 8) {
             TextField("新增模块名称", text: $name)
                 .textFieldStyle(.plain)
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 10)
-                .frame(maxWidth: .infinity, minHeight: 36, maxHeight: 36)
-                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .frame(width: 204, height: 34)
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
                 .focused($isFocused)
-                .onSubmit(onAdd)
+                .onSubmit {
+                    if canAdd {
+                        onAdd()
+                    }
+                }
 
-            Button("添加") {
+            Button {
                 onAdd()
+            } label: {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 30, height: 30)
+                    .contentShape(RoundedRectangle(cornerRadius: 7))
             }
-            .buttonStyle(FlatGlassTextButtonStyle(isActive: true, height: 30))
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: canAdd, cornerRadius: 7))
             .controlSize(.small)
-            .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(!canAdd)
+            .help("添加模块")
         }
-        .frame(width: 230)
+        .padding(8)
+        .background(SeqraTheme.sidebarBackground)
+        .onExitCommand(perform: onCancel)
         .onAppear {
             isFocused = true
         }
+    }
+
+    private var canAdd: Bool {
+        !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 }
 
@@ -1304,14 +1334,14 @@ struct ModuleRenamePopover: View {
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 10)
                 .frame(width: 210, height: 36)
-                .background(.white.opacity(0.9), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
                 .focused($isFocused)
                 .onSubmit(onSave)
 
             Text("已使用的任务会在确认后同步替换。")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SeqraTheme.secondaryText)
 
             HStack {
                 Spacer()
@@ -1324,6 +1354,8 @@ struct ModuleRenamePopover: View {
             }
         }
         .frame(width: 230)
+        .padding(12)
+        .background(SeqraTheme.sidebarBackground)
         .onAppear {
             isFocused = true
         }
@@ -1350,7 +1382,7 @@ struct ModuleNameSheet: View {
                         .font(.headline.weight(.bold))
                     Text("已使用的任务会在确认后同步替换。")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SeqraTheme.secondaryText)
                 }
                 Spacer()
                 Button {
@@ -1368,8 +1400,8 @@ struct ModuleNameSheet: View {
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 12)
                 .frame(height: 38)
-                .background(.white.opacity(0.92), in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
                 .focused($isFocused)
                 .onSubmit(onSave)
 
@@ -1384,6 +1416,7 @@ struct ModuleNameSheet: View {
         }
         .padding(18)
         .frame(width: 320)
+        .background(SeqraTheme.sidebarBackground)
         .onAppear {
             isFocused = true
         }
@@ -1411,7 +1444,7 @@ struct ModuleReplacementSheet: View {
                         .font(.headline.weight(.bold))
                     Text("“\(deletedModule)”已被 \(usageCount) 个任务使用。")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SeqraTheme.secondaryText)
                 }
                 Spacer()
                 Button {
@@ -1443,6 +1476,7 @@ struct ModuleReplacementSheet: View {
         }
         .padding(18)
         .frame(width: 320)
+        .background(SeqraTheme.sidebarBackground)
     }
 }
 
@@ -1455,7 +1489,7 @@ struct SidebarButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             .contentShape(RoundedRectangle(cornerRadius: 7))
-            .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+            .foregroundStyle(isActive ? .white : SeqraTheme.text)
             .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
     }
 }
@@ -1493,7 +1527,7 @@ struct SidebarSegmentedControl: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(selection == mode ? .white : Color.black.opacity(0.88))
+                .foregroundStyle(selection == mode ? .white : SeqraTheme.text)
             }
             }
         }
@@ -1547,7 +1581,7 @@ struct SidebarIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(isActive ? .white : Color(red: 0.29, green: 0.31, blue: 0.34))
+            .foregroundStyle(isActive ? .white : SeqraTheme.text)
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
@@ -1561,7 +1595,7 @@ struct SidebarUtilityButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(Color(red: 0.20, green: 0.22, blue: 0.24))
+            .foregroundStyle(SeqraTheme.text)
             .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .flatGlassControl(isPressed: configuration.isPressed, cornerRadius: 7)
@@ -1594,7 +1628,7 @@ struct DateSelectorButton: View {
                     VStack(alignment: .center, spacing: 2) {
                         Text(title)
                             .font(.caption.weight(.bold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SeqraTheme.secondaryText)
                         Text(DateFormatter.plannerShortDay.string(from: date))
                             .font(.title3.weight(.bold))
                     }
@@ -1644,7 +1678,7 @@ struct DateSelectorButton: View {
                 ForEach(weekdays, id: \.self) { weekday in
                     Text(weekday)
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SeqraTheme.secondaryText)
                         .frame(width: 44, height: 22)
                 }
 
@@ -1689,6 +1723,7 @@ struct DateSelectorButton: View {
         }
         .padding(16)
         .frame(width: 430)
+        .background(SeqraTheme.sidebarBackground)
     }
 
     private var calendarDays: [Date?] {
@@ -1722,17 +1757,17 @@ struct DateSelectorButton: View {
             return Color(red: 0.16, green: 0.42, blue: 0.84)
         }
         if Calendar.planner.isDateInToday(value) {
-            return Color(red: 0.90, green: 0.94, blue: 1.00)
+            return SeqraTheme.summaryBackground
         }
-        return .white.opacity(0.75)
+        return SeqraTheme.controlFill
     }
 
     private func dayTextColor(_ value: Date) -> Color {
-        Calendar.planner.isDate(value, inSameDayAs: date) ? .white : .primary
+        Calendar.planner.isDate(value, inSameDayAs: date) ? .white : SeqraTheme.text
     }
 
     private func dayStrokeColor(_ value: Date) -> Color {
-        Calendar.planner.isDateInToday(value) ? PlannerGlass.accent.opacity(0.28) : .white.opacity(0.52)
+        Calendar.planner.isDateInToday(value) ? PlannerGlass.accent.opacity(0.28) : SeqraTheme.controlStroke
     }
 }
 

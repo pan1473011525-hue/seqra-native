@@ -2,7 +2,7 @@
 
 ## Current State
 
-- Current git branch: `main`.
+- Current git branch: `settingtest`.
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
@@ -23,13 +23,40 @@
   - Canvas text items now rotate around their own center, matching image item rotation.
   - Known follow-up: text rotation is usable, but the apparent anchor can still sit closer to the text baseline/bottom center than the true glyph visual center. Later polish should measure the displayed glyph bounds more precisely and rotate around the intersection of the actual horizontal and vertical visual midlines.
   - This is a visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
+- Settings branch:
+  - `settingtest` adds the first native macOS settings page.
+  - Entry is in the macOS app menu directly under "关于序格", with `⌘,` as a shortcut.
+  - Settings UI lives in `native-mac/Seqra/SettingsView.swift`; persisted settings and AppKit window/login-item bridging live in `native-mac/Seqra/AppSettings.swift`.
+  - Implemented settings:开机自启动、点击 X 时退出/隐藏后台、恢复窗口位置、启动默认视角、默认周期视图、新任务默认模块/负责人、当前视图是否显示已完成、自动每日备份、备份保留数量、打开数据/备份目录、立即备份、外观、任务密度、减弱动效。
+  - Real behavior wiring:
+    - Startup daily backup now respects automatic-backup and retention settings.
+    - Main-window close uses the configured X-button action.
+    - Dock reopen restores the hidden main window.
+    - New-task sheets use configured default module and owner.
+    - Main task filtering honors the completed-task visibility setting.
+    - Task density and reduced-motion settings affect the live UI.
+  - Dark theme pass:
+    - `native-mac/Seqra/SeqraTheme.swift` centralizes adaptive light/dark color tokens.
+    - Appearance settings now include `深色模式` in addition to system and light.
+    - Dark styling is wired through the main planner, sidebar controls, summary panel, empty states, date picker, module popovers/sheets, settings window, add/edit task sheets, and Task Canvas.
+    - Main-window appearance is bound to the settings `@AppStorage` value and applies `NSApp.appearance`, so light/system/dark changes now refresh live without restarting.
+    - Task cards now use no-gradient tinted frosted-glass layers in both light and dark modes, with retained priority strips and readable text.
+    - Note colors now map to six frosted-glass choices: 月雾青、冷湖蓝、薄藤紫、烛金琥珀、樱雾粉、雾钢蓝. Existing raw values are preserved to avoid data migration.
+    - The inline "颜色" field no longer shows the extra small color dot; color swatches remain in picker menus.
+    - Flat-glass sidebar buttons no longer draw the extra 1px white top highlight overlay that read as an unintended border line in dark mode.
+    - Add-module now uses a compact popover: one module-name field plus a smaller lightweight external checkmark confirm button. Enter or the checkmark adds, while outside click/Esc dismisses without creating a module.
+    - Task-card hover action strips are adaptive: dark cards keep the white strip, while light cards use a subdued frosted gray-black strip so the reveal handle remains visible without becoming loud.
+    - Task-card hover uses a low-cost local effect only on the hovered card. The global pointer tracker, per-card geometry calculation, radial gradient, neighboring-card falloff, and scroll listener were removed to keep scrolling smooth on lower-end Macs.
+    - The retained hover affordance is a restrained full-card surface wash, subtle stroke, and small shadow; text/content layers remain unscaled. In light mode the hover keeps the gray-blue material wash and the original stroke/shadow strength, with only the wash opacity reduced so frosted cards do not darken as much.
+    - Task Canvas default black/gray text adapts to readable theme text in dark mode, and new text items default to a light text color when the effective appearance is dark.
+  - Verification: `./scripts/build-native-mac.sh` passed on 2026-06-29 after replacing the hover light field with the low-cost local hover effect, and passed again after the final light-mode gray-blue wash opacity tuning. `./scripts/package-native-mac.sh` rebuilt `安装包/Seqra-1.3.3-arm64.dmg` on 2026-06-29 with the final light-mode gray-blue wash opacity tuning included, and `hdiutil verify` reported the checksum is valid. The build can still print local CoreSimulator/Xcode cache warnings, but the macOS app target succeeds.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.2.4`.
-- Latest DMG target: `安装包/Seqra-1.2.4-arm64.dmg`
+- Current package version: `1.3.3`.
+- Latest DMG target: `安装包/Seqra-1.3.3-arm64.dmg` (built and verified)
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.

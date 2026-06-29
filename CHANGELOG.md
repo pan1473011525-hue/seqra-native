@@ -1,5 +1,51 @@
 # Changelog
 
+## Seqra 1.3.3 Package - 2026-06-29
+
+- Bumped macOS package metadata to `1.3.3`.
+- Reworked task-card hover feedback into a low-cost local effect that only updates the hovered card, removing global pointer tracking and per-card geometry/radial-gradient work.
+- Kept the hover look as a restrained full-card surface wash with a subtle stroke and small shadow, avoiding spotlight-style center glow.
+- Lightened only the light-mode gray-blue hover wash opacity while preserving the existing stroke and shadow strength, so frosted task cards keep their material feel without darkening as much.
+- Kept task-card content unscaled during hover so text, fields, and notes remain crisp.
+- Prepared and verified the refreshed macOS DMG target `Seqra-1.3.3-arm64.dmg` with the final light-mode hover tuning included.
+
+## Seqra 1.3.2 Package - 2026-06-29
+
+- Bumped macOS package metadata to `1.3.2`.
+- Reworked the add-module popover into a compact one-line layout with a module-name field and a lightweight external checkmark confirm button.
+- Refined the add-module confirm button to a smaller 30pt glass icon so it reads as an accessory action instead of competing with the text field.
+- Kept add-module confirmation explicit: Enter or the checkmark adds the module, while clicking outside or pressing Esc dismisses without creating a module.
+- Adjusted the task-card hover action strip so dark cards keep the white reveal mark while light cards use a subdued frosted gray-black mark for better visibility.
+- Restored task-card hover lift with a crisp outer expansion shell and shadow instead of scaling the card content, preserving the larger hover feel without blurring text.
+- Prepared and verified the macOS DMG target `Seqra-1.3.2-arm64.dmg`.
+
+## Seqra 1.3.1 Package - 2026-06-28
+
+- Bumped macOS package metadata to `1.3.1`.
+- Replaced the task note-color palette with six frosted-glass colors: 月雾青、冷湖蓝、薄藤紫、烛金琥珀、樱雾粉、雾钢蓝.
+- Reworked task cards in light and dark mode to use no-gradient tinted frosted-glass layers instead of dark solid cards or simulated highlight gradients.
+- Removed the redundant small color dot from the inline "颜色" field while keeping swatches in color-picker menus.
+- Removed the 1px top highlight overlay from flat-glass sidebar buttons so dark-mode controls no longer show an unintended white line along the upper border.
+- Prepared and verified the macOS DMG target `Seqra-1.3.1-arm64.dmg`.
+
+## Seqra 1.3.0 Package - 2026-06-28
+
+- Bumped macOS package metadata to `1.3.0`.
+- Aligned native Xcode `MARKETING_VERSION`, `AppBrand.version`, root package metadata, and package output version to `1.3.0`.
+- Prepared the macOS DMG target `Seqra-1.3.0-arm64.dmg`.
+- Fixed appearance switching so the main window responds live when changing light/system/dark mode from Settings.
+- Reworked dark-mode task cards to use a dark card body with a subtle original note-color tint, dark inner fields, readable light text, and retained priority strips.
+- Improved note-color recognition without adding extra card stripes: note colors now have stronger signal colors for card tinting, color-field swatches, and add/edit color pickers in both light and dark mode.
+
+## Seqra Settings Branch - 2026-06-28
+
+- Started `settingtest` for the native macOS settings surface.
+- Added a macOS app-menu settings entry under "关于序格" with `⌘,` shortcut.
+- Added a flat-glass SwiftUI settings window for startup, window behavior, task defaults, backup, appearance, and motion options.
+- Implemented persisted settings for launch at login, X-button behavior, window frame restore, startup focus, default period view, default task module/owner, completed-task visibility, daily backup enablement, backup retention, appearance, task density, and reduced motion.
+- Wired settings into real app behavior: startup backup respects the backup settings, X can quit or hide the main window, Dock reopen restores a hidden window, new tasks use configured defaults, task filtering honors completed-task visibility, and task density/motion settings affect the main UI.
+- Added a full native dark theme path with shared `SeqraTheme` tokens. The dark theme covers the main planner, sidebar, settings window, add/edit task sheets, module popovers, date picker, recycle-bin task views, Task Canvas toolbar/background, canvas empty state, canvas text defaults, and dark task-card surfaces with retained note-color tinting.
+
 ## Seqra UI Detail Polish - 2026-06-28
 
 - Refined the full task-card hover reveal affordance into an inset vertical white home-indicator-style strip with a larger hidden hover target.

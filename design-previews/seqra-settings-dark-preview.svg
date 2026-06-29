@@ -1,0 +1,165 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1100" viewBox="0 0 1600 1100">
+  <defs>
+    <linearGradient id="appBg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#141920"/>
+      <stop offset="1" stop-color="#0f1319"/>
+    </linearGradient>
+    <linearGradient id="windowBg" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#252b31"/>
+      <stop offset="1" stop-color="#1a2027"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".145"/>
+      <stop offset=".52" stop-color="#ffffff" stop-opacity=".078"/>
+      <stop offset="1" stop-color="#0b1118" stop-opacity=".18"/>
+    </linearGradient>
+    <linearGradient id="glassStrong" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".20"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".09"/>
+    </linearGradient>
+    <linearGradient id="accentBlue" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#5f9dff"/>
+      <stop offset="1" stop-color="#2f74e8"/>
+    </linearGradient>
+    <filter id="windowShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="26" stdDeviation="34" flood-color="#000000" flood-opacity=".45"/>
+    </filter>
+    <filter id="smallShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000000" flood-opacity=".20"/>
+    </filter>
+    <style>
+      .ui { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Helvetica Neue", Arial, sans-serif; }
+      .title { fill:#f3f6f8; font-size:34px; font-weight:900; }
+      .subtitle { fill:#9ea8b2; font-size:19px; font-weight:700; }
+      .sectionTitle { fill:#e9eef3; font-size:21px; font-weight:850; }
+      .rowTitle { fill:#edf2f7; font-size:20px; font-weight:820; }
+      .rowDetail { fill:#a5b0bb; font-size:15px; font-weight:700; }
+      .icon { fill:#72a8ff; font-size:22px; font-weight:750; }
+      .panel { fill:url(#glass); stroke:#ffffff; stroke-opacity:.105; stroke-width:1; filter:url(#smallShadow); }
+      .field { fill:#101820; fill-opacity:.62; stroke:#ffffff; stroke-opacity:.12; stroke-width:1; }
+      .divider { stroke:#ffffff; stroke-opacity:.095; }
+      .value { fill:#eaf0f6; font-size:16px; font-weight:800; }
+      .mutedValue { fill:#aab4bf; font-size:16px; font-weight:750; }
+      .accentText { fill:#ffffff; font-size:16px; font-weight:850; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1100" fill="url(#appBg)"/>
+  <g opacity=".32">
+    <circle cx="290" cy="170" r="170" fill="#2d74e8" opacity=".20"/>
+    <circle cx="1330" cy="900" r="260" fill="#5f9dff" opacity=".10"/>
+  </g>
+
+  <g class="ui" transform="translate(396 84)">
+    <rect width="808" height="932" rx="28" fill="url(#windowBg)" stroke="#ffffff" stroke-opacity=".12" filter="url(#windowShadow)"/>
+    <rect x="1" y="1" width="806" height="74" rx="27" fill="#ffffff" opacity=".035"/>
+    <circle cx="34" cy="36" r="8.5" fill="#ff5f57"/>
+    <circle cx="62" cy="36" r="8.5" fill="#febc2e"/>
+    <circle cx="90" cy="36" r="8.5" fill="#28c840"/>
+
+    <g transform="translate(44 104)">
+      <rect width="56" height="56" rx="12" fill="url(#glassStrong)" stroke="#ffffff" stroke-opacity=".16"/>
+      <rect x="13" y="13" width="30" height="30" rx="8" fill="url(#accentBlue)"/>
+      <path d="M23 25h16M23 32h12" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
+      <text x="74" y="26" class="title">序格设置</text>
+      <text x="75" y="54" class="subtitle">暗色模式预览 · Seqra flat glass</text>
+    </g>
+
+    <g transform="translate(44 204)">
+      <text x="0" y="0" class="icon">⚙</text>
+      <text x="34" y="0" class="sectionTitle">通用</text>
+      <rect x="0" y="18" width="720" height="174" rx="12" class="panel"/>
+
+      <g transform="translate(18 40)">
+        <text x="0" y="19" class="icon">⏻</text>
+        <text x="38" y="12" class="rowTitle">开机自启动</text>
+        <text x="38" y="37" class="rowDetail">登录 macOS 后自动打开序格。</text>
+        <rect x="628" y="4" width="56" height="30" rx="15" fill="url(#accentBlue)"/>
+        <circle cx="668" cy="19" r="12" fill="#ffffff"/>
+      </g>
+      <line x1="18" y1="98" x2="702" y2="98" class="divider"/>
+      <g transform="translate(18 118)">
+        <text x="0" y="19" class="icon">▣</text>
+        <text x="38" y="12" class="rowTitle">启动后显示</text>
+        <text x="38" y="37" class="rowDetail">决定下次打开时先进入哪种任务视角。</text>
+        <rect x="556" y="-3" width="128" height="36" rx="9" class="field"/>
+        <text x="620" y="20" text-anchor="middle" class="value">当前周期</text>
+      </g>
+    </g>
+
+    <g transform="translate(44 440)">
+      <text x="0" y="0" class="icon">▤</text>
+      <text x="34" y="0" class="sectionTitle">窗口</text>
+      <rect x="0" y="18" width="720" height="96" rx="12" class="panel"/>
+      <g transform="translate(18 42)">
+        <text x="0" y="19" class="icon">×</text>
+        <text x="38" y="12" class="rowTitle">点击 X 的操作</text>
+        <text x="38" y="37" class="rowDetail">关闭主窗口后保留后台，Dock 图标可重新唤起。</text>
+        <rect x="512" y="-3" width="172" height="36" rx="9" class="field"/>
+        <text x="598" y="20" text-anchor="middle" class="value">最小化在后台</text>
+      </g>
+    </g>
+
+    <g transform="translate(44 596)">
+      <text x="0" y="0" class="icon">☑</text>
+      <text x="34" y="0" class="sectionTitle">任务</text>
+      <rect x="0" y="18" width="720" height="212" rx="12" class="panel"/>
+
+      <g transform="translate(18 40)">
+        <text x="0" y="19" class="icon">◷</text>
+        <text x="38" y="12" class="rowTitle">默认周期视图</text>
+        <text x="38" y="37" class="rowDetail">新窗口和重新启动时使用的周期范围。</text>
+        <rect x="584" y="-3" width="100" height="36" rx="9" class="field"/>
+        <text x="634" y="20" text-anchor="middle" class="value">周</text>
+      </g>
+      <line x1="18" y1="98" x2="702" y2="98" class="divider"/>
+      <g transform="translate(18 118)">
+        <text x="0" y="19" class="icon">▦</text>
+        <text x="38" y="12" class="rowTitle">新任务默认模块</text>
+        <text x="38" y="37" class="rowDetail">新增任务时预先选中的模块。</text>
+        <rect x="520" y="-3" width="164" height="36" rx="9" class="field"/>
+        <text x="602" y="20" text-anchor="middle" class="value">内容生产</text>
+      </g>
+      <line x1="18" y1="176" x2="702" y2="176" class="divider"/>
+      <g transform="translate(18 196)">
+        <text x="0" y="19" class="icon">✓</text>
+        <text x="38" y="12" class="rowTitle">当前视图显示已完成</text>
+        <text x="38" y="37" class="rowDetail">关闭后，当前周期只显示未完成任务。</text>
+        <rect x="628" y="4" width="56" height="30" rx="15" fill="url(#accentBlue)"/>
+        <circle cx="668" cy="19" r="12" fill="#ffffff"/>
+      </g>
+    </g>
+
+    <g transform="translate(44 868)">
+      <text x="0" y="0" class="icon">◉</text>
+      <text x="34" y="0" class="sectionTitle">界面</text>
+      <rect x="0" y="18" width="720" height="26" rx="12" class="panel"/>
+      <g transform="translate(18 40)">
+        <text x="0" y="19" class="icon">◐</text>
+        <text x="38" y="12" class="rowTitle">外观</text>
+        <text x="38" y="37" class="rowDetail">深色 flat glass，降低眩光但保留蓝色选择感。</text>
+        <rect x="514" y="-3" width="170" height="36" rx="9" fill="url(#accentBlue)"/>
+        <text x="599" y="20" text-anchor="middle" class="accentText">深色模式</text>
+      </g>
+    </g>
+
+    <g transform="translate(44 340)">
+      <text x="0" y="0" class="icon">◈</text>
+      <text x="34" y="0" class="sectionTitle">数据与备份</text>
+      <rect x="0" y="18" width="720" height="38" rx="12" class="panel"/>
+      <g transform="translate(18 42)">
+        <text x="0" y="19" class="icon">↻</text>
+        <text x="38" y="12" class="rowTitle">自动每日备份</text>
+        <text x="38" y="37" class="rowDetail">启动时创建 SQLite 快照，深色状态文字保持可读。</text>
+        <rect x="586" y="-4" width="98" height="36" rx="9" class="field"/>
+        <text x="635" y="20" text-anchor="middle" class="mutedValue">14 份</text>
+      </g>
+    </g>
+  </g>
+
+  <g class="ui" transform="translate(90 892)">
+    <text x="0" y="0" fill="#f4f7fb" font-size="26" font-weight="900">暗色方向说明</text>
+    <text x="0" y="36" fill="#a5b0bb" font-size="18" font-weight="700">不是单纯反色：背景用冷灰黑，面板保留半透明 glass，蓝色只用于选择和开关。</text>
+    <text x="0" y="66" fill="#a5b0bb" font-size="18" font-weight="700">后续实装建议抽出 SeqraTheme token，让主界面和设置页共用 light/dark 两套颜色。</text>
+  </g>
+</svg>
