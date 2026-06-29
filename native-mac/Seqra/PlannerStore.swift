@@ -152,7 +152,9 @@ final class PlannerStore: ObservableObject {
         anchor: Date,
         activeModule: String,
         query: String,
-        showCompletedInCurrent: Bool = true
+        showCompletedInCurrent: Bool = true,
+        sortMode: TaskSortMode = .manual,
+        sortDirection: TaskSortDirection = .ascending
     ) -> [PlannerTask] {
         let range = range(for: mode, anchor: anchor)
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -183,12 +185,79 @@ final class PlannerStore: ObservableObject {
                     .lowercased()
                     .contains(normalizedQuery)
             }
-            .sorted {
-                if $0.order != $1.order { return $0.order < $1.order }
-                if $0.start != $1.start { return $0.start < $1.start }
-                if $0.end != $1.end { return $0.end < $1.end }
-                return $0.title < $1.title
-            }
+            .sorted { isTask($0, orderedBefore: $1, mode: sortMode, direction: sortDirection) }
+    }
+
+    private func isTask(
+        _ lhs: PlannerTask,
+        orderedBefore rhs: PlannerTask,
+        mode: TaskSortMode,
+        direction: TaskSortDirection
+    ) -> Bool {
+        guard mode != .manual else {
+            return isDefaultTask(lhs, orderedBefore: rhs)
+        }
+
+        if let result = primarySortResult(lhs, rhs, mode: mode) {
+            return direction == .ascending ? result : !result
+        }
+
+        return isDefaultTask(lhs, orderedBefore: rhs)
+    }
+
+    private func primarySortResult(_ lhs: PlannerTask, _ rhs: PlannerTask, mode: TaskSortMode) -> Bool? {
+        switch mode {
+        case .manual:
+            return nil
+        case .startDate:
+            guard lhs.start != rhs.start else { return nil }
+            return lhs.start < rhs.start
+        case .dueDate:
+            guard lhs.end != rhs.end else { return nil }
+            return lhs.end < rhs.end
+        case .priority:
+            let lhsRank = priorityRank(lhs.priority)
+            let rhsRank = priorityRank(rhs.priority)
+            guard lhsRank != rhsRank else { return nil }
+            return lhsRank < rhsRank
+        case .status:
+            let lhsRank = statusRank(lhs.status)
+            let rhsRank = statusRank(rhs.status)
+            guard lhsRank != rhsRank else { return nil }
+            return lhsRank < rhsRank
+        case .module:
+            let comparison = lhs.module.localizedStandardCompare(rhs.module)
+            guard comparison != .orderedSame else { return nil }
+            return comparison == .orderedAscending
+        case .owner:
+            let comparison = lhs.owner.localizedStandardCompare(rhs.owner)
+            guard comparison != .orderedSame else { return nil }
+            return comparison == .orderedAscending
+        }
+    }
+
+    private func isDefaultTask(_ lhs: PlannerTask, orderedBefore rhs: PlannerTask) -> Bool {
+        if lhs.order != rhs.order { return lhs.order < rhs.order }
+        if lhs.start != rhs.start { return lhs.start < rhs.start }
+        if lhs.end != rhs.end { return lhs.end < rhs.end }
+        return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+    }
+
+    private func priorityRank(_ priority: TaskPriority) -> Int {
+        switch priority {
+        case .high: return 0
+        case .medium: return 1
+        case .low: return 2
+        }
+    }
+
+    private func statusRank(_ status: TaskStatus) -> Int {
+        switch status {
+        case .todo: return 0
+        case .planning: return 1
+        case .active: return 2
+        case .done: return 3
+        }
     }
 
     func summary(for tasks: [PlannerTask], quickView: PlannerQuickView, mode: PlannerViewMode) -> String {

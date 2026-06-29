@@ -77,6 +77,7 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
             owner: ownerName,
             start: startDate,
             end: dueDate,
+            createdAt: createdAt,
             order: sortOrder,
             priority: priority,
             status: status,
@@ -98,4 +99,3 @@ struct SyncStateRecord: Codable, Identifiable, Equatable {
     var lastError: String?
     var updatedAt: Date
 }
-

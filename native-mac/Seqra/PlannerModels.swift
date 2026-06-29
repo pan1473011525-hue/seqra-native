@@ -19,6 +19,63 @@ enum PlannerQuickView: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum TaskSortMode: String, CaseIterable, Identifiable {
+    case manual
+    case startDate = "createdAt"
+    case dueDate
+    case priority
+    case status
+    case module
+    case owner
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .manual: return "默认"
+        case .startDate: return "开始日期"
+        case .dueDate: return "截止日期"
+        case .priority: return "优先级"
+        case .status: return "状态"
+        case .module: return "模块"
+        case .owner: return "负责人"
+        }
+    }
+
+    var helpText: String {
+        switch self {
+        case .manual: return "保持手动排列和拖拽顺序"
+        case .startDate: return "按任务卡片的开始日期排序"
+        case .dueDate: return "按任务结束日期排序"
+        case .priority: return "按高、中、低优先级排序"
+        case .status: return "按任务推进状态排序"
+        case .module: return "按任务模块名称排序"
+        case .owner: return "按负责人名称排序"
+        }
+    }
+}
+
+enum TaskSortDirection: String, CaseIterable, Identifiable {
+    case ascending
+    case descending
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .ascending: return "正序"
+        case .descending: return "倒序"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .ascending: return "arrow.up"
+        case .descending: return "arrow.down"
+        }
+    }
+}
+
 enum TaskPriority: String, CaseIterable, Codable, Identifiable {
     case high = "高"
     case medium = "中"
@@ -124,6 +181,7 @@ struct PlannerTask: Codable, Identifiable, Equatable {
     var owner: String
     var start: Date
     var end: Date
+    var createdAt: Date
     var order: Double
     var priority: TaskPriority
     var status: TaskStatus
@@ -132,6 +190,69 @@ struct PlannerTask: Codable, Identifiable, Equatable {
     var deletedAt: Date?
 
     var isDeleted: Bool { deletedAt != nil }
+
+    init(
+        id: UUID,
+        title: String,
+        module: String,
+        owner: String,
+        start: Date,
+        end: Date,
+        createdAt: Date = Date(),
+        order: Double,
+        priority: TaskPriority,
+        status: TaskStatus,
+        noteColor: NoteColor,
+        note: String,
+        deletedAt: Date?
+    ) {
+        self.id = id
+        self.title = title
+        self.module = module
+        self.owner = owner
+        self.start = start
+        self.end = end
+        self.createdAt = createdAt
+        self.order = order
+        self.priority = priority
+        self.status = status
+        self.noteColor = noteColor
+        self.note = note
+        self.deletedAt = deletedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case module
+        case owner
+        case start
+        case end
+        case createdAt
+        case order
+        case priority
+        case status
+        case noteColor
+        case note
+        case deletedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        module = try container.decode(String.self, forKey: .module)
+        owner = try container.decode(String.self, forKey: .owner)
+        start = try container.decode(Date.self, forKey: .start)
+        end = try container.decode(Date.self, forKey: .end)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? start
+        order = try container.decode(Double.self, forKey: .order)
+        priority = try container.decode(TaskPriority.self, forKey: .priority)
+        status = try container.decode(TaskStatus.self, forKey: .status)
+        noteColor = try container.decode(NoteColor.self, forKey: .noteColor)
+        note = try container.decode(String.self, forKey: .note)
+        deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
+    }
 }
 
 struct PlannerData: Codable {

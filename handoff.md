@@ -49,14 +49,20 @@
     - Task-card hover uses a low-cost local effect only on the hovered card. The global pointer tracker, per-card geometry calculation, radial gradient, neighboring-card falloff, and scroll listener were removed to keep scrolling smooth on lower-end Macs.
     - The retained hover affordance is a restrained full-card surface wash, subtle stroke, and small shadow; text/content layers remain unscaled. In light mode the hover keeps the gray-blue material wash and the original stroke/shadow strength, with only the wash opacity reduced so frosted cards do not darken as much.
     - Task Canvas default black/gray text adapts to readable theme text in dark mode, and new text items default to a light text color when the effective appearance is dark.
-  - Verification: `./scripts/build-native-mac.sh` passed on 2026-06-29 after replacing the hover light field with the low-cost local hover effect, and passed again after the final light-mode gray-blue wash opacity tuning. `./scripts/package-native-mac.sh` rebuilt `安装包/Seqra-1.3.3-arm64.dmg` on 2026-06-29 with the final light-mode gray-blue wash opacity tuning included, and `hdiutil verify` reported the checksum is valid. The build can still print local CoreSimulator/Xcode cache warnings, but the macOS app target succeeds.
+  - Sorting controls:
+    - Main toolbar now includes a custom flat-glass sort selector next to density/date controls. The selector shows the active mode directly in a fixed-width blue inner button and opens a text-only glass popover instead of the system menu. Supported modes: 默认/手动、开始日期、截止日期、优先级、状态、模块、负责人.
+    - Flat-glass selected states now share a 4pt inner inset across segmented controls, quick-view controls, sort controls, and density controls. Week-day chips intentionally keep a full-card active fill because they are independent date cards, not one segmented control.
+    - Sort mode and direction persist through `AppSettings` user defaults. The direction toggle is disabled in 默认 mode because that mode represents the manual drag order.
+    - The previous 添加时间 sort was renamed to 开始日期 and now compares the task card `start` date directly. The raw setting value remains compatible with the earlier build so existing preferences migrate silently.
+    - Drag reorder remains available only in 默认 mode, avoiding accidental order writes while viewing a computed sort.
+  - Verification: `./scripts/build-native-mac.sh` passed on 2026-06-29 after replacing the hover light field with the low-cost local hover effect, passed again after the final light-mode gray-blue wash opacity tuning, and passed after adding task sorting controls. `./scripts/package-native-mac.sh` rebuilt `安装包/Seqra-1.3.4-arm64.dmg` on 2026-06-29 with task sorting controls included, and `hdiutil verify` reported the checksum is valid. The build can still print local CoreSimulator/Xcode cache warnings, but the macOS app target succeeds.
 
 - Project path: `/Users/monarch/Documents/工作快速排期`
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.3.3`.
-- Latest DMG target: `安装包/Seqra-1.3.3-arm64.dmg` (built and verified)
+- Current package version: `1.3.4`.
+- Latest DMG target: `安装包/Seqra-1.3.4-arm64.dmg` (built and verified)
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.

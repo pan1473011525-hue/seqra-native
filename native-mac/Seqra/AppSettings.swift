@@ -91,6 +91,8 @@ enum AppSettings {
         static let backupRetentionCount = "seqra.settings.backupRetentionCount"
         static let appearanceMode = "seqra.settings.appearanceMode"
         static let taskDensity = "seqra.settings.taskDensity"
+        static let taskSortMode = "seqra.settings.taskSortMode"
+        static let taskSortDirection = "seqra.settings.taskSortDirection"
         static let reduceMotion = "seqra.settings.reduceMotion"
     }
 
@@ -110,6 +112,8 @@ enum AppSettings {
             Keys.backupRetentionCount: 14,
             Keys.appearanceMode: SeqraAppearanceMode.system.rawValue,
             Keys.taskDensity: SeqraTaskDensitySetting.standard.rawValue,
+            Keys.taskSortMode: TaskSortMode.manual.rawValue,
+            Keys.taskSortDirection: TaskSortDirection.ascending.rawValue,
             Keys.reduceMotion: false
         ])
     }
@@ -178,6 +182,14 @@ enum AppSettings {
 
     static var taskDensity: SeqraTaskDensitySetting {
         SeqraTaskDensitySetting(rawValue: UserDefaults.standard.string(forKey: Keys.taskDensity) ?? "") ?? .standard
+    }
+
+    static var taskSortMode: TaskSortMode {
+        TaskSortMode(rawValue: UserDefaults.standard.string(forKey: Keys.taskSortMode) ?? "") ?? .manual
+    }
+
+    static var taskSortDirection: TaskSortDirection {
+        TaskSortDirection(rawValue: UserDefaults.standard.string(forKey: Keys.taskSortDirection) ?? "") ?? .ascending
     }
 
     static var reduceMotion: Bool {

@@ -43,6 +43,7 @@ final class SQLitePlannerRepository: PlannerRepository {
                 owner: requiredText(statement, 8),
                 start: decodeDate(requiredText(statement, 10)),
                 end: decodeDate(requiredText(statement, 11)),
+                createdAt: decodeDate(requiredText(statement, 12)),
                 order: sqlite3_column_double(statement, 18),
                 priority: TaskPriority(rawValue: requiredText(statement, 5)) ?? .medium,
                 status: TaskStatus(rawValue: requiredText(statement, 4)) ?? .todo,
@@ -234,7 +235,7 @@ final class SQLitePlannerRepository: PlannerRepository {
 
     private func bindTask(_ task: PlannerTask, to sql: String, syncStatus: SyncStatus) throws {
         let now = Date()
-        let record = ScheduleItemRecord(task: task, createdAt: now, updatedAt: now)
+        let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: now)
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
 

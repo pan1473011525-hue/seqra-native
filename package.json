@@ -1,6 +1,6 @@
 {
   "name": "seqra-native",
-  "version": "1.3.3",
+  "version": "1.3.4",
   "private": true,
   "description": "序格 Seqra，本地 SwiftUI macOS 工作排期应用。",
   "scripts": {

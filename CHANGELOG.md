@@ -1,5 +1,18 @@
 # Changelog
 
+## Seqra 1.3.4 Package - 2026-06-29
+
+- Bumped macOS package metadata to `1.3.4`.
+- Added task-list sorting controls to the main toolbar, next to the density and date controls.
+- Replaced the first-pass system sort menu with a custom fixed-width flat-glass selector that shows the active sort mode directly and opens a text-only glass popover.
+- Unified the active blue inset across flat-glass segmented controls, week-day chips, sort controls, and density controls so the selected layer has consistent spacing from its border.
+- Restored week-day selection to a full-card active fill because the week strip is a row of independent date cards rather than a segmented control.
+- Added persisted sort preferences for default/manual order, start date, due date, priority, status, module, and owner.
+- Added ascending/descending switching for non-default sort modes while keeping default/manual order tied to drag ordering.
+- Changed the previous "添加时间" option into "开始日期" so sorting follows the date shown on the task card.
+- Kept drag reorder available only in default/manual sorting to avoid mixing manual order edits with computed sort views.
+- Prepared and verified the macOS DMG target `Seqra-1.3.4-arm64.dmg`.
+
 ## Seqra 1.3.3 Package - 2026-06-29
 
 - Bumped macOS package metadata to `1.3.3`.

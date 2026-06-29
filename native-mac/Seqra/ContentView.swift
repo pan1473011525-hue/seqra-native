@@ -10,12 +10,15 @@ private enum TaskDensityMode: String, CaseIterable, Identifiable {
 }
 
 private let plannerSelectionAnimation = SeqraMotion.selection
+private let flatGlassSelectionInset: CGFloat = 4
 
 struct ContentView: View {
     @EnvironmentObject private var store: PlannerStore
     @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
     @AppStorage(AppSettings.Keys.showCompletedInCurrent) private var showCompletedInCurrent = true
     @AppStorage(AppSettings.Keys.taskDensity) private var preferredTaskDensity = SeqraTaskDensitySetting.standard.rawValue
+    @AppStorage(AppSettings.Keys.taskSortMode) private var taskSortModeRaw = TaskSortMode.manual.rawValue
+    @AppStorage(AppSettings.Keys.taskSortDirection) private var taskSortDirectionRaw = TaskSortDirection.ascending.rawValue
     @Namespace private var moduleSelectionNamespace
     private let canvasRepository: TaskCanvasRepository
 
@@ -46,6 +49,7 @@ struct ContentView: View {
     @State private var draggingTaskID: UUID?
     @State private var taskDensity: TaskDensityMode = .standard
     @State private var canvasTask: PlannerTask?
+    @State private var isShowingSortPopover = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -247,7 +251,7 @@ struct ContentView: View {
                     count: items.count,
                     selectedIndex: selectedIndex,
                     cornerRadius: 7,
-                    inset: 2
+                    inset: flatGlassSelectionInset
                 )
 
                 SegmentDividers(count: items.count, color: .white.opacity(0.38), height: sidebarControlHeight * 0.46)
@@ -625,7 +629,9 @@ struct ContentView: View {
             anchor: anchorDate,
             activeModule: activeModule,
             query: query,
-            showCompletedInCurrent: showCompletedInCurrent
+            showCompletedInCurrent: showCompletedInCurrent,
+            sortMode: taskSortMode,
+            sortDirection: taskSortDirection
         )
 
         return ZStack(alignment: .bottomTrailing) {
@@ -687,10 +693,85 @@ struct ContentView: View {
 
             Spacer(minLength: 12)
             HStack(spacing: 12) {
+                sortControls
                 densityToggle
                 DateSelectorButton(title: "指定日期", date: $anchorDate)
-                    .frame(width: quickView == .trash ? 260 : 320)
+                    .frame(width: quickView == .trash ? 240 : 280)
             }
+        }
+    }
+
+    private var sortControls: some View {
+        HStack(spacing: 8) {
+            Button {
+                dismissTextInputFocus()
+                isShowingSortPopover.toggle()
+            } label: {
+                Text(taskSortMode.title)
+                    .font(.callout.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.86)
+                    .frame(width: 92, height: headerControlHeight - flatGlassSelectionInset * 2)
+                    .background(PlannerGlass.accentMaterial, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.24), lineWidth: 1))
+                    .shadow(color: PlannerGlass.accent.opacity(0.16), radius: 5, x: 0, y: 3)
+                    .padding(flatGlassSelectionInset)
+                    .frame(width: 100, height: headerControlHeight)
+                    .contentShape(RoundedRectangle(cornerRadius: 9))
+            }
+            .buttonStyle(.plain)
+            .flatGlassCapsule(cornerRadius: 9)
+            .popover(isPresented: $isShowingSortPopover, arrowEdge: .bottom) {
+                SortModePopover(selectedMode: taskSortMode) { mode in
+                    withAnimation(SeqraMotion.selection) {
+                        taskSortModeRaw = mode.rawValue
+                    }
+                    isShowingSortPopover = false
+                }
+            }
+            .help("选择当前任务列表排序方式")
+
+            Button {
+                withAnimation(SeqraMotion.selection) {
+                    taskSortDirectionRaw = taskSortDirection == .ascending
+                        ? TaskSortDirection.descending.rawValue
+                        : TaskSortDirection.ascending.rawValue
+                }
+            } label: {
+                Image(systemName: taskSortDirection.systemImage)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(taskSortMode == .manual ? SeqraTheme.secondaryText : .white)
+                    .frame(
+                        width: headerControlHeight - flatGlassSelectionInset * 2,
+                        height: headerControlHeight - flatGlassSelectionInset * 2
+                    )
+                    .background(
+                        taskSortMode == .manual ? SeqraTheme.controlFill : PlannerGlass.accentMaterial,
+                        in: RoundedRectangle(cornerRadius: 8)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(
+                                taskSortMode == .manual ? SeqraTheme.controlStroke : .white.opacity(0.24),
+                                lineWidth: 1
+                            )
+                    )
+                    .shadow(
+                        color: taskSortMode == .manual ? .black.opacity(0.035) : PlannerGlass.accent.opacity(0.16),
+                        radius: taskSortMode == .manual ? 3 : 5,
+                        x: 0,
+                        y: taskSortMode == .manual ? 1 : 3
+                    )
+                    .padding(flatGlassSelectionInset)
+                    .frame(width: headerControlHeight, height: headerControlHeight)
+                    .contentShape(RoundedRectangle(cornerRadius: 9))
+            }
+            .buttonStyle(.plain)
+            .flatGlassCapsule(cornerRadius: 9)
+            .disabled(taskSortMode == .manual)
+            .opacity(taskSortMode == .manual ? 0.62 : 1)
+            .help(taskSortMode == .manual ? "默认排序使用手动顺序" : "切换\(taskSortDirection.title)")
         }
     }
 
@@ -703,7 +784,7 @@ struct ContentView: View {
                 count: modes.count,
                 selectedIndex: selectedIndex,
                 cornerRadius: 8,
-                inset: 3
+                inset: flatGlassSelectionInset
             )
 
             SegmentDividers(count: modes.count, color: .white.opacity(0.42), height: 22)
@@ -758,6 +839,8 @@ struct ContentView: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(PlannerGlass.accentMaterial)
                 .frame(width: cellWidth, height: headerControlHeight)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.24), lineWidth: 1))
+                .shadow(color: PlannerGlass.accent.opacity(0.16), radius: 5, x: 0, y: 3)
                 .offset(x: CGFloat(selectedIndex) * (cellWidth + spacing))
                 .animation(plannerSelectionAnimation, value: selectedIndex)
 
@@ -833,6 +916,7 @@ struct ContentView: View {
         let isCompact = taskDensity == .overview
         let spacing: CGFloat = isCompact ? 10 : 14
         let minimumWidth: CGFloat = isCompact ? 220 : 300
+        let canReorder = taskSortMode == .manual
 
         return LazyVGrid(columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: spacing)], spacing: spacing) {
             ForEach(tasks) { task in
@@ -855,7 +939,9 @@ struct ContentView: View {
                 .motionHoverLift()
                 .transition(.opacity.combined(with: .scale(scale: 0.985)))
                 .overlay(alignment: .top) {
-                    dragHandle(for: task)
+                    if canReorder {
+                        dragHandle(for: task)
+                    }
                 }
                 .onDrop(
                     of: [.text],
@@ -870,6 +956,8 @@ struct ContentView: View {
         }
         .animation(SeqraMotion.grid, value: tasks.map(\.id))
         .animation(SeqraMotion.grid, value: taskDensity)
+        .animation(SeqraMotion.grid, value: taskSortModeRaw)
+        .animation(SeqraMotion.grid, value: taskSortDirectionRaw)
         .animation(SeqraMotion.grid, value: quickView)
         .animation(SeqraMotion.grid, value: viewMode)
         .overlay {
@@ -957,6 +1045,14 @@ struct ContentView: View {
         case .all:
             return "全览工作"
         }
+    }
+
+    private var taskSortMode: TaskSortMode {
+        TaskSortMode(rawValue: taskSortModeRaw) ?? .manual
+    }
+
+    private var taskSortDirection: TaskSortDirection {
+        TaskSortDirection(rawValue: taskSortDirectionRaw) ?? .ascending
     }
 
     private func moveRange(_ direction: Int) {
@@ -1242,6 +1338,34 @@ struct TaskDragHandle: View {
     }
 }
 
+struct SortModePopover: View {
+    let selectedMode: TaskSortMode
+    let onSelect: (TaskSortMode) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(TaskSortMode.allCases) { mode in
+                Button {
+                    onSelect(mode)
+                } label: {
+                    Text(mode.title)
+                        .font(.body.weight(.bold))
+                        .lineLimit(1)
+                        .frame(width: 154, height: 42)
+                        .contentShape(RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: selectedMode == mode, height: 42, cornerRadius: 9))
+                .help(mode.helpText)
+            }
+        }
+        .padding(12)
+        .background(SeqraTheme.sidebarBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 8)
+    }
+}
+
 struct SummaryBadge: View {
     var body: some View {
         VStack(spacing: 0) {
@@ -1507,7 +1631,7 @@ struct SidebarSegmentedControl: View {
                 count: modes.count,
                 selectedIndex: selectedIndex,
                 cornerRadius: 7,
-                inset: 2
+                inset: flatGlassSelectionInset
             )
 
             SegmentDividers(count: modes.count, color: .white.opacity(0.42), height: height * 0.48)
