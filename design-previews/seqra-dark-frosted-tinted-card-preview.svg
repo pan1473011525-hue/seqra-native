@@ -1,0 +1,233 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="deskGlow" cx="52%" cy="18%" r="72%">
+      <stop offset="0" stop-color="#172233"/>
+      <stop offset="0.45" stop-color="#101821"/>
+      <stop offset="1" stop-color="#0a1018"/>
+    </radialGradient>
+    <linearGradient id="panelGlass" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.105"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.035"/>
+    </linearGradient>
+    <linearGradient id="cardSheen" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="0.38" stop-color="#ffffff" stop-opacity="0.075"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.02"/>
+    </linearGradient>
+    <filter id="glassShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#02050a" flood-opacity="0.32"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="0.6" flood-color="#ffffff" flood-opacity="0.18"/>
+    </filter>
+    <filter id="fineGrain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="18" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 0.045"/>
+      </feComponentTransfer>
+    </filter>
+    <style>
+      .bg { fill: url(#deskGlow); }
+      .side { fill: #18212b; stroke: #3a4654; stroke-width: 1.2; }
+      .panel { fill: url(#panelGlass); stroke: #3a4654; stroke-width: 1.1; }
+      .button { fill: #303945; stroke: #4b5664; stroke-width: 1.1; }
+      .active { fill: #2f6ed6; }
+      .text { fill: #f4f7fb; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; font-weight: 760; }
+      .muted { fill: #b9c4d0; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; font-weight: 680; }
+      .title { font-size: 30px; }
+      .body { font-size: 17px; }
+      .small { font-size: 14px; }
+      .label { font-size: 12px; }
+      .cardTitle { font-size: 17px; }
+      .note { font-size: 14px; font-weight: 720; }
+      .pillText { font-size: 13px; }
+      .glassCard { fill: #ffffff; fill-opacity: 0.105; stroke: #ffffff; stroke-opacity: 0.20; stroke-width: 1; }
+      .field { fill: #ffffff; fill-opacity: 0.115; stroke: #ffffff; stroke-opacity: 0.16; stroke-width: 1; }
+      .noteBox { fill: #101821; fill-opacity: 0.58; stroke: #ffffff; stroke-opacity: 0.12; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="900"/>
+  <rect width="1600" height="900" filter="url(#fineGrain)" opacity="0.55"/>
+
+  <rect x="10" y="10" width="280" height="880" rx="18" class="side"/>
+  <circle cx="28" cy="31" r="7" fill="#ff5f57"/>
+  <circle cx="50" cy="31" r="7" fill="#ffbd2e"/>
+  <circle cx="72" cy="31" r="7" fill="#28c840"/>
+  <rect x="28" y="78" width="38" height="38" rx="9" fill="#f4f7fb"/>
+  <rect x="36" y="88" width="22" height="5" rx="2.5" fill="#2f6ed6"/>
+  <rect x="36" y="97" width="11" height="5" rx="2.5" fill="#ffbd2e"/>
+  <rect x="50" y="97" width="8" height="5" rx="2.5" fill="#39c276"/>
+  <rect x="36" y="106" width="8" height="5" rx="2.5" fill="#ef4444"/>
+  <rect x="47" y="106" width="11" height="5" rx="2.5" fill="#2f6ed6"/>
+  <text x="78" y="105" class="text body">序格</text>
+  <line x1="28" y1="142" x2="272" y2="142" stroke="#34404d"/>
+
+  <text x="28" y="178" class="muted label">周期视图</text>
+  <rect x="28" y="195" width="244" height="34" rx="8" class="button"/>
+  <rect x="30" y="197" width="58" height="30" rx="7" class="active"/>
+  <text x="58" y="218" text-anchor="middle" class="text pillText">周</text>
+  <text x="122" y="218" text-anchor="middle" class="text pillText">月</text>
+  <text x="174" y="218" text-anchor="middle" class="text pillText">季度</text>
+  <text x="230" y="218" text-anchor="middle" class="text pillText">全览</text>
+
+  <text x="28" y="262" class="muted label">日历周期</text>
+  <text x="75" y="296" class="text body">26-6-22 - 26-6-28</text>
+  <rect x="28" y="316" width="98" height="36" rx="7" class="button"/>
+  <rect x="135" y="316" width="98" height="36" rx="7" class="button"/>
+  <rect x="242" y="316" width="30" height="36" rx="7" class="button"/>
+  <text x="28" y="393" class="muted label">搜索</text>
+  <rect x="28" y="410" width="244" height="36" rx="8" fill="#101821" stroke="#2e3a47"/>
+  <text x="53" y="434" class="muted small">搜索工作、模块、便签</text>
+  <text x="28" y="486" class="muted label">模块</text>
+  <rect x="28" y="508" width="244" height="30" rx="7" fill="#2f6ed6"/>
+  <text x="42" y="529" class="text pillText">全部</text>
+  <text x="258" y="529" text-anchor="end" class="text pillText">10</text>
+  <rect x="28" y="548" width="244" height="30" rx="7" class="button"/>
+  <text x="42" y="569" class="text pillText">内容生产</text>
+  <text x="258" y="569" text-anchor="end" class="muted pillText">9</text>
+  <rect x="28" y="588" width="244" height="30" rx="7" class="button"/>
+  <text x="42" y="609" class="text pillText">运营管理</text>
+  <text x="258" y="609" text-anchor="end" class="muted pillText">1</text>
+
+  <g transform="translate(320 82)">
+    <text x="0" y="40" class="text title">本周工作</text>
+    <g transform="translate(148 0)">
+      <rect x="0" y="0" width="62" height="50" rx="8" class="button"/>
+      <rect x="72" y="0" width="62" height="50" rx="8" class="button"/>
+      <rect x="144" y="0" width="62" height="50" rx="8" class="button"/>
+      <rect x="216" y="0" width="62" height="50" rx="8" class="button"/>
+      <rect x="288" y="0" width="62" height="50" rx="8" class="button"/>
+      <rect x="360" y="0" width="62" height="50" rx="8" class="active"/>
+      <text x="31" y="22" text-anchor="middle" class="muted label">周一</text>
+      <text x="31" y="39" text-anchor="middle" class="muted label">6/22</text>
+      <text x="391" y="22" text-anchor="middle" class="text label">周日</text>
+      <text x="391" y="39" text-anchor="middle" class="text label">6/28</text>
+    </g>
+
+    <rect x="0" y="70" width="1240" height="110" rx="10" class="panel"/>
+    <rect x="14" y="84" width="124" height="82" rx="8" fill="#ffffff" opacity="0.055"/>
+    <rect x="150" y="84" width="124" height="82" rx="8" fill="#ffffff" opacity="0.055"/>
+    <rect x="286" y="84" width="124" height="82" rx="8" fill="#ffffff" opacity="0.055"/>
+    <rect x="424" y="84" width="802" height="82" rx="8" fill="#17305a"/>
+    <text x="76" y="120" text-anchor="middle" class="muted label">周期工作</text>
+    <text x="76" y="152" text-anchor="middle" class="text title">10</text>
+    <text x="212" y="120" text-anchor="middle" class="muted label">推进中</text>
+    <text x="212" y="152" text-anchor="middle" class="text title">5</text>
+    <text x="348" y="120" text-anchor="middle" class="muted label">已完成</text>
+    <text x="348" y="152" text-anchor="middle" class="text title">3</text>
+    <text x="474" y="134" class="text body">周排期共 10 项任务，覆盖 内容生产、运营管理。推进中 5 项，已完成 3 项。</text>
+
+    <g transform="translate(0 205)">
+      <g filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#f2bd51" opacity="0.23"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#fff3c9" opacity="0.09"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#ef3330"/>
+        <text x="20" y="28" class="text cardTitle">门店展厅竖版视频制作</text>
+        <text x="20" y="64" class="muted small">2026-06-22 / 2026-06-22</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">内容生产</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">完成</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">横屏视频合并剪辑为竖屏...</text>
+      </g>
+
+      <g transform="translate(270 0)" filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#f2bd51" opacity="0.20"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#ffe6aa" opacity="0.075"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#f3b629"/>
+        <text x="20" y="28" class="text cardTitle">剪辑制作小马可属性短视频</text>
+        <text x="20" y="64" class="muted small">2026-06-22 / 2026-06-29</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">内容生产</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">推进</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">第一期疯狂打字已录制...</text>
+      </g>
+
+      <g transform="translate(540 0)" filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#5ed482" opacity="0.24"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#b7ffd0" opacity="0.07"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#f3b629"/>
+        <text x="20" y="28" class="text cardTitle">剪辑研发系列视频切片一</text>
+        <text x="20" y="64" class="muted small">2026-06-22 / 2026-07-03</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">内容生产</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">推进</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">粗剪拼接已完成（6.23）</text>
+      </g>
+
+      <g transform="translate(810 0)" filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#9c87ff" opacity="0.26"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#dfd7ff" opacity="0.07"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#f3b629"/>
+        <text x="20" y="28" class="text cardTitle">小马可衍生形象制作</text>
+        <text x="20" y="64" class="muted small">2026-06-22 / 2026-07-15</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">内容生产</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">推进</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">制作国风、道袍风格...</text>
+      </g>
+
+      <g transform="translate(0 185)" filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#ffffff" opacity="0.115"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#f4f0df" opacity="0.07"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#f3b629"/>
+        <text x="20" y="28" class="text cardTitle">官号认证信息更新</text>
+        <text x="20" y="64" class="muted small">2026-06-22 / 2026-06-24</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">运营管理</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">完成</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">下午找白梓操作，等待审核...</text>
+      </g>
+
+      <g transform="translate(270 185)" filter="url(#glassShadow)">
+        <rect x="0" y="0" width="250" height="165" rx="8" class="glassCard"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#58a7ff" opacity="0.25"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="#c9e6ff" opacity="0.065"/>
+        <rect x="0" y="0" width="250" height="165" rx="8" fill="url(#cardSheen)"/>
+        <rect x="0" y="0" width="8" height="165" rx="8" fill="#3dbf73"/>
+        <text x="20" y="28" class="text cardTitle">小马可表情包项目</text>
+        <text x="20" y="64" class="muted small">2026-06-23 / 2026-07-03</text>
+        <rect x="20" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="98" y="82" width="70" height="28" rx="6" class="field"/>
+        <rect x="176" y="82" width="54" height="28" rx="6" class="field"/>
+        <text x="55" y="101" text-anchor="middle" class="text pillText">内容生产</text>
+        <text x="133" y="101" text-anchor="middle" class="text pillText">我</text>
+        <text x="203" y="101" text-anchor="middle" class="text pillText">推进</text>
+        <rect x="20" y="120" width="210" height="32" rx="6" class="noteBox"/>
+        <text x="30" y="141" class="text note">日常表情包和经销商版...</text>
+      </g>
+    </g>
+  </g>
+
+  <circle cx="1532" cy="840" r="26" fill="#3f7fe5"/>
+  <text x="1532" y="849" text-anchor="middle" class="text title">+</text>
+</svg>

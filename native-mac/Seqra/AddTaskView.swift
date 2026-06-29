@@ -6,7 +6,7 @@ struct AddTaskView: View {
 
     @State private var title = ""
     @State private var module: String
-    @State private var owner = "我"
+    @State private var owner: String
     @State private var start: Date
     @State private var end: Date
     @State private var priority: TaskPriority = .medium
@@ -17,7 +17,8 @@ struct AddTaskView: View {
 
     init(anchorDate: Date) {
         let startDate = anchorDate.startOfDay
-        _module = State(initialValue: "内容生产")
+        _module = State(initialValue: AppSettings.defaultTaskModule)
+        _owner = State(initialValue: AppSettings.defaultTaskOwner)
         _start = State(initialValue: startDate)
         _end = State(initialValue: Calendar.planner.date(byAdding: .day, value: 2, to: startDate) ?? startDate)
     }
@@ -31,8 +32,8 @@ struct AddTaskView: View {
                 .font(.title3.weight(.bold))
                 .padding(.horizontal, 12)
                 .frame(height: 44)
-                .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.12)))
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(SeqraTheme.fieldStroke))
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: fieldSpacing) {
@@ -51,7 +52,7 @@ struct AddTaskView: View {
                     SelectField(
                         title: "优先级",
                         value: priority.rawValue,
-                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: Color.black.opacity(0.10), isRail: true) }
+                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: SeqraTheme.divider, isRail: true) }
                     ) { option in
                         if let item = TaskPriority(rawValue: option.title) {
                             priority = item
@@ -83,7 +84,7 @@ struct AddTaskView: View {
                     SelectField(
                         title: "便签颜色",
                         value: noteColor.title,
-                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent, isRail: false) }
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.signal, stroke: $0.signal.opacity(0.62), isRail: false) }
                     ) { option in
                         if let item = NoteColor.allCases.first(where: { $0.title == option.title }) {
                             noteColor = item
@@ -99,8 +100,8 @@ struct AddTaskView: View {
                     .scrollContentBackground(.hidden)
                     .frame(height: 104)
                     .padding(8)
-                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                    .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
             }
 
             HStack {
@@ -118,7 +119,7 @@ struct AddTaskView: View {
         .padding(20)
         .frame(width: 660)
         .background(
-            Color(red: 0.93, green: 0.93, blue: 0.91)
+            SeqraTheme.sidebarBackground
                 .onTapGesture {
                     dismissTextInputFocus()
                 }
@@ -159,12 +160,12 @@ struct AddTaskView: View {
                 .scaledToFill()
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("快速添加")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SeqraTheme.secondaryText)
                 Text("新工作任务")
                     .font(.title2.weight(.bold))
             }
@@ -198,7 +199,7 @@ struct AddTaskSectionLabel: View {
     var body: some View {
         Text(text)
             .font(.caption.weight(.bold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SeqraTheme.secondaryText)
     }
 }
 
@@ -211,7 +212,7 @@ struct AddTaskTextField: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.caption.weight(.bold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SeqraTheme.secondaryText)
             TextField(title, text: $text)
                 .textFieldStyle(.plain)
                 .font(.body.weight(.semibold))
@@ -282,8 +283,8 @@ struct EditTaskView: View {
                 .font(.title3.weight(.bold))
                 .padding(.horizontal, 12)
                 .frame(height: 44)
-                .background(.white.opacity(0.88), in: RoundedRectangle(cornerRadius: 9))
-                .overlay(RoundedRectangle(cornerRadius: 9).stroke(Color.black.opacity(0.12)))
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(SeqraTheme.fieldStroke))
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack(spacing: fieldSpacing) {
@@ -302,7 +303,7 @@ struct EditTaskView: View {
                     SelectField(
                         title: "优先级",
                         value: priority.rawValue,
-                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: Color.black.opacity(0.10), isRail: true) }
+                        options: TaskPriority.allCases.map { SelectOption(title: $0.rawValue, swatch: $0.stripColor, stroke: SeqraTheme.divider, isRail: true) }
                     ) { option in
                         if let item = TaskPriority(rawValue: option.title) {
                             priority = item
@@ -334,7 +335,7 @@ struct EditTaskView: View {
                     SelectField(
                         title: "便签颜色",
                         value: noteColor.title,
-                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent, isRail: false) }
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.signal, stroke: $0.signal.opacity(0.62), isRail: false) }
                     ) { option in
                         if let item = NoteColor.allCases.first(where: { $0.title == option.title }) {
                             noteColor = item
@@ -350,8 +351,8 @@ struct EditTaskView: View {
                     .scrollContentBackground(.hidden)
                     .frame(height: 104)
                     .padding(8)
-                    .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 8))
-                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.12)))
+                    .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
             }
 
             HStack {
@@ -375,7 +376,7 @@ struct EditTaskView: View {
         .padding(20)
         .frame(width: 660)
         .background(
-            Color(red: 0.93, green: 0.93, blue: 0.91)
+            SeqraTheme.sidebarBackground
                 .onTapGesture {
                     dismissTextInputFocus()
                 }
@@ -402,12 +403,12 @@ struct EditTaskView: View {
                 .scaledToFill()
                 .frame(width: 38, height: 38)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
 
             VStack(alignment: .leading, spacing: 3) {
                 Text("任务编辑")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SeqraTheme.secondaryText)
                 Text("修改工作任务")
                     .font(.title2.weight(.bold))
             }
@@ -453,7 +454,7 @@ private extension View {
     func panelBlock() -> some View {
         self
             .padding(12)
-            .background(.white.opacity(0.45), in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.08)))
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
     }
 }

@@ -7,6 +7,7 @@ func dismissTextInputFocus() {
 }
 
 struct TaskCardView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: PlannerStore
     let sourceTask: PlannerTask
     @State private var task: PlannerTask
@@ -61,7 +62,7 @@ struct TaskCardView: View {
                             .lineLimit(2)
                         Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
                             .font(.callout.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(cardSecondaryTextColor)
                     }
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) {
@@ -103,7 +104,7 @@ struct TaskCardView: View {
                     SelectField(
                         title: "颜色",
                         value: task.noteColor.title,
-                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.background, stroke: $0.accent) },
+                        options: NoteColor.allCases.map { SelectOption(title: $0.title, swatch: $0.signal, stroke: $0.signal.opacity(0.62)) },
                         onOpen: finishInlineEditingIfNeeded
                     ) { option in
                         if let color = NoteColor.allCases.first(where: { $0.title == option.title }) {
@@ -116,17 +117,19 @@ struct TaskCardView: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("▣ 便签")
                         .font(.callout.weight(.bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(cardSecondaryTextColor)
                     noteField
                 }
             }
             .padding(.vertical, 12)
             .padding(.leading, 22)
             .padding(.trailing, 12)
+            .foregroundStyle(cardTextColor)
         }
         .overlay(alignment: .topTrailing) {
             TaskCardActionReveal(
                 isDeleted: task.isDeleted,
+                isDarkCard: isDarkCard,
                 isRevealed: areActionsRevealed,
                 onHoverChanged: updateActionHover,
                 onEdit: {
@@ -156,8 +159,8 @@ struct TaskCardView: View {
             syncFromSourceTask(newValue)
         }
         .frame(minHeight: 224, alignment: .topLeading)
-        .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+        .background(taskCardBackground)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(cardStrokeColor))
         .alert("彻底删除任务？", isPresented: $isConfirmingPermanentDelete) {
             Button("取消", role: .cancel) {}
             Button("彻底删除", role: .destructive) {
@@ -232,7 +235,10 @@ struct TaskCardView: View {
     }
 
     private var ownerFieldBackground: Color {
-        isOwnerFocused ? Color.white.opacity(0.12) : .clear
+        if isDarkCard {
+            return isOwnerFocused ? Color.white.opacity(0.11) : .clear
+        }
+        return isOwnerFocused ? Color.white.opacity(0.12) : .clear
     }
 
     private var ownerFieldStroke: Color {
@@ -257,7 +263,7 @@ struct TaskCardView: View {
                 Text(task.note.isEmpty ? "暂无便签" : task.note)
                     .font(noteFont)
                     .lineSpacing(noteLineSpacing)
-                    .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                    .foregroundStyle(task.note.isEmpty ? cardSecondaryTextColor : cardTextColor)
                     .lineLimit(3)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .padding(.horizontal, notePaddingH)
@@ -270,10 +276,10 @@ struct TaskCardView: View {
         }
         .frame(maxWidth: .infinity)
         .frame(height: noteHeight)
-        .background(.white.opacity(0.66), in: RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
+        .background(cardNoteFill, in: RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous)
-                .stroke(Color.black.opacity(0.12), lineWidth: 1)
+                .stroke(cardNoteStroke, lineWidth: 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: noteCornerRadius, style: .continuous))
         .transaction { transaction in
@@ -287,6 +293,41 @@ struct TaskCardView: View {
 
     private var noteNSFont: NSFont {
         .systemFont(ofSize: noteFontSize, weight: .semibold)
+    }
+
+    private var isDarkCard: Bool {
+        colorScheme == .dark
+    }
+
+    private var cardTextColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardText : Color.primary
+    }
+
+    private var cardSecondaryTextColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardSecondaryText : Color.secondary
+    }
+
+    private var cardStrokeColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardStroke : SeqraTheme.lightTaskCardStroke
+    }
+
+    private var cardNoteFill: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardNoteFill : SeqraTheme.lightTaskCardNoteFill
+    }
+
+    private var cardNoteStroke: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardNoteStroke : SeqraTheme.lightTaskCardNoteStroke
+    }
+
+    private var taskCardBackground: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isDarkCard ? SeqraTheme.darkTaskCardGlassBase : SeqraTheme.lightTaskCardGlassBase)
+            RoundedRectangle(cornerRadius: 8)
+                .fill(task.noteColor.signal.opacity(isDarkCard ? SeqraTheme.darkTaskCardTintOpacity : SeqraTheme.lightTaskCardTintOpacity))
+            RoundedRectangle(cornerRadius: 8)
+                .fill(task.noteColor.background.opacity(isDarkCard ? SeqraTheme.darkTaskCardWashOpacity : SeqraTheme.lightTaskCardWashOpacity))
+        }
     }
 
     private func startNoteEditing() {
@@ -414,6 +455,7 @@ struct PriorityQuickPopover: View {
 
 struct TaskCardActionReveal: View {
     let isDeleted: Bool
+    let isDarkCard: Bool
     let isRevealed: Bool
     let onHoverChanged: (Bool) -> Void
     let onEdit: () -> Void
@@ -446,21 +488,40 @@ struct TaskCardActionReveal: View {
             Capsule(style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [
-                            Color.white.opacity(0.96),
-                            Color.white.opacity(0.72)
-                        ],
+                        colors: tapeColors,
                         startPoint: .leading,
                         endPoint: .trailing
                     )
                 )
                 .frame(width: 6, height: 34)
-                .shadow(color: .white.opacity(0.38), radius: 3, x: 0, y: 0)
-                .shadow(color: .black.opacity(0.08), radius: 4, x: -1, y: 2)
+                .shadow(color: tapeGlowColor, radius: 3, x: 0, y: 0)
+                .shadow(color: tapeDropShadowColor, radius: 4, x: -1, y: 2)
         }
         .frame(width: 34, height: 52, alignment: .trailing)
         .contentShape(Rectangle())
         .help(isDeleted ? "悬停显示恢复/删除" : "悬停显示编辑/回收")
+    }
+
+    private var tapeColors: [Color] {
+        if isDarkCard {
+            return [
+                Color.white.opacity(0.96),
+                Color.white.opacity(0.72)
+            ]
+        }
+
+        return [
+            Color.black.opacity(0.32),
+            Color.black.opacity(0.22)
+        ]
+    }
+
+    private var tapeGlowColor: Color {
+        isDarkCard ? .white.opacity(0.38) : .white.opacity(0.08)
+    }
+
+    private var tapeDropShadowColor: Color {
+        isDarkCard ? .black.opacity(0.08) : .black.opacity(0.12)
     }
 
     private var actionButtons: some View {
@@ -596,6 +657,7 @@ struct PlainNoteTextView: NSViewRepresentable {
 }
 
 struct CompactTaskCardView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: PlannerStore
     let sourceTask: PlannerTask
     @State private var task: PlannerTask
@@ -636,7 +698,7 @@ struct CompactTaskCardView: View {
                         .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34, alignment: .topLeading)
                     Text("\(store.dateLabel(task.start)) / \(store.dateLabel(task.end))")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(cardSecondaryTextColor)
                         .lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -655,24 +717,25 @@ struct CompactTaskCardView: View {
 
                 Text(task.note.isEmpty ? "暂无便签" : task.note)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(task.note.isEmpty ? .secondary : .primary)
+                    .foregroundStyle(task.note.isEmpty ? cardSecondaryTextColor : cardTextColor)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 7)
-                    .background(.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 7))
-                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.10)))
+                    .background(cardNoteFill, in: RoundedRectangle(cornerRadius: 7))
+                    .overlay(RoundedRectangle(cornerRadius: 7).stroke(cardNoteStroke))
             }
             .padding(.vertical, 10)
             .padding(.leading, 18)
             .padding(.trailing, 10)
+            .foregroundStyle(cardTextColor)
         }
         .onChange(of: sourceTask) { _, newValue in
             task = newValue
         }
         .frame(minHeight: 142, alignment: .topLeading)
-        .background(task.noteColor.background, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(Color.black.opacity(0.10)))
+        .background(taskCardBackground)
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(cardStrokeColor))
         .contextMenu {
             if task.isDeleted {
                 Button {
@@ -717,8 +780,51 @@ struct CompactTaskCardView: View {
             .minimumScaleFactor(0.75)
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .center)
             .padding(.horizontal, 6)
-            .background(Color.black.opacity(0.055), in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(Color.black.opacity(0.075)))
+            .background(cardFieldFill, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(cardFieldStroke))
+    }
+
+    private var isDarkCard: Bool {
+        colorScheme == .dark
+    }
+
+    private var cardTextColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardText : Color.primary
+    }
+
+    private var cardSecondaryTextColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardSecondaryText : Color.secondary
+    }
+
+    private var cardStrokeColor: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardStroke : SeqraTheme.lightTaskCardStroke
+    }
+
+    private var cardFieldFill: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardFieldFill : SeqraTheme.lightTaskCardFieldFill
+    }
+
+    private var cardFieldStroke: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardFieldStroke : SeqraTheme.lightTaskCardFieldStroke
+    }
+
+    private var cardNoteFill: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardNoteFill : SeqraTheme.lightTaskCardNoteFill
+    }
+
+    private var cardNoteStroke: Color {
+        isDarkCard ? SeqraTheme.darkTaskCardNoteStroke : SeqraTheme.lightTaskCardNoteStroke
+    }
+
+    private var taskCardBackground: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(isDarkCard ? SeqraTheme.darkTaskCardGlassBase : SeqraTheme.lightTaskCardGlassBase)
+            RoundedRectangle(cornerRadius: 8)
+                .fill(task.noteColor.signal.opacity(isDarkCard ? SeqraTheme.darkTaskCardTintOpacity : SeqraTheme.lightTaskCardTintOpacity))
+            RoundedRectangle(cornerRadius: 8)
+                .fill(task.noteColor.background.opacity(isDarkCard ? SeqraTheme.darkTaskCardWashOpacity : SeqraTheme.lightTaskCardWashOpacity))
+        }
     }
 }
 
@@ -726,7 +832,7 @@ extension Text {
     func fieldLabel() -> some View {
         self
             .font(.callout.weight(.bold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SeqraTheme.secondaryText)
     }
 }
 
@@ -848,8 +954,8 @@ struct SelectOptionRow: View {
         }
         .padding(.horizontal, 12)
         .frame(width: rowWidth, height: 38)
-        .background(Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+        .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
         .shadow(color: .black.opacity(0.026), radius: 2, x: 0, y: 1)
         .contentShape(RoundedRectangle(cornerRadius: 8))
     }
@@ -870,8 +976,8 @@ struct SelectFieldLabel: View {
     var body: some View {
         ZStack(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color.white.opacity(0.58))
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+                .fill(SeqraTheme.controlFill)
+                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
 
             if let railColor {
                 Rectangle()
@@ -899,9 +1005,9 @@ extension View {
             .padding(.horizontal, 12)
             .frame(width: width, height: height)
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: .center)
-            .background(Color.white.opacity(0.58), in: RoundedRectangle(cornerRadius: 8))
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).fill(background.opacity(0.55)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.52), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(stroke, lineWidth: 1))
             .contentShape(RoundedRectangle(cornerRadius: 8))
     }

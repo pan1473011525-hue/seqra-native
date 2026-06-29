@@ -34,7 +34,7 @@ struct TaskCanvasView: View {
             Divider()
             canvas
         }
-        .background(Color(red: 0.95, green: 0.95, blue: 0.93))
+        .background(SeqraTheme.canvasToolbarBackground)
         .task(id: task.id) {
             loadItems()
             isCanvasFocused = true
@@ -84,7 +84,7 @@ struct TaskCanvasView: View {
                 if !taskInfo.isEmpty {
                     Text(taskInfo)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SeqraTheme.secondaryText)
                         .lineLimit(1)
                 }
             }
@@ -172,7 +172,7 @@ struct TaskCanvasView: View {
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 12)
-        .background(.ultraThinMaterial)
+        .background(SeqraTheme.canvasToolbarBackground)
     }
 
     private var taskInfo: String {
@@ -201,7 +201,7 @@ struct TaskCanvasView: View {
 
         return ZStack(alignment: .topLeading) {
             // Background — fills entire canvas, never scaled
-            Color(red: 0.96, green: 0.96, blue: 0.94)
+            SeqraTheme.canvasBackground
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .simultaneousGesture(
@@ -292,7 +292,7 @@ struct TaskCanvasView: View {
         VStack(spacing: 20) {
             Text("添加文字或图片，整理这个任务的资料与灵感")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SeqraTheme.secondaryText)
 
             HStack(spacing: 12) {
                 Button {
@@ -326,6 +326,7 @@ struct TaskCanvasView: View {
         let item = items[index]
         let colors: [(String, Color)] = [
             ("#1F1F1F", Color(hex: "#1F1F1F")),
+            ("#F2F6FA", Color(hex: "#F2F6FA")),
             ("#666666", Color(hex: "#666666")),
             ("#D94A4A", Color(hex: "#D94A4A")),
             ("#E59A2F", Color(hex: "#E59A2F")),
@@ -500,6 +501,9 @@ struct TaskCanvasView: View {
 
     private func addTextItem() {
         var item = TaskCanvasItem.text(taskId: task.id, zIndex: nextZIndex())
+        if AppSettings.currentEffectiveAppearanceMode == .dark {
+            item.textColor = "#F2F6FA"
+        }
         item.x += Double(items.count * 16)
         item.y += Double(items.count * 14)
         saveNewItem(item, editing: true)
@@ -885,19 +889,19 @@ private struct CanvasItemView: View {
             } else if imageLoadFailed {
                 ZStack {
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.gray.opacity(0.15))
+                        .fill(SeqraTheme.metricBackground)
                     VStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle")
                             .font(.title2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SeqraTheme.secondaryText)
                         Text("图片文件不存在")
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SeqraTheme.secondaryText)
                     }
                 }
             } else {
                 RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.gray.opacity(0.08))
+                    .fill(SeqraTheme.controlFill)
             }
         }
     }
@@ -936,7 +940,7 @@ private struct CanvasItemView: View {
                 )
                 .font(.system(size: item.textFontSize))
                 .padding(8)
-                .background(.white.opacity(0.82), in: RoundedRectangle(cornerRadius: 7))
+                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 7))
                 .overlay {
                     RoundedRectangle(cornerRadius: 7)
                         .stroke(PlannerGlass.accent.opacity(0.55), lineWidth: 1.5)
@@ -944,7 +948,7 @@ private struct CanvasItemView: View {
             } else {
                 Text(item.textContent ?? "")
                     .font(fontFromItem)
-                    .foregroundStyle(Color(hex: item.textColor))
+                    .foregroundStyle(renderedTextColor)
                     .multilineTextAlignment(itemAlignment)
                     .padding(.vertical, 4)
                     .padding(.horizontal, 6)
@@ -963,6 +967,17 @@ private struct CanvasItemView: View {
         if item.textBold { font = font.bold() }
         if item.textItalic { font = font.italic() }
         return font
+    }
+
+    private var renderedTextColor: Color {
+        switch item.textColor.uppercased() {
+        case "#1F1F1F":
+            return SeqraTheme.text
+        case "#666666":
+            return SeqraTheme.secondaryText
+        default:
+            return Color(hex: item.textColor)
+        }
     }
 
     private var itemAlignment: TextAlignment {
@@ -1070,15 +1085,15 @@ private struct CanvasItemView: View {
     private var resizeHandle: some View {
         Image(systemName: "arrow.up.left.and.arrow.down.right")
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SeqraTheme.secondaryText)
             .frame(width: 16, height: 16)
             .background(
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .fill(.regularMaterial)
+                    .fill(SeqraTheme.panelBackground)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 4, style: .continuous)
-                    .stroke(Color.black.opacity(0.12), lineWidth: 1)
+                    .stroke(SeqraTheme.fieldStroke, lineWidth: 1)
             )
             .contentShape(Rectangle())
             .gesture(

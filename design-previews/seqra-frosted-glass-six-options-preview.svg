@@ -1,0 +1,175 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="980" viewBox="0 0 1600 980">
+  <defs>
+    <radialGradient id="bg" cx="54%" cy="16%" r="78%">
+      <stop offset="0" stop-color="#1b2838"/>
+      <stop offset="0.48" stop-color="#101821"/>
+      <stop offset="1" stop-color="#090f16"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.25"/>
+      <stop offset="0.36" stop-color="#ffffff" stop-opacity="0.08"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.018"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="20" flood-color="#02050a" flood-opacity="0.34"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="0.7" flood-color="#ffffff" flood-opacity="0.16"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.86" numOctaves="2" seed="36"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer>
+        <feFuncA type="table" tableValues="0 0.04"/>
+      </feComponentTransfer>
+    </filter>
+    <style>
+      .bg { fill: url(#bg); }
+      .text { fill: #f4f7fb; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; font-weight: 760; }
+      .muted { fill: #b8c4d1; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; font-weight: 660; }
+      .subtle { fill: #8794a3; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif; font-weight: 640; }
+      .h1 { font-size: 34px; }
+      .h2 { font-size: 18px; }
+      .name { font-size: 18px; }
+      .small { font-size: 13px; }
+      .tiny { font-size: 12px; }
+      .cardBase { fill: #ffffff; fill-opacity: 0.105; stroke: #ffffff; stroke-opacity: 0.2; stroke-width: 1; }
+      .field { fill: #ffffff; fill-opacity: 0.12; stroke: #ffffff; stroke-opacity: 0.16; stroke-width: 1; }
+      .note { fill: #101821; fill-opacity: 0.58; stroke: #ffffff; stroke-opacity: 0.11; stroke-width: 1; }
+      .panel { fill: #ffffff; fill-opacity: 0.055; stroke: #ffffff; stroke-opacity: 0.1; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1600" height="980"/>
+  <rect width="1600" height="980" filter="url(#grain)" opacity="0.55"/>
+
+  <text x="72" y="70" class="text h1">序格磨砂玻璃卡片 6 色候选</text>
+  <text x="72" y="102" class="muted h2">保留月雾青、冷湖蓝、薄藤紫、烛金琥珀，再补两个更适合暗色玻璃的选择。</text>
+
+  <g transform="translate(72 140)">
+    <rect x="0" y="0" width="1456" height="62" rx="12" class="panel"/>
+    <text x="22" y="26" class="text small">使用方式</text>
+    <text x="22" y="48" class="muted small">这 6 个颜色用于“卡片颜色”选项。卡片不新增色条，只用整张玻璃的染色层表达颜色；左侧竖条仍只表示优先级。</text>
+  </g>
+
+  <g transform="translate(72 245)">
+    <g filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#77c8a1" opacity="0.27"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#d8f7e7" opacity="0.055"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#f2b434"/>
+      <text x="26" y="38" class="text name">月雾青</text>
+      <text x="26" y="66" class="muted small">Moonmist Green · 日常主力色</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">内容生产</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">推进中</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">清爽、稳定，不容易显脏。</text>
+    </g>
+    <text x="0" y="242" class="subtle tiny">#77C8A1 / opacity 0.27</text>
+
+    <g transform="translate(512 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#6fb8df" opacity="0.27"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#d3efff" opacity="0.055"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#f2b434"/>
+      <text x="26" y="38" class="text name">冷湖蓝</text>
+      <text x="26" y="66" class="muted small">Cold Lake Blue · 清冷科技感</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">剪辑研发</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">推进中</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">适合研发、工具、视频剪辑类任务。</text>
+    </g>
+    <text x="512" y="242" class="subtle tiny">#6FB8DF / opacity 0.27</text>
+
+    <g transform="translate(1024 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#a899e9" opacity="0.26"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#ece7ff" opacity="0.05"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#f2b434"/>
+      <text x="26" y="38" class="text name">薄藤紫</text>
+      <text x="26" y="66" class="muted small">Soft Wisteria · 设计创意感</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">内容生产</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">规划中</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">柔和但不甜，适合创意类事项。</text>
+    </g>
+    <text x="1024" y="242" class="subtle tiny">#A899E9 / opacity 0.26</text>
+  </g>
+
+  <g transform="translate(72 560)">
+    <g filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#e1ad70" opacity="0.24"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#fff1d6" opacity="0.052"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#ef3330"/>
+      <text x="26" y="38" class="text name">烛金琥珀</text>
+      <text x="26" y="66" class="muted small">Candle Amber · 暖色重点任务</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">运营管理</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">已完成</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">暖但不黄，适合重点和管理事项。</text>
+    </g>
+    <text x="0" y="242" class="subtle tiny">#E1AD70 / opacity 0.24</text>
+
+    <g transform="translate(512 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#dd8fa4" opacity="0.23"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#ffe3eb" opacity="0.048"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#ef3330"/>
+      <text x="26" y="38" class="text name">樱雾粉</text>
+      <text x="26" y="66" class="muted small">Sakura Haze · 交付沟通感</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">客户交付</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">推进中</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">比红色更轻，适合沟通和交付。</text>
+    </g>
+    <text x="512" y="242" class="subtle tiny">#DD8FA4 / opacity 0.23</text>
+
+    <g transform="translate(1024 0)" filter="url(#shadow)">
+      <rect x="0" y="0" width="430" height="210" rx="10" class="cardBase"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#8fa0b5" opacity="0.25"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="#e4edf7" opacity="0.045"/>
+      <rect x="0" y="0" width="430" height="210" rx="10" fill="url(#sheen)"/>
+      <rect x="0" y="0" width="8" height="210" rx="10" fill="#3dbf73"/>
+      <text x="26" y="38" class="text name">雾钢蓝</text>
+      <text x="26" y="66" class="muted small">Fog Steel · 中性默认色</text>
+      <rect x="26" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="150" y="92" width="112" height="34" rx="7" class="field"/>
+      <rect x="274" y="92" width="112" height="34" rx="7" class="field"/>
+      <text x="82" y="114" text-anchor="middle" class="text small">个人事务</text>
+      <text x="206" y="114" text-anchor="middle" class="text small">我</text>
+      <text x="330" y="114" text-anchor="middle" class="text small">推进中</text>
+      <rect x="26" y="148" width="360" height="38" rx="7" class="note"/>
+      <text x="40" y="172" class="text small">替代纸白，最适合做默认色。</text>
+    </g>
+    <text x="1024" y="242" class="subtle tiny">#8FA0B5 / opacity 0.25</text>
+  </g>
+
+  <g transform="translate(72 875)">
+    <rect x="0" y="0" width="1456" height="54" rx="12" class="panel"/>
+    <text x="22" y="34" class="muted small">我的排序：月雾青、冷湖蓝、薄藤紫、烛金琥珀、雾钢蓝、樱雾粉。樱雾粉是新增补位，替代上一版较普通的雾玫瑰。</text>
+  </g>
+</svg>

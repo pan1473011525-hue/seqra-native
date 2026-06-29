@@ -2,10 +2,14 @@ import SwiftUI
 
 @main
 struct SeqraApp: App {
+    @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
     @StateObject private var store: PlannerStore
     private let canvasRepository: TaskCanvasRepository
 
     init() {
+        AppSettings.registerDefaults()
         AppBrandMigration.migrateSupportDirectoryIfNeeded()
         let legacyRepository = LegacyJSONPlannerRepository()
         let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
@@ -19,12 +23,30 @@ struct SeqraApp: App {
 
     var body: some Scene {
         WindowGroup {
+            let resolvedAppearance = SeqraAppearanceMode(rawValue: appearanceMode) ?? .system
             ContentView(canvasRepository: canvasRepository)
                 .environmentObject(store)
                 .frame(minWidth: 1120, minHeight: 720)
+                .preferredColorScheme(resolvedAppearance.colorScheme)
+                .onAppear {
+                    AppSettings.applyAppearanceMode(resolvedAppearance)
+                }
+                .onChange(of: appearanceMode) { _, newValue in
+                    AppSettings.applyAppearanceMode(SeqraAppearanceMode(rawValue: newValue) ?? .system)
+                }
+                .background(SeqraWindowConfigurator(role: .main))
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("设置...") {
+                    openWindow(id: "settings")
+                }
+                .keyboardShortcut(",", modifiers: [.command])
+
+                Divider()
+            }
+
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
                     NotificationCenter.default.post(name: .openAddTaskSheet, object: nil)
@@ -32,6 +54,11 @@ struct SeqraApp: App {
                 .keyboardShortcut("n", modifiers: [.command])
             }
         }
+
+        Window("设置", id: "settings") {
+            SettingsView()
+        }
+        .windowResizability(.contentSize)
     }
 }
 
@@ -49,7 +76,13 @@ private extension SeqraApp {
                 sqliteRepositoryProvider: { sqliteRepository }
             )
             let backupService = SQLiteBackupService(database: database)
-            let backupResult = backupService.createDailyBackupIfNeeded()
+            let backupResult = AppSettings.automaticDailyBackup
+                ? backupService.createDailyBackupIfNeeded(keepLatest: AppSettings.backupRetentionCount)
+                : BackupResult(
+                    status: .skippedAlreadyBackedUpToday,
+                    backupURL: nil,
+                    message: "Daily SQLite backup disabled in settings."
+                )
             NSLog("[PlannerStorage] SQLite startup repository ready.")
             NSLog("[PlannerStorage] Migration status: \(result.status.rawValue)")
             NSLog("[PlannerStorage] Migrated tasks: \(result.taskCount), modules: \(result.moduleCount)")

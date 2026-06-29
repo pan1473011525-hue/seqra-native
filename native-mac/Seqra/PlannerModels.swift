@@ -63,45 +63,56 @@ enum TaskStatus: String, CaseIterable, Codable, Identifiable {
 }
 
 enum NoteColor: String, CaseIterable, Codable, Identifiable {
-    case paper
     case sage
     case sky
     case lavender
-    case peach
     case wheat
+    case peach
+    case paper
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .paper: return "纸白"
-        case .sage: return "鼠尾草绿"
-        case .sky: return "浅空蓝"
-        case .lavender: return "淡雾紫"
-        case .peach: return "柔桃"
-        case .wheat: return "浅麦"
+        case .sage: return "月雾青"
+        case .sky: return "冷湖蓝"
+        case .lavender: return "薄藤紫"
+        case .wheat: return "烛金琥珀"
+        case .peach: return "樱雾粉"
+        case .paper: return "雾钢蓝"
         }
     }
 
     var background: Color {
         switch self {
-        case .paper: return Color(red: 0.98, green: 0.98, blue: 0.96)
-        case .sage: return Color(red: 0.93, green: 0.96, blue: 0.93)
-        case .sky: return Color(red: 0.93, green: 0.96, blue: 0.98)
-        case .lavender: return Color(red: 0.95, green: 0.94, blue: 0.98)
-        case .peach: return Color(red: 0.98, green: 0.94, blue: 0.92)
-        case .wheat: return Color(red: 0.97, green: 0.95, blue: 0.90)
+        case .sage: return Color(red: 0.91, green: 0.98, blue: 0.95)
+        case .sky: return Color(red: 0.90, green: 0.97, blue: 1.00)
+        case .lavender: return Color(red: 0.95, green: 0.93, blue: 1.00)
+        case .wheat: return Color(red: 1.00, green: 0.96, blue: 0.88)
+        case .peach: return Color(red: 1.00, green: 0.92, blue: 0.95)
+        case .paper: return Color(red: 0.93, green: 0.96, blue: 0.98)
         }
     }
 
     var accent: Color {
         switch self {
-        case .paper: return Color(red: 0.87, green: 0.86, blue: 0.82)
-        case .sage: return Color(red: 0.76, green: 0.85, blue: 0.76)
-        case .sky: return Color(red: 0.75, green: 0.84, blue: 0.91)
-        case .lavender: return Color(red: 0.82, green: 0.78, blue: 0.88)
-        case .peach: return Color(red: 0.89, green: 0.78, blue: 0.72)
-        case .wheat: return Color(red: 0.86, green: 0.79, blue: 0.60)
+        case .sage: return Color(red: 0.47, green: 0.78, blue: 0.63)
+        case .sky: return Color(red: 0.44, green: 0.72, blue: 0.87)
+        case .lavender: return Color(red: 0.66, green: 0.60, blue: 0.91)
+        case .wheat: return Color(red: 0.88, green: 0.68, blue: 0.44)
+        case .peach: return Color(red: 0.87, green: 0.56, blue: 0.64)
+        case .paper: return Color(red: 0.56, green: 0.63, blue: 0.71)
+        }
+    }
+
+    var signal: Color {
+        switch self {
+        case .sage: return Color(red: 0.47, green: 0.78, blue: 0.63)
+        case .sky: return Color(red: 0.44, green: 0.72, blue: 0.87)
+        case .lavender: return Color(red: 0.66, green: 0.60, blue: 0.91)
+        case .wheat: return Color(red: 0.88, green: 0.68, blue: 0.44)
+        case .peach: return Color(red: 0.87, green: 0.56, blue: 0.64)
+        case .paper: return Color(red: 0.56, green: 0.63, blue: 0.71)
         }
     }
 }
