@@ -3,6 +3,7 @@
 ## Current State
 
 - Current git branch: `codex/canvas-alignment-guides`.
+- Task Canvas v1.7 grouping is in progress on `codex/canvas-alignment-guides`: canvas items now have nullable `group_id` persistence with a backward-compatible SQLite migration. Multi-selected items can be grouped from the toolbar/context menu or `⌘G`; selected groups can be ungrouped via toolbar/context menu or `⇧⌘G`. Selecting any item inside a group selects the whole group, additive selection toggles groups as units, and drag/delete/copy/paste/bring-to-front/send-to-back respect grouped selections. Copied groups get fresh group IDs so pasted groups are independent from originals. Pending: full local build verification once command approval/usage is available again.
 - Task Canvas v1.6 alignment guides are implemented on `codex/canvas-alignment-guides`: dragging a single item or selected group now shows live cyan/blue guide lines and snaps within a 6px screen-distance threshold to stationary items' left/center/right and top/center/bottom anchors. Guide line width is compensated against canvas zoom, drag updates remain non-animated, and positions still persist only once on drag end. SQLite schema is unchanged.
 - Task Canvas v1.5 multi-select has been merged back to `main`: Shift/Command-click toggles items into the selection set; dragging any selected item moves the selected group; Delete, copy, paste, and context-menu copy operate on the selected set; selected items show subtle shared outlines and the toolbar shows a multi-select count. SQLite schema is unchanged and the UI still uses `TaskCanvasRepository`.
 - `codex/motiontest-snapshot-crossfade` has been merged back to `main`. Snapshot Crossfade was tested but rejected because the sidebar and main surface still changed as separate layers and the click felt delayed. The app now uses the lighter combined transition instead: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
@@ -190,7 +191,7 @@
   - Main-board task notes now save when note editing finishes instead of writing through `PlannerStore` on every keystroke.
   - External task refreshes preserve active owner/note drafts, preventing space or IME input from canceling the note editor mid-entry.
 - First-pass limitations:
-  - No grouping, drawing tools, connectors, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
+  - No drawing tools, connectors, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
 - Verification: `./scripts/build-native-mac.sh` passed after the first-pass implementation.
 
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25

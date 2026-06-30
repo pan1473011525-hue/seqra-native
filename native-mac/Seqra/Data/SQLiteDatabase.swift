@@ -163,6 +163,7 @@ final class SQLiteDatabase {
         text_bold INTEGER NOT NULL DEFAULT 0,
         text_italic INTEGER NOT NULL DEFAULT 0,
         text_alignment TEXT NOT NULL DEFAULT 'left',
+        group_id TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -184,5 +185,6 @@ final class SQLiteDatabase {
         "ALTER TABLE task_canvas_items ADD COLUMN text_bold INTEGER NOT NULL DEFAULT 0;",
         "ALTER TABLE task_canvas_items ADD COLUMN text_italic INTEGER NOT NULL DEFAULT 0;",
         "ALTER TABLE task_canvas_items ADD COLUMN text_alignment TEXT NOT NULL DEFAULT 'left';",
+        "ALTER TABLE task_canvas_items ADD COLUMN group_id TEXT;",
     ]
 }

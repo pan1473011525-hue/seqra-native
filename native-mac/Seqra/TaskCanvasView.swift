@@ -63,6 +63,14 @@ struct TaskCanvasView: View {
                     .keyboardShortcut("v", modifiers: .command)
                     .opacity(0)
                     .frame(width: 0, height: 0)
+                Button("group") { groupSelectedItems() }
+                    .keyboardShortcut("g", modifiers: .command)
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
+                Button("ungroup") { ungroupSelectedItems() }
+                    .keyboardShortcut("g", modifiers: [.command, .shift])
+                    .opacity(0)
+                    .frame(width: 0, height: 0)
             }
         )
     }
@@ -122,10 +130,32 @@ struct TaskCanvasView: View {
                 textFormatControls(for: selectedIndex)
             } else if selectedItemIDs.count > 1 {
                 Divider().frame(height: 20)
-                Label("已选择 \(selectedItemIDs.count) 项", systemImage: "checkmark.square")
+                Label(selectionSummaryText, systemImage: "checkmark.square")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(SeqraTheme.secondaryText)
                     .lineLimit(1)
+
+                if canGroupSelection {
+                    Button {
+                        groupSelectedItems()
+                    } label: {
+                        Label("成组", systemImage: "link")
+                            .font(.body.weight(.semibold))
+                    }
+                    .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+                    .help("成组")
+                }
+
+                if canUngroupSelection {
+                    Button {
+                        ungroupSelectedItems()
+                    } label: {
+                        Label("取消成组", systemImage: "link.slash")
+                            .font(.body.weight(.semibold))
+                    }
+                    .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
+                    .help("取消成组")
+                }
             }
 
             Divider().frame(height: 20)
@@ -243,6 +273,8 @@ struct TaskCanvasView: View {
                         canvasScale: canvasScale,
                         canvasOffset: effectiveOffset,
                         isMultiSelected: selectedItemIDs.count > 1 && selectedItemIDs.contains(item.id),
+                        canGroup: canGroupSelection,
+                        canUngroup: canUngroupSelection,
                         onSelect: { selectItem(item.id) },
                         onBeginEditing: {
                             selectItem(item.id, additive: false, preserveExistingIfSelected: false)
@@ -263,6 +295,8 @@ struct TaskCanvasView: View {
                             do { try repository.saveItem(items[idx]); statusMessage = "" }
                             catch { statusMessage = "保存失败：\(error.localizedDescription)" }
                         },
+                        onGroup: { groupSelectedItems() },
+                        onUngroup: { ungroupSelectedItems() },
                         onCopy: { copySingleItem(item.id) },
                         onBringToFront: { bringToFront(item.id) },
                         onSendToBack: { sendToBack(item.id) },
@@ -589,6 +623,34 @@ struct TaskCanvasView: View {
         selectedItemIDs.count == 1 ? selectedItemIDs.first : nil
     }
 
+    private var selectedGroupIDs: Set<UUID> {
+        Set(items.compactMap { item in
+            selectedItemIDs.contains(item.id) ? item.groupId : nil
+        })
+    }
+
+    private var isSingleCompleteGroupSelection: Bool {
+        guard selectedGroupIDs.count == 1,
+              let groupID = selectedGroupIDs.first else { return false }
+        let groupIDs = Set(items.filter { $0.groupId == groupID }.map(\.id))
+        return !groupIDs.isEmpty && groupIDs == selectedItemIDs
+    }
+
+    private var canGroupSelection: Bool {
+        selectedItemIDs.count > 1 && !isSingleCompleteGroupSelection
+    }
+
+    private var canUngroupSelection: Bool {
+        !selectedGroupIDs.isEmpty
+    }
+
+    private var selectionSummaryText: String {
+        if isSingleCompleteGroupSelection {
+            return "组内 \(selectedItemIDs.count) 项"
+        }
+        return "已选择 \(selectedItemIDs.count) 项"
+    }
+
     private var additiveSelectionRequested: Bool {
         let flags = NSEvent.modifierFlags
         return flags.contains(.shift) || flags.contains(.command)
@@ -600,18 +662,28 @@ struct TaskCanvasView: View {
         }
         activeAlignmentGuides.removeAll()
         let shouldExtendSelection = additive ?? additiveSelectionRequested
+        let targetIDs = selectionIDs(for: id)
         if shouldExtendSelection {
-            if selectedItemIDs.contains(id), selectedItemIDs.count > 1 {
-                selectedItemIDs.remove(id)
+            if targetIDs.isSubset(of: selectedItemIDs) {
+                selectedItemIDs.subtract(targetIDs)
             } else {
-                selectedItemIDs.insert(id)
+                selectedItemIDs.formUnion(targetIDs)
             }
         } else if preserveExistingIfSelected, selectedItemIDs.contains(id) {
             // Keep the active group intact so dragging any selected item moves the group.
         } else {
-            selectedItemIDs = [id]
+            selectedItemIDs = targetIDs
         }
         isCanvasFocused = true
+    }
+
+    private func selectionIDs(for id: UUID) -> Set<UUID> {
+        guard let item = items.first(where: { $0.id == id }),
+              let groupID = item.groupId else {
+            return [id]
+        }
+        let groupIDs = Set(items.filter { $0.groupId == groupID }.map(\.id))
+        return groupIDs.isEmpty ? [id] : groupIDs
     }
 
     private func handleDragLive(itemID: UUID, delta: CGSize) {
@@ -619,7 +691,7 @@ struct TaskCanvasView: View {
         if dragItemID != itemID {
             dragItemID = itemID
             if !selectedItemIDs.contains(itemID) {
-                selectedItemIDs = [itemID]
+                selectedItemIDs = selectionIDs(for: itemID)
             }
             dragStartPositions = Dictionary(uniqueKeysWithValues: selectedItemIDs.compactMap { id in
                 guard let item = items.first(where: { $0.id == id }) else { return nil }
@@ -637,6 +709,52 @@ struct TaskCanvasView: View {
                 items[idx].x = max(0, start.x + snapped.delta.width)
                 items[idx].y = max(0, start.y + snapped.delta.height)
             }
+        }
+    }
+
+    private func groupSelectedItems() {
+        guard canGroupSelection else { return }
+        let groupID = UUID()
+        var changedItems: [TaskCanvasItem] = []
+        let now = Date()
+
+        for index in items.indices where selectedItemIDs.contains(items[index].id) {
+            items[index].groupId = groupID
+            items[index].updatedAt = now
+            changedItems.append(items[index])
+        }
+
+        do {
+            try repository.updateItems(changedItems)
+            statusMessage = ""
+            isCanvasFocused = true
+        } catch {
+            statusMessage = "成组失败：\(error.localizedDescription)"
+        }
+    }
+
+    private func ungroupSelectedItems() {
+        let groupIDs = selectedGroupIDs
+        guard !groupIDs.isEmpty else { return }
+
+        var changedItems: [TaskCanvasItem] = []
+        let now = Date()
+
+        for index in items.indices {
+            guard let groupID = items[index].groupId,
+                  groupIDs.contains(groupID) else { continue }
+            items[index].groupId = nil
+            items[index].updatedAt = now
+            changedItems.append(items[index])
+        }
+
+        do {
+            try repository.updateItems(changedItems)
+            selectedItemIDs.formUnion(changedItems.map(\.id))
+            statusMessage = ""
+            isCanvasFocused = true
+        } catch {
+            statusMessage = "取消成组失败：\(error.localizedDescription)"
         }
     }
 
@@ -886,14 +1004,14 @@ struct TaskCanvasView: View {
 
     private func deleteItem(_ id: UUID) {
         if !selectedItemIDs.contains(id) {
-            selectedItemIDs = [id]
+            selectedItemIDs = selectionIDs(for: id)
         }
         deleteSelectedItems()
     }
 
     private func copySingleItem(_ id: UUID) {
         if !selectedItemIDs.contains(id) {
-            selectedItemIDs = [id]
+            selectedItemIDs = selectionIDs(for: id)
         }
         let sources = selectedItemsInLayerOrder
         guard !sources.isEmpty else { return }
@@ -932,30 +1050,62 @@ struct TaskCanvasView: View {
     }
 
     private func bringToFront(_ id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        items[index].zIndex = nextZIndex()
-        items[index].updatedAt = Date()
-        try? repository.saveItem(items[index])
+        let targetIDs = selectedItemIDs.contains(id) ? selectedItemIDs : selectionIDs(for: id)
+        var nextZ = nextZIndex()
+        var changedItems: [TaskCanvasItem] = []
+        let now = Date()
+
+        for item in items.filter({ targetIDs.contains($0.id) }).sorted(by: layerSort) {
+            guard let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
+            items[index].zIndex = nextZ
+            items[index].updatedAt = now
+            nextZ += 1
+            changedItems.append(items[index])
+        }
+
+        guard !changedItems.isEmpty else { return }
+        selectedItemIDs = targetIDs
+        do {
+            try repository.updateItems(changedItems)
+            statusMessage = ""
+        } catch {
+            statusMessage = "调整图层失败：\(error.localizedDescription)"
+        }
     }
 
     private func sendToBack(_ id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        let minZ = (items.map(\.zIndex).min() ?? 0) - 1
-        items[index].zIndex = minZ
-        items[index].updatedAt = Date()
-        try? repository.saveItem(items[index])
+        let targetIDs = selectedItemIDs.contains(id) ? selectedItemIDs : selectionIDs(for: id)
+        var nextZ = (items.map(\.zIndex).min() ?? 0) - targetIDs.count
+        var changedItems: [TaskCanvasItem] = []
+        let now = Date()
+
+        for item in items.filter({ targetIDs.contains($0.id) }).sorted(by: layerSort) {
+            guard let index = items.firstIndex(where: { $0.id == item.id }) else { continue }
+            items[index].zIndex = nextZ
+            items[index].updatedAt = now
+            nextZ += 1
+            changedItems.append(items[index])
+        }
+
+        guard !changedItems.isEmpty else { return }
+        selectedItemIDs = targetIDs
+        do {
+            try repository.updateItems(changedItems)
+            statusMessage = ""
+        } catch {
+            statusMessage = "调整图层失败：\(error.localizedDescription)"
+        }
     }
 
     private var selectedItemsInLayerOrder: [TaskCanvasItem] {
         items
             .filter { selectedItemIDs.contains($0.id) }
-            .sorted { lhs, rhs in
-                lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
-            }
+            .sorted(by: layerSort)
     }
 
     private func duplicatedItems(from sources: [TaskCanvasItem]) -> [TaskCanvasItem] {
         var nextZ = nextZIndex()
+        var copiedGroupIDs: [UUID: UUID] = [:]
         return sources.map { source in
             var copy = source
             copy.id = UUID()
@@ -963,11 +1113,21 @@ struct TaskCanvasView: View {
             copy.y += 24
             copy.zIndex = nextZ
             nextZ += 1
+            if let groupID = source.groupId {
+                if copiedGroupIDs[groupID] == nil {
+                    copiedGroupIDs[groupID] = UUID()
+                }
+                copy.groupId = copiedGroupIDs[groupID]
+            }
             copy.createdAt = Date()
             copy.updatedAt = Date()
             copy.deletedAt = nil
             return copy
         }
+    }
+
+    private func layerSort(_ lhs: TaskCanvasItem, _ rhs: TaskCanvasItem) -> Bool {
+        lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
     }
 
     private func autoResizeTextItem(index: Int, oldFontSize: Double) {
@@ -1108,12 +1268,16 @@ private struct CanvasItemView: View {
     let canvasScale: CGFloat
     let canvasOffset: CGSize
     let isMultiSelected: Bool
+    let canGroup: Bool
+    let canUngroup: Bool
     let onSelect: () -> Void
     let onBeginEditing: () -> Void
     let onTextChanged: (String) -> Void
     let onFinishEditing: () -> Void
     let onDragEnded: (CGSize) -> Void
     let onResizeEnded: (CGSize) -> Void
+    let onGroup: () -> Void
+    let onUngroup: () -> Void
     let onCopy: () -> Void
     let onBringToFront: () -> Void
     let onSendToBack: () -> Void
@@ -1165,6 +1329,15 @@ private struct CanvasItemView: View {
             .animation(.none, value: item.height)
             .contextMenu {
                 Button(isMultiSelected ? "复制所选" : "复制") { onCopy() }
+                if canGroup || canUngroup {
+                    Divider()
+                    if canGroup {
+                        Button("成组") { onGroup() }
+                    }
+                    if canUngroup {
+                        Button("取消成组") { onUngroup() }
+                    }
+                }
                 Divider()
                 Button("置于顶层") { onBringToFront() }
                 Button("置于底层") { onSendToBack() }
@@ -1196,6 +1369,15 @@ private struct CanvasItemView: View {
             .animation(.none, value: item.height)
             .contextMenu {
                 Button(isMultiSelected ? "复制所选" : "复制") { onCopy() }
+                if canGroup || canUngroup {
+                    Divider()
+                    if canGroup {
+                        Button("成组") { onGroup() }
+                    }
+                    if canUngroup {
+                        Button("取消成组") { onUngroup() }
+                    }
+                }
                 Divider()
                 Button("置于顶层") { onBringToFront() }
                 Button("置于底层") { onSendToBack() }

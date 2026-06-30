@@ -1,5 +1,13 @@
 # Changelog
 
+## Seqra Task Canvas v1.7 Grouping - 2026-06-30
+
+- Added persistent Task Canvas grouping via a nullable `group_id` on canvas items, with backward-compatible SQLite migration.
+- Added toolbar, context-menu, and keyboard commands for grouping (`⌘G`) and ungrouping (`⇧⌘G`) selected canvas items.
+- Selecting any item inside a group now selects the whole group; additive Shift/Command-click toggles groups as a unit.
+- Drag, delete, copy, paste, bring-to-front, and send-to-back now respect grouped selections.
+- Copy/paste preserves group structure by assigning pasted groups fresh group IDs, keeping copied groups independent from their originals.
+
 ## Seqra Task Canvas v1.6 Alignment Guides - 2026-06-30
 
 - Started `codex/canvas-alignment-guides` from main after merging the verified multi-select branch.

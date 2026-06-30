@@ -25,7 +25,7 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
         SELECT id, task_id, item_type, text_content, image_path,
                x, y, width, height, z_index, rotation,
                text_font_size, text_color, text_bold, text_italic, text_alignment,
-               created_at, updated_at, deleted_at
+               group_id, created_at, updated_at, deleted_at
         FROM task_canvas_items
         WHERE task_id = ? AND deleted_at IS NULL
         ORDER BY z_index ASC, created_at ASC;
@@ -59,9 +59,10 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
                 textBold: sqlite3_column_int(statement, 13) != 0,
                 textItalic: sqlite3_column_int(statement, 14) != 0,
                 textAlignment: requiredText(statement, 15),
-                createdAt: decodeDate(requiredText(statement, 16)),
-                updatedAt: decodeDate(requiredText(statement, 17)),
-                deletedAt: optionalText(statement, 18).map(decodeDate)
+                groupId: optionalText(statement, 16).flatMap(UUID.init(uuidString:)),
+                createdAt: decodeDate(requiredText(statement, 17)),
+                updatedAt: decodeDate(requiredText(statement, 18)),
+                deletedAt: optionalText(statement, 19).map(decodeDate)
             ))
         }
 
@@ -74,9 +75,9 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
             id, task_id, item_type, text_content, image_path,
             x, y, width, height, z_index, rotation,
             text_font_size, text_color, text_bold, text_italic, text_alignment,
-            created_at, updated_at, deleted_at
+            group_id, created_at, updated_at, deleted_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             task_id = excluded.task_id,
             item_type = excluded.item_type,
@@ -93,6 +94,7 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
             text_bold = excluded.text_bold,
             text_italic = excluded.text_italic,
             text_alignment = excluded.text_alignment,
+            group_id = excluded.group_id,
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at;
         """
@@ -115,9 +117,10 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
         try bind(item.textBold ? 1 : 0, to: statement, at: 14)
         try bind(item.textItalic ? 1 : 0, to: statement, at: 15)
         try bind(item.textAlignment, to: statement, at: 16)
-        try bind(date: item.createdAt, to: statement, at: 17)
-        try bind(date: item.updatedAt, to: statement, at: 18)
-        try bind(date: item.deletedAt, to: statement, at: 19)
+        try bind(item.groupId?.uuidString, to: statement, at: 17)
+        try bind(date: item.createdAt, to: statement, at: 18)
+        try bind(date: item.updatedAt, to: statement, at: 19)
+        try bind(date: item.deletedAt, to: statement, at: 20)
         try stepDone(statement)
     }
 

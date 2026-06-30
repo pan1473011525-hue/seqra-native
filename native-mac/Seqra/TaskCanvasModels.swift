@@ -23,6 +23,7 @@ struct TaskCanvasItem: Identifiable, Equatable, Codable {
     var textBold: Bool
     var textItalic: Bool
     var textAlignment: String
+    var groupId: UUID?
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
@@ -43,6 +44,7 @@ struct TaskCanvasItem: Identifiable, Equatable, Codable {
          textBold: Bool = false,
          textItalic: Bool = false,
          textAlignment: String = "left",
+         groupId: UUID? = nil,
          createdAt: Date = Date(),
          updatedAt: Date = Date(),
          deletedAt: Date? = nil) {
@@ -62,6 +64,7 @@ struct TaskCanvasItem: Identifiable, Equatable, Codable {
         self.textBold = textBold
         self.textItalic = textItalic
         self.textAlignment = textAlignment
+        self.groupId = groupId
         self.createdAt = createdAt
         self.updatedAt = updatedAt
         self.deletedAt = deletedAt
