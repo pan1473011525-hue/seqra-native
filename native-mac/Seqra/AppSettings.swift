@@ -245,6 +245,10 @@ enum SeqraWindowRegistry {
         mainWindow = window
     }
 
+    @MainActor static var currentMainWindow: NSWindow? {
+        mainWindow
+    }
+
     @MainActor static func showMainWindow() {
         if let mainWindow {
             mainWindow.makeKeyAndOrderFront(nil)

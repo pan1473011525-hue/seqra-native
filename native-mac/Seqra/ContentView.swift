@@ -51,8 +51,9 @@ struct ContentView: View {
     @State private var taskDensity: TaskDensityMode = .standard
     @State private var canvasTask: PlannerTask?
     @State private var isShowingSortPopover = false
-    @State private var themeTransitionTarget: SeqraAppearanceMode?
-    @State private var themeTransitionOverlayOpacity: CGFloat = 0
+    @State private var themeSnapshot: NSImage?
+    @State private var themeSnapshotOpacity: CGFloat = 0
+    @State private var isThemeTransitioning = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -143,7 +144,6 @@ struct ContentView: View {
             guard canvasTask == nil else { return }
             presentAddTask()
         }
-        .preferredColorScheme((SeqraAppearanceMode(rawValue: appearanceMode) ?? .system).colorScheme)
         .onChange(of: preferredTaskDensity) { _, newValue in
             withAnimation(SeqraMotion.selection) {
                 taskDensity = SeqraTaskDensitySetting(rawValue: newValue) == .overview ? .overview : .standard
@@ -834,20 +834,18 @@ struct ContentView: View {
     }
 
     private var themeTransitionOverlay: some View {
-        Rectangle()
-            .fill(themeTransitionOverlayColor.opacity(themeTransitionOverlayOpacity))
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-    }
-
-    private var themeTransitionOverlayColor: Color {
-        let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
-        return target == .dark ? .black : .white
-    }
-
-    private var themeTransitionPeakOpacity: CGFloat {
-        let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
-        return target == .dark ? 0.18 : 0.16
+        GeometryReader { proxy in
+            if let themeSnapshot {
+                Image(nsImage: themeSnapshot)
+                    .resizable()
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .clipped()
+                    .opacity(themeSnapshotOpacity)
+                    .allowsHitTesting(false)
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
     }
 
     private var weekStrip: some View {
@@ -1116,24 +1114,47 @@ struct ContentView: View {
             return
         }
 
-        themeTransitionTarget = nextMode
-        withAnimation(SeqraMotion.reveal) {
-            themeTransitionOverlayOpacity = themeTransitionPeakOpacity
+        guard !isThemeTransitioning else { return }
+        guard let snapshot = captureMainWindowSnapshot() else {
+            appearanceMode = nextMode.rawValue
+            return
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+        isThemeTransitioning = true
+        themeSnapshot = snapshot
+        themeSnapshotOpacity = 1
+
+        DispatchQueue.main.async {
             appearanceMode = nextMode.rawValue
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) {
                 withAnimation(SeqraMotion.reveal) {
-                    themeTransitionOverlayOpacity = 0
+                    themeSnapshotOpacity = 0
                 }
 
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
-                    themeTransitionTarget = nil
+                    themeSnapshot = nil
+                    isThemeTransitioning = false
                 }
             }
         }
+    }
+
+    private func captureMainWindowSnapshot() -> NSImage? {
+        guard let contentView = SeqraWindowRegistry.currentMainWindow?.contentView else {
+            return nil
+        }
+
+        let bounds = contentView.bounds
+        guard bounds.width > 1, bounds.height > 1,
+              let representation = contentView.bitmapImageRepForCachingDisplay(in: bounds) else {
+            return nil
+        }
+
+        contentView.cacheDisplay(in: bounds, to: representation)
+        let image = NSImage(size: bounds.size)
+        image.addRepresentation(representation)
+        return image
     }
 
     private func presentAddTask() {
