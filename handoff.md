@@ -2,7 +2,8 @@
 
 ## Current State
 
-- Current git branch: `main`.
+- Current git branch: `codex/canvas-multiselect`.
+- Task Canvas v1.5 multi-select is implemented on `codex/canvas-multiselect`: Shift/Command-click toggles items into the selection set; dragging any selected item moves the selected group; Delete, copy, paste, and context-menu copy operate on the selected set; selected items show subtle shared outlines and the toolbar shows a multi-select count. SQLite schema is unchanged and the UI still uses `TaskCanvasRepository`.
 - `codex/motiontest-snapshot-crossfade` has been merged back to `main`. Snapshot Crossfade was tested but rejected because the sidebar and main surface still changed as separate layers and the click felt delayed. The app now uses the lighter combined transition instead: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
 - 2026-06-30 shadcn theme mapping is macOS-only and dark-mode-only for color. The selected OKLCH shadcn palette was translated into native SwiftUI `SeqraTheme` dark tokens for app/sidebar/panel/canvas surfaces, text, dividers, controls, and the shared primary accent. Light mode now uses a softer mist-cyan surface system for app/sidebar/panel/summary/control layers while keeping the original Seqra blue for primary buttons and selected states. The dark Task Canvas background has been lifted from near-black to a softer cyan-neutral work surface so it no longer reads as an empty black field. Interaction motion is unified across light and dark to avoid split-feel UX: `SeqraMotion` now uses shadcn-like short ease-out timings, 1pt press-down feedback, faster hover reveal, and shared popover/collapse tokens. Appearance settings now live under General, labels are `浅色模式` / `深色模式`, and the main toolbar has a light/dark quick toggle between task density and the narrowed date selector. The toolbar appearance toggle uses the same bordered flat-glass + 4pt inset active-fill structure as sort/density controls, with blue in light mode and cyan in dark mode. `windows-tauri` is intentionally untouched because Windows work is being continued on another machine. Verification: `./scripts/build-native-mac.sh` passed on 2026-06-30; local CoreSimulator/Xcode cache warnings still appear, but the macOS app target succeeds. Packaging: `./scripts/package-native-mac.sh` created and verified `安装包/Seqra-1.3.5-arm64.dmg` after the mist-cyan light theme and `1.3.5` version bump.
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
@@ -100,7 +101,7 @@
 ## Seqra Task Canvas v1.4 Rotation - 2026-06-26
 - 复制/粘贴保留 rotation。
 - 不新增 SQLite 字段。
-- 当前仍不支持多选、精确旋转碰撞、旋转后裁切、导出画布。
+- 当前仍不支持精确旋转碰撞、旋转后裁切、导出画布。
 
 ## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
 
@@ -147,7 +148,7 @@
 - 图片丢失保护：图片文件不存在时显示灰色占位块"图片文件不存在"，仍支持选中/拖动/缩放/删除。
 - 图片显示逻辑说明：画布显示的图片是复制到 canvas-assets 的副本，删除原始导入图片不影响画布显示。仅 canvas-assets 中副本缺失时显示占位。
 - 修复图片缩放闪烁：为图片元素增加 NSImage 缓存，缩放过程中不再重复从磁盘读取图片，避免缩放时 FileManager+NSImage 重复 I/O 导致的视觉闪烁。
-- 当前仍不支持：多选、旋转、画笔、连线、导出、Windows Tauri、LAN sync、canvas-assets 单文件备份。
+- 当前仍不支持：画笔、连线、导出、Windows Tauri、LAN sync、canvas-assets 单文件备份。
 
 ## Seqra 1.2.0-dev Task Canvas v1 - 2026-06-26
 
@@ -158,7 +159,7 @@
 - 图片复制到 `~/Library/Application Support/Seqra/canvas-assets/`。
 - 画布内容保存到 SQLite 独立表 `task_canvas_items`。
 - 不修改现有任务/模块/用户等表结构。
-- 当前限制：canvas-assets 暂不纳入 SQLite 单文件备份；Windows Tauri 暂未实现；LAN sync 暂不同步；暂不支持多选/旋转/连线/画笔/导出。
+- 当前限制：canvas-assets 暂不纳入 SQLite 单文件备份；Windows Tauri 暂未实现；LAN sync 暂不同步；暂不支持连线/画笔/导出。
 - 开发版 DMG：`安装包/Seqra-1.2.0-dev-arm64.dmg`。
 
 ## Task Canvas First Pass - 2026-06-25
@@ -188,7 +189,7 @@
   - Main-board task notes now save when note editing finishes instead of writing through `PlannerStore` on every keystroke.
   - External task refreshes preserve active owner/note drafts, preventing space or IME input from canceling the note editor mid-entry.
 - First-pass limitations:
-  - No multi-select, grouping, rotation controls, drawing tools, connectors, alignment guides, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
+  - No grouping, drawing tools, connectors, alignment guides, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
 - Verification: `./scripts/build-native-mac.sh` passed after the first-pass implementation.
 
 ## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25

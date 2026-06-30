@@ -1,5 +1,13 @@
 # Changelog
 
+## Seqra Task Canvas v1.5 Multi-Select - 2026-06-30
+
+- Added native macOS Task Canvas multi-select using Shift/Command-click.
+- Multi-selected items can be moved together by dragging any selected item; positions are persisted together when the drag ends.
+- Delete, copy, paste, and context-menu copy now operate on the selected set while preserving item styles, image references, rotation, and layer order.
+- Added subtle shared selection outlines and a toolbar count label for multi-selected items; single text selection still shows the existing formatting controls.
+- Kept the SQLite schema unchanged and continued using the existing `TaskCanvasRepository` boundary.
+
 ## Seqra 1.3.5 Package - 2026-06-30
 
 - Bumped macOS package metadata to `1.3.5`.
