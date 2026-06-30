@@ -53,6 +53,7 @@ struct ContentView: View {
     @State private var isShowingSortPopover = false
     @State private var themeTransitionTarget: SeqraAppearanceMode?
     @State private var themeTransitionOverlayOpacity: CGFloat = 0
+    @State private var isThemeTransitioning = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -143,7 +144,6 @@ struct ContentView: View {
             guard canvasTask == nil else { return }
             presentAddTask()
         }
-        .preferredColorScheme((SeqraAppearanceMode(rawValue: appearanceMode) ?? .system).colorScheme)
         .onChange(of: preferredTaskDensity) { _, newValue in
             withAnimation(SeqraMotion.selection) {
                 taskDensity = SeqraTaskDensitySetting(rawValue: newValue) == .overview ? .overview : .standard
@@ -842,12 +842,14 @@ struct ContentView: View {
 
     private var themeTransitionOverlayColor: Color {
         let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
-        return target == .dark ? .black : .white
+        return target == .dark
+            ? Color.black
+            : Color(red: 0.953, green: 0.973, blue: 0.969)
     }
 
     private var themeTransitionPeakOpacity: CGFloat {
         let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
-        return target == .dark ? 0.18 : 0.16
+        return target == .dark ? 0.18 : 0.20
     }
 
     private var weekStrip: some View {
@@ -1116,21 +1118,29 @@ struct ContentView: View {
             return
         }
 
+        guard !isThemeTransitioning else { return }
+        isThemeTransitioning = true
         themeTransitionTarget = nextMode
-        withAnimation(SeqraMotion.reveal) {
+
+        withAnimation(.easeOut(duration: 0.055)) {
             themeTransitionOverlayOpacity = themeTransitionPeakOpacity
         }
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-            appearanceMode = nextMode.rawValue
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.035) {
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                appearanceMode = nextMode.rawValue
+            }
 
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
-                withAnimation(SeqraMotion.reveal) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.035) {
+                withAnimation(.easeOut(duration: 0.15)) {
                     themeTransitionOverlayOpacity = 0
                 }
 
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) {
                     themeTransitionTarget = nil
+                    isThemeTransitioning = false
                 }
             }
         }
