@@ -13,6 +13,7 @@ private let plannerSelectionAnimation = SeqraMotion.selection
 private let flatGlassSelectionInset: CGFloat = 4
 
 struct ContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var store: PlannerStore
     @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
     @AppStorage(AppSettings.Keys.showCompletedInCurrent) private var showCompletedInCurrent = true
@@ -50,6 +51,8 @@ struct ContentView: View {
     @State private var taskDensity: TaskDensityMode = .standard
     @State private var canvasTask: PlannerTask?
     @State private var isShowingSortPopover = false
+    @State private var themeTransitionTarget: SeqraAppearanceMode?
+    @State private var themeTransitionOverlayOpacity: CGFloat = 0
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -70,6 +73,9 @@ struct ContentView: View {
             } else {
                 plannerShell
             }
+        }
+        .overlay {
+            themeTransitionOverlay
         }
         .sheet(isPresented: $isAddingTask) {
             AddTaskView(anchorDate: anchorDate)
@@ -695,8 +701,9 @@ struct ContentView: View {
             HStack(spacing: 12) {
                 sortControls
                 densityToggle
+                appearanceToggleButton
                 DateSelectorButton(title: "指定日期", date: $anchorDate)
-                    .frame(width: quickView == .trash ? 240 : 280)
+                    .frame(width: quickView == .trash ? 218 : 242)
             }
         }
     }
@@ -812,6 +819,35 @@ struct ContentView: View {
         .frame(width: 128, height: headerControlHeight)
         .flatGlassCapsule(cornerRadius: 9)
         .help("切换任务卡片显示密度")
+    }
+
+    private var appearanceToggleButton: some View {
+        let isDark = colorScheme == .dark
+        return Button {
+            toggleAppearanceModeSoftly()
+        } label: {
+            Image(systemName: isDark ? "sun.max" : "moon")
+                .font(.system(size: 17, weight: .bold))
+        }
+        .buttonStyle(HeaderAccentIconButtonStyle(size: headerControlHeight, inset: flatGlassSelectionInset))
+        .help(isDark ? "切换到浅色模式" : "切换到深色模式")
+    }
+
+    private var themeTransitionOverlay: some View {
+        Rectangle()
+            .fill(themeTransitionOverlayColor.opacity(themeTransitionOverlayOpacity))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+    }
+
+    private var themeTransitionOverlayColor: Color {
+        let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
+        return target == .dark ? .black : .white
+    }
+
+    private var themeTransitionPeakOpacity: CGFloat {
+        let target = themeTransitionTarget ?? (colorScheme == .dark ? .light : .dark)
+        return target == .dark ? 0.18 : 0.16
     }
 
     private var weekStrip: some View {
@@ -1072,6 +1108,34 @@ struct ContentView: View {
         }
     }
 
+    private func toggleAppearanceModeSoftly() {
+        let nextMode: SeqraAppearanceMode = colorScheme == .dark ? .light : .dark
+
+        guard !AppSettings.reduceMotion else {
+            appearanceMode = nextMode.rawValue
+            return
+        }
+
+        themeTransitionTarget = nextMode
+        withAnimation(SeqraMotion.reveal) {
+            themeTransitionOverlayOpacity = themeTransitionPeakOpacity
+        }
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+            appearanceMode = nextMode.rawValue
+
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+                withAnimation(SeqraMotion.reveal) {
+                    themeTransitionOverlayOpacity = 0
+                }
+
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+                    themeTransitionTarget = nil
+                }
+            }
+        }
+    }
+
     private func presentAddTask() {
         isAddingTask = true
     }
@@ -1082,7 +1146,7 @@ struct ContentView: View {
 }
 
 enum PlannerGlass {
-    static let accent = Color(red: 0.16, green: 0.42, blue: 0.84)
+    static let accent = SeqraTheme.accent
     static let text = SeqraTheme.text
     static let accentMaterial = accent.opacity(0.92)
 }
@@ -1101,7 +1165,8 @@ private struct FlatGlassControlModifier: ViewModifier {
                     .strokeBorder(stroke, lineWidth: 1)
             )
             .shadow(color: shadow, radius: isActive ? 5 : 3, x: 0, y: isActive ? 3 : 1)
-            .scaleEffect(isPressed && isEnabled ? 0.986 : 1)
+            .offset(y: isPressed && isEnabled ? 1 : 0)
+            .scaleEffect(isPressed && isEnabled ? 0.995 : 1)
             .animation(SeqraMotion.press, value: isPressed)
             .animation(SeqraMotion.reveal, value: isActive)
     }
@@ -1143,6 +1208,33 @@ struct FlatGlassIconButtonStyle: ButtonStyle {
             .foregroundStyle(isActive ? .white : PlannerGlass.text)
             .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: cornerRadius)
             .opacity(isEnabled ? 1 : 0.48)
+    }
+}
+
+struct HeaderAccentIconButtonStyle: ButtonStyle {
+    var size: CGFloat
+    var inset: CGFloat
+    var cornerRadius: CGFloat = 9
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.white)
+            .frame(width: size - inset * 2, height: size - inset * 2)
+            .background(PlannerGlass.accentMaterial, in: RoundedRectangle(cornerRadius: cornerRadius - 1))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius - 1)
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+            )
+            .shadow(color: PlannerGlass.accent.opacity(0.16), radius: 5, x: 0, y: 3)
+            .padding(inset)
+            .frame(width: size, height: size)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .flatGlassCapsule(cornerRadius: cornerRadius)
+            .offset(y: configuration.isPressed && isEnabled ? 1 : 0)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.995 : 1)
+            .opacity(isEnabled ? 1 : 0.48)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -1201,7 +1293,8 @@ struct FlatGlassCircleButtonStyle: ButtonStyle {
             .overlay(Circle().strokeBorder(.white.opacity(0.24), lineWidth: 0.8))
             .shadow(color: PlannerGlass.accent.opacity(0.24), radius: 13, x: 0, y: 8)
             .shadow(color: .white.opacity(0.22), radius: 2, x: -1, y: -1)
-            .scaleEffect(configuration.isPressed && isEnabled ? 0.975 : 1)
+            .offset(y: configuration.isPressed && isEnabled ? 1 : 0)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.992 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(SeqraMotion.press, value: configuration.isPressed)
     }
@@ -1375,7 +1468,7 @@ struct SummaryBadge: View {
         .font(.callout.weight(.bold))
         .foregroundStyle(.white)
         .frame(width: 36, height: 66)
-        .background(Color(red: 0.16, green: 0.42, blue: 0.84), in: RoundedRectangle(cornerRadius: 6))
+        .background(PlannerGlass.accent, in: RoundedRectangle(cornerRadius: 6))
     }
 }
 
@@ -1708,7 +1801,6 @@ struct SidebarIconButtonStyle: ButtonStyle {
             .foregroundStyle(isActive ? .white : SeqraTheme.text)
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .flatGlassControl(isActive: isActive, isPressed: configuration.isPressed, cornerRadius: 7)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(SeqraMotion.press, value: configuration.isPressed)
     }
@@ -1723,7 +1815,6 @@ struct SidebarUtilityButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
             .contentShape(RoundedRectangle(cornerRadius: 7))
             .flatGlassControl(isPressed: configuration.isPressed, cornerRadius: 7)
-            .scaleEffect(configuration.isPressed && isEnabled ? 0.985 : 1)
             .opacity(isEnabled ? (configuration.isPressed ? 0.86 : 1) : 0.46)
             .animation(SeqraMotion.press, value: configuration.isPressed)
     }
@@ -1878,7 +1969,7 @@ struct DateSelectorButton: View {
 
     private func dayBackgroundColor(_ value: Date) -> Color {
         if Calendar.planner.isDate(value, inSameDayAs: date) {
-            return Color(red: 0.16, green: 0.42, blue: 0.84)
+            return PlannerGlass.accent
         }
         if Calendar.planner.isDateInToday(value) {
             return SeqraTheme.summaryBackground

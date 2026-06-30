@@ -52,6 +52,15 @@ struct SettingsView: View {
                         values: SeqraStartupFocus.allCases,
                         titleProvider: \.title
                     )
+
+                    pickerRow(
+                        title: "外观",
+                        detail: "设置主界面和设置页的配色模式。",
+                        systemImage: "circle.lefthalf.filled",
+                        selection: $appearanceMode,
+                        values: SeqraAppearanceMode.allCases,
+                        titleProvider: \.title
+                    )
                 }
 
                 settingsSection("窗口", systemImage: "macwindow.on.rectangle") {
@@ -162,15 +171,6 @@ struct SettingsView: View {
                 }
 
                 settingsSection("界面", systemImage: "paintbrush") {
-                    pickerRow(
-                        title: "外观",
-                        detail: "设置页和主界面使用同一套 Seqra flat glass 配色。",
-                        systemImage: "circle.lefthalf.filled",
-                        selection: $appearanceMode,
-                        values: SeqraAppearanceMode.allCases,
-                        titleProvider: \.title
-                    )
-
                     pickerRow(
                         title: "任务密度",
                         detail: "控制主界面任务卡片默认显示密度。",
@@ -361,7 +361,8 @@ struct SettingsActionButtonStyle: ButtonStyle {
                 in: RoundedRectangle(cornerRadius: 8)
             )
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.controlStroke, lineWidth: 1))
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .offset(y: configuration.isPressed ? 1 : 0)
+            .scaleEffect(configuration.isPressed ? 0.995 : 1)
             .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }

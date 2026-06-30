@@ -1,5 +1,25 @@
 # Changelog
 
+## Seqra 1.3.5 Package - 2026-06-30
+
+- Bumped macOS package metadata to `1.3.5`.
+- Softened the light theme into a mist-cyan surface system for the app background, sidebar, panels, summary cards, controls, dividers, and muted text.
+- Kept the light-mode primary action color on the original Seqra blue so selected states and high-frequency buttons stay clear on the softer background.
+- Aligned the main-toolbar appearance toggle with the existing bordered flat-glass controls: the inner active icon button now uses the shared 4pt inset, blue in light mode, cyan in dark mode, and the shared press/selection motion rules.
+- Softened light/dark switching from the toolbar with a short button-first transition: a low-opacity full-window overlay fades in, the app applies the target appearance after a brief delay, then the overlay fades out. Reduced-motion mode still switches immediately.
+- Rebuilt and verified the macOS DMG target `Seqra-1.3.5-arm64.dmg`.
+
+## Seqra Dark shadcn Theme Mapping - 2026-06-30
+
+- Mapped the selected shadcn OKLCH theme into the native macOS dark-mode `SeqraTheme` tokens.
+- Updated dark app, sidebar, panel, summary, metric, canvas, text, secondary text, field, divider, and control colors toward the new clean cyan-neutral palette.
+- Kept the light-mode primary action color on the previous Seqra blue while adding a shared adaptive `SeqraTheme.accent` so primary actions, summary badges, and selected date chips use blue in light mode and the shadcn cyan in dark mode.
+- Unified light and dark interaction timing around the shadcn motion feel: shorter ease-out state changes, 1pt press-down feedback, faster hover reveal, and shared popover/collapse motion tokens.
+- Moved appearance settings under the General section, standardized the labels to `浅色模式` and `深色模式`, and added a main-toolbar light/dark quick toggle between task density and date selection.
+- Narrowed the main-toolbar date selector so its border sits closer to the date content.
+- Kept this pass macOS-only; Windows Tauri styling is intentionally untouched because Windows work is being continued on another machine.
+- Rebuilt and verified the macOS DMG target `Seqra-1.3.4-arm64.dmg` with the dark-only shadcn theme mapping included.
+
 ## Seqra 1.3.4 Package - 2026-06-29
 
 - Bumped macOS package metadata to `1.3.4`.

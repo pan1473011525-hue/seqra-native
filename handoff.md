@@ -3,6 +3,7 @@
 ## Current State
 
 - Current git branch: `settingtest`.
+- 2026-06-30 shadcn theme mapping is macOS-only and dark-mode-only for color. The selected OKLCH shadcn palette was translated into native SwiftUI `SeqraTheme` dark tokens for app/sidebar/panel/canvas surfaces, text, dividers, controls, and the shared primary accent. Light mode now uses a softer mist-cyan surface system for app/sidebar/panel/summary/control layers while keeping the original Seqra blue for primary buttons and selected states. Interaction motion is unified across light and dark to avoid split-feel UX: `SeqraMotion` now uses shadcn-like short ease-out timings, 1pt press-down feedback, faster hover reveal, and shared popover/collapse tokens. Appearance settings now live under General, labels are `浅色模式` / `深色模式`, and the main toolbar has a light/dark quick toggle between task density and the narrowed date selector. The toolbar appearance toggle uses the same bordered flat-glass + 4pt inset active-fill structure as sort/density controls, with blue in light mode and cyan in dark mode; its theme switch now uses a short button-first fade overlay before applying the target appearance, while reduced-motion mode switches immediately. `windows-tauri` is intentionally untouched because Windows work is being continued on another machine. Verification: `./scripts/build-native-mac.sh` passed on 2026-06-30; local CoreSimulator/Xcode cache warnings still appear, but the macOS app target succeeds. Packaging: `./scripts/package-native-mac.sh` created and verified `安装包/Seqra-1.3.5-arm64.dmg` after the mist-cyan light theme and `1.3.5` version bump.
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
@@ -61,8 +62,8 @@
 - Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
 - App display name: `序格`.
 - English product/build name: `Seqra`.
-- Current package version: `1.3.4`.
-- Latest DMG target: `安装包/Seqra-1.3.4-arm64.dmg` (built and verified)
+- Current package version: `1.3.5`.
+- Latest DMG target: `安装包/Seqra-1.3.5-arm64.dmg` (built and verified)
 - Product design context: `PRODUCT.md`.
 - Data storage:
   - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.

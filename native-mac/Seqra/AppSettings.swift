@@ -49,7 +49,7 @@ enum SeqraAppearanceMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system: return "跟随系统"
-        case .light: return "浅色优先"
+        case .light: return "浅色模式"
         case .dark: return "深色模式"
         }
     }
