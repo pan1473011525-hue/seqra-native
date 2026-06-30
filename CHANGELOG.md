@@ -6,8 +6,7 @@
 - Softened the light theme into a mist-cyan surface system for the app background, sidebar, panels, summary cards, controls, dividers, and muted text.
 - Kept the light-mode primary action color on the original Seqra blue so selected states and high-frequency buttons stay clear on the softer background.
 - Aligned the main-toolbar appearance toggle with the existing bordered flat-glass controls: the inner active icon button now uses the shared 4pt inset, blue in light mode, cyan in dark mode, and the shared press/selection motion rules.
-- Softened light/dark switching from the toolbar with a short button-first transition: a low-opacity full-window overlay fades in, the app applies the target appearance after a brief delay, then the overlay fades out. Reduced-motion mode still switches immediately.
-- Started the Snapshot Crossfade motion test on `codex/motiontest-snapshot-crossfade`: before applying the target appearance, the main window content is cached as an `NSImage`; the app switches theme underneath, then fades the old snapshot out to hide large-surface redraw.
+- Replaced the Snapshot Crossfade motion test with a lighter combined transition: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
 - Rebuilt and verified the macOS DMG target `Seqra-1.3.5-arm64.dmg`.
 
 ## Seqra Dark shadcn Theme Mapping - 2026-06-30
