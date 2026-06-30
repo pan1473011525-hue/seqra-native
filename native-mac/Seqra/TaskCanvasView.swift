@@ -8,14 +8,13 @@ struct TaskCanvasView: View {
     let onClose: () -> Void
 
     @State private var items: [TaskCanvasItem] = []
-    @State private var selectedItemID: UUID?
+    @State private var selectedItemIDs: Set<UUID> = []
     @State private var editingItemID: UUID?
     @State private var statusMessage = ""
-    @State private var canvasClipboard: TaskCanvasItem?
+    @State private var canvasClipboard: [TaskCanvasItem] = []
     @State private var canvasScale: CGFloat = 1.0
     @State private var canvasOffset: CGSize = .zero
-    @State private var dragStartX: Double = 0
-    @State private var dragStartY: Double = 0
+    @State private var dragStartPositions: [UUID: CGPoint] = [:]
     @State private var dragItemID: UUID?
     @State private var resizeStartX: Double = 0
     @State private var resizeStartY: Double = 0
@@ -42,14 +41,14 @@ struct TaskCanvasView: View {
         .focusable()
         .focused($isCanvasFocused)
         .onDeleteCommand {
-            deleteSelectedItem()
+            deleteSelectedItems()
         }
         .onKeyPress(KeyEquivalent.escape) {
             if editingItemID != nil {
                 finishTextEditing(editingItemID!)
                 return .handled
             }
-            selectedItemID = nil
+            selectedItemIDs.removeAll()
             return .handled
         }
         .background(
@@ -114,11 +113,17 @@ struct TaskCanvasView: View {
             }
             .buttonStyle(FlatGlassTextButtonStyle(isActive: false, cornerRadius: 8))
 
-            if let selectedItemID,
+            if let selectedItemID = singleSelectedItemID,
                let selectedIndex = items.firstIndex(where: { $0.id == selectedItemID }),
                items[selectedIndex].itemType == .text {
                 Divider().frame(height: 20)
                 textFormatControls(for: selectedIndex)
+            } else if selectedItemIDs.count > 1 {
+                Divider().frame(height: 20)
+                Label("已选择 \(selectedItemIDs.count) 项", systemImage: "checkmark.square")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SeqraTheme.secondaryText)
+                    .lineLimit(1)
             }
 
             Divider().frame(height: 20)
@@ -218,7 +223,7 @@ struct TaskCanvasView: View {
                 )
                 .onTapGesture {
                     guard !items.isEmpty else { return }
-                    selectedItemID = nil
+                    selectedItemIDs.removeAll()
                     editingItemID = nil
                     isCanvasFocused = true
                 }
@@ -230,13 +235,14 @@ struct TaskCanvasView: View {
                 }) { item in
                     CanvasItemView(
                         item: item,
-                        isSelected: selectedItemID == item.id,
+                        isSelected: selectedItemIDs.contains(item.id),
                         isEditing: editingItemID == item.id,
                         canvasScale: canvasScale,
                         canvasOffset: effectiveOffset,
+                        isMultiSelected: selectedItemIDs.count > 1 && selectedItemIDs.contains(item.id),
                         onSelect: { selectItem(item.id) },
                         onBeginEditing: {
-                            selectItem(item.id)
+                            selectItem(item.id, additive: false, preserveExistingIfSelected: false)
                             editingItemID = item.id
                         },
                         onTextChanged: { text in
@@ -246,10 +252,7 @@ struct TaskCanvasView: View {
                         },
                         onFinishEditing: { finishTextEditing(item.id) },
                         onDragEnded: { _ in
-                            dragItemID = nil
-                            guard let idx = items.firstIndex(where: { $0.id == item.id }) else { return }
-                            do { try repository.saveItem(items[idx]); statusMessage = "" }
-                            catch { statusMessage = "保存失败：\(error.localizedDescription)" }
+                            finishDrag()
                         },
                         onResizeEnded: { _ in
                             resizeItemID = nil
@@ -491,7 +494,7 @@ struct TaskCanvasView: View {
     private func loadItems() {
         do {
             items = try repository.loadItems(taskId: task.id)
-            selectedItemID = nil
+            selectedItemIDs.removeAll()
             editingItemID = nil
             statusMessage = items.isEmpty ? "这个任务还没有画布内容" : ""
         } catch {
@@ -540,7 +543,7 @@ struct TaskCanvasView: View {
         do {
             try repository.saveItem(item)
             items.append(item)
-            selectedItemID = item.id
+            selectedItemIDs = [item.id]
             editingItemID = editing ? item.id : nil
             statusMessage = ""
             isCanvasFocused = true
@@ -549,23 +552,67 @@ struct TaskCanvasView: View {
         }
     }
 
-    private func selectItem(_ id: UUID) {
+    private var singleSelectedItemID: UUID? {
+        selectedItemIDs.count == 1 ? selectedItemIDs.first : nil
+    }
+
+    private var additiveSelectionRequested: Bool {
+        let flags = NSEvent.modifierFlags
+        return flags.contains(.shift) || flags.contains(.command)
+    }
+
+    private func selectItem(_ id: UUID, additive: Bool? = nil, preserveExistingIfSelected: Bool = true) {
         if let editingItemID, editingItemID != id {
             finishTextEditing(editingItemID)
         }
-        selectedItemID = id
+        let shouldExtendSelection = additive ?? additiveSelectionRequested
+        if shouldExtendSelection {
+            if selectedItemIDs.contains(id), selectedItemIDs.count > 1 {
+                selectedItemIDs.remove(id)
+            } else {
+                selectedItemIDs.insert(id)
+            }
+        } else if preserveExistingIfSelected, selectedItemIDs.contains(id) {
+            // Keep the active group intact so dragging any selected item moves the group.
+        } else {
+            selectedItemIDs = [id]
+        }
         isCanvasFocused = true
     }
 
     private func handleDragLive(itemID: UUID, delta: CGSize) {
-        guard let idx = items.firstIndex(where: { $0.id == itemID }) else { return }
+        guard items.contains(where: { $0.id == itemID }) else { return }
         if dragItemID != itemID {
             dragItemID = itemID
-            dragStartX = items[idx].x
-            dragStartY = items[idx].y
+            if !selectedItemIDs.contains(itemID) {
+                selectedItemIDs = [itemID]
+            }
+            dragStartPositions = Dictionary(uniqueKeysWithValues: selectedItemIDs.compactMap { id in
+                guard let item = items.first(where: { $0.id == id }) else { return nil }
+                return (id, CGPoint(x: item.x, y: item.y))
+            })
         }
-        items[idx].x = max(0, dragStartX + delta.width)
-        items[idx].y = max(0, dragStartY + delta.height)
+        for id in selectedItemIDs {
+            guard let idx = items.firstIndex(where: { $0.id == id }),
+                  let start = dragStartPositions[id] else { continue }
+            items[idx].x = max(0, start.x + delta.width)
+            items[idx].y = max(0, start.y + delta.height)
+        }
+    }
+
+    private func finishDrag() {
+        let movedIDs = Set(dragStartPositions.keys)
+        dragItemID = nil
+        dragStartPositions.removeAll()
+        guard !movedIDs.isEmpty else { return }
+
+        let movedItems = items.filter { movedIDs.contains($0.id) }
+        do {
+            try repository.updateItems(movedItems)
+            statusMessage = ""
+        } catch {
+            statusMessage = "保存失败：\(error.localizedDescription)"
+        }
     }
 
     private func handleResizeLive(itemID: UUID, delta: CGSize) {
@@ -625,13 +672,16 @@ struct TaskCanvasView: View {
         isCanvasFocused = true
     }
 
-    private func deleteSelectedItem() {
-        guard let selectedItemID else { return }
+    private func deleteSelectedItems() {
+        guard !selectedItemIDs.isEmpty else { return }
+        let ids = selectedItemIDs
 
         do {
-            try repository.deleteItem(id: selectedItemID)
-            items.removeAll { $0.id == selectedItemID }
-            self.selectedItemID = nil
+            for id in ids {
+                try repository.deleteItem(id: id)
+            }
+            items.removeAll { ids.contains($0.id) }
+            selectedItemIDs.removeAll()
             editingItemID = nil
             statusMessage = items.isEmpty ? "这个任务还没有画布内容" : ""
         } catch {
@@ -640,26 +690,24 @@ struct TaskCanvasView: View {
     }
 
     private func deleteItem(_ id: UUID) {
-        selectItem(id)
-        deleteSelectedItem()
+        if !selectedItemIDs.contains(id) {
+            selectedItemIDs = [id]
+        }
+        deleteSelectedItems()
     }
 
     private func copySingleItem(_ id: UUID) {
-        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
-        let source = items[index]
-        var copy = source
-        copy.id = UUID()
-        copy.x += 24
-        copy.y += 24
-        copy.zIndex = nextZIndex()
-        copy.createdAt = Date()
-        copy.updatedAt = Date()
-        canvasClipboard = copy
+        if !selectedItemIDs.contains(id) {
+            selectedItemIDs = [id]
+        }
+        let sources = selectedItemsInLayerOrder
+        guard !sources.isEmpty else { return }
+        let copies = duplicatedItems(from: sources)
 
         do {
-            try repository.saveItem(copy)
-            items.append(copy)
-            selectedItemID = copy.id
+            try repository.updateItems(copies)
+            items.append(contentsOf: copies)
+            selectedItemIDs = Set(copies.map(\.id))
             editingItemID = nil
             statusMessage = ""
             isCanvasFocused = true
@@ -669,24 +717,17 @@ struct TaskCanvasView: View {
     }
 
     private func copySelectedToClipboard() {
-        guard let selectedItemID,
-              let index = items.firstIndex(where: { $0.id == selectedItemID }) else { return }
-        canvasClipboard = items[index]
+        canvasClipboard = selectedItemsInLayerOrder
     }
 
     private func pasteFromClipboard() {
-        guard var source = canvasClipboard else { return }
-        source.id = UUID()
-        source.x += 24
-        source.y += 24
-        source.zIndex = nextZIndex()
-        source.createdAt = Date()
-        source.updatedAt = Date()
+        guard !canvasClipboard.isEmpty else { return }
+        let copies = duplicatedItems(from: canvasClipboard)
 
         do {
-            try repository.saveItem(source)
-            items.append(source)
-            selectedItemID = source.id
+            try repository.updateItems(copies)
+            items.append(contentsOf: copies)
+            selectedItemIDs = Set(copies.map(\.id))
             editingItemID = nil
             statusMessage = ""
             isCanvasFocused = true
@@ -708,6 +749,30 @@ struct TaskCanvasView: View {
         items[index].zIndex = minZ
         items[index].updatedAt = Date()
         try? repository.saveItem(items[index])
+    }
+
+    private var selectedItemsInLayerOrder: [TaskCanvasItem] {
+        items
+            .filter { selectedItemIDs.contains($0.id) }
+            .sorted { lhs, rhs in
+                lhs.zIndex == rhs.zIndex ? lhs.createdAt < rhs.createdAt : lhs.zIndex < rhs.zIndex
+            }
+    }
+
+    private func duplicatedItems(from sources: [TaskCanvasItem]) -> [TaskCanvasItem] {
+        var nextZ = nextZIndex()
+        return sources.map { source in
+            var copy = source
+            copy.id = UUID()
+            copy.x += 24
+            copy.y += 24
+            copy.zIndex = nextZ
+            nextZ += 1
+            copy.createdAt = Date()
+            copy.updatedAt = Date()
+            copy.deletedAt = nil
+            return copy
+        }
     }
 
     private func autoResizeTextItem(index: Int, oldFontSize: Double) {
@@ -766,6 +831,7 @@ private struct CanvasItemView: View {
     let isEditing: Bool
     let canvasScale: CGFloat
     let canvasOffset: CGSize
+    let isMultiSelected: Bool
     let onSelect: () -> Void
     let onBeginEditing: () -> Void
     let onTextChanged: (String) -> Void
@@ -800,7 +866,7 @@ private struct CanvasItemView: View {
                     .onAppear { ensureImageLoaded() }
                     .onChange(of: item.imagePath ?? "") { _, _ in ensureImageLoaded() }
 
-                if isSelected && !isEditing {
+                if isSelected && !isEditing && !isMultiSelected {
                     let hs: CGFloat = 16
                     resizeHandle
                         .frame(width: hs, height: hs)
@@ -808,6 +874,7 @@ private struct CanvasItemView: View {
                 }
             }
             .frame(width: worldW, height: worldH)
+            .overlay(selectionOutline)
             .rotationEffect(.degrees(item.rotation), anchor: .center)
             .background(itemBackground)
             .position(x: worldCX, y: worldCY)
@@ -821,7 +888,7 @@ private struct CanvasItemView: View {
             .animation(.none, value: item.width)
             .animation(.none, value: item.height)
             .contextMenu {
-                Button("复制") { onCopy() }
+                Button(isMultiSelected ? "复制所选" : "复制") { onCopy() }
                 Divider()
                 Button("置于顶层") { onBringToFront() }
                 Button("置于底层") { onSendToBack() }
@@ -838,6 +905,7 @@ private struct CanvasItemView: View {
                     .frame(width: worldW, height: worldH)
             }
             .frame(width: worldW, height: worldH)
+            .overlay(selectionOutline)
             .rotationEffect(.degrees(item.rotation), anchor: .center)
             .background(itemBackground)
             .position(x: worldCX, y: worldCY)
@@ -851,7 +919,7 @@ private struct CanvasItemView: View {
             .animation(.none, value: item.width)
             .animation(.none, value: item.height)
             .contextMenu {
-                Button("复制") { onCopy() }
+                Button(isMultiSelected ? "复制所选" : "复制") { onCopy() }
                 Divider()
                 Button("置于顶层") { onBringToFront() }
                 Button("置于底层") { onSendToBack() }
@@ -1027,6 +1095,19 @@ private struct CanvasItemView: View {
         }
     }
 
+    @ViewBuilder
+    private var selectionOutline: some View {
+        if isSelected && !isEditing {
+            RoundedRectangle(cornerRadius: item.itemType == .image ? 6 : 7, style: .continuous)
+                .strokeBorder(PlannerGlass.accent.opacity(isMultiSelected ? 0.86 : 0.68), lineWidth: isMultiSelected ? 2 : 1.5)
+                .background(
+                    RoundedRectangle(cornerRadius: item.itemType == .image ? 6 : 7, style: .continuous)
+                        .fill(PlannerGlass.accent.opacity(isMultiSelected ? 0.035 : 0.02))
+                )
+                .allowsHitTesting(false)
+        }
+    }
+
     private func adaptiveTextSize(for text: String) -> CGSize {
         let fallback = text.isEmpty ? "双击编辑文字" : text
         let lines = fallback.components(separatedBy: .newlines)
@@ -1111,7 +1192,6 @@ private struct CanvasItemView: View {
         DragGesture(minimumDistance: enabled ? 2 : 1_000_000)
             .onChanged { value in
                 guard enabled else { return }
-                onSelect()
                 onDragLive(CGSize(width: value.translation.width, height: value.translation.height))
             }
             .onEnded { _ in
