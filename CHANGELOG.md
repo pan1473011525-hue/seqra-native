@@ -1,5 +1,14 @@
 # Changelog
 
+## Seqra Task Canvas v1.6 Alignment Guides - 2026-06-30
+
+- Started `codex/canvas-alignment-guides` from main after merging the verified multi-select branch.
+- Added live canvas alignment guides while dragging items or selected groups.
+- Added 6px screen-distance snapping for left/center/right and top/center/bottom alignment against stationary canvas items.
+- Kept guide rendering inside the scaled world layer with scale-compensated 1px line width, so zoomed canvases retain a crisp guide feel.
+- Kept the SQLite schema unchanged; drag positions still persist only once when the gesture ends.
+- Verified with `./scripts/build-native-mac.sh`.
+
 ## Seqra Task Canvas v1.5 Multi-Select - 2026-06-30
 
 - Added native macOS Task Canvas multi-select using Shift/Command-click.

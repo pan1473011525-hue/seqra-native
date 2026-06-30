@@ -16,6 +16,7 @@ struct TaskCanvasView: View {
     @State private var canvasOffset: CGSize = .zero
     @State private var dragStartPositions: [UUID: CGPoint] = [:]
     @State private var dragItemID: UUID?
+    @State private var activeAlignmentGuides: [CanvasAlignmentGuide] = []
     @State private var resizeStartX: Double = 0
     @State private var resizeStartY: Double = 0
     @State private var resizeStartW: Double = 0
@@ -49,6 +50,7 @@ struct TaskCanvasView: View {
                 return .handled
             }
             selectedItemIDs.removeAll()
+            activeAlignmentGuides.removeAll()
             return .handled
         }
         .background(
@@ -224,6 +226,7 @@ struct TaskCanvasView: View {
                 .onTapGesture {
                     guard !items.isEmpty else { return }
                     selectedItemIDs.removeAll()
+                    activeAlignmentGuides.removeAll()
                     editingItemID = nil
                     isCanvasFocused = true
                 }
@@ -278,6 +281,10 @@ struct TaskCanvasView: View {
                         }
                     )
                 }
+
+                ForEach(activeAlignmentGuides) { guide in
+                    alignmentGuideView(guide)
+                }
             }
             .scaleEffect(canvasScale, anchor: .topLeading)
             .offset(effectiveOffset)
@@ -289,6 +296,31 @@ struct TaskCanvasView: View {
             }
         }
         .clipped()
+    }
+
+    @ViewBuilder
+    private func alignmentGuideView(_ guide: CanvasAlignmentGuide) -> some View {
+        let lineWidth = 1 / max(canvasScale, 0.1)
+        let guideColor = SeqraTheme.accent.opacity(0.78)
+
+        switch guide.axis {
+        case .vertical:
+            Rectangle()
+                .fill(guideColor)
+                .frame(width: lineWidth, height: max(1, guide.end - guide.start))
+                .position(x: guide.position, y: (guide.start + guide.end) / 2)
+                .shadow(color: SeqraTheme.accent.opacity(0.22), radius: 3 / max(canvasScale, 0.1))
+                .allowsHitTesting(false)
+                .zIndex(1_000_000)
+        case .horizontal:
+            Rectangle()
+                .fill(guideColor)
+                .frame(width: max(1, guide.end - guide.start), height: lineWidth)
+                .position(x: (guide.start + guide.end) / 2, y: guide.position)
+                .shadow(color: SeqraTheme.accent.opacity(0.22), radius: 3 / max(canvasScale, 0.1))
+                .allowsHitTesting(false)
+                .zIndex(1_000_000)
+        }
     }
 
     private var emptyState: some View {
@@ -495,6 +527,7 @@ struct TaskCanvasView: View {
         do {
             items = try repository.loadItems(taskId: task.id)
             selectedItemIDs.removeAll()
+            activeAlignmentGuides.removeAll()
             editingItemID = nil
             statusMessage = items.isEmpty ? "这个任务还没有画布内容" : ""
         } catch {
@@ -565,6 +598,7 @@ struct TaskCanvasView: View {
         if let editingItemID, editingItemID != id {
             finishTextEditing(editingItemID)
         }
+        activeAlignmentGuides.removeAll()
         let shouldExtendSelection = additive ?? additiveSelectionRequested
         if shouldExtendSelection {
             if selectedItemIDs.contains(id), selectedItemIDs.count > 1 {
@@ -592,11 +626,17 @@ struct TaskCanvasView: View {
                 return (id, CGPoint(x: item.x, y: item.y))
             })
         }
-        for id in selectedItemIDs {
-            guard let idx = items.firstIndex(where: { $0.id == id }),
-                  let start = dragStartPositions[id] else { continue }
-            items[idx].x = max(0, start.x + delta.width)
-            items[idx].y = max(0, start.y + delta.height)
+
+        let snapped = snappedDragDelta(delta)
+        activeAlignmentGuides = snapped.guides
+
+        withTransaction(Transaction(animation: nil)) {
+            for id in selectedItemIDs {
+                guard let idx = items.firstIndex(where: { $0.id == id }),
+                      let start = dragStartPositions[id] else { continue }
+                items[idx].x = max(0, start.x + snapped.delta.width)
+                items[idx].y = max(0, start.y + snapped.delta.height)
+            }
         }
     }
 
@@ -604,6 +644,7 @@ struct TaskCanvasView: View {
         let movedIDs = Set(dragStartPositions.keys)
         dragItemID = nil
         dragStartPositions.removeAll()
+        activeAlignmentGuides.removeAll()
         guard !movedIDs.isEmpty else { return }
 
         let movedItems = items.filter { movedIDs.contains($0.id) }
@@ -637,6 +678,160 @@ struct TaskCanvasView: View {
             items[idx].x = resizeStartX
             items[idx].y = resizeStartY
         }
+    }
+
+    private func snappedDragDelta(_ rawDelta: CGSize) -> CanvasDragSnapResult {
+        guard !dragStartPositions.isEmpty else {
+            return CanvasDragSnapResult(delta: rawDelta, guides: [])
+        }
+
+        let movingIDs = Set(dragStartPositions.keys)
+        let movingStartBounds = items.compactMap { item -> CanvasItemBounds? in
+            guard movingIDs.contains(item.id),
+                  let start = dragStartPositions[item.id] else { return nil }
+            return itemBounds(for: item, origin: start)
+        }
+        let stationaryBounds = items.compactMap { item -> CanvasItemBounds? in
+            guard !movingIDs.contains(item.id) else { return nil }
+            return itemBounds(for: item)
+        }
+
+        guard let movingUnion = CanvasItemBounds.union(movingStartBounds),
+              !stationaryBounds.isEmpty else {
+            return CanvasDragSnapResult(delta: rawDelta, guides: [])
+        }
+
+        let threshold = 6 / max(Double(canvasScale), 0.1)
+        let proposed = movingUnion.offsetBy(dx: rawDelta.width, dy: rawDelta.height)
+        var adjustedDelta = rawDelta
+        var guides: [CanvasAlignmentGuide] = []
+
+        if let horizontalSnap = bestHorizontalSnap(for: proposed, against: stationaryBounds, threshold: threshold) {
+            adjustedDelta.width += horizontalSnap.adjustment
+            guides.append(.vertical(
+                x: horizontalSnap.position,
+                startY: min(proposed.minY, horizontalSnap.reference.minY) - 36,
+                endY: max(proposed.maxY, horizontalSnap.reference.maxY) + 36
+            ))
+        }
+
+        let xAdjusted = movingUnion.offsetBy(dx: adjustedDelta.width, dy: rawDelta.height)
+        if let verticalSnap = bestVerticalSnap(for: xAdjusted, against: stationaryBounds, threshold: threshold) {
+            adjustedDelta.height += verticalSnap.adjustment
+            guides.append(.horizontal(
+                y: verticalSnap.position,
+                startX: min(xAdjusted.minX, verticalSnap.reference.minX) - 36,
+                endX: max(xAdjusted.maxX, verticalSnap.reference.maxX) + 36
+            ))
+        }
+
+        return CanvasDragSnapResult(delta: adjustedDelta, guides: guides)
+    }
+
+    private func bestHorizontalSnap(
+        for moving: CanvasItemBounds,
+        against references: [CanvasItemBounds],
+        threshold: Double
+    ) -> CanvasAxisSnap? {
+        var best: CanvasAxisSnap?
+        let movingAnchors = [moving.minX, moving.midX, moving.maxX]
+
+        for reference in references {
+            let referenceAnchors = [reference.minX, reference.midX, reference.maxX]
+            for movingAnchor in movingAnchors {
+                for referenceAnchor in referenceAnchors {
+                    let adjustment = referenceAnchor - movingAnchor
+                    guard abs(adjustment) <= threshold else { continue }
+                    if best == nil || abs(adjustment) < abs(best!.adjustment) {
+                        best = CanvasAxisSnap(adjustment: adjustment, position: referenceAnchor, reference: reference)
+                    }
+                }
+            }
+        }
+
+        return best
+    }
+
+    private func bestVerticalSnap(
+        for moving: CanvasItemBounds,
+        against references: [CanvasItemBounds],
+        threshold: Double
+    ) -> CanvasAxisSnap? {
+        var best: CanvasAxisSnap?
+        let movingAnchors = [moving.minY, moving.midY, moving.maxY]
+
+        for reference in references {
+            let referenceAnchors = [reference.minY, reference.midY, reference.maxY]
+            for movingAnchor in movingAnchors {
+                for referenceAnchor in referenceAnchors {
+                    let adjustment = referenceAnchor - movingAnchor
+                    guard abs(adjustment) <= threshold else { continue }
+                    if best == nil || abs(adjustment) < abs(best!.adjustment) {
+                        best = CanvasAxisSnap(adjustment: adjustment, position: referenceAnchor, reference: reference)
+                    }
+                }
+            }
+        }
+
+        return best
+    }
+
+    private func itemBounds(for item: TaskCanvasItem, origin: CGPoint? = nil) -> CanvasItemBounds {
+        let renderSize = canvasRenderSize(for: item)
+        let x = origin.map { Double($0.x) } ?? item.x
+        let y = origin.map { Double($0.y) } ?? item.y
+        return CanvasItemBounds(
+            minX: x,
+            midX: x + renderSize.width / 2,
+            maxX: x + renderSize.width,
+            minY: y,
+            midY: y + renderSize.height / 2,
+            maxY: y + renderSize.height
+        )
+    }
+
+    private func canvasRenderSize(for item: TaskCanvasItem) -> CGSize {
+        switch item.itemType {
+        case .image:
+            return CGSize(width: max(44, item.width), height: max(32, item.height))
+        case .text:
+            return measuredCanvasTextSize(for: item)
+        }
+    }
+
+    private func measuredCanvasTextSize(for item: TaskCanvasItem) -> CGSize {
+        let text = (item.textContent ?? "").isEmpty ? "双击编辑文字" : (item.textContent ?? "")
+        let fontSize = max(item.textFontSize, 10)
+        let baseFont = NSFont.systemFont(
+            ofSize: fontSize,
+            weight: item.textBold ? .bold : .regular
+        )
+        let font = item.textItalic
+            ? NSFontManager.shared.convert(baseFont, toHaveTrait: .italicFontMask)
+            : baseFont
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.alignment = {
+            switch item.textAlignment {
+            case "center": return .center
+            case "right": return .right
+            default: return .left
+            }
+        }()
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .paragraphStyle: paragraphStyle
+        ]
+        let attributed = NSAttributedString(string: text, attributes: attributes)
+        let bounds = attributed.boundingRect(
+            with: CGSize(width: 800, height: CGFloat.greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading]
+        )
+        let horizontalPadding: CGFloat = 12
+        let verticalPadding: CGFloat = 8
+        return CGSize(
+            width: max(24, ceil(bounds.width) + horizontalPadding),
+            height: max(24, ceil(bounds.height) + verticalPadding)
+        )
     }
 
     private func rotateItem(id: UUID, angle: Double, save: Bool) {
@@ -822,6 +1017,87 @@ struct TaskCanvasView: View {
 
     private func nextZIndex() -> Int {
         (items.map(\.zIndex).max() ?? 0) + 1
+    }
+}
+
+private struct CanvasDragSnapResult {
+    let delta: CGSize
+    let guides: [CanvasAlignmentGuide]
+}
+
+private struct CanvasAxisSnap {
+    let adjustment: Double
+    let position: Double
+    let reference: CanvasItemBounds
+}
+
+private struct CanvasAlignmentGuide: Identifiable {
+    enum Axis {
+        case vertical
+        case horizontal
+    }
+
+    let id: String
+    let axis: Axis
+    let position: Double
+    let start: Double
+    let end: Double
+
+    static func vertical(x: Double, startY: Double, endY: Double) -> CanvasAlignmentGuide {
+        CanvasAlignmentGuide(
+            id: "v-\(Int(x.rounded()))-\(Int(startY.rounded()))-\(Int(endY.rounded()))",
+            axis: .vertical,
+            position: x,
+            start: startY,
+            end: endY
+        )
+    }
+
+    static func horizontal(y: Double, startX: Double, endX: Double) -> CanvasAlignmentGuide {
+        CanvasAlignmentGuide(
+            id: "h-\(Int(y.rounded()))-\(Int(startX.rounded()))-\(Int(endX.rounded()))",
+            axis: .horizontal,
+            position: y,
+            start: startX,
+            end: endX
+        )
+    }
+}
+
+private struct CanvasItemBounds {
+    let minX: Double
+    let midX: Double
+    let maxX: Double
+    let minY: Double
+    let midY: Double
+    let maxY: Double
+
+    func offsetBy(dx: Double, dy: Double) -> CanvasItemBounds {
+        CanvasItemBounds(
+            minX: minX + dx,
+            midX: midX + dx,
+            maxX: maxX + dx,
+            minY: minY + dy,
+            midY: midY + dy,
+            maxY: maxY + dy
+        )
+    }
+
+    static func union(_ bounds: [CanvasItemBounds]) -> CanvasItemBounds? {
+        guard let first = bounds.first else { return nil }
+        let minX = bounds.reduce(first.minX) { min($0, $1.minX) }
+        let maxX = bounds.reduce(first.maxX) { max($0, $1.maxX) }
+        let minY = bounds.reduce(first.minY) { min($0, $1.minY) }
+        let maxY = bounds.reduce(first.maxY) { max($0, $1.maxY) }
+
+        return CanvasItemBounds(
+            minX: minX,
+            midX: (minX + maxX) / 2,
+            maxX: maxX,
+            minY: minY,
+            midY: (minY + maxY) / 2,
+            maxY: maxY
+        )
     }
 }
 
