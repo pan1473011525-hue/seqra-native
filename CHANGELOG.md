@@ -7,6 +7,7 @@
 - Kept the light-mode primary action color on the original Seqra blue so selected states and high-frequency buttons stay clear on the softer background.
 - Aligned the main-toolbar appearance toggle with the existing bordered flat-glass controls: the inner active icon button now uses the shared 4pt inset, blue in light mode, cyan in dark mode, and the shared press/selection motion rules.
 - Replaced the Snapshot Crossfade motion test with a lighter combined transition: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
+- Lifted the dark-mode Task Canvas background from near-black to a softer cyan-neutral surface so the canvas no longer reads as an empty black field.
 - Rebuilt and verified the macOS DMG target `Seqra-1.3.5-arm64.dmg`.
 
 ## Seqra Dark shadcn Theme Mapping - 2026-06-30

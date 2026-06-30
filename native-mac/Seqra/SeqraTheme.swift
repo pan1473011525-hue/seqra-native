@@ -7,7 +7,7 @@ enum SeqraTheme {
     static let panelBackground = adaptive(light: NSColor.sRGB(0.984, 0.992, 0.988), dark: NSColor.sRGB(0.0874, 0.1058, 0.1132))
     static let summaryBackground = adaptive(light: NSColor.sRGB(0.910, 0.949, 0.945), dark: NSColor.sRGB(0.1325, 0.1611, 0.1692))
     static let metricBackground = adaptive(light: NSColor.sRGB(0.910, 0.949, 0.945), dark: NSColor.sRGB(0.1325, 0.1611, 0.1692))
-    static let canvasBackground = adaptive(light: NSColor.sRGB(0.953, 0.973, 0.969), dark: NSColor.sRGB(0.0356, 0.0434, 0.0473))
+    static let canvasBackground = adaptive(light: NSColor.sRGB(0.953, 0.973, 0.969), dark: NSColor.sRGB(0.108, 0.130, 0.138))
     static let canvasToolbarBackground = adaptive(light: NSColor.sRGB(0.973, 0.984, 0.980, alpha: 0.94), dark: NSColor.sRGB(0.0874, 0.1058, 0.1132, alpha: 0.94))
 
     static let accent = adaptive(light: NSColor(red: 0.16, green: 0.42, blue: 0.84, alpha: 1), dark: NSColor.sRGB(0, 0.3731, 0.3521))
