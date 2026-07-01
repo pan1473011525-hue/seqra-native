@@ -8,11 +8,25 @@ final class PlannerStore: ObservableObject {
     let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
     private let trashRetentionDays = 15
     private let repository: PlannerRepository
+    private var databaseChangeToken = ""
+    private var autoReloadTask: Task<Void, Never>?
 
     init(repository: PlannerRepository? = nil) {
         self.repository = repository ?? Self.makeDefaultRepository()
         load()
         cleanExpiredTrash()
+        refreshDatabaseChangeToken()
+        startAutoReloadingExternalChanges()
+
+        NotificationCenter.default.addObserver(
+            forName: .seqraSyncCompleted,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                self?.reloadFromDatabase()
+            }
+        }
     }
 
     var dataFileURL: URL {
@@ -21,15 +35,19 @@ final class PlannerStore: ObservableObject {
 
     func addTask(_ task: PlannerTask) {
         ensureModule(task.module)
-        tasks.append(task)
+        var stamped = task
+        stamp(&stamped)
+        tasks.append(stamped)
         normalizeOrder()
         save()
     }
 
     func updateTask(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-        tasks[index] = task
-        ensureModule(task.module)
+        var stamped = task
+        stamp(&stamped)
+        tasks[index] = stamped
+        ensureModule(stamped.module)
         save()
     }
 
@@ -56,12 +74,14 @@ final class PlannerStore: ObservableObject {
     func moveToTrash(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         tasks[index].deletedAt = Date().startOfDay
+        stamp(&tasks[index])
         save()
     }
 
     func restore(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         tasks[index].deletedAt = nil
+        stamp(&tasks[index])
         save()
     }
 
@@ -291,12 +311,51 @@ final class PlannerStore: ObservableObject {
         }
     }
 
+    private func stamp(_ task: inout PlannerTask) {
+        task.updatedAt = Date()
+        task.version += 1
+        task.lastModifiedBy = "local_user"
+    }
+
     func save() {
         do {
             try repository.importLegacyJSON(PlannerData(tasks: tasks, modules: modules))
+            refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to save planner data: \(error.localizedDescription)")
         }
+    }
+
+    func reloadFromDatabase() {
+        load()
+        refreshDatabaseChangeToken()
+    }
+
+    private func startAutoReloadingExternalChanges() {
+        autoReloadTask?.cancel()
+        autoReloadTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(2))
+                await MainActor.run {
+                    self?.reloadIfDatabaseChangedExternally()
+                }
+            }
+        }
+    }
+
+    private func reloadIfDatabaseChangedExternally() {
+        do {
+            let latestToken = try repository.changeToken()
+            guard !databaseChangeToken.isEmpty, latestToken != databaseChangeToken else { return }
+            load()
+            databaseChangeToken = latestToken
+        } catch {
+            NSLog("Failed to check planner database changes: \(error.localizedDescription)")
+        }
+    }
+
+    private func refreshDatabaseChangeToken() {
+        databaseChangeToken = (try? repository.changeToken()) ?? ""
     }
 
     func exportData(to url: URL) {
@@ -409,6 +468,10 @@ final class PlannerStore: ObservableObject {
             deletedAt: nil
         )
     ]
+}
+
+extension Notification.Name {
+    static let seqraSyncCompleted = Notification.Name("seqra.sync.completed")
 }
 
 extension JSONEncoder {

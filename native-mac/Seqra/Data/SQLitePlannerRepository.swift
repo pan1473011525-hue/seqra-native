@@ -49,12 +49,39 @@ final class SQLitePlannerRepository: PlannerRepository {
                 status: TaskStatus(rawValue: requiredText(statement, 4)) ?? .todo,
                 noteColor: NoteColor(rawValue: requiredText(statement, 6)) ?? .paper,
                 note: requiredText(statement, 2),
-                deletedAt: optionalText(statement, 14).map(decodeDate)
+                deletedAt: optionalText(statement, 14).map(decodeDate),
+                updatedAt: decodeDate(requiredText(statement, 13)),
+                version: Int(sqlite3_column_int(statement, 15)),
+                syncStatus: SyncStatus(rawValue: requiredText(statement, 17)) ?? .synced,
+                lastModifiedBy: requiredText(statement, 16)
             )
             tasks.append(task)
         }
 
         return tasks
+    }
+
+    func changeToken() throws -> String {
+        let sql = """
+        SELECT COUNT(*),
+               COALESCE(MAX(updated_at), ''),
+               COALESCE(MAX(deleted_at), ''),
+               COALESCE(MAX(version), 0)
+        FROM tasks;
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        guard sqlite3_step(statement) == SQLITE_ROW else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+
+        return [
+            String(sqlite3_column_int(statement, 0)),
+            requiredText(statement, 1),
+            requiredText(statement, 2),
+            String(sqlite3_column_int(statement, 3))
+        ].joined(separator: "|")
     }
 
     func loadModules() throws -> [String] {
@@ -94,7 +121,7 @@ final class SQLitePlannerRepository: PlannerRepository {
     func deleteTask(id: UUID) throws {
         let sql = """
         UPDATE tasks
-        SET deleted_at = ?, updated_at = ?, sync_status = ?
+        SET deleted_at = ?, updated_at = ?, sync_status = ?, version = version + 1, last_modified_by = ?
         WHERE id = ?;
         """
         let now = Date()
@@ -104,7 +131,8 @@ final class SQLitePlannerRepository: PlannerRepository {
         try bind(date: now, to: statement, at: 1)
         try bind(date: now, to: statement, at: 2)
         try bind(SyncStatus.synced.rawValue, to: statement, at: 3)
-        try bind(id.uuidString, to: statement, at: 4)
+        try bind(Self.localUserID, to: statement, at: 4)
+        try bind(id.uuidString, to: statement, at: 5)
         try stepDone(statement)
     }
 

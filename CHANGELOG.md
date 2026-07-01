@@ -1,5 +1,195 @@
 # Changelog
 
+## Seqra iOS Detail Polish and Local Impeccable Scripts - 2026-07-01
+
+- Installed the local `impeccable` skill payload into `.agents/skills/impeccable/` so project-local commands such as `node .agents/skills/impeccable/scripts/context.mjs` now run without missing-directory errors.
+- Tightened the iOS board and todo top control spacing by reducing the fixed header block height and bottom padding, bringing the first task cards closer to the filter controls while keeping both screens aligned.
+- Swapped iOS board/todo trailing swipe action order so delete is the outermost right-side action and edit sits closer to the card content.
+- Replaced the custom blue editor save pill with the native bordered toolbar button style to avoid the irregular blue button nested inside the glass toolbar background.
+- Changed the task editor card-color selector from an uneven adaptive row to a stable two-row, three-column color grid.
+- Unified the Settings `外观设置`, `通知设置`, and `关于我们` right-side value pills to use the same minimum width, height, typography, and muted capsule surface.
+- Removed the remaining custom right chevrons from iOS Settings navigation rows so the `回收站`, `通知设置`, and `关于我们` value pills align to the same right edge as the sync action pills.
+- Fixed the Xcode 26 Swift concurrency warning around `SyncService.pendingTasks(from:)` calling `needsPush(_:)` by explicitly marking both helpers `@MainActor`, matching their SwiftData `TaskItem` access pattern.
+- Unified the iOS task editor choice controls: priority, progress, and card color now all use full-width capsule buttons. Card color capsules keep the original frosted card colors and show the desktop color names.
+- Changed editor date rows to display fixed Chinese-friendly `yyyy-MM-dd` text while retaining the compact `DatePicker` tap target.
+- Removed the remaining blue tint from the editor save action by replacing it with a neutral flatglass-style capsule.
+- Reworked editor date rows to use a tappable `yyyy-MM-dd` capsule that opens a dedicated graphical date picker sheet, removing the previous translucent overlay that caused ghosted text and unreliable taps.
+- Replaced the editor module `Picker` with a compact gray option capsule matching the date pill style.
+- Returned the editor `保存` toolbar item to a plain text action aligned with `取消`, removing the custom white capsule that could over-brighten the toolbar area.
+- Matched the todo sort button icon to the board sort button, and changed Settings appearance selection from a `Picker` menu to compact button options to reduce excessive menu width.
+- Replaced the remaining SwiftUI system `Menu` controls for board/todo sorting, board completion filtering, Settings appearance selection, and editor module selection with a custom compact popover. The popover width is now calculated from the longest option text and centers each option, removing the large blank space on the right side of the previous system menu panels.
+- Verification: project-local `impeccable` context script runs successfully and the detector reports no findings for `ios/Seqra-iOS/Seqra-iOS`; `git diff --check` passed for the iOS/docs files. Signed device Debug builds succeeded, the latest build was installed to iPhone `卤鸡爪`, and `com.local.Seqra-iOS` launched successfully with `devicectl`.
+
+## Seqra iOS Task Detail and Board Filter UX - 2026-07-01
+
+- Added a board completion filter with `未完成` and `已完成`; the board defaults to unfinished tasks so completed weekly tasks do not visually dominate current work.
+- Moved the board completion filter out of the top period-control stack and into the `周期任务` section header as a compact flatglass menu pill, keeping period navigation and completion filtering visually separate.
+- Restored note snippets on iOS todo cards so deadline-grouped tasks still show immediate context.
+- Added a task detail sheet opened by tapping a board or todo card. The detail view shows title, module, owner, start date, due date, priority, textual progress/status, and note content without percentage/progress-bar presentation.
+- Added detail actions for editing and marking a task complete; marking complete updates sync metadata so the change can be pushed to desktop.
+- Reworked the iOS task editor from a default `Form` into a flatglass-style custom editor with grouped panels for task info, date range, priority, textual progress/status, card color, and note content.
+- Updated card swipe actions so edit appears before delete and uses clearer blue/red action styling.
+- Refined the todo screen back to unfinished work only. Completed tasks no longer enter deadline groups such as `已逾期`; the todo filter now switches within unfinished states instead of exposing `已完成`.
+- Locked the board and todo top control containers to the same height so switching tabs no longer causes an obvious header-size jump even though the control counts differ.
+- Verification: generic iOS Debug build with `CODE_SIGNING_ALLOWED=NO` succeeded. After the iPhone was reconnected, signed device Debug build succeeded, the app was installed to iPhone `卤鸡爪`, and `com.local.Seqra-iOS` launched successfully with `devicectl`.
+
+## Seqra iOS Week Range and Settings Layout Fix - 2026-07-01
+
+- Changed iOS board period logic to match the macOS planner calendar: weeks now start on Monday and end on Sunday.
+- Changed iOS board filtering from due-date-only containment to desktop-style range overlap: a task is visible when its `startDate...dueDate` overlaps the selected week/month/quarter/all range.
+- Added a shared iOS planner calendar for period labels, week range labels, and stable date sorting so displayed date ranges align with desktop.
+- Cleaned up the iOS Settings list below the top connection card: action, navigation, static, and picker rows now share the same icon column, icon/text spacing, row vertical padding, and right-side affordance style.
+- Replaced plain chevrons on sync actions with compact tinted action pills, and hid the system `NavigationLink` chrome behind custom rows to avoid duplicate right-side arrows.
+
+## Seqra iOS Display Name - 2026-07-01
+
+- Changed the iOS generated Info.plist display name so the installed app shows `序格` instead of `Seqra iOS` on the device.
+- Updated the in-app Settings `关于我们` row and About screen title to use `序格`.
+- Kept the iOS bundle identifier and Xcode target/product name unchanged, so existing pairing, install commands, and build artifact paths are not disrupted.
+- Verification: Debug build for iPhone `卤鸡爪` succeeded; the built `Info.plist` reports `CFBundleDisplayName = 序格`; the app was installed and launched with bundle id `com.local.Seqra-iOS`.
+
+## Seqra iOS Settings Pages and Recycle Bin - 2026-07-01
+
+- Added real iOS settings subpages for `回收站`, `通知设置`, and `关于我们`, replacing previous static placeholder rows.
+- Settings now exposes the phone-side recycle bin with deleted task cards and a swipe-to-restore action.
+- Restoring a deleted task clears `deletedAt`, marks the task as `pendingUpdate`, removes any pending-delete queue entry, and shows the updated pending push count so the restored state can be pushed back to desktop.
+- Added local notification preference storage for sync-result and deadline-hint toggles; actual iOS notification authorization/scheduling remains a later notification phase.
+- Verification: Debug build for iPhone `卤鸡爪` succeeded, and the updated app was installed and launched with `devicectl`.
+
+## Seqra iOS Stable Sort Fix - 2026-07-01
+
+- Fixed card order changing while scrolling in both iOS `看板` and `待办` when multiple tasks shared the same selected sort key.
+- Root cause: both iOS sorting paths used `sorted` with incomplete comparators, so tasks with the same deadline, priority, or status had no deterministic tie-breaker. Swift sorting does not guarantee preserving source order for equal elements, and SwiftUI list refreshes could therefore reshuffle visible cards.
+- Unified board and todo sorting through one stable comparator. Each sort mode now falls back to normalized due day, desktop `sortOrder`, localized title, and UUID, so the order produced by selecting a sort mode stays fixed during scrolling/re-rendering.
+- Verification: iOS Debug build succeeded for iPhone `卤鸡爪`; the updated app was installed and launched with `devicectl`.
+
+## Seqra Date-Only Sync Repair - 2026-07-01
+
+- Fixed the root cause of desktop/iOS due dates drifting to the current day after round-trip sync: `start_date` and `due_date` are planner day fields, but both desktop and iOS DTO mapping had been parsing them with `ISO8601DateFormatter`, falling back to `Date()` when receiving `yyyy-MM-dd`.
+- Desktop `ServerTaskDTO` now parses planner dates as `yyyy-MM-dd` first, keeps ISO parsing only as backward compatibility, and serializes `start_date/due_date` back as pure day strings.
+- iOS `ServerTaskDTO` now does the same day-first parsing and sends `start_date/due_date` as `yyyy-MM-dd`; timestamps such as `created_at`, `updated_at`, and `deleted_at` remain ISO strings.
+- Hardened the Node sync/task APIs with `normalizeDay()` so old clients that still send ISO timestamps for planner dates are normalized before SQLite writes.
+- Repaired the live desktop SQLite data from the verified `seqra-20260630-092525.sqlite` backup and created `seqra-before-date-repair-20260701.sqlite` before writing. Restored active task dates include `西安全新旗舰店拍摄` → `2026-07-15`, `小马可衍生形象制作` → `2026-07-15`, and `剪辑水花青年班录课视频` → `2026-07-31`.
+- Fixed the iOS top segmented-control separator artifacts by moving board/todo headers and segment controls outside `List`, leaving only task sections inside the list and softening the segment border opacity.
+- Verification: `node --check server/src/routes/sync.js`, `node --check server/src/routes/api.js`, `./scripts/build-native-mac.sh`, and iOS device `xcodebuild` all passed. Installed and launched the updated iOS app on iPhone `卤鸡爪`. Rebuilt and verified `安装包/Seqra-1.4.1-arm64.dmg`, installed the rebuilt `序格.app` to `/Applications`, started the bundled sync server, and verified `http://127.0.0.1:3100/health` plus `/api/v1/tasks` returning restored `yyyy-MM-dd` dates.
+
+## Seqra Mac Sync Service Status Message Fix - 2026-07-01
+
+- Verified the company-network port issue: the LAN sync service was actually running on port 3100, and both `http://127.0.0.1:3100/health` and `http://10.100.31.188:3100/health` returned healthy `seqra-lan-server` responses with `syncGuardVersion = ios-desktop-field-guard-2026-06-30b`.
+- Fixed a misleading Settings UI state where a previous red `服务启动失败。请确认 server/ 目录已执行 npm install。` message could remain visible even after the server successfully started.
+- Successful server startup now clears/replaces the stale sync message with the active health URL, and successful health checks before pairing clear previous error text.
+- Rebuilt `安装包/Seqra-1.4.1-arm64.dmg`; `hdiutil verify` reported the checksum is VALID.
+
+## Seqra iOS Add Task and Card Sizing Fix - 2026-07-01
+
+- Fixed iOS task card priority rail coloring: the left vertical rail now follows desktop priority data only (`高` red, `中` orange/yellow, `低` green), while the card background continues to follow desktop card color.
+- Fixed unreliable iOS task creation by replacing the shared optional edit state with an explicit editor route (`new` vs `edit(task)`), preventing stale edited task state from leaking into the add-task sheet.
+- New iOS tasks now explicitly save with `pendingCreate`, `lastModifiedBy = ios`, fresh `createdAt/updatedAt`, and `lastSyncedAt = nil`, so local creation and later push detection use the same sync metadata path as edits.
+- Task editor save now reports SwiftData save failures with an alert instead of silently swallowing errors.
+- Hardened add-task visibility after save: successful creation now clears board search, switches the board to `全览`, aligns the selected date to the new task due date, and merges the new task into the visible task cache so it appears immediately even if SwiftData query refresh is delayed.
+- Active/deleted task display now merges SwiftData rows with the pulled/created visible caches instead of choosing only one source, preventing newly created or freshly pulled tasks from being hidden by an already non-empty local query result.
+- Board and todo task cards now use fixed heights, with title, metadata, and note text clipped inside the card instead of changing card size based on content length.
+- Verification: iOS Debug build succeeded for iPhone `卤鸡爪`, the updated app was installed with `devicectl`, and `com.local.Seqra-iOS` was launched on device.
+
+## Seqra iOS UI Feedback Pass - 2026-07-01
+
+- Slimmed the iOS bottom navigation into a lower Apple Music-style flatglass bar, and added scroll-up collapse behavior that turns it into a bottom-right circular restore button.
+- Simplified the iOS `看板` header: it now uses static `任务看板` text, keeps only the taller `周/月/季度/全览` period control, and removes the duplicate week date strip, period task count, and summary card.
+- Replaced the large iOS board search field with a compact search icon beside sort and add. Search now opens a lightweight prompt and no longer consumes vertical space.
+- Implemented the iOS `待办` ellipsis menu as a real sort menu, added the search icon beside it, and replaced the system segmented picker with the same taller custom segment control used by the board.
+- Reduced card redundancy on both board and todo: removed the right-side priority text pill and bottom percentage/progress line while retaining the status/progress pill.
+- Updated iOS task card coloring to map desktop `noteColorRaw` values (`paper`, `sage`, `sky`, `lavender`, `wheat`, `peach`) to matching frosted, tinted card surfaces instead of using only a narrow accent strip.
+- Verification: `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -configuration Debug -destination 'platform=iOS,id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ios/build/DerivedData build` succeeded. `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 ios/build/DerivedData/Build/Products/Debug-iphoneos/Seqra-iOS.app` installed the updated app to iPhone `卤鸡爪`.
+
+## Seqra Sync UX Simplification - 2026-06-30
+
+- Rebuilt the iOS app shell into a three-tab native workflow: `看板`, `待办`, and `设置`, with a floating flatglass/liquid-style bottom bar.
+- Redesigned iOS `看板` around desktop-like period work: week/month/quarter/all period switching, horizontal week date selection, search, sort menu, add task, period summary, and richer task cards.
+- Redesigned iOS task cards to show task title, module, owner, due date, priority, progress/status, note content, and a desktop-color-inspired accent strip. Edit/delete now live in left-swipe row actions instead of always-visible destructive buttons.
+- Added an iOS `待办` view organized by deadline groups: overdue, today, tomorrow, later this week, and future, with status filtering and search.
+- Redesigned iOS `设置` into sync and preference management: pairing state, pull/push/pair actions, appearance mode picker, notification/about rows.
+- Desktop now watches the shared SQLite task database and automatically reloads when the LAN sync server writes changes, so after iOS pushes a task update/delete the Mac task list updates without opening Settings and clicking sync again.
+- Hardened desktop auto-reload from a RunLoop `Timer` to a Swift concurrency polling task; it still checks every 2 seconds, but is less sensitive to window/run-loop state.
+- Hardened iOS delete upload detection: task deletion now flows through a shared `markDeleted()` method that increments the local version, clears `lastSyncedAt`, marks `pendingDelete`, and makes the next push include the tombstone even when only the local timestamp changed after the last sync.
+- Fixed iOS pull saying it fetched desktop tasks while the task list stayed empty: remote merge now compares local and remote `updatedAt`; it preserves genuinely newer local pending edits, but does not let local `pendingDelete` tombstones hide desktop-visible tasks during an explicit pull. The pull success message now reports both fetched visible count and local visible count.
+- Hardened explicit iOS pull further by switching the phone-side pull button to a desktop snapshot replace: it clears local `TaskItem` rows and rebuilds them from the desktop response, so a corrupted local SwiftData state cannot keep reporting `本机显示 0 项`.
+- Added an iOS 回收站 entry on the main dashboard. Phone-side deletes now keep a local tombstone in the recycle bin instead of disappearing from the phone state, and push payloads include both visible tasks and recycle-bin tombstones.
+- Added visible iOS delete/restore affordances and pending-count diagnostics: deleting a row reports `已标记删除，待推送 X 项`, while push reports how many pending local changes were sent and accepted.
+- Added a persistent iOS pending-delete queue in `UserDefaults` as a safety net around SwiftData refresh timing. Every phone-side delete now writes both the SwiftData tombstone and a queued tombstone, the active list hides queued deletes, the recycle bin displays queued deletes, and push always merges queued tombstones into the upload payload.
+- Bundled the LAN sync server into the macOS app package. `SettingsView` now starts `Resources/sync-server` with the bundled `Resources/node/bin/node` when available, falling back to the development checkout only for local debug runs.
+- Updated native Mac build/package scripts to embed `server/` without `server/data` plus a standalone Node binary before code signing, so the DMG no longer depends on `~/Documents/工作快速排期/server` or `~/.local/bin/node`.
+- Added Settings controls for sync service operations: `启动服务`, `停止服务`, and `刷新服务`; refresh stops the current port 3100 listener and starts a fresh server.
+- Desktop health checks now reject old sync servers that do not report the expected `syncGuardVersion`, preventing stale Node processes from silently handling phone sync.
+- iOS-deleted tasks remain soft-deleted on desktop via `deleted_at`, so they appear in the Mac 回收站 instead of being permanently removed; the existing 15-day recycle-bin retention still applies.
+- Verification: `./scripts/build-native-mac.sh` and server `node --check` passed. After connecting iPhone `卤鸡爪`, `xcodebuild` built the Debug iOS app for device `28D36254-E2F2-59E9-AED1-30942B44C034`; `devicectl` installed and launched `com.local.Seqra-iOS` after the delete-upload hardening, pull-visibility merge fix, explicit-pull snapshot replace, iOS recycle-bin addition, and persistent pending-delete queue fix. Rebuilt and installed the iOS Debug app after the three-tab UI redesign; automatic launch was blocked by Codex usage-limit approval, so manual app launch is needed for visual acceptance. Rebuilt `安装包/Seqra-1.4.1-arm64.dmg`; `hdiutil verify` reported VALID, and a mounted DMG inspection confirmed `序格.app` contains `Resources/sync-server` and `Resources/node/bin/node` without bundled server data.
+
+## Seqra iOS Desktop Field Sync Guard - 2026-06-30
+
+- Fixed iOS-to-desktop sync overwriting desktop-only task card colors: iOS no longer sends `note_color` on normal task pushes, and the server preserves the existing desktop `note_color` when an iOS push omits it or sends legacy default `paper`.
+- Fixed iOS-to-desktop sync overwriting desktop manual ordering: iOS no longer sends `sort_order` on normal task pushes, and the server preserves the existing desktop `sort_order` when an iOS push omits it or sends legacy default `0`.
+- Fixed deleted iOS tasks reappearing or jumping to the front after a desktop sync: iOS pull now merges remote rows instead of deleting and recreating all local SwiftData tasks, so local pending tombstones are not erased before push.
+- Fixed iOS list deletion indexing to use the same visible non-deleted task list that the UI renders, avoiding mismatches when tombstone rows still exist locally.
+- Server deletion pushes now update only tombstone metadata (`deleted_at`, `updated_at`, `version`, `last_modified_by`, `sync_status`) and preserve desktop card color/order fields.
+- Server now handles delete tombstones before optimistic version checks, so a stale iOS delete can still remove the desktop task without being rejected as `version_conflict`.
+- Added `syncGuardVersion` to `/health` and `/version`; the fixed server reports `ios-desktop-field-guard-2026-06-30b`.
+- Verification: `node --check server/src/config.js`, `node --check server/src/routes/health.js`, `node --check server/src/routes/sync.js`, local HTTP sync simulation, `./scripts/build-native-mac.sh`, and iOS Swift `swiftc -typecheck` passed.
+
+## Seqra 1.4.1 Package - 2026-06-30
+
+- Bumped macOS package metadata to `1.4.1`.
+- Includes the iOS sync foundation stability pass and the desktop note editor exit fix.
+- Rebuilt again after the iOS desktop-field sync guard so the 1.4.1 DMG now includes the color/order preservation and tombstone merge fixes.
+- Rebuilt again after moving iOS delete tombstones ahead of version conflict checks and adding the server `syncGuardVersion` marker.
+- Rebuilt again after adding desktop auto-refresh for iOS pushes and sync service start/stop/refresh controls.
+- Rebuilt and verified the macOS DMG target `安装包/Seqra-1.4.1-arm64.dmg`; `hdiutil verify` reported the checksum is valid.
+
+## Seqra iOS Tombstone Sync - 2026-06-30
+
+- iOS stores desktop task card `note_color` locally for future display/merge compatibility, but the phone UI does not expose color editing.
+- iOS task deletion now marks tasks with `deletedAt`, `pendingDelete`, updated timestamp, and `lastModifiedBy = ios` instead of physically removing SwiftData rows immediately.
+- iOS push now includes deletion tombstones so the desktop server can soft-delete matching tasks.
+- Desktop sync push now returns the accepted authoritative task row with each accepted item, including server version, updated timestamp, deleted timestamp, and sync status.
+- Server-side push records delete sync events when an incoming task has `deleted_at`, and keeps accepted rows in `sync_status = synced`.
+- iOS push result handling now applies the returned server task DTO when available, so local version/timestamps/deletion state align with the desktop source of truth.
+- Verification: `node --check server/src/routes/sync.js`, `./scripts/build-native-mac.sh`, and iOS Swift `swiftc -typecheck` passed.
+
+## Seqra 1.4.0 iOS Sync Foundation — 2026-06-30
+
+### Desktop Note Editor Stability
+- Fixed the native macOS task-card note editor getting stuck in editing mode after typing.
+- The AppKit-backed note text view now exits editing when clicking outside the note area, pressing Esc, pressing Command-Return, or resigning first responder.
+- Outside-click monitoring is cleaned up when the text view is dismantled, preventing stale event monitors from blocking other card controls.
+- Verification: `./scripts/build-native-mac.sh` passed after the note editor fix.
+
+### Stability Pass
+- Server schema initialization now always creates and migrates sync-facing tables/columns against an existing Mac SQLite database, including `server_meta`, `sync_events`, `devices`, task sync fields, and server-compatible user/project columns.
+- Mac SQLite schema now includes the same sync server support tables and compatibility migrations, so the Node LAN server no longer depends on a fresh database shape.
+- Mac task persistence now preserves existing task `version`, `syncStatus`, and `lastModifiedBy` instead of resetting version metadata during repository mapping.
+- Settings no longer reads `SMAppService.mainApp.status` while opening the settings page, avoiding the known launch-at-login status crash path.
+- iOS tasks now persist sync metadata (`version`, `updatedAt`, `deletedAt`, `syncStatus`, `lastModifiedBy`, `lastSyncedAt`) and push the paired `deviceId`.
+- iOS push now sends only pending/never-synced tasks and writes accepted server versions back into SwiftData, reducing accidental version churn on repeated pushes.
+- Verification: `node --check server/src/schema.js`, `node --check server/src/routes/sync.js`, temp-HOME server schema open, `./scripts/build-native-mac.sh`, and iOS Swift `swiftc -typecheck` passed. Full iOS generic build reached asset compilation but is blocked by local CoreSimulator/runtime availability (`No available simulator runtimes for platform iphonesimulator`).
+
+### Desktop
+- **Server** write CRUD + device pairing + sync push/changes/status endpoints
+- Server DB now points to Mac App's SQLite (schema tolerant of existing tables)
+- **Mac App** PlannerTask +4 sync fields, PlannerStore auto-stamp + reloadFromDatabase
+- **Mac App** ServerConnectionService extended with 10+ API methods + DTO mapping
+- **Mac App** Settings 完整重写：WiFi/IP 自动检测 + node 启动 + QR CoreImage 弹窗 + 同步
+- Version → 1.4.0 (AppBrand, package.json, Xcode MARKETING_VERSION)
+
+### iOS
+- **Phase 1**: SwiftUI project, Dashboard, seed data, installed to iPhone
+- **Phase 2**: SwiftData @Model persistence + AddTaskView
+- **Phase 3**: AVFoundation QR scanner + POST /api/v1/pairing/verify
+- **Phase 4**: GET /api/v1/tasks pull from desktop
+- **Phase 5**: POST /api/v1/sync/push to desktop
+
+### Known Issues
+- 设置页 crash (AppSettings.launchAtLoginToggleValue → SMAppService) — pre-existing
+- 便签编辑 stuck — pre-existing
+- 画布 crash (ScrollEnvironmentStorage SIGSEGV) — pre-existing, macOS 26.5 + Xcode 26.6
+
 ## Seqra Task Canvas v1.7 Grouping - 2026-06-30
 
 - Added persistent Task Canvas grouping via a nullable `group_id` on canvas items, with backward-compatible SQLite migration.

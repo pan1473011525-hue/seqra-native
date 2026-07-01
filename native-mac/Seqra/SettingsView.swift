@@ -18,6 +18,24 @@ struct SettingsView: View {
 
     @State private var launchAtLoginMessage = AppSettings.launchAtLoginStatusText
     @State private var backupMessage = ""
+    @State private var syncServerURL = ""
+    @State private var syncServerStatus = ""
+    @State private var syncServerStatusColor: Color = SeqraTheme.secondaryText
+    @State private var isCheckingSyncServer = false
+    @State private var pairingCode = ""
+    @State private var pairingExpiresAt = ""
+    @State private var qrPayload = ""
+    @State private var qrImage: NSImage?
+    @State private var showQRPopover = false
+    @State private var pairedDevices: [ServerDeviceDTO] = []
+    @State private var syncMessage = ""
+    @State private var isSyncing = false
+    @State private var detectedIPs: [String] = []
+    @State private var detectedWiFiSSID: String?
+    @State private var isDetectingNetwork = false
+    @State private var isServerRunning = false
+    @State private var isStartingServer = false
+    @State private var isStoppingServer = false
 
     var body: some View {
         ScrollView {
@@ -170,6 +188,152 @@ struct SettingsView: View {
                     }
                 }
 
+                settingsSection("手机同步", systemImage: "iphone.gen2") {
+                    settingRow(
+                        title: "本机网络",
+                        detail: networkDetail,
+                        systemImage: "wifi"
+                    ) {
+                        if isDetectingNetwork {
+                            ProgressView().scaleEffect(0.6)
+                        } else {
+                            HStack(spacing: 6) {
+                                Image(systemName: detectedIPs.isEmpty ? "wifi.slash" : "wifi")
+                                    .font(.caption)
+                                    .foregroundStyle(detectedIPs.isEmpty ? .red : .green)
+                                Text(detectedIPs.first ?? "未检测到")
+                                    .font(.caption.monospaced())
+                                    .foregroundStyle(PlannerGlass.text)
+                            }
+                        }
+                    }
+
+                    settingRow(
+                        title: "服务器连接",
+                        detail: syncServerDetail,
+                        systemImage: "network"
+                    ) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(serverStatusDotColor)
+                                .frame(width: 6, height: 6)
+                            if isStartingServer || isCheckingSyncServer {
+                                ProgressView().scaleEffect(0.6)
+                            }
+                        }
+                    }
+
+                    HStack(spacing: 10) {
+                        Button {
+                            startServer()
+                        } label: {
+                            Label("启动服务", systemImage: "play.fill")
+                        }
+                        .buttonStyle(SettingsActionButtonStyle())
+                        .disabled(isServerRunning || isStartingServer || isStoppingServer)
+                        .fixedSize()
+
+                        Button {
+                            stopServer()
+                        } label: {
+                            Label("停止服务", systemImage: "stop.fill")
+                        }
+                        .buttonStyle(SettingsActionButtonStyle())
+                        .disabled(isStartingServer || isStoppingServer)
+                        .fixedSize()
+
+                        Button {
+                            refreshServer()
+                        } label: {
+                            Label("刷新服务", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                        .disabled(isStartingServer || isStoppingServer || detectedIPs.isEmpty)
+                        .fixedSize()
+
+                        if isStoppingServer {
+                            ProgressView().scaleEffect(0.7)
+                        }
+                    }
+                    .padding(.horizontal, 12)
+
+                    settingRow(
+                        title: "配对码",
+                        detail: pairingDetail,
+                        systemImage: "qrcode"
+                    ) {
+                        Button {
+                            ensureServerThenPair()
+                        } label: {
+                            Label("生成配对码", systemImage: "qrcode")
+                                .font(.caption)
+                        }
+                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                        .disabled(isStartingServer || detectedIPs.isEmpty)
+                        .fixedSize()
+                    }
+
+                    if !pairedDevices.isEmpty {
+                        settingRow(
+                            title: "已配对设备",
+                            detail: "共 \(pairedDevices.count) 台设备",
+                            systemImage: "list.bullet.rectangle"
+                        ) {
+                            Menu {
+                                ForEach(pairedDevices, id: \.id) { device in
+                                    Button(role: .destructive) {
+                                        removeDevice(device.id)
+                                    } label: {
+                                        Label("移除 \(device.device_name)", systemImage: "xmark.circle")
+                                    }
+                                }
+                            } label: {
+                                Label("管理", systemImage: "ellipsis.circle")
+                                    .font(.caption)
+                            }
+                            .buttonStyle(SettingsActionButtonStyle())
+                            .fixedSize()
+                        }
+
+                        ForEach(pairedDevices, id: \.id) { device in
+                            HStack(spacing: 6) {
+                                Image(systemName: device.platform == "ios" ? "iphone" : "desktopcomputer")
+                                    .font(.caption)
+                                    .foregroundStyle(PlannerGlass.accent)
+                                Text(device.device_name)
+                                    .font(.caption)
+                                    .foregroundStyle(PlannerGlass.text)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 12)
+                        }
+                    }
+
+                    Divider().opacity(0.42).padding(.vertical, 4)
+
+                    HStack(spacing: 10) {
+                        Button {
+                            ensureServerThenSync()
+                        } label: {
+                            Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                        .disabled(isSyncing || isStartingServer || detectedIPs.isEmpty)
+                        .fixedSize()
+
+                        if isSyncing || isStartingServer {
+                            ProgressView().scaleEffect(0.7)
+                        }
+
+                        if !syncMessage.isEmpty {
+                            Text(syncMessage)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(syncMessage.contains("失败") || syncMessage.contains("无法") ? .red : SeqraTheme.secondaryText)
+                                .lineLimit(2)
+                        }
+                    }
+                }
+
                 settingsSection("界面", systemImage: "paintbrush") {
                     pickerRow(
                         title: "任务密度",
@@ -199,12 +363,20 @@ struct SettingsView: View {
         .preferredColorScheme((SeqraAppearanceMode(rawValue: appearanceMode) ?? .system).colorScheme)
         .background(SeqraWindowConfigurator(role: .settings))
         .onAppear {
+            detectNetwork()
+        }
+        .onAppear {
             AppSettings.applyAppearanceMode(SeqraAppearanceMode(rawValue: appearanceMode) ?? .system)
             launchAtLogin = AppSettings.launchAtLoginToggleValue
             launchAtLoginMessage = AppSettings.launchAtLoginStatusText
         }
         .onChange(of: appearanceMode) { _, newValue in
             AppSettings.applyAppearanceMode(SeqraAppearanceMode(rawValue: newValue) ?? .system)
+        }
+        .overlay {
+            if showQRPopover {
+                qrPopover
+            }
         }
     }
 
@@ -249,6 +421,105 @@ struct SettingsView: View {
             }
         }
     }
+
+    // MARK: - Sync computed
+
+    private var networkDetail: String {
+        if detectedIPs.isEmpty {
+            return "未检测到本机 IP，请确认已连接 Wi-Fi。"
+        }
+        let ssidPart = detectedWiFiSSID.map { "「\($0)」" } ?? "当前网络"
+        return "\(ssidPart) — 你的 iPhone 也需要连接同一 Wi-Fi。"
+    }
+
+    private var syncServerDetail: String {
+        if isServerRunning {
+            return "局域网同步服务运行中，端口 3100。"
+        }
+        if !syncServerStatus.isEmpty {
+            return syncServerStatus
+        }
+        if detectedIPs.isEmpty {
+            return "请先确保本机已连接 Wi-Fi。"
+        }
+        return "点击「生成配对码」将自动启动同步服务。"
+    }
+
+    private var pairingDetail: String {
+        if !qrPayload.isEmpty {
+            return "配对码: \(pairingCode)，有效期至 \(pairingExpiresAt)。"
+        }
+        return "点击生成后，用 iPhone 扫码完成配对。"
+    }
+
+    private var serverStatusDotColor: Color {
+        if isServerRunning { return .green }
+        if isCheckingSyncServer || isStartingServer { return .orange }
+        return .secondary
+    }
+
+    private var resolvedServerURL: String {
+        if !syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        if let ip = detectedIPs.first {
+            return "http://\(ip):3100"
+        }
+        return ""
+    }
+
+    // MARK: - QR Popover
+
+    @ViewBuilder
+    private var qrPopover: some View {
+        if let qrImage {
+            ZStack {
+                Color.black.opacity(0.35)
+                    .onTapGesture { showQRPopover = false }
+
+                VStack(spacing: 16) {
+                    Text("扫描二维码配对")
+                        .font(.headline.weight(.bold))
+                        .foregroundStyle(PlannerGlass.text)
+
+                    Image(nsImage: qrImage)
+                        .resizable()
+                        .interpolation(.none)
+                        .scaledToFit()
+                        .frame(width: 200, height: 200)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+
+                    Text(pairingCode)
+                        .font(.title2.monospaced().weight(.bold))
+                        .foregroundStyle(PlannerGlass.accent)
+
+                    Text("有效期至 \(pairingExpiresAt)")
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(SeqraTheme.secondaryText)
+
+                    Text("用 iPhone 扫描此二维码即可完成配对。")
+                        .font(.caption)
+                        .foregroundStyle(SeqraTheme.secondaryText)
+
+                    Button {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(qrPayload, forType: .string)
+                    } label: {
+                        Label("复制二维码内容", systemImage: "doc.on.doc")
+                            .font(.caption)
+                    }
+                    .buttonStyle(SettingsActionButtonStyle())
+                }
+                .padding(28)
+                .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 16))
+                .overlay(RoundedRectangle(cornerRadius: 16).stroke(SeqraTheme.controlStroke, lineWidth: 1))
+                .shadow(color: .black.opacity(0.2), radius: 24, y: 8)
+                .frame(maxWidth: 320)
+            }
+        }
+    }
+
+    // MARK: - Shared components
 
     private func settingsSection<Content: View>(
         _ title: String,
@@ -335,6 +606,363 @@ struct SettingsView: View {
         let result = SQLiteBackupService(database: SQLiteDatabase())
             .createManualBackup(keepLatest: backupRetentionCount)
         backupMessage = result.message
+    }
+
+    // MARK: - Sync methods
+
+    private func detectNetwork() {
+        isDetectingNetwork = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let ips = Self.fetchLocalIPv4Addresses()
+            let ssid = Self.fetchWiFiSSID()
+            let suggested = ips.first.map { "http://\($0):3100" }
+            DispatchQueue.main.async {
+                self.detectedIPs = ips
+                self.detectedWiFiSSID = ssid
+                self.isDetectingNetwork = false
+                if self.syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let suggested {
+                    self.syncServerURL = suggested
+                }
+            }
+        }
+    }
+
+    nonisolated static func fetchWiFiSSID() -> String? {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
+        task.arguments = ["-getairportnetwork", "en0"]
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = Pipe()
+        do {
+            try task.run()
+            task.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let output = String(data: data, encoding: .utf8) ?? ""
+            guard let colonRange = output.range(of: ": ") else { return nil }
+            let name = String(output[colonRange.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            return name.isEmpty ? nil : name
+        } catch {
+            return nil
+        }
+    }
+
+    nonisolated static func fetchLocalIPv4Addresses() -> [String] {
+        var addresses: [String] = []
+        var ifaddr: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [] }
+        defer { freeifaddrs(ifaddr) }
+
+        var current: UnsafeMutablePointer<ifaddrs>? = first
+        while let ptr = current {
+            let interface = ptr.pointee
+            let name = String(cString: interface.ifa_name)
+            if name == "en0" || name == "en1" {
+                let family = interface.ifa_addr.pointee.sa_family
+                if family == UInt8(AF_INET) {
+                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+                    getnameinfo(interface.ifa_addr, socklen_t(interface.ifa_addr.pointee.sa_len),
+                                &hostname, socklen_t(hostname.count), nil, 0, NI_NUMERICHOST)
+                    let ip = String(cString: hostname)
+                    if ip != "127.0.0.1" { addresses.append(ip) }
+                }
+            }
+            current = interface.ifa_next
+        }
+        return addresses
+    }
+
+    private func startServer() {
+        guard !isServerRunning, !isStartingServer else { return }
+        isStartingServer = true
+        syncServerStatus = "正在启动同步服务…"
+        syncServerStatusColor = .orange
+
+        let serverDir = Self.syncServerDirectoryPath()
+        let nodePath = Self.nodeExecutablePath()
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: nodePath)
+            task.arguments = ["src/index.js"]
+            task.currentDirectoryURL = URL(fileURLWithPath: serverDir)
+            task.environment = [
+                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
+                "HOME": NSHomeDirectory(),
+                "PORT": "3100",
+            ]
+            let pipe = Pipe()
+            task.standardOutput = pipe
+            task.standardError = pipe
+            do {
+                try task.run()
+                Thread.sleep(forTimeInterval: 1.5)
+                DispatchQueue.main.async {
+                    self.isStartingServer = false
+                    if task.isRunning {
+                        self.isServerRunning = true
+                        self.syncServerStatus = "服务已启动，端口 3100。"
+                        self.syncServerStatusColor = .green
+                        self.syncMessage = "同步服务已运行：\(self.resolvedServerURL)/health"
+                    } else {
+                        task.waitUntilExit()
+                        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+                        let output = String(data: data, encoding: .utf8) ?? ""
+                        let short = output.components(separatedBy: "\n").prefix(5).joined(separator: " ")
+                        self.syncServerStatus = "启动失败: \(short)"
+                        self.syncServerStatusColor = .red
+                        self.syncMessage = "服务启动失败。请确认 server/ 目录已执行 npm install。"
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    self.isStartingServer = false
+                    self.syncServerStatus = "启动失败: \(error.localizedDescription)"
+                    self.syncServerStatusColor = .red
+                    self.syncMessage = "同步服务启动失败。请确认 App 内置服务资源完整，或开发目录 server/ 已安装依赖。"
+                }
+            }
+        }
+    }
+
+    nonisolated private static func syncServerDirectoryPath() -> String {
+        if let bundledServerURL = Bundle.main.resourceURL?.appendingPathComponent("sync-server"),
+           FileManager.default.fileExists(atPath: bundledServerURL.appendingPathComponent("src/index.js").path) {
+            return bundledServerURL.path
+        }
+        return NSHomeDirectory() + "/Documents/工作快速排期/server"
+    }
+
+    nonisolated private static func nodeExecutablePath() -> String {
+        if let bundledNodeURL = Bundle.main.resourceURL?.appendingPathComponent("node/bin/node"),
+           FileManager.default.isExecutableFile(atPath: bundledNodeURL.path) {
+            return bundledNodeURL.path
+        }
+        return NSHomeDirectory() + "/.local/bin/node"
+    }
+
+    private func stopServer(restartAfterStop: Bool = false) {
+        guard !isStoppingServer else { return }
+        isStoppingServer = true
+        syncServerStatus = "正在停止同步服务…"
+        syncServerStatusColor = .orange
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            let pids = Self.listeningPIDs(onPort: 3100)
+            for pid in pids {
+                _ = Self.runProcess(executable: "/bin/kill", arguments: [pid])
+            }
+
+            Thread.sleep(forTimeInterval: 0.4)
+            let remaining = Self.listeningPIDs(onPort: 3100)
+
+            DispatchQueue.main.async {
+                self.isStoppingServer = false
+                self.isServerRunning = false
+                if remaining.isEmpty {
+                    self.syncServerStatus = pids.isEmpty ? "同步服务未运行。" : "同步服务已停止。"
+                    self.syncServerStatusColor = SeqraTheme.secondaryText
+                    self.syncMessage = pids.isEmpty ? "端口 3100 当前没有监听服务。" : "已清理端口 3100 的同步服务。"
+                } else {
+                    self.syncServerStatus = "停止失败：端口 3100 仍被占用。"
+                    self.syncServerStatusColor = .red
+                    self.syncMessage = "端口 3100 仍被进程 \(remaining.joined(separator: ", ")) 占用。"
+                }
+                if restartAfterStop && remaining.isEmpty {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                        self.startServer()
+                    }
+                }
+            }
+        }
+    }
+
+    private func refreshServer() {
+        syncMessage = ""
+        stopServer(restartAfterStop: true)
+    }
+
+    nonisolated private static func listeningPIDs(onPort port: Int) -> [String] {
+        let result = runProcess(
+            executable: "/usr/sbin/lsof",
+            arguments: ["-tiTCP:\(port)", "-sTCP:LISTEN"]
+        )
+        guard result.status == 0 else { return [] }
+        return result.output
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    nonisolated private static func runProcess(executable: String, arguments: [String]) -> (status: Int32, output: String) {
+        let task = Process()
+        task.executableURL = URL(fileURLWithPath: executable)
+        task.arguments = arguments
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        do {
+            try task.run()
+            task.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            return (task.terminationStatus, String(data: data, encoding: .utf8) ?? "")
+        } catch {
+            return (-1, error.localizedDescription)
+        }
+    }
+
+    private func ensureServerURL() -> String {
+        let url = resolvedServerURL
+        if syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            syncServerURL = url
+        }
+        let service = ServerConnectionService()
+        try? service.setServerBaseURL(url)
+        return url
+    }
+
+    private func ensureServerThenPair() {
+        _ = ensureServerURL()
+        if !isServerRunning {
+            startServer()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                self.checkServerAndPair()
+            }
+        } else {
+            checkServerAndPair()
+        }
+    }
+
+    private func checkServerAndPair() {
+        let url = resolvedServerURL
+        let service = ServerConnectionService()
+        try? service.setServerBaseURL(url)
+        isCheckingSyncServer = true
+        Task {
+            let result = await service.checkHealth()
+            await MainActor.run {
+                isCheckingSyncServer = false
+                if case .reachable = result.status {
+                    isServerRunning = true
+                    syncServerStatus = result.message
+                    syncServerStatusColor = .green
+                    syncMessage = ""
+                    generatePairing()
+                } else {
+                    isServerRunning = false
+                    syncServerStatus = result.message
+                    syncServerStatusColor = .red
+                    syncMessage = result.message
+                }
+            }
+        }
+    }
+
+    private func generatePairing() {
+        let url = resolvedServerURL
+        guard !url.isEmpty else { return }
+        let service = ServerConnectionService()
+        try? service.setServerBaseURL(url)
+        Task {
+            do {
+                let result = try await service.generatePairing(serverURL: url)
+                let img = Self.generateQRImage(from: result.qrPayload)
+                await MainActor.run {
+                    pairingCode = result.pairingCode
+                    pairingExpiresAt = result.expiresAt
+                    qrPayload = result.qrPayload
+                    qrImage = img
+                    showQRPopover = true
+                    syncMessage = ""
+                }
+            } catch {
+                await MainActor.run {
+                    syncMessage = generateErrorMessage(error)
+                }
+            }
+        }
+    }
+
+    static func generateQRImage(from string: String) -> NSImage? {
+        guard let data = string.data(using: .utf8),
+              let filter = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        filter.setValue(data, forKey: "inputMessage")
+        filter.setValue("Q", forKey: "inputCorrectionLevel")
+        guard let output = filter.outputImage else { return nil }
+        let scale: CGFloat = 10
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+        let rep = NSCIImageRep(ciImage: scaled)
+        let nsImage = NSImage(size: rep.size)
+        nsImage.addRepresentation(rep)
+        return nsImage
+    }
+
+    private func ensureServerThenSync() {
+        _ = ensureServerURL()
+        if !isServerRunning {
+            startServer()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+                self.performSync()
+            }
+        } else {
+            performSync()
+        }
+    }
+
+    private func removeDevice(_ id: String) {
+        let url = resolvedServerURL
+        guard !url.isEmpty else { return }
+        let service = ServerConnectionService()
+        try? service.setServerBaseURL(url)
+        Task {
+            do {
+                try await service.removeDevice(id: id)
+                await MainActor.run {
+                    pairedDevices.removeAll { $0.id == id }
+                }
+            } catch {
+                await MainActor.run {
+                    syncMessage = generateErrorMessage(error)
+                }
+            }
+        }
+    }
+
+    private func performSync() {
+        isSyncing = true
+        syncMessage = ""
+        let url = resolvedServerURL
+        let service = ServerConnectionService()
+        try? service.setServerBaseURL(url)
+        Task {
+            do {
+                let remoteTasks = try await service.fetchTasks()
+                await MainActor.run {
+                    isSyncing = false
+                    syncMessage = "同步成功：拉取 \(remoteTasks.count) 项任务"
+                    NotificationCenter.default.post(name: .seqraSyncCompleted, object: nil)
+                }
+            } catch {
+                await MainActor.run {
+                    isSyncing = false
+                    syncMessage = generateErrorMessage(error)
+                }
+            }
+        }
+    }
+
+    private func generateErrorMessage(_ error: Error) -> String {
+        let msg = error.localizedDescription
+        if msg.contains("Could not connect") || msg.contains("cannot connect") || msg.contains("connection refused") {
+            return "无法连接服务器。请确认已点击「生成配对码」开启服务，且 iPhone 连接同一 Wi-Fi。"
+        }
+        if msg.contains("timed out") || msg.contains("timeout") {
+            return "连接超时。请检查防火墙设置，确保端口 3100 未被阻止。"
+        }
+        if msg.contains("not configured") {
+            return "未配置服务器。请先确认本机已连接 Wi-Fi。"
+        }
+        return "操作失败: \(msg)"
     }
 }
 

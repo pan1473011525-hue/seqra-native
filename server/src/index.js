@@ -3,6 +3,8 @@ const { PORT, HOST, SERVICE_NAME, VERSION } = require("./config");
 const { openDatabase } = require("./db");
 const healthRoutes = require("./routes/health");
 const apiRoutes = require("./routes/api");
+const pairingRoutes = require("./routes/pairing");
+const syncRoutes = require("./routes/sync");
 const errorHandler = require("./middleware/errorHandler");
 
 console.log(`[${SERVICE_NAME}] v${VERSION} starting...`);
@@ -18,6 +20,8 @@ app.use(express.json());
 
 app.use("/", healthRoutes);
 app.use("/", apiRoutes);
+app.use("/", pairingRoutes);
+app.use("/", syncRoutes);
 
 app.use(errorHandler);
 

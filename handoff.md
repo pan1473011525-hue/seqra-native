@@ -2,12 +2,266 @@
 
 ## Current State
 
-- Current git branch: `codex/canvas-alignment-guides`.
-- Task Canvas v1.7 grouping is in progress on `codex/canvas-alignment-guides`: canvas items now have nullable `group_id` persistence with a backward-compatible SQLite migration. Multi-selected items can be grouped from the toolbar/context menu or `⌘G`; selected groups can be ungrouped via toolbar/context menu or `⇧⌘G`. Selecting any item inside a group selects the whole group, additive selection toggles groups as units, and drag/delete/copy/paste/bring-to-front/send-to-back respect grouped selections. Copied groups get fresh group IDs so pasted groups are independent from originals. Pending: full local build verification once command approval/usage is available again.
-- Task Canvas v1.6 alignment guides are implemented on `codex/canvas-alignment-guides`: dragging a single item or selected group now shows live cyan/blue guide lines and snaps within a 6px screen-distance threshold to stationary items' left/center/right and top/center/bottom anchors. Guide line width is compensated against canvas zoom, drag updates remain non-animated, and positions still persist only once on drag end. SQLite schema is unchanged.
-- Task Canvas v1.5 multi-select has been merged back to `main`: Shift/Command-click toggles items into the selection set; dragging any selected item moves the selected group; Delete, copy, paste, and context-menu copy operate on the selected set; selected items show subtle shared outlines and the toolbar shows a multi-select count. SQLite schema is unchanged and the UI still uses `TaskCanvasRepository`.
-- `codex/motiontest-snapshot-crossfade` has been merged back to `main`. Snapshot Crossfade was tested but rejected because the sidebar and main surface still changed as separate layers and the click felt delayed. The app now uses the lighter combined transition instead: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
-- 2026-06-30 shadcn theme mapping is macOS-only and dark-mode-only for color. The selected OKLCH shadcn palette was translated into native SwiftUI `SeqraTheme` dark tokens for app/sidebar/panel/canvas surfaces, text, dividers, controls, and the shared primary accent. Light mode now uses a softer mist-cyan surface system for app/sidebar/panel/summary/control layers while keeping the original Seqra blue for primary buttons and selected states. The dark Task Canvas background has been lifted from near-black to a softer cyan-neutral work surface so it no longer reads as an empty black field. Interaction motion is unified across light and dark to avoid split-feel UX: `SeqraMotion` now uses shadcn-like short ease-out timings, 1pt press-down feedback, faster hover reveal, and shared popover/collapse tokens. Appearance settings now live under General, labels are `浅色模式` / `深色模式`, and the main toolbar has a light/dark quick toggle between task density and the narrowed date selector. The toolbar appearance toggle uses the same bordered flat-glass + 4pt inset active-fill structure as sort/density controls, with blue in light mode and cyan in dark mode. `windows-tauri` is intentionally untouched because Windows work is being continued on another machine. Verification: `./scripts/build-native-mac.sh` passed on 2026-06-30; local CoreSimulator/Xcode cache warnings still appear, but the macOS app target succeeds. Packaging: `./scripts/package-native-mac.sh` created and verified `安装包/Seqra-1.3.5-arm64.dmg` after the mist-cyan light theme and `1.3.5` version bump.
+- **Current git branch**: `feature/ios-desktop-sync` (based on `main`).
+- **Working tree**: Uncommitted — all 1.4.0 sync + iOS Phase 1-5 plus Codex stability pass and 1.4.1 package metadata.
+- **Version**: `1.4.1` everywhere (AppBrand, package.json/package-lock, package script, Xcode MARKETING_VERSION).
+- **Latest DMG**: `安装包/Seqra-1.4.1-arm64.dmg` — rebuilt after bundled sync-server packaging; VALID, `hdiutil verify` checksum valid. Mounted DMG inspection confirmed `序格.app` contains `Resources/sync-server` and `Resources/node/bin/node`, with `server/data` excluded.
+- **Post-package sync work**: iOS tombstone deletion sync plus desktop-only color/order preservation fixes are now included in the rebuilt 1.4.1 DMG.
+- **Latest date-sync repair**: 2026-07-01 found due-date corruption root cause: desktop/iOS DTOs parsed planner `yyyy-MM-dd` date fields with ISO formatters and fell back to `Date()`, which caused desktop dates to become 2026-06-30 and iOS dates to become 2026-07-01 after round-trip sync. Fixed desktop/iOS DTOs to parse/emit `start_date` and `due_date` as `yyyy-MM-dd`; timestamps remain ISO. Server `sync.js` and `api.js` now normalize incoming planner date fields to pure days. Live DB dates were restored from `~/Library/Application Support/Seqra/backups/seqra-20260630-092525.sqlite` after creating `seqra-before-date-repair-20260701.sqlite`; restored examples include `剪辑水花青年班录课视频` due `2026-07-31`, `小马可衍生形象制作` due `2026-07-15`, and `西安全新旗舰店拍摄` due `2026-07-15`.
+- **Latest iOS visual fix**: 2026-07-01 removed odd lines above/below the board/todo top segment controls by moving the header and segment controls outside the SwiftUI `List`; task rows remain inside `List`. Segment border opacity was softened.
+- **Latest installed builds**: iOS Debug build was installed and launched on iPhone `卤鸡爪` (`28D36254-E2F2-59E9-AED1-30942B44C034`). Rebuilt `安装包/Seqra-1.4.1-arm64.dmg`, verified with `hdiutil`, installed its `序格.app` to `/Applications`, and started the bundled sync server from the installed app resources. `http://127.0.0.1:3100/health` reports `ok=true`, `service=seqra-lan-server`, and `syncGuardVersion=ios-desktop-field-guard-2026-06-30b`.
+- **Latest iOS sort fix**: 2026-07-01 fixed board/todo card order changing while scrolling under the same selected sort mode. Root cause was incomplete Swift `sorted` comparators for equal deadline/priority/status values. `ContentView.swift` now uses one stable comparator for board and todo, with fallback keys: due day, desktop `sortOrder`, localized title, then UUID. iOS Debug build passed, and the updated app was installed/launched on iPhone `卤鸡爪`.
+- **Latest iOS settings work**: 2026-07-01 added real settings subpages for `回收站`, `通知设置`, and `关于我们`. The recycle bin lists deleted/tombstone tasks and supports swipe-to-restore; restore clears `deletedAt`, removes queued delete tombstones, marks the task `pendingUpdate`, and updates the pending push count. Notification settings currently persist local toggles only; real iOS notification scheduling is still a later phase. Debug build/install/launch on iPhone `卤鸡爪` passed after this step.
+- **Latest iOS display-name work**: 2026-07-01 changed the iOS generated Info.plist display name and in-app About/Settings labels so the phone shows `序格` instead of `Seqra iOS`. Built `Info.plist` reports `CFBundleDisplayName = 序格`. Bundle identifier remains `com.local.Seqra-iOS`, and the Xcode target/product artifact name remains `Seqra-iOS` to avoid breaking current pairing/install paths.
+- **Latest iOS week/settings fix**: 2026-07-01 changed iOS board period filtering to match desktop: planner weeks start on Monday, and tasks display when `startDate...dueDate` overlaps the selected period instead of only when `dueDate` falls inside it. Settings rows below the top connection card now share one row component vocabulary with aligned icon columns, consistent icon/text spacing, custom action pills, and hidden system `NavigationLink` chrome to remove duplicate right-side arrows.
+- **Latest iOS task detail/editor UX**: 2026-07-01 added a board `未完成 / 已完成` completion filter, restored note snippets on todo cards, and made board/todo cards tappable into a flatglass task detail sheet. Detail shows textual progress/status only, not percentages. Added edit and mark-complete actions; mark-complete stamps pending sync metadata. Reworked the iOS task editor from default Form controls into grouped flatglass panels with task info, date range, priority, textual progress/status, card color, and note fields. The board completion filter now lives as a compact menu pill in the `周期任务` section header instead of occupying a separate top row. Todo is back to unfinished tasks only, with filters scoped to unfinished states; completed tasks no longer enter deadline groups. Board/todo top control containers are height-locked to reduce tab-switch jitter, then tightened to reduce the empty gap before task cards. Latest polish swapped trailing swipe actions so delete is the outermost action, unified Settings bottom value pills, removed the remaining custom right chevrons so those pills align to the same right edge as sync action pills, changed editor priority/progress/card-color choices to consistent full-width capsules, changed editor dates to tappable fixed `yyyy-MM-dd` capsules that open a graphical date picker sheet, replaced the module picker with a matching gray option capsule, returned the `保存` toolbar action to plain text like `取消`, matched the todo sort button icon to the board sort icon, and replaced all remaining small SwiftUI system menus with custom compact popovers whose width is based on the longest option text. The project now includes `.agents/skills/impeccable/`, and the local context script plus detector run successfully for the full iOS app folder. `SyncService.pendingTasks/needsPush` are explicitly `@MainActor`, resolving the previous Swift concurrency build warning. Signed device Debug build passed; latest build installed and launched on iPhone `卤鸡爪`.
+- **Latest Mac sync-service work**: 2026-07-01 company-network port report was a stale UI error message, not a dead server. Verified `/health` works on `127.0.0.1:3100` and `10.100.31.188:3100`; Settings now replaces old startup-failure text after a successful start/health check. Rebuilt `安装包/Seqra-1.4.1-arm64.dmg`, `hdiutil verify` VALID.
+- **Latest iOS delete-sync finding**: desktop auto-refresh works for newly uploaded tasks; when deletion did not auto-sync, the Mac DB had no recent `delete` sync_events or new `deleted_at`, so the issue is on the iOS tombstone upload path rather than the desktop 2-second watcher.
+- **Runtime note**: If `/health` on port 3100 does not include `syncGuardVersion: ios-desktop-field-guard-2026-06-30b`, an old Node sync service is still running and must be stopped/restarted.
+
+## ⚠️ Known Issues (not introduced this session)
+
+1. **设置页崩溃** — 原路径为 `AppSettings.launchAtLoginToggleValue` → `SMAppService.status()` → `xpc_pipe_create` SIGTRAP。Codex stability pass 已移除设置页打开时的 `SMAppService.status` 读取，登录项状态暂以 UserDefaults 兜底；仍建议后续真机验证开关 register/unregister 行为。
+2. **便签编辑无法退出** — Codex 已在 2026-06-30 修复 `TaskCardView` 的 AppKit 便签编辑退出逻辑：点击便签外、Esc、⌘Enter、firstResponder 释放都会结束编辑；事件监听会在视图拆卸时清理。`./scripts/build-native-mac.sh` 已通过。建议下一步实际运行 app 做一次手动点击验证。
+3. **画布打开崩溃** — `ScrollEnvironmentStorage` → `ObservationTracking` SIGSEGV at 0x404fc00000000008. macOS 26.5 + Xcode 26.6 环境。SwiftUI 框架 bug。建议外层包 `.clipped()` 或去除嵌套 ScrollView。
+
+## Completed: macOS 1.4.0 Sync Foundation
+
+| 文件 | 改动 |
+|------|------|
+| `server/src/routes/api.js` | POST/PUT/DELETE tasks/modules, version 乐观锁 |
+| `server/src/routes/pairing.js` | **新建** 配对码/设备 CRUD |
+| `server/src/routes/sync.js` | **新建** sync push/changes/status |
+| `server/src/index.js` | 注册 pairing + sync 路由 |
+| `server/src/config.js` | DB_PATH → Mac App SQLite |
+| `server/src/schema.js` | 已有 DB 时只补 server_meta |
+| `PlannerModels.swift` | +updatedAt/version/syncStatus/lastModifiedBy |
+| `DatabaseModels.swift` | +ServerTaskDTO/ServerDeviceDTO + 映射 |
+| `PlannerRepository.swift` | +loadTasksChangedSince |
+| `SQLitePlannerRepository.swift` | loadTasks 读取 sync 字段 |
+| `PlannerStore.swift` | stamp(), reloadFromDatabase(), NotificationCenter seqraSyncCompleted |
+| `ServerConnectionService.swift` | +fetchTasks/pushTasks/generatePairing 等 10+ 方法 |
+| `SettingsView.swift` | **完整重写** — WiFi/IP 检测、node 启动、QR 弹窗、设备管理、拉取/推送按钮 |
+| `AppBrand.swift` / `package.json` / `package-native-mac.sh` | version → 1.4.0 |
+| `native-mac/Seqra.xcodeproj/project.pbxproj` | MARKETING_VERSION → 1.4.0 |
+
+## Completed: Codex Stability Pass — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `server/src/schema.js` | 初始化不再在已有 `server_meta` 时提前返回；始终创建同步表、索引、默认数据，并对旧 Mac SQLite 补 `users/projects/tasks` 兼容列 |
+| `SQLiteDatabase.swift` | Mac SQLite schema 新增 `server_meta`、`sync_events`、`devices`，并补同步/server 兼容迁移 |
+| `DatabaseModels.swift` | `ScheduleItemRecord` 从 `PlannerTask` 映射时保留 `version/syncStatus/lastModifiedBy` |
+| `SQLitePlannerRepository.swift` | 软删除时递增版本并记录 `last_modified_by` |
+| `AppSettings.swift` / `SettingsView.swift` | 设置页打开时不再读取 `SMAppService.mainApp.status`，避免已知 SIGTRAP 路径 |
+| `ios/Seqra-iOS/.../TaskModels.swift` | iOS SwiftData 任务新增同步元数据字段 |
+| `ios/Seqra-iOS/.../SyncService.swift` | iOS DTO 带版本/更新时间/删除/同步状态；push 使用配对 deviceId，只发送 pending/未同步任务，accepted 后回写版本 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 配对后保存 deviceId；push 后应用 accepted/rejected 结果 |
+
+### Verification
+
+- `node --check server/src/schema.js` ✅
+- `node --check server/src/routes/sync.js` ✅
+- temp-HOME server schema open verified `server_meta/sync_events/devices` creation ✅
+- `./scripts/build-native-mac.sh` ✅
+- iOS Swift typecheck via `xcrun swiftc -typecheck ...` ✅
+- `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -destination generic/platform=iOS -derivedDataPath ios/build/DerivedData CODE_SIGNING_ALLOWED=NO build` reached asset catalog compilation, then failed on local Xcode/CoreSimulator runtime availability: `No available simulator runtimes for platform iphonesimulator`. Swift source typecheck passes separately.
+
+### Remaining Sync Follow-ups
+
+1. Conflict UI remains minimal: iOS marks conflict metadata but does not present a resolution screen.
+2. Previously overwritten desktop task colors cannot be inferred automatically from the current corrupted DB state; restore from backup or manually reselect colors if needed.
+
+## Completed: Desktop Note Editor Fix — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `TaskCardView.swift` | `PlainNoteTextView` 改用 `DismissibleNoteNSTextView`，支持 Esc / ⌘Enter 退出编辑 |
+| `TaskCardView.swift` | 编辑中安装本地鼠标事件监听，点击便签区域外会结束编辑并让点击继续传递给目标控件 |
+| `TaskCardView.swift` | `dismantleNSView` 清理事件监听并释放 firstResponder，避免编辑态残留导致按钮无法点击 |
+
+### Verification
+
+- `./scripts/build-native-mac.sh` ✅
+
+## Completed: iOS Tombstone Sync — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `ios/Seqra-iOS/.../ContentView.swift` | iOS 列表删除改为 soft delete：写入 `deletedAt`、`pendingDelete`、`updatedAt`、`lastModifiedBy = ios`，不再直接删除 SwiftData 行 |
+| `ios/Seqra-iOS/.../SyncService.swift` | 拉取请求改为 `includeDeleted=1`；push 后优先应用 server 返回的完整 task DTO；保存 `note_color` 但不在 iOS 正常 push 中提交桌面颜色字段 |
+| `ios/Seqra-iOS/.../TaskModels.swift` | 新增 `TaskItem.apply(...)`，用于把权威 server task 写回本地；新增 `noteColorRaw` 保存桌面卡片颜色 |
+| `server/src/routes/sync.js` | accepted push item 返回完整 `task`；收到 `deleted_at` 时记录 delete 事件；accepted 行强制 `sync_status = synced` |
+
+### Verification
+
+- `node --check server/src/routes/sync.js` ✅
+- `./scripts/build-native-mac.sh` ✅
+- iOS Swift typecheck via `xcrun swiftc -typecheck ...` ✅
+
+### Next Suggested Acceptance
+
+1. iOS 删除一条已同步任务。
+2. iOS 点推送到电脑。
+3. Mac 点同步刷新或重载数据库，确认任务进入回收/删除状态。
+4. Mac 再拉取到 iOS，确认被删任务不会重新出现在 active 列表。
+
+## Completed: iOS Desktop Field Sync Guard — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `ios/Seqra-iOS/.../SyncService.swift` | iOS 正常任务 push 不再提交 `note_color` / `sort_order`，手机端不再覆盖桌面专属的卡片颜色和手动排序 |
+| `ios/Seqra-iOS/.../SyncService.swift` | 拉取改为合并远端任务；本地 `pendingCreate/pendingUpdate/pendingDelete/conflict` 任务不会被拉取结果覆盖，避免删除墓碑在推送前丢失 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 拉取按钮改用 `mergeRemoteTasks`；列表删除按当前可见非删除任务取索引 |
+| `server/src/routes/sync.js` | iOS 旧 payload 若带默认 `note_color = paper` 或 `sort_order = 0`，服务端保留已有桌面值；删除 tombstone 先于版本冲突处理，只更新删除元数据，不碰颜色/排序 |
+| `server/src/routes/health.js` | `/health` 和 `/version` 返回 `syncGuardVersion`，用于确认当前运行服务不是旧代码 |
+
+### Verification
+
+- `node --check server/src/config.js && node --check server/src/routes/health.js && node --check server/src/routes/sync.js` ✅
+- Local HTTP sync simulation: default iOS color/order payload preserves desktop fields; stale iOS delete writes `deleted_at` ✅
+- `./scripts/build-native-mac.sh` ✅
+- iOS Swift typecheck via `xcrun swiftc -typecheck ...` ✅
+
+### Acceptance Notes
+
+1. 更新后的代码会阻止后续 iOS 同步继续把桌面颜色覆盖成默认色。
+2. 如果某些桌面任务颜色已经被旧同步覆盖，当前数据里已没有原颜色来源，需要从备份恢复或手动重新选择颜色。
+3. 手机端删除同步到电脑后是软删除：桌面端会进入 `回收站`，不是永久删除；现有回收站自动清理周期仍是 15 天。
+4. 验收删除链路时，建议顺序为 iOS 删除任务 → iOS 推送 → Mac 主界面等待自动刷新，确认任务进入回收站、不再复活、不再跳到最前方。
+
+## Completed: Sync UX Simplification — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `PlannerRepository.swift` / `SQLitePlannerRepository.swift` | 新增 `changeToken()`，用于检测共享 SQLite 是否被同步服务写入 |
+| `PlannerStore.swift` | 每 2 秒轻量检查数据库令牌；手机 push 后 Node 写库，Mac 主界面自动 reload，无需再进设置点击同步；轮询实现已从 RunLoop `Timer` 改为 Swift concurrency task |
+| `SettingsView.swift` | 手机同步区新增 `启动服务` / `停止服务` / `刷新服务`；刷新会清理端口 3100 的旧监听进程再启动新服务 |
+| `ServerConnectionService.swift` | 健康检查要求 `syncGuardVersion`，避免旧 Node 服务继续被当成可用服务 |
+
+## Completed: iOS Delete Upload Hardening — 2026-06-30
+
+| 文件 | 改动 |
+|------|------|
+| `ios/Seqra-iOS/.../TaskModels.swift` | 新增 `TaskItem.markDeleted()`，统一写入 `deletedAt`、`updatedAt`、`pendingDelete`、`lastModifiedBy = ios`，递增本地 `version`，并清空 `lastSyncedAt` |
+| `ios/Seqra-iOS/.../SyncService.swift` | push 筛选改为 `needsPush`：除 pending/未同步任务外，只要本地 `updatedAt` 晚于 `lastSyncedAt`，也会上传；删除墓碑不会因状态字段异常而漏发 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 分类列表删除和最近任务上下文菜单删除都走 `markDeleted()`，避免不同入口写入的墓碑字段不一致 |
+| `ios/Seqra-iOS/.../SyncService.swift` | pull 合并改为按 `updatedAt` 判断：只保护真正比远端新的本地 pending 新建/编辑；显式拉取时不再让本地 `pendingDelete` 墓碑隐藏桌面仍可见的任务，避免“拉取 14 项、本机显示 0 项” |
+| `ios/Seqra-iOS/.../ContentView.swift` | pull 成功提示新增本机可见数量，例如“拉取 14 项任务，本机显示 14 项”，便于定位数据层和 UI 层差异 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 手机端首页新增 `回收站`；删除任务后保留 `deletedAt` 墓碑并进入回收站，推送时会和主界面任务一起纳入本地变更集合 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 最近任务和分类任务列表增加显式删除按钮；删除后显示“已标记删除，待推送 X 项”，推送后显示待推送数量/成功数量，便于判断是本地没标记还是服务端没接收 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 手机端回收站支持“恢复任务”；恢复会清空 `deletedAt`、递增版本、标记 `pendingUpdate`，下一次推送可把恢复状态同步回桌面 |
+| `ios/Seqra-iOS/.../SyncService.swift` | 正常任务 DTO 显式发送 `deleted_at = null`，避免从手机回收站恢复后桌面端旧 `deleted_at` 残留 |
+| `ios/Seqra-iOS/.../PendingDeleteQueue.swift` | 新增 `UserDefaults` 待删墓碑队列；删除动作同时写 SwiftData 和队列，防止 SwiftData 查询刷新/子页面状态不同步导致 push 显示 0 项 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 主界面 active 列表会隐藏待删队列中的任务，回收站会合并显示待删队列；分类页删除改为回调首页统一 `markDeleted()` |
+| `ios/Seqra-iOS/.../SyncService.swift` | `pendingTasks(from:)` 公开给 UI 复用，push 前会合并 SwiftData 本地任务和待删队列 tombstone |
+| `ios/Seqra-iOS/.../ContentView.swift` | iOS 主界面重构为 `看板` / `待办` / `设置` 三栏；底栏改成浮动 flatglass/liquid 风格但不做高光玻璃 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `看板` 新增周/月/季度/全览、周日期选择、搜索、排序、添加任务、周期总结和新的任务卡片样式 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 任务卡显示任务名称、模块、负责人、截止日期、优先级、状态进度和便签内容；编辑/删除改为左滑动作 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `待办` 改为按 deadline 分组：已逾期、今天截止、明天截止、本周稍后、以后，并保留搜索/状态筛选 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `设置` 承载配对状态、配对按钮、拉取、推送、主题切换、通知和关于入口 |
+| `native-mac/Seqra/SettingsView.swift` | 启动同步服务时优先使用 App 内置 `Resources/sync-server` 和 `Resources/node/bin/node`，开发目录仅作为 fallback |
+| `scripts/build-native-mac.sh` / `scripts/package-native-mac.sh` | 代码签名前嵌入 server 代码、node_modules 和单文件 Node；排除 `server/data`，避免把本机数据库打进交付包 |
+
+### Verification
+
+- `./scripts/build-native-mac.sh` ✅
+- `node --check server/src/config.js && node --check server/src/routes/health.js && node --check server/src/routes/sync.js` ✅
+
+## Completed: iOS UI Feedback Pass — 2026-07-01
+
+| 文件 | 改动 |
+|------|------|
+| `ios/Seqra-iOS/.../ContentView.swift` | 底栏改为更薄、更贴近底部的 Apple Music-like flatglass 样式；内容上滑后收起为右下圆形按钮，点击展开 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `看板` 去掉左上周期菜单、周日期条、任务总结和周期数量；保留并上移加高 `周/月/季度/全览` 分段控制 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `看板` 搜索改为图标按钮，与排序、新增同排；搜索通过轻量输入提示完成 |
+| `ios/Seqra-iOS/.../ContentView.swift` | `待办` 搜索改为图标按钮；三点按钮实装为排序菜单；状态分段控制高度与看板周期按钮一致 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 看板/待办任务卡去掉右侧文字优先级和底部百分比进度，保留状态 pill |
+| `ios/Seqra-iOS/.../ContentView.swift` | 任务卡背景按桌面端 `paper/sage/sky/lavender/wheat/peach` 卡片色映射为磨砂玻璃加浅色 wash，提升与页面底色的区分 |
+
+### Verification
+
+- `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -configuration Debug -destination 'platform=iOS,id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ios/build/DerivedData build` ✅
+- `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 ios/build/DerivedData/Build/Products/Debug-iphoneos/Seqra-iOS.app` ✅
+
+## Completed: iOS Add Task and Card Sizing Fix — 2026-07-01
+
+| 文件 | 改动 |
+|------|------|
+| `ios/Seqra-iOS/.../ContentView.swift` | 新增 `TaskEditorRoute`，用 `sheet(item:)` 明确区分 `new` 和 `edit(task)`，避免新增任务时沿用上一次编辑对象状态 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 卡片左侧竖条颜色改回按优先级显示：高红、中橙/黄、低绿；卡片背景继续按桌面端卡片色显示 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 新建任务明确写入 `pendingCreate`、`lastModifiedBy = ios`、`lastSyncedAt = nil` 和 fresh timestamps |
+| `ios/Seqra-iOS/.../ContentView.swift` | 任务保存从 `try?` 改为 `do/catch`，保存失败会弹出错误提示 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 新建保存成功后回调首页，清空搜索、切到 `全览`、选中任务截止日期，并把新任务合并到可见缓存，避免 SwiftData 查询刷新延迟导致“保存了但看不到” |
+| `ios/Seqra-iOS/.../ContentView.swift` | active/deleted 任务显示改为合并 SwiftData、本次拉取缓存和本次新建缓存，而不是本地查询非空时忽略缓存 |
+| `ios/Seqra-iOS/.../ContentView.swift` | 看板/待办任务卡使用固定高度，标题、元信息和便签在卡片内部截断，不再因内容长短改变卡片大小 |
+
+### Verification
+
+- `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -configuration Debug -destination 'platform=iOS,id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ios/build/DerivedData build` ✅
+- `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 ios/build/DerivedData/Build/Products/Debug-iphoneos/Seqra-iOS.app` ✅
+- `xcrun devicectl device process launch --device 28D36254-E2F2-59E9-AED1-30942B44C034 com.local.Seqra-iOS` ✅
+
+## Completed: Mac Sync Service Status Message Fix — 2026-07-01
+
+| 文件 | 改动 |
+|------|------|
+| `native-mac/Seqra/SettingsView.swift` | `startServer()` 成功后会写入当前 `/health` 地址并覆盖旧的红色失败提示，不再残留 `npm install` 假错误 |
+| `native-mac/Seqra/SettingsView.swift` | 配对前健康检查成功时清空旧 `syncMessage`，避免网络切换后旧错误继续显示 |
+
+### Verification
+
+- `curl --noproxy '*' http://127.0.0.1:3100/health` ✅ returned healthy `seqra-lan-server`
+- `curl --noproxy '*' http://10.100.31.188:3100/health` ✅ returned healthy `seqra-lan-server`
+- `ps -p 14278 -o pid,ppid,stat,etime,command` ✅ confirmed `/Applications/序格.app/Contents/Resources/node/bin/node src/index.js`
+- `./scripts/build-native-mac.sh` ✅
+- `./scripts/package-native-mac.sh` ✅
+- `hdiutil verify 安装包/Seqra-1.4.1-arm64.dmg` ✅ checksum VALID
+- `xcodebuild -list -project ios/Seqra-iOS/Seqra-iOS.xcodeproj` ✅ — scheme `Seqra-iOS` is present.
+- `xcrun devicectl list devices` ✅ — detected iPhone `卤鸡爪` (`28D36254-E2F2-59E9-AED1-30942B44C034`).
+- `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -configuration Debug -destination 'platform=iOS,id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ios/build/DerivedData build` ✅.
+- `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 ios/build/DerivedData/Build/Products/Debug-iphoneos/Seqra-iOS.app` ✅ — installed bundle `com.local.Seqra-iOS`.
+- `xcrun devicectl device process launch --device 28D36254-E2F2-59E9-AED1-30942B44C034 com.local.Seqra-iOS` ✅.
+- Rebuilt, reinstalled, and relaunched the iOS app again after the pull-visibility merge fix ✅.
+- Rebuilt, reinstalled, and relaunched the iOS app again after the explicit-pull `pendingDelete` restore fix ✅.
+- Rebuilt, reinstalled, and relaunched the iOS app again after adding the phone-side 回收站 and delete/restore diagnostics ✅.
+- Rebuilt, reinstalled, and relaunched the iOS app again after adding the persistent pending-delete queue fallback ✅.
+- `xcodebuild -project ios/Seqra-iOS/Seqra-iOS.xcodeproj -scheme Seqra-iOS -configuration Debug -destination 'platform=iOS,id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ios/build/DerivedData build` ✅ after the three-tab UI redesign.
+- `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 ios/build/DerivedData/Build/Products/Debug-iphoneos/Seqra-iOS.app` ✅ after the three-tab UI redesign.
+- Automatic `devicectl` launch after the UI redesign was blocked by Codex usage-limit approval; manually open Seqra on iPhone for visual acceptance.
+- `KEEP_NATIVE_APP=1 ./scripts/build-native-mac.sh` ✅ — Debug `.app` contains bundled `sync-server` and `node/bin/node`.
+- `./scripts/package-native-mac.sh` ✅ — rebuilt `安装包/Seqra-1.4.1-arm64.dmg`; `hdiutil verify` VALID.
+- Mounted `安装包/Seqra-1.4.1-arm64.dmg` and inspected `序格.app` ✅ — bundled `Resources/sync-server`, `Resources/node/bin/node`, and no `Resources/sync-server/data`.
+
+### Current iOS Delete Acceptance Focus
+
+1. 手机端先拉取桌面任务，确认列表正常显示。
+2. 在最近任务或分类列表里点任务行右侧垃圾桶，确认提示变为 `已标记删除，待推送 1 项` 或更高。
+3. 点 `推送到电脑`。如果提示 `待推送 1 项，1 项任务已同步到电脑`，Mac 应自动刷新并把该任务放进桌面回收站。
+4. 如果删除后仍提示待推送 `0 项`，先确认安装的是 23:12 后的新包；新版已加入待删队列，正常不会再因 SwiftData 刷新问题变成 0。
+5. 如果待推送大于 0 但成功为 0，问题在服务端接收/版本冲突或旧端口服务，需要优先点桌面设置里的 `刷新服务` 后重试。
+
+## Completed: iOS Phase 1-5
+
+| 文件 | 说明 |
+|------|------|
+| `ios/Seqra-iOS/Seqra-iOS.xcodeproj/` | Xcode 工程, iOS 26.5, SwiftUI |
+| `ios/Seqra-iOS/Seqra-iOS/SeqraApp.swift` | +modelContainer |
+| `ios/Seqra-iOS/Seqra-iOS/ContentView.swift` | Dashboard + 扫码 + 拉取/推送 |
+| `ios/Seqra-iOS/Seqra-iOS/Models/TaskModels.swift` | @Model + SeedData |
+| `ios/Seqra-iOS/Seqra-iOS/Scanner/QRScannerView.swift` | AVFoundation QR 扫码 |
+| `ios/Seqra-iOS/Seqra-iOS/Network/PairingService.swift` | POST /api/v1/pairing/verify |
+| `ios/Seqra-iOS/Seqra-iOS/Network/SyncService.swift` | GET/POST tasks + DTO 映射 |
+| `ios/Seqra-iOS/Seqra-iOS/Assets.xcassets/` | AppIcon 1024x1024 |
+
+### iOS 验收状态
+| Phase | 状态 |
+|-------|------|
+| 1 空壳 + 真机 | ✅ 安装到 iPhone "卤鸡爪" |
+| 2 SwiftData | ✅ 持久化 |
+| 3 扫码配对 | ✅ 配对成功 |
+| 4 只读同步 | ✅ 拉取电脑任务 |
+| 5 写入同步 | ✅ 推送到电脑（需点同步刷新） |
 - Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
 - SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
 - Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
@@ -717,3 +971,52 @@
 4. **Mac App SyncService** — 独立于 PlannerStore 的同步服务 + 手动同步按钮。
 5. **备份恢复 UI** — 备份列表、校验按钮、恢复确认（见 `docs/backup-restore.md`）。
 6. **DMG 重新打包** — 下次代码变更后重新打 `1.1.2+` DMG。
+
+---
+
+## 1.4.0 会话新增/修改文件索引
+
+### Server (新增/修改)
+| 文件 | 说明 |
+|------|------|
+| `server/src/routes/api.js` | 扩展 POST/PUT/DELETE tasks & modules |
+| `server/src/routes/pairing.js` | **新建** 配对码生成/验证 + 设备 CRUD |
+| `server/src/routes/sync.js` | **新建** 同步 push/changes/status |
+| `server/src/index.js` | 注册 pairing + sync 路由 |
+
+### Mac App — 数据/网络层 (修改)
+| 文件 | 说明 |
+|------|------|
+| `native-mac/Seqra/PlannerModels.swift` | PlannerTask +4 sync 字段 |
+| `native-mac/Seqra/Data/DatabaseModels.swift` | +ServerTaskDTO/ServerDeviceDTO 等 DTO + 映射 |
+| `native-mac/Seqra/Data/PlannerRepository.swift` | +loadTasksChangedSince 协议方法 |
+| `native-mac/Seqra/Data/SQLitePlannerRepository.swift` | loadTasks 读取 sync 字段 |
+| `native-mac/Seqra/PlannerStore.swift` | 写操作自动 stamp (version + updatedAt) |
+| `native-mac/Seqra/Data/ServerConnectionService.swift` | +fetchTasks/pushTasks/generatePairing 等 10+ 方法 |
+
+### Mac App — UI (修改)
+| 文件 | 说明 |
+|------|------|
+| `native-mac/Seqra/SettingsView.swift` | 新增「手机同步」面板，含网络检测/服务器管理/QR 弹窗/设备管理/同步按钮 |
+
+### Mac App — 版本/构建 (修改)
+| 文件 | 说明 |
+|------|------|
+| `native-mac/Seqra/AppBrand.swift` | version → 1.4.0 |
+| `package.json` | version → 1.4.0 |
+| `scripts/package-native-mac.sh` | VERSION → 1.4.0 |
+| `CHANGELOG.md` | 1.4.0 条目 |
+
+### iOS (新建)
+| 文件 | 说明 |
+|------|------|
+| `ios/Seqra-iOS/Seqra-iOS.xcodeproj/` | Xcode 工程 (iOS 26.5, SwiftUI) |
+| `ios/Seqra-iOS/Seqra-iOS/SeqraApp.swift` | App 入口 |
+| `ios/Seqra-iOS/Seqra-iOS/ContentView.swift` | Dashboard + 任务列表 |
+| `ios/Seqra-iOS/Seqra-iOS/Models/TaskModels.swift` | TaskItem 模型 + MockData |
+| `ios/Seqra-iOS/Seqra-iOS/Assets.xcassets/` | AppIcon (1024x1024 从 macOS 版复制) |
+
+### 构建物
+| 文件 | 说明 |
+|------|------|
+| `安装包/Seqra-1.4.0-arm64.dmg` | macOS 交付包，hdiutil verify VALID |

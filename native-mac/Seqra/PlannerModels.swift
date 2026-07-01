@@ -188,6 +188,10 @@ struct PlannerTask: Codable, Identifiable, Equatable {
     var noteColor: NoteColor
     var note: String
     var deletedAt: Date?
+    var updatedAt: Date
+    var version: Int
+    var syncStatus: SyncStatus
+    var lastModifiedBy: String
 
     var isDeleted: Bool { deletedAt != nil }
 
@@ -204,7 +208,11 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         status: TaskStatus,
         noteColor: NoteColor,
         note: String,
-        deletedAt: Date?
+        deletedAt: Date?,
+        updatedAt: Date = Date(),
+        version: Int = 1,
+        syncStatus: SyncStatus = .synced,
+        lastModifiedBy: String = "local_user"
     ) {
         self.id = id
         self.title = title
@@ -219,6 +227,10 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         self.noteColor = noteColor
         self.note = note
         self.deletedAt = deletedAt
+        self.updatedAt = updatedAt
+        self.version = version
+        self.syncStatus = syncStatus
+        self.lastModifiedBy = lastModifiedBy
     }
 
     enum CodingKeys: String, CodingKey {
@@ -235,6 +247,10 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         case noteColor
         case note
         case deletedAt
+        case updatedAt
+        case version
+        case syncStatus
+        case lastModifiedBy
     }
 
     init(from decoder: Decoder) throws {
@@ -252,6 +268,10 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         noteColor = try container.decode(NoteColor.self, forKey: .noteColor)
         note = try container.decode(String.self, forKey: .note)
         deletedAt = try container.decodeIfPresent(Date.self, forKey: .deletedAt)
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
+        version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
+        syncStatus = try container.decodeIfPresent(SyncStatus.self, forKey: .syncStatus) ?? .synced
+        lastModifiedBy = try container.decodeIfPresent(String.self, forKey: .lastModifiedBy) ?? "local_user"
     }
 }
 

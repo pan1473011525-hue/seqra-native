@@ -116,6 +116,31 @@ function createIndexes(db) {
   `);
 }
 
+function runMigrations(db) {
+  const migrations = [
+    "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member'",
+    "ALTER TABLE users ADD COLUMN password_hash TEXT",
+    "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE users ADD COLUMN deleted_at TEXT",
+    "ALTER TABLE projects ADD COLUMN status TEXT NOT NULL DEFAULT 'active'",
+    "ALTER TABLE projects ADD COLUMN created_by TEXT",
+    "ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE tasks ADD COLUMN last_modified_by TEXT",
+    "ALTER TABLE tasks ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
+    "ALTER TABLE tasks ADD COLUMN sort_order REAL NOT NULL DEFAULT 0",
+  ];
+
+  for (const sql of migrations) {
+    try {
+      db.exec(sql);
+    } catch (err) {
+      if (!String(err.message || "").includes("duplicate column name")) {
+        throw err;
+      }
+    }
+  }
+}
+
 /**
  * Seeds default data if it does not already exist. Idempotent.
  */
@@ -180,6 +205,7 @@ function seedDefaultData(db) {
  */
 function initializeSchema(db) {
   createTables(db);
+  runMigrations(db);
   createIndexes(db);
   seedDefaultData(db);
 }
