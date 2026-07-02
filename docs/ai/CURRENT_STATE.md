@@ -37,6 +37,10 @@
 - iOS 任务详情页进一步调整为“状态 + 便签”快速草稿：用户在四个状态按钮里选择状态、直接编辑便签，再点“应用调整”写入本地待推送；底部不再放“完成任务”单独动作。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 任务卡元信息密度已微调：看板/待办任务卡日期展示改为 `yy-M-d`，例如 `26-7-12`；元信息图标和文字间距收紧。该改动只影响任务卡 UI 展示，不改变同步、存储或编辑器日期格式。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 列表-详情-状态更新链路已完成手机端验收：看板/待办任务卡、详情页状态与便签快速应用、返回列表刷新、任务卡紧凑元信息均确认一致，无需新增待办页规则。
+- iOS 动效与交互体验第一轮已完成代码接入、iPhone signed build、`devicectl` 安装和启动：顶部看板周期按钮与待办筛选按钮统一为滑块选中态；底栏收起/展开改为当前 tab 图标共享元素向右侧圆形按钮收纳/回位，文字渐隐；任务卡、详情页、列表变化与设置同步按钮增加轻量动效/触感。
+- iOS 动效细节已按 Liquid Glass/产品 UI 的减法方向继续收口：普通点击底栏切换时只保留选中滑块移动，图标和文字不再做跳动/缩放；顶部看板周期和待办筛选选中态已从 matched geometry 改为直接计算位置的胶囊滑块；底栏收起不再整体缩放，只做轻量右移淡出并保留当前 tab 图标连续性。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`，等待手机端体验确认。
+- iOS 顶栏/底栏滑块已进一步对齐 macOS 端 `SlidingSelectionBackground`：动画曲线使用 macOS `SeqraMotion.selection` 对应的 `.easeOut(duration: 0.16)`，滑块按 `selectedIndex` 而不是 enum/object 触发动画，分段宽度与 inset 计算方式也贴近 macOS。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 设置二级页面已隐藏主底栏：从设置进入同步冲突、回收站、通知设置、关于我们时，底栏会退出并释放底部空间；返回设置首页后恢复底栏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - 同步链路已修复日期字段漂移问题：planner date 使用 `yyyy-MM-dd`，timestamp 使用 ISO。
 - 同步链路已防止 iOS 覆盖 desktop-only 的 `note_color` 和 `sort_order`。
 - iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨。
@@ -65,6 +69,7 @@
 - iOS 看板：周期视图、搜索、排序、添加任务、任务卡。
 - iOS 待办：按 deadline 组织，主要面向未完成任务。
 - iOS 设置：配对、拉取、推送、主题、通知、关于、回收站。
+- iOS 设置二级页面：回收站、同步冲突、通知设置、关于我们属于设置内局部任务，不保留主底栏。
 
 ## 技术状态
 

@@ -36,6 +36,10 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - iOS 任务详情页进一步改为“状态 + 便签”快速草稿：四个状态按钮只负责选择具体任务状态，便签可直接编辑，底部按钮统一为“应用调整”；完整字段仍通过“编辑完整信息”进入编辑页。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 任务卡元信息密度已微调：看板/待办任务卡日期展示改为 `yy-M-d`，例如 `26-7-12`；元信息图标和文字间距收紧。该改动只影响任务卡 UI 展示，不改变同步、存储或编辑器日期格式。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 列表-详情-状态更新链路已完成手机端验收：看板/待办任务卡、详情页状态与便签快速应用、返回列表刷新、任务卡紧凑元信息均确认一致，无需新增待办页规则。
+- iOS 动效与交互体验第一轮已完成代码接入、iPhone signed build、`devicectl` 安装和启动：顶部看板周期按钮与待办筛选按钮统一为滑块选中态；底栏收起/展开改为当前 tab 图标共享元素向右侧圆形按钮收纳/回位，文字渐隐；任务卡、详情页、列表变化与设置同步按钮增加轻量动效/触感。
+- iOS 动效细节已按 Liquid Glass/产品 UI 的减法方向继续收口：普通点击底栏切换时只保留选中滑块移动，图标和文字不再做跳动/缩放；顶部看板周期和待办筛选选中态已从 matched geometry 改为直接计算位置的胶囊滑块；底栏收起不再整体缩放，只做轻量右移淡出并保留当前 tab 图标连续性。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`，等待手机端体验确认。
+- iOS 顶栏/底栏滑块已进一步对齐 macOS 端 `SlidingSelectionBackground`：动画曲线使用 macOS `SeqraMotion.selection` 对应的 `.easeOut(duration: 0.16)`，滑块按 `selectedIndex` 而不是 enum/object 触发动画，分段宽度与 inset 计算方式也贴近 macOS。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 设置二级页面已隐藏主底栏：从设置进入同步冲突、回收站、通知设置、关于我们时，底栏会退出并释放底部空间；返回设置首页后恢复底栏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS Xcode target `MARKETING_VERSION` 已跟随产品版本统一到 `1.4.1`。
 - iOS 到 desktop 同步已防止手机端覆盖桌面专属 `note_color` / `sort_order`。
 - planner 日期字段 `start_date` / `due_date` 已按 `yyyy-MM-dd` 解析和发送，避免同步后漂移到当前日期；时间戳仍使用 ISO。
@@ -67,6 +71,7 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - iOS 版本跟随产品版本，当前与 macOS/package 统一为 `1.4.1`。
 - iOS 冲突处理保存电脑端快照用于字段级对比；设置页会自动预检本机待推送变更与电脑端当前任务的差异；处理动作支持单条和批量，保留电脑版本会拉取并应用桌面端内容，保留手机版本会转为待推送更新并自动推送到电脑。
 - iOS 任务详情页定位为查看和快速动作，支持快速改状态和便签；编辑页定位为完整字段修改；详情页不要重复塞完整表单。
+- iOS 设置二级页面定位为局部任务页，不保留三栏主底栏。
 - Windows Tauri 版本存在，但当前阶段主上下文聚焦 macOS + iOS + LAN sync；Windows 细节需要时再读对应目录。
 - iOS 子项目的 Git 归属待确认，后续 Codex 检查变更必须同时检查根仓库和 `ios/Seqra-iOS` 子仓库。
 
