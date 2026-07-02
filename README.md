@@ -2,7 +2,7 @@
 
 Seqra（序格）是一款面向个人和小团队的本地优先工作排期工具。它以周、月、季度和全览为核心视角，帮助用户把任务按模块、负责人、状态和日期组织起来，并在 macOS 上提供轻量、原生、低干扰的排期体验。
 
-当前主力版本是 SwiftUI 原生 macOS 应用。项目中也保留了 Windows Tauri 版本、局域网服务端和早期原型代码，用于后续跨平台与同步能力演进。
+当前主力版本是 SwiftUI 原生 macOS 应用，并正在推进 iOS SwiftUI/SwiftData + 局域网同步。项目中也保留了 Windows Tauri 版本和早期原型代码，用于后续跨平台能力演进。
 
 ## 功能亮点
 
@@ -19,16 +19,16 @@ Seqra（序格）是一款面向个人和小团队的本地优先工作排期工
 
 ## 最新版本
 
-当前版本：`1.3.3`
+当前版本：`1.4.1`
 
-`1.3.3` 重点改动：
+`1.4.1` 重点状态：
 
-- 新增 macOS 设置页入口和完整设置项
-- 加入自定义深色主题，并覆盖主界面、设置页、任务编辑、回收站和任务画布
-- 调整任务卡为浅色/深色均可用的磨砂玻璃配色
-- 优化任务卡 hover，实现低资源占用的局部悬停反馈
-- 修正浅色模式下 hover 覆层过重的问题，保留灰蓝玻璃质感但降低变暗程度
-- 输出并验证 `Seqra-1.3.3-arm64.dmg`
+- macOS 原生应用已进入 `1.4.1` package/app 版本
+- LAN sync server 已进入 macOS app 打包流程，并随 app 嵌入 Node runtime 与 server dependencies
+- iOS 端已支持配对、拉取、推送、删除 tombstone、回收站恢复、任务详情、任务编辑和最小冲突处理入口
+- 同步日期字段保持 `yyyy-MM-dd`，避免 planner 日期在双端同步后漂移
+- iOS 正常 push 不覆盖桌面专属 `note_color` / `sort_order`
+- 输出并验证过 `Seqra-1.4.1-arm64.dmg`
 
 完整记录见 [CHANGELOG.md](./CHANGELOG.md)。
 
@@ -50,8 +50,8 @@ Seqra（序格）是一款面向个人和小团队的本地优先工作排期工
 
 ### Server Experiments
 
-- Node.js local/LAN service skeleton
-- Read-only API and schema experiments
+- Node.js local/LAN sync service
+- Pairing、health、tasks、sync API
 
 ## 项目结构
 
@@ -111,14 +111,14 @@ Windows 打包脚本仍处于持续迭代阶段，当前 macOS 原生版本是�
 
 ## 数据与隐私
 
-Seqra 以本地优先为设计原则。当前 macOS 版本的数据存储在本机 SQLite 数据库中，并支持本地备份策略。局域网服务端和跨设备同步仍属于后续阶段，不是默认运行依赖。
+Seqra 以本地优先为设计原则。当前 macOS 版本的数据存储在本机 SQLite 数据库中，并支持本地备份策略。局域网同步用于同一局域网内的 macOS 与 iOS 设备配对、拉取和推送，不引入云账号或外部服务。
 
 ## 发布
 
 Release 资产使用 macOS DMG：
 
 ```text
-Seqra-1.3.3-arm64.dmg
+Seqra-1.4.1-arm64.dmg
 ```
 
 本地验证流程包括：

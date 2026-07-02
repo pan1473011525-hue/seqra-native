@@ -1,0 +1,86 @@
+# AI Current State
+
+## 项目
+
+- 名称：Seqra / 序格
+- 类型：本地优先工作排期工具
+- 平台：当前主力为 macOS SwiftUI；正在推进 iOS SwiftUI/SwiftData + LAN sync；仓库内也保留 Windows Tauri 版本和 Node LAN server
+- 核心方向：个人或小团队本地排期、任务周期视图、便签式任务卡、本地 SQLite、局域网同步
+
+## 当前开发重点
+
+当前重点是稳定 macOS + iOS 局域网同步链路，并继续打磨 iOS 三栏移动端体验。后续新会话应优先读取本文件、`docs/ai/NEXT_ACTIONS.md`、`docs/ai/KNOWN_ISSUES.md` 和 `docs/ai/DECISIONS.md`，不要默认加载完整 archive。
+
+## 当前已完成
+
+- macOS 原生应用使用 SwiftUI + SQLite。
+- macOS 支持周/月/季度/全览排期、模块、负责人、状态、优先级、卡片颜色、便签、回收站和备份。
+- macOS package/app 版本已推进到 `1.4.1`。
+- Node LAN server 已支持 pairing、tasks、sync、health 等同步接口。
+- macOS 打包脚本会把 sync server、server dependencies 和 Node runtime 嵌入 app 包，并排除 `server/data`。
+- iOS 项目已存在于 `ios/Seqra-iOS`，使用 SwiftUI + SwiftData。
+- iOS 当前 UI 为 `看板` / `待办` / `设置` 三栏底部导航。
+- iOS 已支持配对、拉取、推送、删除 tombstone、回收站恢复、任务详情、任务编辑器和部分设置页。
+- iOS 真机删除推送已完成一次端到端验证：`iOS删除同步验收 2026-07-01 17:44` 从 iPhone 删除并推送后，Mac server/SQLite 写入 `deleted_at=2026-07-01T09:45:11Z`，`sync_events` 记录 iPhone delete。
+- iOS 通知设置已接入系统通知授权、截止日期提醒调度和关闭后取消已排提醒；已完成构建、真机安装、启动和手机端手动验收。
+- iOS Xcode target `MARKETING_VERSION` 已跟随 macOS/package 统一到 `1.4.1`。
+- iOS 同步冲突处理已从最小入口升级为可对比字段差异、单条/批量处理；保留手机版本后会自动推送到电脑。已完成 Xcode 构建、真机安装并启动到 iPhone `卤鸡爪`。
+- iOS 已修复“先从电脑拉取，随后双端修改同一任务，再从手机推送后该任务在手机端看起来消失”的显示问题：本地 SwiftData 任务现在覆盖拉取缓存，推送冲突 rejected 的任务会从 pulled cache 移除。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 已修复“手机端编辑任务后点击推送显示没有待推送更新”的问题：编辑器和详情完成动作现在会先按任务 id 解析到 SwiftData 持久任务，必要时从拉取缓存复制一份入库，再标记 `pendingUpdate`。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 针对上述问题继续加固：新增 `PendingUpdateQueue`，普通编辑、创建、恢复、完成都会写入待推送快照，推送 payload 会合并 SwiftData、待删除队列和待更新队列；推送成功或冲突返回后清除对应更新快照。已完成 generic iOS build、签名 generic iPhoneOS build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
+- iOS 已修复“推送结果显示 1 项冲突，但同步冲突入口为空”的问题：当 rejected 冲突来自 `PendingUpdateQueue` 快照时，push 结果处理前会先把该任务 materialize 回 SwiftData，再由 `applyPushResult` 标记为 `conflict` 并保存电脑端快照。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 继续加固同步冲突入口：新增 `PendingConflictQueue`，设置页同步冲突入口现在合并 SwiftData conflict 和 pending conflict snapshots；rejected 判断也放宽到 `reason/status` 为 conflict/version_conflict 或带有 client/server version。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 同步冲突已加入设置页自动预检：进入设置页会主动拉取电脑端任务，比对本机待推送变更并自动标记冲突；已有冲突缺少电脑端快照时会自动用桌面当前任务回填对比数据。冲突处理按钮文案统一为“保留电脑版本 / 保留手机版本”。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 已修复杀掉后台再打开后看板/待办为空、进入设置页后才恢复的问题：上次拉取/预检得到的任务会写入本地展示缓存，启动时先恢复缓存；旧版本首次升级后若缓存为空且已配对，会静默从电脑端拉取一次填充首屏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 任务详情页与编辑页分工已收口：任务卡点击进入详情页，用于查看完整信息和快速推进状态；完整字段修改仍通过“编辑完整信息”进入编辑页。详情页快速状态更新会写入 SwiftData、`PendingUpdateQueue` 和展示缓存，等待下一次推送到电脑。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 同步冲突差异对比继续加固：手机推送收到 version conflict 后，会立刻尝试重新拉取电脑端任务补齐电脑快照；打开同步冲突页时也会再次补齐缺失快照。离线编辑仍先进入本地待推送队列，联网后再补对比快照或推送，不会因为离线时拉不到电脑快照而丢失待推送。
+- iOS 任务详情页进一步调整为“状态 + 便签”快速草稿：用户在四个状态按钮里选择状态、直接编辑便签，再点“应用调整”写入本地待推送；底部不再放“完成任务”单独动作。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 任务卡元信息密度已微调：看板/待办任务卡日期展示改为 `yy-M-d`，例如 `26-7-12`；元信息图标和文字间距收紧。该改动只影响任务卡 UI 展示，不改变同步、存储或编辑器日期格式。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 列表-详情-状态更新链路已完成手机端验收：看板/待办任务卡、详情页状态与便签快速应用、返回列表刷新、任务卡紧凑元信息均确认一致，无需新增待办页规则。
+- 同步链路已修复日期字段漂移问题：planner date 使用 `yyyy-MM-dd`，timestamp 使用 ISO。
+- 同步链路已防止 iOS 覆盖 desktop-only 的 `note_color` 和 `sort_order`。
+- iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨。
+
+## 正在做
+
+- 文档结构重构：长历史归档，根目录文档保留当前态，新增 AI 接手入口。
+- 明确 iOS 子项目 Git 边界，避免后续 Codex 只看根仓库状态而漏掉 iOS 变更。
+- 继续围绕 iOS 真机体验、同步可靠性和设置页完善做收尾。
+
+## 当前未完成
+
+- `ios/Seqra-iOS` 是嵌套独立 Git 仓库，根仓库不跟踪 iOS 源码；未来归属待确认。
+- iOS 通知设置已完成代码接入、构建、真机安装、启动和手机界面验收。
+- iOS 冲突处理差异对比、批量处理、保留手机后自动推送、冲突后任务不被拉取缓存遮蔽、编辑后待推送队列加固、push rejected 后同步冲突入口显示、pending conflict 独立兜底队列，以及冲突页/推送后补齐电脑端快照已完成代码接入、构建、真机安装和启动。
+- iOS 删除同步已通过一次真机验收；后续仍建议补 Mac UI 自动刷新和 iOS 再拉取后的界面确认。
+- macOS 登录项设置曾规避 `SMAppService.status()` 崩溃路径，真实 register/unregister 行为仍需验证。
+- `README.md` 已更新到当前 `1.4.1` 和 LAN sync 状态。
+
+## UI / 产品要求
+
+- 产品气质：简洁、轻快、可靠，像原生 macOS/iOS 工具，不像营销页或重装饰 SaaS 仪表盘。
+- macOS 当前视觉方向：flat glass / restrained glass，信息密度优先，任务卡颜色服务于分类和扫读。
+- iOS 当前视觉方向：轻薄 flatglass/liquid 风格底栏和控件，避免重玻璃拟物。
+- iOS 页面结构：`看板`、`待办`、`设置` 三栏底部导航。
+- iOS 看板：周期视图、搜索、排序、添加任务、任务卡。
+- iOS 待办：按 deadline 组织，主要面向未完成任务。
+- iOS 设置：配对、拉取、推送、主题、通知、关于、回收站。
+
+## 技术状态
+
+- macOS：SwiftUI、AppKit bridge、SQLite、Shell build/package scripts。
+- iOS：SwiftUI、SwiftData、AVFoundation QR/pairing、URLSession sync。
+- Server：Node.js、Express、better-sqlite3、LAN HTTP API。
+- Windows：Tauri、React、TypeScript、Rust SQLite repository，当前不是本阶段主焦点。
+- 数据源：macOS 本地 SQLite 是桌面主数据源；LAN server 写同一类 SQLite schema，服务同步。
+- 同步方式：局域网配对后，iOS pull/push 到 Mac 启动的 LAN server。
+- 删除策略：soft delete / tombstone，桌面进入回收站。
+- 日期策略：`start_date` / `due_date` 是 `yyyy-MM-dd` 日期，不是 ISO timestamp；iOS 任务卡可用 `yy-M-d` 做紧凑展示。
+- Git 状态：根仓库和 `ios/Seqra-iOS` 子仓库需要分别检查。
+
+## 当前下一步
+
+1. 确认 `ios/Seqra-iOS` 要保持独立仓库、改 submodule，还是合并入根仓库。
+2. 补充确认 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
+3. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
+4. 复测 macOS 设置页登录项开关真实行为。
