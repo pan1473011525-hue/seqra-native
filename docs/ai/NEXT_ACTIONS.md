@@ -12,10 +12,10 @@
 
 1. 同时检查根仓库和 iOS 子仓库状态：`git status --short --branch` 与 `git -C ios/Seqra-iOS status --short --branch`。
 2. 用可访问 Mac LAN IP 的 Android 设备或模拟器安装 `安装包/Seqra-1.4.1-android-debug.apk`。
-3. 验证 Android 真实同步闭环：保存电脑地址、测试连接、拉取任务后看板/待办刷新、进入任务详情页编辑状态/进度/便签、回到列表确认刷新、再从设置页推送到电脑。
+3. 按 `docs/android-lan-sync-test.md` 验证 Android 真实同步闭环：保存电脑地址、测试连接、拉取任务后看板/待办刷新、进入任务详情页编辑状态/进度/便签、重启后确认缓存显示、回到列表确认刷新、再从设置页推送到电脑。
 4. 决定并记录 `ios/Seqra-iOS` 的 Git 归属策略：独立仓库、submodule，或合并进根仓库。
 5. 补充界面层验收：Mac 自动刷新、回收站显示、iOS 再拉取后任务不复活。
-6. Android 下一阶段补二维码/自动发现配对、冲突详情、回收站详情、本地任务缓存策略和 flatglass/liquid 视觉 polish；Room 可在真实同步流程稳定后接入。
+6. Android 下一阶段补二维码/自动发现配对、冲突详情、回收站详情和 flatglass/liquid 视觉 polish；Room 可在真实同步流程稳定后接入。
 7. 若删除同步后续仍异常，优先检查 iOS tombstone upload、pending delete queue、server `sync_events` 和 Mac SQLite `deleted_at`。
 8. 在已安装到 iPhone `卤鸡爪` 的版本里复测编辑待推送：先从电脑拉取任务，在手机编辑同一任务并保存，确认保存提示出现“待推送 X 项”，设置页推送不再显示“没有待推送更新”。
 9. 复测冲突路径：电脑端也修改同一任务后，先进入手机设置页，确认不点击推送也能自动预检并显示“同步冲突”条数；进入冲突页后确认差异对比不再提示缺电脑端快照。若先点推送触发冲突，也应在 push 后或打开冲突页时自动补齐电脑端快照。

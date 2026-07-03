@@ -103,7 +103,11 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Filled.CloudUpload,
                         title = "推送到电脑",
-                        subtitle = "将手机任务变更推送到电脑",
+                        subtitle = if (state.hasLocalChanges) {
+                            "有 ${state.pendingCount} 项本地修改待推送"
+                        } else {
+                            "将手机任务变更推送到电脑"
+                        },
                         actionTitle = "推送",
                         enabled = !state.isWorking,
                         onAction = onPushTasks,

@@ -42,6 +42,8 @@
 - Android 推送任务已通过现有 LAN API `/api/v1/sync/push` 发送当前待推送任务，并在设置页展示成功、冲突/失败数量和短错误提示。
 - Android 新增任务详情页：看板和待办任务卡可点击进入详情，详情页展示任务名称、模块、负责人、开始/截止日期、状态、优先级、进度和便签。
 - Android 任务详情页支持轻量本地编辑状态、进度和便签，保存后更新统一 `TaskRepository.tasks` StateFlow 并标记为待推送；推送仍由设置页手动触发。
+- Android 新增 DataStore + JSON 最近任务缓存：拉取成功、本地创建/编辑、推送结果都会写入快照；App 启动优先恢复缓存，缓存缺失或解析失败时再回到 mock fallback。
+- 新增 `docs/android-lan-sync-test.md`，记录 Android 真机 LAN 同步验收路径、Mac 服务启动、IP 获取、拉取/编辑/推送验证和常见失败原因。
 
 ### Changed
 
@@ -71,6 +73,7 @@
 - iOS 通知设置实装版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 通知设置已通过手机端手动验收。
 - 修复 Android 设置页 Snackbar 重复播放旧提示的问题；设置页显示 Snackbar 后会消费 `feedbackMessage`，从看板/待办切回设置不会重新弹出上一次“已从电脑拉取 xx 项任务”。
+- Android 设置页“推送到电脑”会显示本地待推送数量；本地编辑后的 `pending_update` 状态会随任务快照缓存保留，推送成功后清除，推送失败时保留。
 
 ### Removed
 
@@ -83,7 +86,7 @@
 - macOS/package/iOS 当前版本统一为 `1.4.1`。
 - iOS 子项目仍是嵌套独立 Git 仓库，后续提交需分别处理根仓库与 `ios/Seqra-iOS`。
 - `README.md` 已更新到当前版本和 LAN sync 状态。
-- Android 骨架当前未做 Swift 自动转换，不改 macOS 服务端接口；已完成 `gradle assembleDebug` 验证，并产出 `android/app/build/outputs/apk/debug/app-debug.apk` 和 `安装包/Seqra-1.4.1-android-debug.apk`。2026-07-03 13:20 构建版已通过 `adb install -r` 安装到设备 `AQMFQCNV7TEIG6PR`。
+- Android 骨架当前未做 Swift 自动转换，不改 macOS 服务端接口；已完成 `gradle assembleDebug` 验证，并产出 `android/app/build/outputs/apk/debug/app-debug.apk` 和 `安装包/Seqra-1.4.1-android-debug.apk`。2026-07-03 13:27 缓存增强构建版已通过 `adb install -r` 安装到设备 `AQMFQCNV7TEIG6PR`。
 - iOS 冲突处理和关于我们优化版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 冲突自动推送闭环版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 冲突可见性修复版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。

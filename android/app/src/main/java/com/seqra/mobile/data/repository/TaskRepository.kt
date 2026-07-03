@@ -1,5 +1,6 @@
 package com.seqra.mobile.data.repository
 
+import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.data.model.MockTasks
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraTask
@@ -12,15 +13,27 @@ import com.seqra.mobile.data.remote.SeqraApiClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDate
 
 class TaskRepository(
     private val apiClient: SeqraApiClient,
+    private val settingsDataStore: SettingsDataStore,
 ) {
-    private val _tasks = MutableStateFlow(MockTasks.tasks)
+    private val _tasks = MutableStateFlow<List<SeqraTask>>(emptyList())
     val tasks: StateFlow<List<SeqraTask>> = _tasks.asStateFlow()
     private var hasPulledRemoteTasks = false
+
+    suspend fun restoreCachedTasks() {
+        val cachedTasks = settingsDataStore.cachedTasks.first()
+        if (!cachedTasks.isNullOrEmpty()) {
+            _tasks.value = cachedTasks
+            hasPulledRemoteTasks = true
+        } else {
+            _tasks.value = MockTasks.tasks
+        }
+    }
 
     suspend fun pullTasks(serverUrl: String): List<SeqraTask> {
         val remoteTasks = apiClient.fetchTasks(serverUrl).map {
@@ -31,6 +44,7 @@ class TaskRepository(
         }
         hasPulledRemoteTasks = true
         _tasks.value = remoteTasks
+        saveSnapshot(remoteTasks)
         return remoteTasks
     }
 
@@ -41,6 +55,7 @@ class TaskRepository(
         }
         val result = apiClient.pushTasks(serverUrl, deviceId, pending)
         _tasks.value = applyPushResult(currentTasks, result)
+        saveSnapshot(_tasks.value)
         return result
     }
 
@@ -53,6 +68,10 @@ class TaskRepository(
             when {
                 acceptedById.containsKey(task.id) -> acceptedById.getValue(task.id)
                     .copy(syncStatus = TaskSyncStatus.SYNCED, lastSyncedAt = now)
+                result.accepted.any { it.id == task.id } -> task.copy(
+                    syncStatus = TaskSyncStatus.SYNCED,
+                    lastSyncedAt = now,
+                )
                 rejectedIds.contains(task.id) -> task.copy(syncStatus = TaskSyncStatus.CONFLICT)
                 else -> task
             }
@@ -78,13 +97,14 @@ class TaskRepository(
         )
     }
 
-    fun addAndroidDraft(): SeqraTask {
+    suspend fun addAndroidDraft(): SeqraTask {
         val task = createAndroidDraft()
         _tasks.value = listOf(task) + _tasks.value
+        saveSnapshot(_tasks.value)
         return task
     }
 
-    fun updateTaskLocally(updatedTask: SeqraTask): SeqraTask? {
+    suspend fun updateTaskLocally(updatedTask: SeqraTask): SeqraTask? {
         var savedTask: SeqraTask? = null
         _tasks.value = _tasks.value.map { task ->
             if (task.id == updatedTask.id) {
@@ -104,6 +124,11 @@ class TaskRepository(
                 task
             }
         }
+        saveSnapshot(_tasks.value)
         return savedTask
+    }
+
+    private suspend fun saveSnapshot(tasks: List<SeqraTask>) {
+        settingsDataStore.saveTaskSnapshot(tasks)
     }
 }

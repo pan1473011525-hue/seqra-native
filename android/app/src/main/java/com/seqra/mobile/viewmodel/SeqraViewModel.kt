@@ -44,6 +44,7 @@ data class SyncUiState(
     val isPaired: Boolean get() = pairing.serverUrl.isNotBlank()
     val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED
     val pendingCount: Int get() = tasks.count { it.needsPush() }
+    val hasLocalChanges: Boolean get() = pendingCount > 0
     val activeTasks: List<SeqraTask> get() = tasks.filter { it.deletedAt == null }
     val deletedTasks: List<SeqraTask> get() = tasks.filter { it.deletedAt != null }
     val conflictTasks: List<SeqraTask> get() = tasks.filter { it.syncStatus == TaskSyncStatus.CONFLICT }
@@ -51,9 +52,16 @@ data class SyncUiState(
 
 class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private val apiClient = SeqraApiClient()
-    private val pairingRepository = PairingRepository(SettingsDataStore(application), apiClient)
-    private val taskRepository = TaskRepository(apiClient)
+    private val settingsDataStore = SettingsDataStore(application)
+    private val pairingRepository = PairingRepository(settingsDataStore, apiClient)
+    private val taskRepository = TaskRepository(apiClient, settingsDataStore)
     private val localState = MutableStateFlow(SyncUiState())
+
+    init {
+        viewModelScope.launch {
+            taskRepository.restoreCachedTasks()
+        }
+    }
 
     val uiState: StateFlow<SyncUiState> = combine(
         pairingRepository.pairingInfo,
@@ -164,12 +172,14 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun addDraftTask() {
-        taskRepository.addAndroidDraft()
-        localState.value = localState.value.copy(
-            lastStatus = "已创建 1 条手机端待推送任务",
-            lastError = null,
-            feedbackMessage = "已新增一条手机端任务",
-        )
+        viewModelScope.launch {
+            taskRepository.addAndroidDraft()
+            localState.value = localState.value.copy(
+                lastStatus = "已创建 1 条手机端待推送任务",
+                lastError = null,
+                feedbackMessage = "已新增一条手机端任务",
+            )
+        }
     }
 
     fun updateTaskQuickEdit(taskId: String, status: TaskStatus, progress: Int, note: String?) {
@@ -186,11 +196,13 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
             progress = progress.coerceIn(0, 100),
             note = note?.trim()?.ifBlank { null },
         )
-        taskRepository.updateTaskLocally(updated)
-        localState.value = localState.value.copy(
-            lastStatus = "已修改，待推送",
-            lastError = null,
-        )
+        viewModelScope.launch {
+            taskRepository.updateTaskLocally(updated)
+            localState.value = localState.value.copy(
+                lastStatus = "已修改，待推送",
+                lastError = null,
+            )
+        }
     }
 
     fun clearFeedbackMessage() {
