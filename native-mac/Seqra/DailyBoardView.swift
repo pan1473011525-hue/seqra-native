@@ -11,6 +11,7 @@ struct DailyBoardView: View {
     @State private var isLoading = false
     @State private var showAddSheet = false
     @State private var duplicateMessage: String?
+    @State private var itemToRemove: DailyTaskItem?
 
     private let headerControlHeight: CGFloat = 52
 
@@ -41,6 +42,18 @@ struct DailyBoardView: View {
             }
         }
         .animation(SeqraMotion.selection, value: duplicateMessage)
+        .alert("从今日移除", isPresented: isConfirmingRemove) {
+            Button("取消", role: .cancel) {
+                itemToRemove = nil
+            }
+            Button("从今日移除", role: .destructive) {
+                if let item = itemToRemove {
+                    removeTask(item)
+                }
+            }
+        } message: {
+            Text("仅从今日任务中移除，不会删除原任务。\n之后仍可从「添加任务」重新加入。")
+        }
     }
 
     // MARK: - Header
@@ -144,9 +157,11 @@ struct DailyBoardView: View {
             ScrollView {
                 LazyVStack(spacing: 10) {
                     ForEach(dailyItems) { item in
-                        DailyTaskCard(item: item) {
-                            onEditTask(item.task)
-                        }
+                        DailyTaskCard(
+                            item: item,
+                            onTap: { onEditTask(item.task) },
+                            onRemove: { itemToRemove = item }
+                        )
                     }
                 }
                 .padding(.bottom, 20)
@@ -176,6 +191,10 @@ struct DailyBoardView: View {
 
     private var isToday: Bool {
         Calendar.planner.isDateInToday(selectedDate)
+    }
+
+    private var isConfirmingRemove: Binding<Bool> {
+        Binding(get: { itemToRemove != nil }, set: { if !$0 { itemToRemove = nil } })
     }
 
     private func loadDailyItems() {
@@ -216,6 +235,19 @@ struct DailyBoardView: View {
         }
     }
 
+    private func removeTask(_ item: DailyTaskItem) {
+        let repo = repository
+        let date = selectedDate
+        let taskId = item.placement.taskId
+        itemToRemove = nil
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? repo.removeTaskFromDailyBoard(taskId: taskId, date: date)
+            DispatchQueue.main.async {
+                loadDailyItems()
+            }
+        }
+    }
+
     private func showDuplicateToast() {
         duplicateMessage = "该任务已在今日任务中"
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
@@ -241,34 +273,66 @@ struct DailyBoardView: View {
 struct DailyTaskCard: View {
     let item: DailyTaskItem
     let onTap: () -> Void
+    let onRemove: () -> Void
+
+    @State private var isHovering = false
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(alignment: .top, spacing: 10) {
-                priorityBadge
+        ZStack(alignment: .topTrailing) {
+            Button(action: onTap) {
+                HStack(alignment: .top, spacing: 10) {
+                    priorityBadge
 
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(item.task.title)
-                        .font(.body.weight(.semibold))
-                        .lineLimit(2)
-                        .foregroundStyle(SeqraTheme.text)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(item.task.title)
+                            .font(.body.weight(.semibold))
+                            .lineLimit(2)
+                            .foregroundStyle(SeqraTheme.text)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                    HStack(spacing: 8) {
-                        statusChip
-                        moduleChip
-                        ownerChip
+                        HStack(spacing: 8) {
+                            statusChip
+                            moduleChip
+                            ownerChip
+                        }
                     }
-                }
 
-                Spacer()
+                    Spacer()
+                }
+                .padding(12)
+                .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(isHovering ? SeqraTheme.accent.opacity(0.28) : SeqraTheme.controlStroke, lineWidth: 1)
+                )
             }
-            .padding(12)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+            .buttonStyle(.plain)
+
+            if isHovering {
+                removeButton
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .onHover { hovering in
+            withAnimation(SeqraMotion.reveal) {
+                isHovering = hovering
+            }
+        }
+    }
+
+    private var removeButton: some View {
+        Button {
+            onRemove()
+        } label: {
+            Image(systemName: "xmark.circle.fill")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(SeqraTheme.secondaryText.opacity(0.55))
         }
         .buttonStyle(.plain)
-        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .padding(.top, 10)
+        .padding(.trailing, 10)
+        .help("从今日移除")
     }
 
     private var priorityBadge: some View {
