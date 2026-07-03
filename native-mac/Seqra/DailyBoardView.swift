@@ -12,6 +12,7 @@ struct DailyBoardView: View {
     @State private var showAddSheet = false
     @State private var duplicateMessage: String?
     @State private var itemToRemove: DailyTaskItem?
+    @State private var draggingItemId: String?
 
     private let headerControlHeight: CGFloat = 52
 
@@ -25,7 +26,10 @@ struct DailyBoardView: View {
         .padding(.top, 14)
         .background(SeqraTheme.appBackground)
         .onAppear { loadDailyItems() }
-        .onChange(of: selectedDate) { _, _ in loadDailyItems() }
+        .onChange(of: selectedDate) { _, _ in
+            draggingItemId = nil
+            loadDailyItems()
+        }
         .sheet(isPresented: $showAddSheet) {
             AddToDailyBoardSheet(
                 date: selectedDate,
@@ -162,9 +166,24 @@ struct DailyBoardView: View {
                             onTap: { onEditTask(item.task) },
                             onRemove: { itemToRemove = item }
                         )
+                        .onDrag {
+                            draggingItemId = item.id
+                            return NSItemProvider(object: item.id as NSString)
+                        }
+                        .onDrop(
+                            of: [.text],
+                            delegate: DailyDropDelegate(
+                                item: item,
+                                items: dailyItems,
+                                draggingItemId: $draggingItemId,
+                                onReorder: { reorderDailyItems($0) },
+                                onCommit: { persistOrder() }
+                            )
+                        )
                     }
                 }
                 .padding(.bottom, 20)
+                .animation(SeqraMotion.grid, value: dailyItems.map(\.id))
             }
         }
     }
@@ -187,6 +206,21 @@ struct DailyBoardView: View {
         .padding(.vertical, 80)
     }
 
+    // MARK: - Drag Reorder
+
+    private func reorderDailyItems(_ reordered: [DailyTaskItem]) {
+        dailyItems = reordered
+    }
+
+    private func persistOrder() {
+        let repo = repository
+        let date = selectedDate
+        let orderedIds = dailyItems.map { $0.placement.taskId }
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? repo.updateDailyOrder(date: date, orderedTaskIds: orderedIds)
+        }
+    }
+
     // MARK: - Helpers
 
     private var isToday: Bool {
@@ -198,6 +232,7 @@ struct DailyBoardView: View {
     }
 
     private func loadDailyItems() {
+        draggingItemId = nil
         isLoading = true
         let repo = repository
         let date = selectedDate
@@ -268,7 +303,45 @@ struct DailyBoardView: View {
     }
 }
 
+// MARK: - Daily Drop Delegate
+
+private struct DailyDropDelegate: DropDelegate {
+    let item: DailyTaskItem
+    let items: [DailyTaskItem]
+    @Binding var draggingItemId: String?
+    let onReorder: ([DailyTaskItem]) -> Void
+    let onCommit: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let draggingId = draggingItemId, draggingId != item.id else { return }
+
+        guard let fromIndex = items.firstIndex(where: { $0.id == draggingId }),
+              let toIndex = items.firstIndex(where: { $0.id == item.id }) else { return }
+
+        var reordered = items
+        let moved = reordered.remove(at: fromIndex)
+        reordered.insert(moved, at: toIndex)
+        onReorder(reordered)
+    }
+
+    func dropExited(info: DropInfo) {
+        // Drag left this card — no-op, dropEntered handles reorder
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        draggingItemId = nil
+        onCommit()
+        return true
+    }
+}
+
 // MARK: - Daily Task Card
+
+private let dailyCardCornerRadius: CGFloat = 10
 
 struct DailyTaskCard: View {
     let item: DailyTaskItem
@@ -300,11 +373,6 @@ struct DailyTaskCard: View {
                     Spacer()
                 }
                 .padding(12)
-                .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 10))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10)
-                        .strokeBorder(isHovering ? SeqraTheme.accent.opacity(0.28) : SeqraTheme.controlStroke, lineWidth: 1)
-                )
             }
             .buttonStyle(.plain)
 
@@ -313,12 +381,29 @@ struct DailyTaskCard: View {
                     .transition(.scale.combined(with: .opacity))
             }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 10))
+        .padding(12)
+        .background(cardBackground)
+        .overlay(cardBorder)
+        .clipShape(RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous))
         .onHover { hovering in
             withAnimation(SeqraMotion.reveal) {
                 isHovering = hovering
             }
         }
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
+            .fill(SeqraTheme.controlFill)
+    }
+
+    private var cardBorder: some View {
+        RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
+            .strokeBorder(
+                isHovering ? SeqraTheme.accent.opacity(0.28) : SeqraTheme.controlStroke,
+                lineWidth: 1
+            )
     }
 
     private var removeButton: some View {
@@ -330,8 +415,8 @@ struct DailyTaskCard: View {
                 .foregroundStyle(SeqraTheme.secondaryText.opacity(0.55))
         }
         .buttonStyle(.plain)
-        .padding(.top, 10)
-        .padding(.trailing, 10)
+        .padding(.top, -2)
+        .padding(.trailing, -2)
         .help("从今日移除")
     }
 
