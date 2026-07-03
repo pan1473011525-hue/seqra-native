@@ -66,7 +66,7 @@ private fun SeqraApp(
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onAddDraft: () -> Unit,
-    onSaveTaskQuickEdit: (String, TaskStatus, Int, String?) -> Unit,
+    onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(SeqraTab.Board) }
@@ -102,8 +102,8 @@ private fun SeqraApp(
                 TaskDetailScreen(
                     task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null },
                     onBack = { selectedTaskId = null },
-                    onSaveQuickEdit = { status, progress, note ->
-                        onSaveTaskQuickEdit(detailTaskId, status, progress, note)
+                    onSaveQuickEdit = { status, note ->
+                        onSaveTaskQuickEdit(detailTaskId, status, note)
                     },
                 )
             } else {

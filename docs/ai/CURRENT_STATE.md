@@ -48,9 +48,9 @@
 - Android 原生项目骨架已新增到 `android/`，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore；没有自动转换 Swift 代码。
 - Android 第一阶段已按现有 LAN 协议接入保存电脑地址、测试 `/health`、拉取 `/api/v1/tasks?includeDeleted=1`、推送 `/api/v1/sync/push` 和同步状态反馈；设置页包含已配对电脑、配对电脑、拉取任务、推送到电脑、同步冲突、回收站、外观设置入口。
 - Android 真实同步闭环已完成基础版本：配对电脑弹窗可输入 IP/端口并持久化到 DataStore，设置页显示真实 `IP:端口`；连接检测使用 `/health`；拉取任务成功后写入共享 `TaskRepository.tasks` StateFlow，看板和待办自动刷新真实任务；推送通过现有 LAN API `/api/v1/sync/push` 并显示成功/失败反馈。
-- Android 已新增任务详情页：看板/待办任务卡可点击进入详情，详情页展示完整任务字段，并支持本地编辑状态、进度和便签；编辑写回共享 `TaskRepository.tasks` StateFlow 并标记待推送。设置页 Snackbar 已消费一次性反馈，切 Tab 回来不会重复播放旧成功提示。
+- Android 已新增任务详情页：看板/待办任务卡可点击进入详情，详情页展示完整任务字段，并支持本地编辑状态和便签；进度由状态表达，内部 `progress` 仅作为接口兼容字段随状态映射生成。编辑写回共享 `TaskRepository.tasks` StateFlow 并标记待推送。设置页 Snackbar 已消费一次性反馈，切 Tab 回来不会重复播放旧成功提示。
 - Android 已加入最近任务缓存：使用 DataStore + JSON 保存任务快照，启动时优先恢复缓存，没有缓存或解析失败才回到 mock；拉取成功、本地创建/编辑、推送结果都会更新缓存。待推送状态来自任务 `syncStatus`/`needsPush()`，可随缓存跨重启保留。
-- Android 真机 LAN 同步验收文档位于 `docs/android-lan-sync-test.md`，覆盖同网段、Mac 服务启动、IP/端口、连接测试、拉取、详情编辑、推送、电脑端验证和常见失败原因。
+- Android 真机 LAN 同步验收文档位于 `docs/android-lan-sync-test.md`，覆盖同网段、Mac 服务启动、手动 IP/端口配对、连接测试、拉取、详情编辑、推送、电脑端验证和常见失败原因；扫码/自动发现配对尚未实装。
 - Android 构建环境已安装为用户级共享环境，JDK/Android SDK/Gradle 可被其他项目复用；`gradle assembleDebug` 已通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。
 - Android 产品壳子已拆出 model/local/remote/repository/navigation/board/todo/settings/components 边界；三栏底部导航固定为看板、待办、设置；看板页有周期切换和任务卡片，待办页有筛选和截止日期分组，设置页有配对电脑和同步入口。
 
@@ -97,8 +97,8 @@
 ## 当前下一步
 
 1. 确认 `ios/Seqra-iOS` 要保持独立仓库、改 submodule，还是合并入根仓库。
-2. 按 `docs/android-lan-sync-test.md` 用 Android 设备验证已安装的 `安装包/Seqra-1.4.1-android-debug.apk`：保存地址、测试连接、拉取后看板/待办刷新、进入详情页编辑状态/进度/便签、重启后确认缓存显示，再从设置页推送。
-3. Android 下一阶段补二维码/自动发现配对、冲突详情、回收站详情和 flatglass/liquid 视觉 polish。
+2. 按 `docs/android-lan-sync-test.md` 用 Android 设备验证已安装的 `安装包/Seqra-1.4.1-android-debug.apk`：手动输入 IP/端口保存地址、测试连接、拉取后看板/待办刷新、进入详情页编辑状态/便签、重启后确认缓存显示，再从设置页推送。
+3. Android 下一阶段补扫码/自动发现配对、冲突详情、回收站详情和 flatglass/liquid 视觉 polish。
 4. 补充确认 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
 5. 在 iPhone 上体验暗色模式：重点看设置、看板、待办、任务详情和任务编辑页是否还有低对比文字、突兀浅色块或过暗背景。
 6. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。

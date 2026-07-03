@@ -40,8 +40,8 @@
 - Android 配对电脑流程升级为真实可用：点击“配对电脑”可输入 IP/端口、测试连接、保存到 DataStore；设置页会显示已保存的真实 `IP:端口` 和连接状态。
 - Android 拉取任务已写入共享 `TaskRepository.tasks` StateFlow，看板页和待办页不再各自维护独立 mock 列表；真实拉取成功后两页自动展示电脑端任务。
 - Android 推送任务已通过现有 LAN API `/api/v1/sync/push` 发送当前待推送任务，并在设置页展示成功、冲突/失败数量和短错误提示。
-- Android 新增任务详情页：看板和待办任务卡可点击进入详情，详情页展示任务名称、模块、负责人、开始/截止日期、状态、优先级、进度和便签。
-- Android 任务详情页支持轻量本地编辑状态、进度和便签，保存后更新统一 `TaskRepository.tasks` StateFlow 并标记为待推送；推送仍由设置页手动触发。
+- Android 新增任务详情页：看板和待办任务卡可点击进入详情，详情页展示任务名称、模块、负责人、开始/截止日期、状态、优先级、进度表达和便签。
+- Android 任务详情页支持轻量本地编辑状态和便签；进度由状态表达，内部 `progress` 仅作为接口兼容字段随状态映射生成。保存后更新统一 `TaskRepository.tasks` StateFlow 并标记为待推送；推送仍由设置页手动触发。
 - Android 新增 DataStore + JSON 最近任务缓存：拉取成功、本地创建/编辑、推送结果都会写入快照；App 启动优先恢复缓存，缓存缺失或解析失败时再回到 mock fallback。
 - 新增 `docs/android-lan-sync-test.md`，记录 Android 真机 LAN 同步验收路径、Mac 服务启动、IP 获取、拉取/编辑/推送验证和常见失败原因。
 

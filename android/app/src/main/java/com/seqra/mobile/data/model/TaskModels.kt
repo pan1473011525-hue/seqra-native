@@ -65,7 +65,7 @@ data class SeqraTask(
 val TaskStatus.defaultProgress: Int
     get() = when (this) {
         TaskStatus.TODO -> 0
-        TaskStatus.PLANNING -> 20
+        TaskStatus.PLANNING -> 25
         TaskStatus.IN_PROGRESS -> 60
         TaskStatus.DONE -> 100
     }
@@ -106,7 +106,7 @@ object MockTasks {
             dueDate = "2026-07-03",
             status = TaskStatus.IN_PROGRESS,
             priority = TaskPriority.HIGH,
-            progress = 70,
+            progress = 60,
             note = "先把设置页入口、状态反馈和任务列表壳子跑顺。",
             syncStatus = TaskSyncStatus.SYNCED,
             lastModifiedBy = "desktop",
@@ -121,7 +121,7 @@ object MockTasks {
             status = TaskStatus.PLANNING,
             priority = TaskPriority.MEDIUM,
             progress = 25,
-            note = "二维码扫描后再接，当前保留可编辑电脑地址。",
+            note = "扫码和自动发现后续再接，当前保留可编辑电脑地址。",
             syncStatus = TaskSyncStatus.SYNCED,
             lastModifiedBy = "desktop",
             lastSyncedAt = "2026-07-03T02:10:00Z",

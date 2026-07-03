@@ -115,7 +115,7 @@ fun SettingsScreen(
                     SettingsActionRow(
                         icon = Icons.Filled.Link,
                         title = "配对电脑",
-                        subtitle = "重新扫描或更换配对电脑",
+                        subtitle = "手动输入或更换电脑端 IP / 端口",
                         actionTitle = "配对",
                         enabled = !state.isWorking,
                         onAction = { showPairingDialog = true },
@@ -226,7 +226,7 @@ private fun PairingDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                 Text(
-                    "输入电脑端局域网地址。二维码扫描和自动发现后续接入。",
+                    "输入电脑端局域网地址。扫码配对和自动发现尚未实装。",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )

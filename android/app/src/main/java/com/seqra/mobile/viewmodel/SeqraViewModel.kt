@@ -9,6 +9,7 @@ import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
+import com.seqra.mobile.data.model.defaultProgress
 import com.seqra.mobile.data.model.needsPush
 import com.seqra.mobile.data.remote.SeqraApiClient
 import com.seqra.mobile.data.repository.PairingRepository
@@ -182,7 +183,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateTaskQuickEdit(taskId: String, status: TaskStatus, progress: Int, note: String?) {
+    fun updateTaskQuickEdit(taskId: String, status: TaskStatus, note: String?) {
         val task = uiState.value.tasks.firstOrNull { it.id == taskId }
         if (task == null) {
             localState.value = localState.value.copy(
@@ -193,7 +194,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }
         val updated = task.copy(
             status = status,
-            progress = progress.coerceIn(0, 100),
+            progress = status.defaultProgress,
             note = note?.trim()?.ifBlank { null },
         )
         viewModelScope.launch {

@@ -20,11 +20,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -41,13 +39,12 @@ import com.seqra.mobile.ui.components.StatusPill
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
-import kotlin.math.roundToInt
 
 @Composable
 fun TaskDetailScreen(
     task: SeqraTask?,
     onBack: () -> Unit,
-    onSaveQuickEdit: (TaskStatus, Int, String?) -> Unit,
+    onSaveQuickEdit: (TaskStatus, String?) -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -72,7 +69,6 @@ fun TaskDetailScreen(
         }
 
         var selectedStatus by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.status) }
-        var progress by rememberSaveable(task.id, task.updatedAt) { mutableIntStateOf(task.progress.coerceIn(0, 100)) }
         var note by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.note.orEmpty()) }
         var savedHint by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(false) }
 
@@ -120,7 +116,7 @@ fun TaskDetailScreen(
                 DetailRow("截止日期", task.dueDate ?: "未定")
                 DetailRow("状态", task.status.label)
                 DetailRow("优先级", task.priority?.label ?: "无优先级")
-                DetailRow("进度", "${task.progress.coerceIn(0, 100)}%")
+                DetailRow("进度表达", task.status.label)
                 DetailRow("便签", task.note?.ifBlank { null } ?: "无")
             }
 
@@ -131,23 +127,15 @@ fun TaskDetailScreen(
                     TaskStatus.entries.forEach { status ->
                         FilterChip(
                             selected = selectedStatus == status,
-                            onClick = {
-                                selectedStatus = status
-                                if (status == TaskStatus.DONE) progress = 100
-                            },
+                            onClick = { selectedStatus = status },
                             label = { Text(status.label) },
                         )
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Text("进度", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-                    Text("$progress%", style = MaterialTheme.typography.titleSmall)
-                }
-                Slider(
-                    value = progress.toFloat(),
-                    onValueChange = { progress = it.roundToInt().coerceIn(0, 100) },
-                    valueRange = 0f..100f,
-                    steps = 19,
+                Text(
+                    "进度由任务状态表达，不单独编辑百分比。",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
                 )
                 OutlinedTextField(
                     value = note,
@@ -159,7 +147,7 @@ fun TaskDetailScreen(
                 )
                 Button(
                     onClick = {
-                        onSaveQuickEdit(selectedStatus, progress, note)
+                        onSaveQuickEdit(selectedStatus, note)
                         savedHint = true
                     },
                     modifier = Modifier.fillMaxWidth(),

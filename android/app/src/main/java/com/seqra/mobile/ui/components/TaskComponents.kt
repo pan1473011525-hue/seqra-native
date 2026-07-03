@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -72,14 +71,6 @@ fun SeqraTaskCard(
                 IconText(Icons.Filled.Person, task.owner)
                 IconText(Icons.Filled.CalendarToday, task.dueDate ?: "未定")
             }
-            LinearProgressIndicator(
-                progress = { task.progress.coerceIn(0, 100) / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(SeqraRadius.pill)),
-                color = statusColor(task.status),
-                trackColor = MaterialTheme.colorScheme.surfaceVariant,
-            )
             if (!task.note.isNullOrBlank()) {
                 Row(
                     modifier = Modifier
