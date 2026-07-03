@@ -365,11 +365,14 @@ private struct DailyDropDelegate: DropDelegate {
 private let dailyCardCornerRadius: CGFloat = 10
 
 struct DailyTaskCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let item: DailyTaskItem
     let onTap: () -> Void
     let onRemove: () -> Void
 
     @State private var isHovering = false
+
+    private var isDarkCard: Bool { colorScheme == .dark }
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
@@ -438,8 +441,14 @@ struct DailyTaskCard: View {
     }
 
     private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
-            .fill(SeqraTheme.controlFill)
+        ZStack {
+            RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
+                .fill(isDarkCard ? SeqraTheme.darkTaskCardGlassBase : SeqraTheme.lightTaskCardGlassBase)
+            RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
+                .fill(item.task.noteColor.signal.opacity(isDarkCard ? SeqraTheme.darkTaskCardTintOpacity : SeqraTheme.lightTaskCardTintOpacity))
+            RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous)
+                .fill(item.task.noteColor.background.opacity(isDarkCard ? SeqraTheme.darkTaskCardWashOpacity : SeqraTheme.lightTaskCardWashOpacity))
+        }
     }
 
     private var cardBorder: some View {
