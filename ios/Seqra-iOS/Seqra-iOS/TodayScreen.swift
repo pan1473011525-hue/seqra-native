@@ -92,16 +92,9 @@ struct TodayScreen: View {
                     selectedDate = Date()
                 }
             } label: {
-                VStack(spacing: 2) {
-                    Text(formattedDate)
-                        .font(.headline.weight(.semibold))
-                        .foregroundStyle(SeqraIOSPalette.text)
-                    if isToday {
-                        Text("今天")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(SeqraIOSPalette.blue)
-                    }
-                }
+                Text(formattedDate)
+                    .font(.headline.weight(.semibold))
+                    .foregroundStyle(isToday ? SeqraIOSPalette.blue : SeqraIOSPalette.text)
             }
             .buttonStyle(.plain)
 
@@ -139,7 +132,7 @@ struct TodayScreen: View {
         ScrollView {
             LazyVStack(spacing: 10) {
                 ForEach(todayItems) { item in
-                    TodayTaskCard(item: item, onOpen: onOpen, onEdit: onEdit)
+                    Button { onOpen(item.task) } label: { TaskCard(task: item.task, density: .todo) }.buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 20)
@@ -184,92 +177,5 @@ struct TodayScreen: View {
 
     private func dayAfter(_ date: Date) -> Date {
         Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date
-    }
-}
-
-// MARK: - Today Task Card
-
-private struct TodayTaskCard: View {
-    let item: DailyTaskItem
-    let onOpen: (TaskItem) -> Void
-    let onEdit: (TaskItem) -> Void
-
-    var body: some View {
-        Button {
-            onOpen(item.task)
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(item.task.title)
-                            .font(.headline.weight(.semibold))
-                            .foregroundStyle(SeqraIOSPalette.text)
-                            .lineLimit(2)
-                            .multilineTextAlignment(.leading)
-
-                        HStack(spacing: 6) {
-                            Text(item.task.module)
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(SeqraIOSPalette.secondaryText)
-                            if !item.task.owner.isEmpty {
-                                Text("·")
-                                    .foregroundStyle(SeqraIOSPalette.tertiaryText)
-                                Text(item.task.owner)
-                                    .font(.caption)
-                                    .foregroundStyle(SeqraIOSPalette.tertiaryText)
-                            }
-                            Spacer(minLength: 4)
-                            statusBadge
-                        }
-                    }
-                }
-
-                if !item.task.note.isEmpty {
-                    Text(item.task.note)
-                        .font(.caption)
-                        .foregroundStyle(SeqraIOSPalette.text.opacity(0.68))
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                }
-            }
-            .padding(14)
-            .background(
-                RoundedRectangle(cornerRadius: 14)
-                    .fill(SeqraIOSPalette.cardBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 14)
-                            .stroke(SeqraIOSPalette.glassStroke, lineWidth: 1)
-                    )
-            )
-        }
-        .buttonStyle(TodayCardButtonStyle())
-    }
-
-    private var statusBadge: some View {
-        Text(item.task.status.rawValue)
-            .font(.caption2.weight(.semibold))
-            .foregroundStyle(statusColor)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 3)
-            .background(statusColor.opacity(0.12))
-            .clipShape(Capsule())
-    }
-
-    private var statusColor: Color {
-        switch item.task.status {
-        case .done:   return SeqraIOSPalette.green
-        case .active: return SeqraIOSPalette.blue
-        case .todo:   return SeqraIOSPalette.secondaryText
-        case .planning: return SeqraIOSPalette.orange
-        }
-    }
-}
-
-private struct TodayCardButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .opacity(configuration.isPressed ? 0.92 : 1)
-            .animation(.easeOut(duration: 0.18), value: configuration.isPressed)
     }
 }

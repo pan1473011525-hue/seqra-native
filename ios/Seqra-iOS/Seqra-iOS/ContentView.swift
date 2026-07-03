@@ -1942,7 +1942,7 @@ private struct SlidingSegmentedControl<Option: Hashable>: View {
     }
 }
 
-private struct TaskCard: View {
+struct TaskCard: View {
     let task: TaskItem
     let density: TaskCardDensity
 
@@ -3323,7 +3323,7 @@ private enum BoardCompletionFilter: String, CaseIterable {
     }
 }
 
-private enum TaskCardDensity {
+enum TaskCardDensity {
     case board
     case todo
 }
