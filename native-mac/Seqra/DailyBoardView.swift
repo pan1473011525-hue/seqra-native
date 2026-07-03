@@ -212,15 +212,6 @@ struct DailyBoardView: View {
         dailyItems = reordered
     }
 
-    private func persistOrder() {
-        let repo = repository
-        let date = selectedDate
-        let orderedIds = dailyItems.map { $0.placement.taskId }
-        DispatchQueue.global(qos: .userInitiated).async {
-            try? repo.updateDailyOrder(date: date, orderedTaskIds: orderedIds)
-        }
-    }
-
     // MARK: - Helpers
 
     private var isToday: Bool {
@@ -264,7 +255,12 @@ struct DailyBoardView: View {
                 }
             } catch {
                 DispatchQueue.main.async {
-                    showDuplicateToast()
+                    if error is SQLiteDailyBoardRepository.RepositoryError {
+                        showToast("该任务已在今日任务中")
+                    } else {
+                        showToast("添加失败，请稍后重试")
+                        NSLog("[DailyBoard] addTask error: \(error.localizedDescription)")
+                    }
                 }
             }
         }
@@ -276,15 +272,40 @@ struct DailyBoardView: View {
         let taskId = item.placement.taskId
         itemToRemove = nil
         DispatchQueue.global(qos: .userInitiated).async {
-            try? repo.removeTaskFromDailyBoard(taskId: taskId, date: date)
-            DispatchQueue.main.async {
-                loadDailyItems()
+            do {
+                try repo.removeTaskFromDailyBoard(taskId: taskId, date: date)
+                DispatchQueue.main.async {
+                    loadDailyItems()
+                }
+            } catch {
+                NSLog("[DailyBoard] removeTask error: \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    showToast("移除失败，请稍后重试")
+                    loadDailyItems()
+                }
             }
         }
     }
 
-    private func showDuplicateToast() {
-        duplicateMessage = "该任务已在今日任务中"
+    private func persistOrder() {
+        let repo = repository
+        let date = selectedDate
+        let orderedIds = dailyItems.map { $0.placement.taskId }
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try repo.updateDailyOrder(date: date, orderedTaskIds: orderedIds)
+            } catch {
+                NSLog("[DailyBoard] persistOrder error: \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    showToast("排序保存失败")
+                    loadDailyItems()
+                }
+            }
+        }
+    }
+
+    private func showToast(_ message: String) {
+        duplicateMessage = message
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             withAnimation(SeqraMotion.selection) {
                 duplicateMessage = nil
@@ -353,26 +374,50 @@ struct DailyTaskCard: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
-                HStack(alignment: .top, spacing: 10) {
-                    priorityBadge
+                HStack(alignment: .center, spacing: 0) {
+                    // Left priority strip
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(item.task.priority.stripColor)
+                        .frame(width: 4, height: 50)
+                        .padding(.trailing, 14)
 
+                    // Left info area
                     VStack(alignment: .leading, spacing: 5) {
                         Text(item.task.title)
-                            .font(.body.weight(.semibold))
-                            .lineLimit(2)
+                            .font(.system(size: 15.5, weight: .semibold))
+                            .lineLimit(1)
                             .foregroundStyle(SeqraTheme.text)
-                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                        HStack(spacing: 8) {
-                            statusChip
-                            moduleChip
-                            ownerChip
+                        HStack(spacing: 4) {
+                            statusBadge
+                                .scaleEffect(0.92)
+                            Text("\(item.task.module) · \(item.task.owner)")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(SeqraTheme.secondaryText)
+                                .lineLimit(1)
                         }
                     }
+                    .frame(width: 260, alignment: .leading)
 
-                    Spacer()
+                    // Vertical divider
+                    Rectangle()
+                        .fill(SeqraTheme.divider)
+                        .frame(width: 1, height: 50)
+                        .padding(.horizontal, 18)
+
+                    // Right note area
+                    let note = item.task.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    Text(note.isEmpty ? "暂无便签" : note)
+                        .font(.system(size: 13.5, weight: .regular))
+                        .foregroundStyle(note.isEmpty ? SeqraTheme.secondaryText.opacity(0.4) : SeqraTheme.secondaryText)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(12)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 14)
+                .frame(maxWidth: .infinity)
+                .contentShape(RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous))
             }
             .buttonStyle(.plain)
 
@@ -381,7 +426,6 @@ struct DailyTaskCard: View {
                     .transition(.scale.combined(with: .opacity))
             }
         }
-        .padding(12)
         .background(cardBackground)
         .overlay(cardBorder)
         .clipShape(RoundedRectangle(cornerRadius: dailyCardCornerRadius, style: .continuous))
@@ -420,19 +464,12 @@ struct DailyTaskCard: View {
         .help("从今日移除")
     }
 
-    private var priorityBadge: some View {
-        RoundedRectangle(cornerRadius: 4)
-            .fill(item.task.priority.stripColor)
-            .frame(width: 4)
-            .padding(.vertical, 4)
-    }
-
-    private var statusChip: some View {
+    private var statusBadge: some View {
         Text(item.task.status.rawValue)
             .font(.caption2.weight(.bold))
             .foregroundStyle(statusTextColor)
             .padding(.horizontal, 6)
-            .padding(.vertical, 2)
+            .padding(.vertical, 3)
             .background(statusBgColor, in: RoundedRectangle(cornerRadius: 4))
     }
 
@@ -452,23 +489,5 @@ struct DailyTaskCard: View {
         case .planning: return .orange
         case .todo: return SeqraTheme.secondaryText
         }
-    }
-
-    private var moduleChip: some View {
-        Text(item.task.module)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(SeqraTheme.secondaryText)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 4))
-    }
-
-    private var ownerChip: some View {
-        Text(item.task.owner)
-            .font(.caption2.weight(.medium))
-            .foregroundStyle(SeqraTheme.secondaryText)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 4))
     }
 }

@@ -305,16 +305,8 @@ struct ContentView: View {
                     showDailyBoard = true
                 }
             } label: {
-                HStack(spacing: 10) {
-                    Image(systemName: "list.clipboard")
-                        .font(.system(size: 15, weight: .semibold))
-                    Text("今日任务")
-                        .font(.subheadline.weight(.bold))
-                    Spacer()
-                }
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 30)
-                .contentShape(RoundedRectangle(cornerRadius: 7))
+                Label("今日任务", systemImage: "list.clipboard")
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .buttonStyle(SidebarButtonStyle(isActive: showDailyBoard))
         }
