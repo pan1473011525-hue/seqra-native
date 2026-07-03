@@ -74,7 +74,7 @@ struct ContentView: View {
                         onDelete: markDeleted
                     )
                 case .today:
-                    TodayScreen(tasks: activeTasks)
+                    TodayScreen(tasks: activeTasks, onOpen: openTaskDetail, onEdit: openEditTask)
                 case .todo:
                     TodoScreen(
                         tasks: todoTasks,
@@ -3185,7 +3185,7 @@ private enum AppTab: String, CaseIterable {
     var systemImage: String {
         switch self {
         case .board: return "square.grid.2x2.fill"
-        case .today: return "calendar.circle.fill"
+        case .today: return "calendar"
         case .todo: return "checklist.checked"
         case .settings: return "gearshape.fill"
         }
