@@ -22,6 +22,7 @@ struct ContentView: View {
     @AppStorage(AppSettings.Keys.taskSortDirection) private var taskSortDirectionRaw = TaskSortDirection.ascending.rawValue
     @Namespace private var moduleSelectionNamespace
     private let canvasRepository: TaskCanvasRepository
+    private let dailyBoardRepository: DailyBoardRepository
 
     @State private var viewMode: PlannerViewMode = .week
     @State private var quickView: PlannerQuickView = .current
@@ -54,11 +55,13 @@ struct ContentView: View {
     @State private var themeTransitionTarget: SeqraAppearanceMode?
     @State private var themeTransitionOverlayOpacity: CGFloat = 0
     @State private var isThemeTransitioning = false
+    @State private var showDailyBoard = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
-    init(canvasRepository: TaskCanvasRepository) {
+    init(canvasRepository: TaskCanvasRepository, dailyBoardRepository: DailyBoardRepository) {
         self.canvasRepository = canvasRepository
+        self.dailyBoardRepository = dailyBoardRepository
         let startupFocus = AppSettings.startupFocus
         _viewMode = State(initialValue: startupFocus == .all ? .all : AppSettings.defaultViewMode)
         _quickView = State(initialValue: startupFocus == .incomplete ? .incomplete : .current)
@@ -156,7 +159,15 @@ struct ContentView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
         } detail: {
-            workspace
+            if showDailyBoard {
+                DailyBoardView(
+                    repository: dailyBoardRepository,
+                    onEditTask: { editingTask = $0 },
+                    onClose: { withAnimation(SeqraMotion.selection) { showDailyBoard = false } }
+                )
+            } else {
+                workspace
+            }
         }
     }
 
@@ -165,6 +176,7 @@ struct ContentView: View {
             brand
             periodControls
             quickViewControls
+            dailyBoardEntry
             searchField
             moduleSection
             dataTools
@@ -282,6 +294,29 @@ struct ContentView: View {
             }
             .frame(height: sidebarControlHeight)
             .flatGlassCapsule(cornerRadius: 8)
+        }
+    }
+
+    private var dailyBoardEntry: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel("今日看板")
+            Button {
+                withAnimation(SeqraMotion.selection) {
+                    showDailyBoard = true
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "list.clipboard")
+                        .font(.system(size: 15, weight: .semibold))
+                    Text("今日任务")
+                        .font(.subheadline.weight(.bold))
+                    Spacer()
+                }
+                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: 30)
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+            }
+            .buttonStyle(SidebarButtonStyle(isActive: showDailyBoard))
         }
     }
 

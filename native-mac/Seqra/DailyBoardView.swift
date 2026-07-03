@@ -1,0 +1,325 @@
+import SwiftUI
+
+struct DailyBoardView: View {
+    @EnvironmentObject private var store: PlannerStore
+    let repository: DailyBoardRepository
+    let onEditTask: (PlannerTask) -> Void
+    let onClose: () -> Void
+
+    @State private var selectedDate = Date().startOfDay
+    @State private var dailyItems: [DailyTaskItem] = []
+    @State private var isLoading = false
+    @State private var showAddSheet = false
+    @State private var duplicateMessage: String?
+
+    private let headerControlHeight: CGFloat = 52
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+            Divider().padding(.horizontal, -20)
+            taskList
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .background(SeqraTheme.appBackground)
+        .onAppear { loadDailyItems() }
+        .onChange(of: selectedDate) { _, _ in loadDailyItems() }
+        .sheet(isPresented: $showAddSheet) {
+            AddToDailyBoardSheet(
+                date: selectedDate,
+                alreadyAddedTaskIds: Set(dailyItems.map { $0.placement.taskId }),
+                onAdd: { taskId in addTask(taskId) },
+                onDismiss: { showAddSheet = false }
+            )
+            .environmentObject(store)
+        }
+        .overlay(alignment: .bottom) {
+            if let msg = duplicateMessage {
+                duplicateToast(msg)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(SeqraMotion.selection, value: duplicateMessage)
+    }
+
+    // MARK: - Header
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 12) {
+            Button {
+                onClose()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 18, weight: .semibold))
+                    .frame(width: headerControlHeight, height: headerControlHeight)
+                    .contentShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 8))
+            .help("返回看板")
+
+            Text("今日任务")
+                .font(.system(size: 24, weight: .bold))
+                .lineLimit(1)
+
+            addTaskButton
+
+            Spacer(minLength: 12)
+
+            dateNavigation
+
+            DateSelectorButton(title: "选择日期", date: $selectedDate)
+                .frame(width: 218)
+        }
+    }
+
+    private var addTaskButton: some View {
+        Button {
+            duplicateMessage = nil
+            showAddSheet = true
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "plus")
+                    .font(.system(size: 12, weight: .bold))
+                Text("添加任务")
+                    .font(.callout.weight(.bold))
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 34)
+            .contentShape(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+    }
+
+    private var dateNavigation: some View {
+        HStack(spacing: 6) {
+            Button {
+                selectedDate = Calendar.planner.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 34, height: 34)
+                    .contentShape(RoundedRectangle(cornerRadius: 7))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+            .help("前一天")
+
+            Button("今天") {
+                selectedDate = Date().startOfDay
+            }
+            .font(.callout.weight(.bold))
+            .frame(height: 34)
+            .padding(.horizontal, 10)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(SeqraTheme.controlStroke, lineWidth: 1))
+            .buttonStyle(.plain)
+            .help("回到今天")
+
+            Button {
+                selectedDate = Calendar.planner.date(byAdding: .day, value: 1, to: selectedDate) ?? selectedDate
+            } label: {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 16, weight: .semibold))
+                    .frame(width: 34, height: 34)
+                    .contentShape(RoundedRectangle(cornerRadius: 7))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+            .help("后一天")
+        }
+    }
+
+    // MARK: - Task List
+
+    @ViewBuilder
+    private var taskList: some View {
+        if isLoading {
+            VStack {
+                Spacer()
+                ProgressView().controlSize(.small)
+                Spacer()
+            }
+        } else if dailyItems.isEmpty {
+            emptyState
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    ForEach(dailyItems) { item in
+                        DailyTaskCard(item: item) {
+                            onEditTask(item.task)
+                        }
+                    }
+                }
+                .padding(.bottom, 20)
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 12) {
+            Spacer()
+            Image(systemName: "tray")
+                .font(.system(size: 36, weight: .light))
+                .foregroundStyle(SeqraTheme.secondaryText)
+            Text(isToday ? "今天还没有任务" : "这一天没有任务")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(SeqraTheme.text)
+            Text(isToday ? "点击「添加任务」从现有任务中选择" : "可以切换到其他日期查看")
+                .font(.callout)
+                .foregroundStyle(SeqraTheme.secondaryText)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .padding(.vertical, 80)
+    }
+
+    // MARK: - Helpers
+
+    private var isToday: Bool {
+        Calendar.planner.isDateInToday(selectedDate)
+    }
+
+    private func loadDailyItems() {
+        isLoading = true
+        let repo = repository
+        let date = selectedDate
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                let items = try repo.fetchDailyTaskItems(date: date)
+                DispatchQueue.main.async {
+                    dailyItems = items
+                    isLoading = false
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    dailyItems = []
+                    isLoading = false
+                }
+            }
+        }
+    }
+
+    private func addTask(_ taskId: String) {
+        let repo = repository
+        let date = selectedDate
+        DispatchQueue.global(qos: .userInitiated).async {
+            do {
+                try repo.addTaskToDailyBoard(taskId: taskId, date: date)
+                DispatchQueue.main.async {
+                    showAddSheet = false
+                    loadDailyItems()
+                }
+            } catch {
+                DispatchQueue.main.async {
+                    showDuplicateToast()
+                }
+            }
+        }
+    }
+
+    private func showDuplicateToast() {
+        duplicateMessage = "该任务已在今日任务中"
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            withAnimation(SeqraMotion.selection) {
+                duplicateMessage = nil
+            }
+        }
+    }
+
+    private func duplicateToast(_ message: String) -> some View {
+        Text(message)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(SeqraTheme.accent, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.bottom, 24)
+    }
+}
+
+// MARK: - Daily Task Card
+
+struct DailyTaskCard: View {
+    let item: DailyTaskItem
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(alignment: .top, spacing: 10) {
+                priorityBadge
+
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(item.task.title)
+                        .font(.body.weight(.semibold))
+                        .lineLimit(2)
+                        .foregroundStyle(SeqraTheme.text)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    HStack(spacing: 8) {
+                        statusChip
+                        moduleChip
+                        ownerChip
+                    }
+                }
+
+                Spacer()
+            }
+            .padding(12)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var priorityBadge: some View {
+        RoundedRectangle(cornerRadius: 4)
+            .fill(item.task.priority.stripColor)
+            .frame(width: 4)
+            .padding(.vertical, 4)
+    }
+
+    private var statusChip: some View {
+        Text(item.task.status.rawValue)
+            .font(.caption2.weight(.bold))
+            .foregroundStyle(statusTextColor)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(statusBgColor, in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    private var statusBgColor: Color {
+        switch item.task.status {
+        case .done: return Color.green.opacity(0.15)
+        case .active: return SeqraTheme.accent.opacity(0.15)
+        case .planning: return Color.orange.opacity(0.15)
+        case .todo: return SeqraTheme.controlFill
+        }
+    }
+
+    private var statusTextColor: Color {
+        switch item.task.status {
+        case .done: return .green
+        case .active: return SeqraTheme.accent
+        case .planning: return .orange
+        case .todo: return SeqraTheme.secondaryText
+        }
+    }
+
+    private var moduleChip: some View {
+        Text(item.task.module)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(SeqraTheme.secondaryText)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 4))
+    }
+
+    private var ownerChip: some View {
+        Text(item.task.owner)
+            .font(.caption2.weight(.medium))
+            .foregroundStyle(SeqraTheme.secondaryText)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 4))
+    }
+}

@@ -35,6 +35,8 @@
 		B10000000000000000000038 /* SeqraTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000039 /* SeqraTheme.swift */; };
 		B1000000000000000000003A /* DailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003C /* DailyBoardRepository.swift */; };
 		B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */; };
+		B1000000000000000000003E /* DailyBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003F /* DailyBoardView.swift */; };
+		B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000042 /* AddToDailyBoardSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -66,6 +68,8 @@
 		B10000000000000000000039 /* SeqraTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeqraTheme.swift; sourceTree = "<group>"; };
 		B1000000000000000000003C /* DailyBoardRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoardRepository.swift; sourceTree = "<group>"; };
 		B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDailyBoardRepository.swift; sourceTree = "<group>"; };
+		B1000000000000000000003F /* DailyBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoardView.swift; sourceTree = "<group>"; };
+		B10000000000000000000042 /* AddToDailyBoardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToDailyBoardSheet.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -94,6 +98,8 @@
 				B10000000000000000000029 /* TaskCanvasModels.swift */,
 				B1000000000000000000002A /* TaskCanvasView.swift */,
 				B10000000000000000000016 /* AddTaskView.swift */,
+				B1000000000000000000003F /* DailyBoardView.swift */,
+				B10000000000000000000042 /* AddToDailyBoardSheet.swift */,
 				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
 			);
@@ -224,6 +230,8 @@
 				B10000000000000000000028 /* CanvasAssetService.swift in Sources */,
 				B1000000000000000000003A /* DailyBoardRepository.swift in Sources */,
 				B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */,
+				B1000000000000000000003E /* DailyBoardView.swift in Sources */,
+				B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

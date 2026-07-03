@@ -26,7 +26,7 @@ struct SeqraApp: App {
     var body: some Scene {
         WindowGroup {
             let resolvedAppearance = SeqraAppearanceMode(rawValue: appearanceMode) ?? .system
-            ContentView(canvasRepository: canvasRepository)
+            ContentView(canvasRepository: canvasRepository, dailyBoardRepository: dailyBoardRepository)
                 .environmentObject(store)
                 .frame(minWidth: 1120, minHeight: 720)
                 .preferredColorScheme(resolvedAppearance.colorScheme)
