@@ -1,9 +1,28 @@
 import SwiftUI
 
-// MARK: - Today Screen (Phase 3A)
+// MARK: - Today Screen (Phase 3B)
 
 struct TodayScreen: View {
+    let tasks: [TaskItem]
+
     @State private var selectedDate = Date()
+
+    private var dateString: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: selectedDate)
+    }
+
+    private var todayItems: [DailyTaskItem] {
+        let placements = DailyPlacementStore.shared.placements(for: dateString)
+        var items: [DailyTaskItem] = []
+        for placement in placements {
+            if let task = tasks.first(where: { $0.id.uuidString == placement.taskId }) {
+                items.append(DailyTaskItem(placement: placement, task: task))
+            }
+        }
+        return items
+    }
 
     var body: some View {
         ZStack {
@@ -14,7 +33,12 @@ struct TodayScreen: View {
             VStack(spacing: 0) {
                 header
                 dateBar
-                emptyState
+
+                if todayItems.isEmpty {
+                    emptyState
+                } else {
+                    taskList
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -98,6 +122,20 @@ struct TodayScreen: View {
         .padding(.bottom, 16)
     }
 
+    // MARK: - Task List
+
+    private var taskList: some View {
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(todayItems) { item in
+                    TodayTaskCard(item: item)
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 20)
+        }
+    }
+
     // MARK: - Empty State
 
     private var emptyState: some View {
@@ -135,5 +173,73 @@ struct TodayScreen: View {
 
     private func dayAfter(_ date: Date) -> Date {
         Calendar.current.date(byAdding: .day, value: 1, to: date) ?? date
+    }
+}
+
+// MARK: - Today Task Card
+
+private struct TodayTaskCard: View {
+    let item: DailyTaskItem
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.task.title)
+                        .font(.headline.weight(.semibold))
+                        .foregroundStyle(SeqraIOSPalette.text)
+                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(item.task.module)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(SeqraIOSPalette.secondaryText)
+                        if !item.task.owner.isEmpty {
+                            Text("·")
+                                .foregroundStyle(SeqraIOSPalette.tertiaryText)
+                            Text(item.task.owner)
+                                .font(.caption)
+                                .foregroundStyle(SeqraIOSPalette.tertiaryText)
+                        }
+                    }
+                }
+                Spacer()
+                statusBadge
+            }
+
+            if !item.task.note.isEmpty {
+                Text(item.task.note)
+                    .font(.caption)
+                    .foregroundStyle(SeqraIOSPalette.text.opacity(0.72))
+                    .lineLimit(2)
+            }
+        }
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: 14)
+                .fill(SeqraIOSPalette.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14)
+                        .stroke(SeqraIOSPalette.glassStroke, lineWidth: 1)
+                )
+        )
+    }
+
+    private var statusBadge: some View {
+        Text(item.task.status.rawValue)
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(statusColor)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(statusColor.opacity(0.12))
+            .clipShape(Capsule())
+    }
+
+    private var statusColor: Color {
+        switch item.task.status {
+        case .done:   return SeqraIOSPalette.green
+        case .active: return SeqraIOSPalette.blue
+        case .todo:   return SeqraIOSPalette.secondaryText
+        case .planning: return SeqraIOSPalette.orange
+        }
     }
 }

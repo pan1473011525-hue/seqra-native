@@ -172,7 +172,19 @@ router.get("/api/v1/tasks", (req, res) => {
     `)
     .all(...params);
 
-  res.json(okList(rows));
+  // Flush WAL so we see writes from the native Mac app
+  db.pragma("wal_checkpoint(RESTART)");
+
+  const dailyPlacements = db
+    .prepare(`
+      SELECT id, date, task_id, sort_order, created_at, updated_at, deleted_at
+      FROM daily_task_placements
+      WHERE deleted_at IS NULL
+      ORDER BY date, sort_order ASC
+    `)
+    .all();
+
+  res.json({ ...okList(rows), daily_task_placements: dailyPlacements });
 });
 
 // ── POST /api/v1/tasks ───────────────────────────────────

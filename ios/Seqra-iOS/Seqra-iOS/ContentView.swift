@@ -74,7 +74,7 @@ struct ContentView: View {
                         onDelete: markDeleted
                     )
                 case .today:
-                    TodayScreen()
+                    TodayScreen(tasks: activeTasks)
                 case .todo:
                     TodoScreen(
                         tasks: todoTasks,
@@ -302,7 +302,8 @@ struct ContentView: View {
                     NotificationScheduler.refreshDeadlineRemindersIfNeeded(for: remoteTasks)
                     isPulling = false
                     let visibleCount = remoteTasks.filter { $0.deletedAt == nil }.count
-                    syncMessage = "拉取 \(visibleCount) 项任务，本机显示 \(report.visibleLocal) 项"
+                    let placementCount = DailyPlacementStore.shared.loadAll().count
+                    syncMessage = "拉取 \(visibleCount) 项任务，今日 \(placementCount) 项，本机显示 \(report.visibleLocal) 项"
                 }
             } catch {
                 await MainActor.run {
