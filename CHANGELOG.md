@@ -27,6 +27,7 @@
 - iOS 顶栏/底栏滑块动画继续对齐 macOS 端实现：使用 `.easeOut(duration: 0.16)`，并改为按 `selectedIndex` 驱动滑块动画，减少 enum/object 状态变化带来的不稳定触发。
 - iOS 设置二级页面隐藏主底栏：同步冲突、回收站、通知设置、关于我们进入后释放底部空间，返回设置首页后恢复三栏底部导航。
 - iOS 关于我们页改为显示真实应用图标、工具能力描述和当前版本号。
+- iOS 暗色模式重绘：新增雾灰暗色背景、adaptive surface/text token，并将暗色模式下原蓝色主按钮和滑块同步为 macOS 暗色主题青色。
 
 ### Changed
 
@@ -51,6 +52,7 @@
 - 修复 iOS 杀后台再打开后看板/待办为空、进入设置页后才恢复的问题；启动时会恢复本地展示缓存，首次升级缓存为空且已配对时会静默拉取电脑端任务填充首屏。
 - 收口 iOS 任务详情页与编辑页分工：详情页用于查看、快速改状态和便签更新，完整字段修改统一进入“编辑完整信息”；底部动作改为“应用调整”。
 - 调整 iOS 看板/待办任务卡日期和元信息行密度；该改动只影响 UI 展示，不改变同步、存储或编辑器日期格式。
+- 修复 iOS 暗色模式可视性差的问题：设置页、看板、待办、任务详情页、任务编辑页、底栏、分段控件、弹出菜单和任务卡已清理固定浅色材质或低对比暗色文本。
 - 验证 iOS 真机删除推送能写入 Mac server/SQLite tombstone：测试任务 `3B1B0EC1-4B03-4664-B0C7-7B2EC98E1838` 删除后写入 `deleted_at=2026-07-01T09:45:11Z`，并产生 iPhone delete sync event。
 - iOS 通知设置实装版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 通知设置已通过手机端手动验收。
@@ -81,6 +83,7 @@
 - iOS 底栏/顶部滑块动效减法修正版已完成 iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 对齐 macOS 滑块动画版本已完成 iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 设置二级页隐藏底栏版本已完成 iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
+- iOS 暗色模式重绘版本已完成 iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 
 ## 历史版本
 

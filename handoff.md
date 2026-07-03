@@ -40,11 +40,12 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - iOS 动效细节已按 Liquid Glass/产品 UI 的减法方向继续收口：普通点击底栏切换时只保留选中滑块移动，图标和文字不再做跳动/缩放；顶部看板周期和待办筛选选中态已从 matched geometry 改为直接计算位置的胶囊滑块；底栏收起不再整体缩放，只做轻量右移淡出并保留当前 tab 图标连续性。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`，等待手机端体验确认。
 - iOS 顶栏/底栏滑块已进一步对齐 macOS 端 `SlidingSelectionBackground`：动画曲线使用 macOS `SeqraMotion.selection` 对应的 `.easeOut(duration: 0.16)`，滑块按 `selectedIndex` 而不是 enum/object 触发动画，分段宽度与 inset 计算方式也贴近 macOS。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 设置二级页面已隐藏主底栏：从设置进入同步冲突、回收站、通知设置、关于我们时，底栏会退出并释放底部空间；返回设置首页后恢复底栏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 暗色模式已完成重绘：不沿用 macOS 过深底色，改用雾灰暗色背景；原蓝色主按钮/滑块在暗色模式下同步为 macOS 暗色主题青色；设置、看板、待办、任务详情、任务编辑、底栏、任务卡和弹出菜单已接入 adaptive surface/text token，减少未适配浅色块和低对比文字。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS Xcode target `MARKETING_VERSION` 已跟随产品版本统一到 `1.4.1`。
 - iOS 到 desktop 同步已防止手机端覆盖桌面专属 `note_color` / `sort_order`。
 - planner 日期字段 `start_date` / `due_date` 已按 `yyyy-MM-dd` 解析和发送，避免同步后漂移到当前日期；时间戳仍使用 ISO。
 - iOS board/todo 排序已加入稳定 fallback，减少滚动或刷新时同排序键任务跳动。
-- iOS UI 已按 flatglass/liquid 风格做过多轮收敛，包括底栏、任务卡、排序/筛选 popover、设置行、任务编辑控件。
+- iOS UI 已按 flatglass/liquid 风格做过多轮收敛，包括底栏、任务卡、排序/筛选 popover、设置行、任务编辑控件和暗色模式。
 - 根目录旧长 `handoff.md` 与 `CHANGELOG.md` 已原样归档到 `docs/archive/`。
 - 新增 AI 专用入口文档位于 `docs/ai/`，后续新会话应优先读取这些短文档。
 
@@ -79,10 +80,11 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 
 1. 先决定 `ios/Seqra-iOS` 的 Git 归属：继续独立仓库、改 submodule，或合并进根仓库。
 2. 补 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
-3. 在 iPhone 上验证进入设置页即可自动显示同步冲突，且同步冲突页字段差异、批量处理、保留手机版本后自动推送、真实图标和版本号显示正常。
-4. 复测“先从电脑拉取、手机修改并保存、电脑也修改同一任务、进入手机设置页”的路径，确认不点击推送也能进入同步冲突。
-5. 对 macOS 设置页登录项开关做一次实机 register/unregister 验证。
-6. 若继续 Task Canvas，先复查历史崩溃路径和当前构建状态，再动 SwiftUI 滚动/画布结构。
+3. 在 iPhone 上体验暗色模式：重点看雾灰背景、青色强调按钮/滑块、设置/看板/待办/详情/编辑页的可视性和美观性。
+4. 在 iPhone 上验证进入设置页即可自动显示同步冲突，且同步冲突页字段差异、批量处理、保留手机版本后自动推送、真实图标和版本号显示正常。
+5. 复测“先从电脑拉取、手机修改并保存、电脑也修改同一任务、进入手机设置页”的路径，确认不点击推送也能进入同步冲突。
+6. 对 macOS 设置页登录项开关做一次实机 register/unregister 验证。
+7. 若继续 Task Canvas，先复查历史崩溃路径和当前构建状态，再动 SwiftUI 滚动/画布结构。
 
 ## 历史归档
 

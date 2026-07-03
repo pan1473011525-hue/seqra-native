@@ -41,9 +41,10 @@
 - iOS 动效细节已按 Liquid Glass/产品 UI 的减法方向继续收口：普通点击底栏切换时只保留选中滑块移动，图标和文字不再做跳动/缩放；顶部看板周期和待办筛选选中态已从 matched geometry 改为直接计算位置的胶囊滑块；底栏收起不再整体缩放，只做轻量右移淡出并保留当前 tab 图标连续性。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`，等待手机端体验确认。
 - iOS 顶栏/底栏滑块已进一步对齐 macOS 端 `SlidingSelectionBackground`：动画曲线使用 macOS `SeqraMotion.selection` 对应的 `.easeOut(duration: 0.16)`，滑块按 `selectedIndex` 而不是 enum/object 触发动画，分段宽度与 inset 计算方式也贴近 macOS。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - iOS 设置二级页面已隐藏主底栏：从设置进入同步冲突、回收站、通知设置、关于我们时，底栏会退出并释放底部空间；返回设置首页后恢复底栏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 暗色模式已完成重绘：基础背景改为更亮的雾灰暗色系，蓝色主按钮/滑块在暗色模式下切换为对齐 macOS 暗色主题的青色，任务卡、底栏、分段控件、设置页卡片、详情页、编辑页和弹出菜单统一接入 adaptive surface/text token，清理固定浅色材质造成的低可视性问题。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
 - 同步链路已修复日期字段漂移问题：planner date 使用 `yyyy-MM-dd`，timestamp 使用 ISO。
 - 同步链路已防止 iOS 覆盖 desktop-only 的 `note_color` 和 `sort_order`。
-- iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨。
+- iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨，并已补齐暗色模式的雾灰背景、青色强调色和主要页面可视性。
 
 ## 正在做
 
@@ -87,5 +88,6 @@
 
 1. 确认 `ios/Seqra-iOS` 要保持独立仓库、改 submodule，还是合并入根仓库。
 2. 补充确认 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
-3. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
+3. 在 iPhone 上体验暗色模式：重点看设置、看板、待办、任务详情和任务编辑页是否还有低对比文字、突兀浅色块或过暗背景。
+4. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
 4. 复测 macOS 设置页登录项开关真实行为。
