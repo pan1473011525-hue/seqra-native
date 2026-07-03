@@ -74,7 +74,7 @@ struct ContentView: View {
                         onDelete: markDeleted
                     )
                 case .today:
-                    TodayPlaceholderView()
+                    TodayScreen()
                 case .todo:
                     TodoScreen(
                         tasks: todoTasks,
