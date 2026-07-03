@@ -77,3 +77,9 @@
 决定：iOS 任务详情页用于查看和快速动作，编辑页用于完整字段修改。
 原因：任务卡点击后的详情页如果承载完整表单，会和编辑页重复，降低路径清晰度；日常使用更需要先看完整信息，再做少量快速推进。
 影响：详情页保留快速改状态和便签更新，点击“应用调整”后进入待推送；标题、模块、负责人、优先级、日期、卡片颜色等完整字段修改统一进入编辑页。
+
+## ADR-014 Android 使用原生 Kotlin + Jetpack Compose
+
+决定：Android 手机端使用原生 Kotlin + Jetpack Compose + Material 3 重写，复用现有 LAN sync 协议，但不自动转换 Swift/iOS 代码。
+原因：iOS SwiftUI/SwiftData 结构无法可靠直接转换为 Android；Android 端需要符合 Android 原生生命周期、状态管理、网络和存储方式。
+影响：Android 第一阶段优先实现保存电脑地址、健康检查、拉取任务、推送任务和同步状态反馈；不得引入云同步、账号体系或 Web 端，后续再补 Room 缓存、二维码配对、冲突详情和 flatglass/liquid 视觉 polish。

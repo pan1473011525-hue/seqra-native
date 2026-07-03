@@ -2,7 +2,7 @@
 
 ## 当前开发阶段 / 当前版本
 
-当前阶段：Seqra 1.4.1 macOS + iOS LAN sync / AI 文档重构
+当前阶段：Seqra 1.4.1 macOS + iOS LAN sync / Android 原生端第一阶段
 
 ### Added
 
@@ -28,6 +28,20 @@
 - iOS 设置二级页面隐藏主底栏：同步冲突、回收站、通知设置、关于我们进入后释放底部空间，返回设置首页后恢复三栏底部导航。
 - iOS 关于我们页改为显示真实应用图标、工具能力描述和当前版本号。
 - iOS 暗色模式重绘：新增雾灰暗色背景、adaptive surface/text token，并将暗色模式下原蓝色主按钮和滑块同步为 macOS 暗色主题青色。
+- 新增 Android 原生项目骨架 `android/`，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore。
+- Android 第一阶段已接入现有 LAN sync 协议：保存电脑端地址、测试 `/health`、拉取 `/api/v1/tasks?includeDeleted=1`、推送 `/api/v1/sync/push`，并显示成功/失败状态。
+- Android 设置页已包含“已配对电脑 / 配对电脑 / 拉取任务 / 推送到电脑 / 同步冲突 / 回收站 / 外观设置”入口；看板和待办先消费同步任务列表。
+- 新增 `scripts/install-android-build-env.sh`，用于安装用户级 Android 构建环境：Temurin JDK 17、Android SDK command-line tools、platform/build-tools、Gradle，并写入 `~/.zshrc` / `~/.zprofile` 供其他项目复用。
+- Android 产品壳子拆出轻量结构：`data/model`、`data/local`、`data/remote`、`data/repository`、`navigation`、`ui/board`、`ui/todo`、`ui/settings`、`ui/components`。
+- Android 看板页补齐任务看板标题、日期范围、搜索/排序/新增入口、周/月/季度/全览分段、周期任务区域和任务卡片列表。
+- Android 待办页补齐全部/推进中/已完成筛选，以及今天截止、明天截止、本周稍后等按截止日期分组的任务列表。
+- Android 设置页补齐已配对电脑卡片、连接状态、拉取任务、推送到电脑、配对电脑、同步冲突、回收站和外观设置入口；操作反馈通过状态文本与 Snackbar 展示。
+- Android theme 扩展 `SeqraColors`、`SeqraSpacing`、`SeqraRadius`、`SeqraTypography`，浅色优先并保留暗色模式基础适配。
+- Android 配对电脑流程升级为真实可用：点击“配对电脑”可输入 IP/端口、测试连接、保存到 DataStore；设置页会显示已保存的真实 `IP:端口` 和连接状态。
+- Android 拉取任务已写入共享 `TaskRepository.tasks` StateFlow，看板页和待办页不再各自维护独立 mock 列表；真实拉取成功后两页自动展示电脑端任务。
+- Android 推送任务已通过现有 LAN API `/api/v1/sync/push` 发送当前待推送任务，并在设置页展示成功、冲突/失败数量和短错误提示。
+- Android 新增任务详情页：看板和待办任务卡可点击进入详情，详情页展示任务名称、模块、负责人、开始/截止日期、状态、优先级、进度和便签。
+- Android 任务详情页支持轻量本地编辑状态、进度和便签，保存后更新统一 `TaskRepository.tasks` StateFlow 并标记为待推送；推送仍由设置页手动触发。
 
 ### Changed
 
@@ -56,6 +70,7 @@
 - 验证 iOS 真机删除推送能写入 Mac server/SQLite tombstone：测试任务 `3B1B0EC1-4B03-4664-B0C7-7B2EC98E1838` 删除后写入 `deleted_at=2026-07-01T09:45:11Z`，并产生 iPhone delete sync event。
 - iOS 通知设置实装版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 通知设置已通过手机端手动验收。
+- 修复 Android 设置页 Snackbar 重复播放旧提示的问题；设置页显示 Snackbar 后会消费 `feedbackMessage`，从看板/待办切回设置不会重新弹出上一次“已从电脑拉取 xx 项任务”。
 
 ### Removed
 
@@ -68,6 +83,7 @@
 - macOS/package/iOS 当前版本统一为 `1.4.1`。
 - iOS 子项目仍是嵌套独立 Git 仓库，后续提交需分别处理根仓库与 `ios/Seqra-iOS`。
 - `README.md` 已更新到当前版本和 LAN sync 状态。
+- Android 骨架当前未做 Swift 自动转换，不改 macOS 服务端接口；已完成 `gradle assembleDebug` 验证，并产出 `android/app/build/outputs/apk/debug/app-debug.apk` 和 `安装包/Seqra-1.4.1-android-debug.apk`。2026-07-03 13:20 构建版已通过 `adb install -r` 安装到设备 `AQMFQCNV7TEIG6PR`。
 - iOS 冲突处理和关于我们优化版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 冲突自动推送闭环版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
 - iOS 冲突可见性修复版本已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。

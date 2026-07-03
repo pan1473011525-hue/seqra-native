@@ -1,17 +1,17 @@
 # Seqra / 序格 当前交接文档
 
-更新时间：2026-07-02
+更新时间：2026-07-03
 当前分支：`feature/ios-desktop-sync`
-当前版本：macOS/package 为 `1.4.1`；iOS Xcode target `MARKETING_VERSION` 已统一为 `1.4.1`
-工作区状态：根仓库有当前文档重构与本次交接更新；`ios/Seqra-iOS` 是嵌套独立 Git 仓库，本次包含 iOS 源码与 Xcode project 修改
+当前版本：macOS/package 为 `1.4.1`；iOS Xcode target `MARKETING_VERSION` 已统一为 `1.4.1`；Android 骨架使用 `versionName = 1.4.1`
+工作区状态：根仓库新增 Android 原生项目骨架与本次文档更新；`ios/Seqra-iOS` 是嵌套独立 Git 仓库，本次未修改 iOS 子仓库
 
 ## 一句话状态
 
-Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在扩展到 iOS + 局域网同步。macOS 1.4.1 已包含 LAN sync server 打包、iOS 同步防覆盖、日期同步修复和若干 iOS UI/交互修复；当前更重要的问题是把后续接手上下文控制在短文档内，并明确 iOS 子仓库边界。
+Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，已扩展到 iOS + 局域网同步，并开始 Android 原生 Kotlin + Jetpack Compose 手机端第一阶段。macOS 1.4.1 已包含 LAN sync server 打包、iOS 同步防覆盖、日期同步修复和若干 iOS UI/交互修复；Android 当前先复用现有 LAN 协议，不改桌面端接口。
 
 ## 当前目标
 
-当前阶段目标是维护 macOS + iOS 局域网同步链路，并继续打磨 iOS 三栏移动端体验，同时让 AI / Codex 后续接手时优先读取短上下文文件，而不是反复加载完整历史流水账。
+当前阶段目标是维护 macOS + iOS 局域网同步链路，搭建 Android 原生端同步基础能力，并继续让 AI / Codex 后续接手时优先读取短上下文文件，而不是反复加载完整历史流水账。
 
 ## 当前已完成
 
@@ -46,6 +46,14 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - planner 日期字段 `start_date` / `due_date` 已按 `yyyy-MM-dd` 解析和发送，避免同步后漂移到当前日期；时间戳仍使用 ISO。
 - iOS board/todo 排序已加入稳定 fallback，减少滚动或刷新时同排序键任务跳动。
 - iOS UI 已按 flatglass/liquid 风格做过多轮收敛，包括底栏、任务卡、排序/筛选 popover、设置行、任务编辑控件和暗色模式。
+- Android 原生项目已新增到 `android/`，是独立 Gradle 工程，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore；没有尝试自动转换 Swift 代码。
+- Android 第一阶段已实现手动输入/保存电脑端 IP 和端口、测试 `/health`、从 `/api/v1/tasks?includeDeleted=1` 拉取任务、把本机待推送任务 POST 到 `/api/v1/sync/push`、显示同步成功/失败状态。设置页已包含已配对电脑、配对电脑、拉取任务、推送到电脑、同步冲突、回收站、外观设置入口。
+- Android 真实同步闭环已收口到基础可验证状态：配对弹窗可输入 IP/端口并写入 DataStore，设置页展示真实 `IP:端口`；连接检测使用 `/health`；拉取成功会写入 `TaskRepository.tasks` 的共享 StateFlow，看板页和待办页自动刷新真实任务；推送会通过现有 LAN API 发送当前待推送任务并展示成功/失败反馈。mock 任务仅作为未连接或未拉取前的 fallback。
+- Android 已新增任务详情页基础闭环：看板/待办任务卡可点击进入详情，详情展示完整任务字段；状态、进度、便签可本地编辑，保存后更新共享任务 StateFlow 并标记待推送。设置页 Snackbar 已改为显示后消费，切换回设置页不会重复播放旧的拉取成功提示。
+- Android 构建环境已安装为用户级共享环境：JDK 17 位于 `~/.local/share/jdks/temurin-17`，Android SDK 位于 `~/Library/Android/sdk`，Gradle 8.9 位于 `~/.local/opt/gradle-8.9` 并通过 `~/.local/bin/gradle` 暴露；环境变量已写入 `~/.zshrc` 和 `~/.zprofile`。
+- Android 已完成 `gradle assembleDebug` 构建验证，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。
+- Android 产品壳子已拆出轻量结构：`data/model` 放 `SeqraTask` / `TaskStatus` / `TaskPriority`，`data/local` 放 DataStore，`data/remote` 放 `SeqraApiClient`，`data/repository` 放 `TaskRepository` / `PairingRepository`，UI 拆为 `board`、`todo`、`settings`、`components`、`navigation`。
+- Android 当前三栏底部导航固定为看板、待办、设置；返回键在非看板 tab 回到看板，不在三个主 tab 之间堆返回栈。看板页已有周期切换和任务卡片，待办页已有筛选和截止日期分组，设置页已有同步入口和基础反馈。
 - 根目录旧长 `handoff.md` 与 `CHANGELOG.md` 已原样归档到 `docs/archive/`。
 - 新增 AI 专用入口文档位于 `docs/ai/`，后续新会话应优先读取这些短文档。
 
@@ -54,6 +62,8 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - iOS 与根仓库的 Git 关系待确认：`ios/Seqra-iOS` 当前是嵌套独立仓库，根仓库不跟踪 `ios/` 源码；未来需决定保持独立、改 submodule，还是合并进根仓库。
 - iOS 冲突处理、保留手机后自动推送、冲突后任务继续可见、关于我们优化、编辑待推送队列加固、rejected 冲突入口显示、pending conflict 独立兜底队列、设置页自动预检冲突、缺快照自动补齐、push 后/冲突页补齐电脑端快照、杀后台启动恢复、详情页状态+便签快速应用，以及任务卡紧凑元信息已完成代码接入、构建、真机安装、启动和手机端验收。
 - iOS 删除同步曾定位到 tombstone upload 路径，当前已有多轮加固，且真机服务端/SQLite 验收已通过；仍建议补 Mac UI 自动刷新、回收站显示和 iOS 再拉取界面确认。
+- Android 构建环境已通过；本轮产品壳子完成后仍需执行 `gradle assembleDebug` 验证。若 Codex 自动审批额度拦住构建，需要用户稍后批准/重试。
+- Android 当前任务列表为内存态 StateFlow：启动时使用 mock fallback，真实拉取成功后被远端任务覆盖；详情页本地编辑也写回同一 StateFlow；配对电脑信息持久化在 DataStore；任务列表暂未接 Room 或 DataStore 快照缓存。下一阶段重点是真机 LAN 验收、二维码/自动发现配对、冲突详情、回收站详情、本地缓存策略和 flatglass/liquid 视觉精修。
 - macOS 设置页登录项开关曾有 `SMAppService.status()` 相关崩溃风险，目前以 UserDefaults 兜底，register/unregister 真机行为仍建议复测。
 - macOS Task Canvas 曾有 SwiftUI `ScrollEnvironmentStorage` 崩溃记录，是否已完全规避待确认。
 - `README.md` 已更新到当前 `1.4.1` 和 LAN sync 状态。
@@ -68,6 +78,7 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 - iOS 正常任务 push 不应覆盖 desktop-only 字段：卡片颜色 `note_color` 和手动排序 `sort_order`。
 - 删除采用 soft delete / tombstone，同步后桌面进入回收站，而不是直接硬删除。
 - iOS 当前产品结构采用 `看板` / `待办` / `设置` 三栏底部导航。
+- Android 当前产品结构也采用 `看板` / `待办` / `设置` 三栏底部导航，技术实现必须保持原生 Kotlin + Jetpack Compose，不做 Swift 自动转换。
 - UI 方向保持 restrained flat glass / liquid glass：轻、平、原生感，避免重玻璃拟物和营销页式装饰。
 - iOS 版本跟随产品版本，当前与 macOS/package 统一为 `1.4.1`。
 - iOS 冲突处理保存电脑端快照用于字段级对比；设置页会自动预检本机待推送变更与电脑端当前任务的差异；处理动作支持单条和批量，保留电脑版本会拉取并应用桌面端内容，保留手机版本会转为待推送更新并自动推送到电脑。
@@ -79,12 +90,13 @@ Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，正在
 ## 下一步建议
 
 1. 先决定 `ios/Seqra-iOS` 的 Git 归属：继续独立仓库、改 submodule，或合并进根仓库。
-2. 补 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
-3. 在 iPhone 上体验暗色模式：重点看雾灰背景、青色强调按钮/滑块、设置/看板/待办/详情/编辑页的可视性和美观性。
-4. 在 iPhone 上验证进入设置页即可自动显示同步冲突，且同步冲突页字段差异、批量处理、保留手机版本后自动推送、真实图标和版本号显示正常。
-5. 复测“先从电脑拉取、手机修改并保存、电脑也修改同一任务、进入手机设置页”的路径，确认不点击推送也能进入同步冲突。
-6. 对 macOS 设置页登录项开关做一次实机 register/unregister 验证。
-7. 若继续 Task Canvas，先复查历史崩溃路径和当前构建状态，再动 SwiftUI 滚动/画布结构。
+2. 用可访问 Mac LAN IP 的 Android 设备验证已安装的 `安装包/Seqra-1.4.1-android-debug.apk`：保存地址、测试连接、拉取任务后看板/待办刷新、进入详情页编辑状态/进度/便签、再从设置页推送到电脑。
+3. Android 下一阶段补二维码/自动发现配对、冲突详情页、回收站详情页、本地任务缓存策略和 flatglass/liquid 视觉 polish；Room 可在真实同步流程稳定后接入。
+4. 补 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
+5. 在 iPhone 上体验暗色模式：重点看雾灰背景、青色强调按钮/滑块、设置/看板/待办/详情/编辑页的可视性和美观性。
+6. 在 iPhone 上验证进入设置页即可自动显示同步冲突，且同步冲突页字段差异、批量处理、保留手机版本后自动推送、真实图标和版本号显示正常。
+7. 复测“先从电脑拉取、手机修改并保存、电脑也修改同一任务、进入手机设置页”的路径，确认不点击推送也能进入同步冲突。
+8. 对 macOS 设置页登录项开关做一次实机 register/unregister 验证。
 
 ## 历史归档
 

@@ -4,12 +4,12 @@
 
 - 名称：Seqra / 序格
 - 类型：本地优先工作排期工具
-- 平台：当前主力为 macOS SwiftUI；正在推进 iOS SwiftUI/SwiftData + LAN sync；仓库内也保留 Windows Tauri 版本和 Node LAN server
+- 平台：当前主力为 macOS SwiftUI；已有 iOS SwiftUI/SwiftData + LAN sync；正在新增 Android Kotlin + Jetpack Compose 手机端；仓库内也保留 Windows Tauri 版本和 Node LAN server
 - 核心方向：个人或小团队本地排期、任务周期视图、便签式任务卡、本地 SQLite、局域网同步
 
 ## 当前开发重点
 
-当前重点是稳定 macOS + iOS 局域网同步链路，并继续打磨 iOS 三栏移动端体验。后续新会话应优先读取本文件、`docs/ai/NEXT_ACTIONS.md`、`docs/ai/KNOWN_ISSUES.md` 和 `docs/ai/DECISIONS.md`，不要默认加载完整 archive。
+当前重点是稳定 macOS + iOS 局域网同步链路，并搭建 Android 原生端第一阶段同步能力。后续新会话应优先读取本文件、`docs/ai/NEXT_ACTIONS.md`、`docs/ai/KNOWN_ISSUES.md` 和 `docs/ai/DECISIONS.md`，不要默认加载完整 archive。
 
 ## 当前已完成
 
@@ -45,12 +45,18 @@
 - 同步链路已修复日期字段漂移问题：planner date 使用 `yyyy-MM-dd`，timestamp 使用 ISO。
 - 同步链路已防止 iOS 覆盖 desktop-only 的 `note_color` 和 `sort_order`。
 - iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨，并已补齐暗色模式的雾灰背景、青色强调色和主要页面可视性。
+- Android 原生项目骨架已新增到 `android/`，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore；没有自动转换 Swift 代码。
+- Android 第一阶段已按现有 LAN 协议接入保存电脑地址、测试 `/health`、拉取 `/api/v1/tasks?includeDeleted=1`、推送 `/api/v1/sync/push` 和同步状态反馈；设置页包含已配对电脑、配对电脑、拉取任务、推送到电脑、同步冲突、回收站、外观设置入口。
+- Android 真实同步闭环已完成基础版本：配对电脑弹窗可输入 IP/端口并持久化到 DataStore，设置页显示真实 `IP:端口`；连接检测使用 `/health`；拉取任务成功后写入共享 `TaskRepository.tasks` StateFlow，看板和待办自动刷新真实任务；推送通过现有 LAN API `/api/v1/sync/push` 并显示成功/失败反馈。
+- Android 已新增任务详情页：看板/待办任务卡可点击进入详情，详情页展示完整任务字段，并支持本地编辑状态、进度和便签；编辑写回共享 `TaskRepository.tasks` StateFlow 并标记待推送。设置页 Snackbar 已消费一次性反馈，切 Tab 回来不会重复播放旧成功提示。
+- Android 构建环境已安装为用户级共享环境，JDK/Android SDK/Gradle 可被其他项目复用；`gradle assembleDebug` 已通过，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。
+- Android 产品壳子已拆出 model/local/remote/repository/navigation/board/todo/settings/components 边界；三栏底部导航固定为看板、待办、设置；看板页有周期切换和任务卡片，待办页有筛选和截止日期分组，设置页有配对电脑和同步入口。
 
 ## 正在做
 
 - 文档结构重构：长历史归档，根目录文档保留当前态，新增 AI 接手入口。
 - 明确 iOS 子项目 Git 边界，避免后续 Codex 只看根仓库状态而漏掉 iOS 变更。
-- 继续围绕 iOS 真机体验、同步可靠性和设置页完善做收尾。
+- 继续围绕 Android Gradle 构建验证、LAN sync 真机联调，以及 iOS/macOS 同步可靠性做收尾。
 
 ## 当前未完成
 
@@ -60,6 +66,7 @@
 - iOS 删除同步已通过一次真机验收；后续仍建议补 Mac UI 自动刷新和 iOS 再拉取后的界面确认。
 - macOS 登录项设置曾规避 `SMAppService.status()` 崩溃路径，真实 register/unregister 行为仍需验证。
 - `README.md` 已更新到当前 `1.4.1` 和 LAN sync 状态。
+- Android 当前已经完成 `gradle assembleDebug` 和 `git diff --check` 验证，APK 同步输出到 `安装包/Seqra-1.4.1-android-debug.apk`；2026-07-03 13:20 构建版已通过 `adb install -r` 安装到设备 `AQMFQCNV7TEIG6PR`；后续继续做真机 LAN sync 实机联调和视觉精修。
 
 ## UI / 产品要求
 
@@ -76,10 +83,11 @@
 
 - macOS：SwiftUI、AppKit bridge、SQLite、Shell build/package scripts。
 - iOS：SwiftUI、SwiftData、AVFoundation QR/pairing、URLSession sync。
+- Android：Kotlin、Jetpack Compose、Material 3、ViewModel + StateFlow、Coroutines、OkHttp、DataStore；Room 预留为后续本地缓存方向。
 - Server：Node.js、Express、better-sqlite3、LAN HTTP API。
 - Windows：Tauri、React、TypeScript、Rust SQLite repository，当前不是本阶段主焦点。
 - 数据源：macOS 本地 SQLite 是桌面主数据源；LAN server 写同一类 SQLite schema，服务同步。
-- 同步方式：局域网配对后，iOS pull/push 到 Mac 启动的 LAN server。
+- 同步方式：局域网配对后，iOS 和 Android pull/push 到 Mac 启动的 LAN server。
 - 删除策略：soft delete / tombstone，桌面进入回收站。
 - 日期策略：`start_date` / `due_date` 是 `yyyy-MM-dd` 日期，不是 ISO timestamp；iOS 任务卡可用 `yy-M-d` 做紧凑展示。
 - Git 状态：根仓库和 `ios/Seqra-iOS` 子仓库需要分别检查。
@@ -87,7 +95,9 @@
 ## 当前下一步
 
 1. 确认 `ios/Seqra-iOS` 要保持独立仓库、改 submodule，还是合并入根仓库。
-2. 补充确认 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
-3. 在 iPhone 上体验暗色模式：重点看设置、看板、待办、任务详情和任务编辑页是否还有低对比文字、突兀浅色块或过暗背景。
-4. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
-4. 复测 macOS 设置页登录项开关真实行为。
+2. 用 Android 设备验证已安装的 `安装包/Seqra-1.4.1-android-debug.apk`：保存地址、测试连接、拉取后看板/待办刷新、进入详情页编辑状态/进度/便签、再从设置页推送。
+3. Android 下一阶段补本地任务缓存、二维码/自动发现配对、冲突详情、回收站详情和 flatglass/liquid 视觉 polish。
+4. 补充确认 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
+5. 在 iPhone 上体验暗色模式：重点看设置、看板、待办、任务详情和任务编辑页是否还有低对比文字、突兀浅色块或过暗背景。
+6. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
+7. 复测 macOS 设置页登录项开关真实行为。

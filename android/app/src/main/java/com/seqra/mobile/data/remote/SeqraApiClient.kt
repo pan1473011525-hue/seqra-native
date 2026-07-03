@@ -1,0 +1,198 @@
+package com.seqra.mobile.data.remote
+
+import com.seqra.mobile.data.model.SeqraDateFormats
+import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.TaskPriority
+import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.data.model.TaskSyncStatus
+import com.seqra.mobile.data.model.defaultProgress
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.IOException
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.suspendCancellableCoroutine
+
+data class HealthResult(
+    val name: String,
+    val version: String,
+    val syncGuardVersion: String,
+)
+
+data class PushItemResult(
+    val id: String?,
+    val status: String?,
+    val reason: String?,
+    val clientVersion: Int?,
+    val serverVersion: Int?,
+    val task: SeqraTask?,
+)
+
+data class PushResult(
+    val accepted: List<PushItemResult>,
+    val rejected: List<PushItemResult>,
+)
+
+class SeqraApiClient {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(8, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .build()
+
+    suspend fun health(serverUrl: String): HealthResult {
+        val body = getJson("$serverUrl/health")
+        val data = body.optJSONObject("data") ?: body
+        return HealthResult(
+            name = data.optString("name", data.optString("service", "seqra-lan-server")),
+            version = data.optString("version"),
+            syncGuardVersion = data.optString("syncGuardVersion"),
+        )
+    }
+
+    suspend fun fetchTasks(serverUrl: String): List<SeqraTask> {
+        val body = getJson("$serverUrl/api/v1/tasks?includeDeleted=1")
+        val data = body.optJSONArray("data") ?: JSONArray()
+        return (0 until data.length()).mapNotNull { index ->
+            data.optJSONObject(index)?.toSeqraTask()
+        }
+    }
+
+    suspend fun pushTasks(serverUrl: String, deviceId: String, tasks: List<SeqraTask>): PushResult {
+        val payload = JSONObject()
+            .put("tasks", JSONArray(tasks.map { it.toPushJson() }))
+            .put("deviceId", deviceId.ifBlank { "android-unknown" })
+            .put("userId", "local_user")
+            .put("platform", "android")
+
+        val body = postJson("$serverUrl/api/v1/sync/push", payload)
+        val data = body.getJSONObject("data")
+        return PushResult(
+            accepted = data.optJSONArray("accepted").toPushItems(),
+            rejected = data.optJSONArray("rejected").toPushItems(),
+        )
+    }
+
+    private suspend fun getJson(url: String): JSONObject {
+        val request = Request.Builder().url(url).get().build()
+        return client.executeJson(request)
+    }
+
+    private suspend fun postJson(url: String, payload: JSONObject): JSONObject {
+        val body = payload.toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(url).post(body).build()
+        return client.executeJson(request)
+    }
+
+    private suspend fun OkHttpClient.executeJson(request: Request): JSONObject =
+        suspendCancellableCoroutine { cont ->
+            val call = newCall(request)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (!cont.isCancelled) cont.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    response.use {
+                        val text = it.body?.string().orEmpty()
+                        if (!it.isSuccessful) {
+                            cont.resumeWithException(IOException("HTTP ${it.code}: $text"))
+                            return
+                        }
+                        val json = runCatching { JSONObject(text) }.getOrElse { error ->
+                            cont.resumeWithException(error)
+                            return
+                        }
+                        if (json.has("ok") && !json.optBoolean("ok")) {
+                            cont.resumeWithException(IOException(json.optString("message", "Seqra server error")))
+                            return
+                        }
+                        cont.resume(json)
+                    }
+                }
+            })
+        }
+}
+
+private fun JSONArray?.toPushItems(): List<PushItemResult> {
+    if (this == null) return emptyList()
+    return (0 until length()).mapNotNull { index ->
+        optJSONObject(index)?.let { json ->
+            PushItemResult(
+                id = json.optString("id").ifBlank { null },
+                status = json.optString("status").ifBlank { null },
+                reason = json.optString("reason").ifBlank { null },
+                clientVersion = json.optionalInt("clientVersion"),
+                serverVersion = json.optionalInt("serverVersion"),
+                task = json.optJSONObject("task")?.toSeqraTask(),
+            )
+        }
+    }
+}
+
+private fun JSONObject.optionalInt(name: String): Int? =
+    if (has(name) && !isNull(name)) optInt(name) else null
+
+private fun JSONObject.toSeqraTask(): SeqraTask {
+    val status = TaskStatus.from(optString("status"))
+    return SeqraTask(
+        id = optString("id"),
+        title = optString("title"),
+        module = optString("module"),
+        owner = optString("owner_name", optString("owner", "我")),
+        priority = TaskPriority.from(optString("priority")),
+        status = status,
+        progress = if (status == TaskStatus.DONE) 100 else status.defaultProgress,
+        noteColor = optString("note_color", "paper"),
+        note = optString("description"),
+        startDate = optString("start_date").ifBlank { null },
+        dueDate = optString("due_date").ifBlank { null },
+        createdAt = optString("created_at").ifBlank { SeqraDateFormats.timestamp.format(Instant.now()) },
+        updatedAt = optString("updated_at").ifBlank { SeqraDateFormats.timestamp.format(Instant.now()) },
+        deletedAt = if (isNull("deleted_at")) null else optString("deleted_at"),
+        sortOrder = optDouble("sort_order", 0.0),
+        version = optionalInt("version") ?: 1,
+        syncStatus = TaskSyncStatus.from(optString("sync_status")),
+        lastModifiedBy = optString("last_modified_by", "desktop"),
+        lastSyncedAt = SeqraDateFormats.timestamp.format(Instant.now()),
+    )
+}
+
+private fun SeqraTask.toPushJson(): JSONObject {
+    if (deletedAt != null) {
+        return JSONObject()
+            .put("id", id)
+            .put("deleted_at", deletedAt)
+            .put("updated_at", updatedAt ?: SeqraDateFormats.timestamp.format(Instant.now()))
+            .put("version", version)
+            .put("last_modified_by", lastModifiedBy)
+            .put("sync_status", syncStatus.raw)
+    }
+
+    return JSONObject()
+        .put("id", id)
+        .put("title", title)
+        .put("description", note.orEmpty())
+        .put("module", module)
+        .put("status", status.raw)
+        .put("priority", priority?.raw ?: TaskPriority.MEDIUM.raw)
+        .put("owner_id", "local_user")
+        .put("owner_name", owner)
+        .put("start_date", startDate ?: SeqraDateFormats.day.format(java.time.LocalDate.now()))
+        .put("due_date", dueDate ?: SeqraDateFormats.day.format(java.time.LocalDate.now()))
+        .put("created_at", createdAt ?: SeqraDateFormats.timestamp.format(Instant.now()))
+        .put("updated_at", updatedAt ?: SeqraDateFormats.timestamp.format(Instant.now()))
+        .put("deleted_at", JSONObject.NULL)
+        .put("version", version)
+        .put("last_modified_by", lastModifiedBy)
+        .put("sync_status", syncStatus.raw)
+}
