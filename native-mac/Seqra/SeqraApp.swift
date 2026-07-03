@@ -7,6 +7,7 @@ struct SeqraApp: App {
     @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
     @StateObject private var store: PlannerStore
     private let canvasRepository: TaskCanvasRepository
+    let dailyBoardRepository: DailyBoardRepository
 
     init() {
         AppSettings.registerDefaults()
@@ -14,6 +15,7 @@ struct SeqraApp: App {
         let legacyRepository = LegacyJSONPlannerRepository()
         let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
         canvasRepository = Self.makeTaskCanvasRepository()
+        dailyBoardRepository = Self.makeDailyBoardRepository()
         _store = StateObject(wrappedValue: PlannerStore(repository: repository))
 
         #if DEBUG
@@ -106,6 +108,17 @@ private extension SeqraApp {
         } catch {
             NSLog("[TaskCanvas] SQLite repository unavailable: \(error.localizedDescription)")
             return DisabledTaskCanvasRepository(error: error)
+        }
+    }
+
+    static func makeDailyBoardRepository() -> DailyBoardRepository {
+        do {
+            let repository = try SQLiteDailyBoardRepository()
+            NSLog("[DailyBoard] SQLite daily board repository ready.")
+            return repository
+        } catch {
+            NSLog("[DailyBoard] SQLite daily board repository unavailable: \(error.localizedDescription)")
+            return DisabledDailyBoardRepository(error: error)
         }
     }
 }

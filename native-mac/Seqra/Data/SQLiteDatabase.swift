@@ -172,6 +172,17 @@ final class SQLiteDatabase {
         created_at TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS daily_task_placements (
+        id TEXT PRIMARY KEY,
+        date TEXT NOT NULL,
+        task_id TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
+        UNIQUE(date, task_id)
+    );
+
     CREATE TABLE IF NOT EXISTS task_canvas_items (
         id TEXT PRIMARY KEY,
         task_id TEXT NOT NULL,
@@ -206,6 +217,7 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_sync_events_created_at ON sync_events(created_at);
     CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
+    CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
     """
 
     private static let migrationSQL: [String] = [

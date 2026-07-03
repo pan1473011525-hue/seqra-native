@@ -1,5 +1,41 @@
 import Foundation
 
+// MARK: - Daily Board Models
+
+struct DailyTaskPlacement: Codable, Identifiable, Equatable {
+    var id: String
+    var date: String
+    var taskId: String
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+
+    var isDeleted: Bool { deletedAt != nil }
+
+    init(id: String = UUID().uuidString,
+         date: String,
+         taskId: String,
+         sortOrder: Int = 0,
+         createdAt: Date = Date(),
+         updatedAt: Date = Date(),
+         deletedAt: Date? = nil) {
+        self.id = id
+        self.date = date
+        self.taskId = taskId
+        self.sortOrder = sortOrder
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+    }
+}
+
+struct DailyTaskItem: Identifiable, Equatable {
+    var id: String { placement.id }
+    var placement: DailyTaskPlacement
+    var task: PlannerTask
+}
+
 enum SyncStatus: String, Codable, CaseIterable, Identifiable {
     case synced
     case pendingCreate = "pending_create"

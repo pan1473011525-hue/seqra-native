@@ -33,6 +33,8 @@
 		B10000000000000000000034 /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000035 /* AppSettings.swift */; };
 		B10000000000000000000036 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000037 /* SettingsView.swift */; };
 		B10000000000000000000038 /* SeqraTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000039 /* SeqraTheme.swift */; };
+		B1000000000000000000003A /* DailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003C /* DailyBoardRepository.swift */; };
+		B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -62,6 +64,8 @@
 		B10000000000000000000035 /* AppSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSettings.swift; sourceTree = "<group>"; };
 		B10000000000000000000037 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B10000000000000000000039 /* SeqraTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeqraTheme.swift; sourceTree = "<group>"; };
+		B1000000000000000000003C /* DailyBoardRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoardRepository.swift; sourceTree = "<group>"; };
+		B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDailyBoardRepository.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -111,6 +115,8 @@
 				B1000000000000000000002B /* TaskCanvasRepository.swift */,
 				B1000000000000000000002C /* SQLiteTaskCanvasRepository.swift */,
 				B1000000000000000000002D /* CanvasAssetService.swift */,
+				B1000000000000000000003C /* DailyBoardRepository.swift */,
+				B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */,
 			);
 			path = Data;
 			sourceTree = "<group>";
@@ -216,6 +222,8 @@
 				B10000000000000000000026 /* TaskCanvasRepository.swift in Sources */,
 				B10000000000000000000027 /* SQLiteTaskCanvasRepository.swift in Sources */,
 				B10000000000000000000028 /* CanvasAssetService.swift in Sources */,
+				B1000000000000000000003A /* DailyBoardRepository.swift in Sources */,
+				B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
