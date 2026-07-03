@@ -89,14 +89,20 @@ final class SyncService {
         let dtos = try decoder.decode([ServerTaskDTO].self, from: dtoData)
         let tasks = dtos.map { $0.toTaskItem() }
 
-        // Parse daily_task_placements if present
-        // Parse daily_task_placements — default to empty if not present
-        let placementList = (json["daily_task_placements"] as? [[String: Any]]) ?? []
-        let placementDTOData = try? JSONSerialization.data(withJSONObject: placementList)
-        if let placementDTOData,
-           let placementDTOs = try? decoder.decode([ServerDailyPlacementDTO].self, from: placementDTOData) {
-            let placements = placementDTOs.map { $0.toPlacement() }
-            DailyPlacementStore.shared.replaceAll(placements)
+        // Parse daily_task_placements — only update cache on successful parse.
+        // Missing key or parse failure preserves existing cache.
+        if let placementList = json["daily_task_placements"] as? [[String: Any]] {
+            let placementDTOData = try? JSONSerialization.data(withJSONObject: placementList)
+            if let placementDTOData,
+               let placementDTOs = try? decoder.decode([ServerDailyPlacementDTO].self, from: placementDTOData) {
+                let placements = placementDTOs.compactMap { dto -> DailyTaskPlacement? in
+                    guard !dto.id.isEmpty, !dto.task_id.isEmpty else { return nil }
+                    return dto.toPlacement()
+                }
+                DailyPlacementStore.shared.replaceAll(placements)
+            } else {
+                print("⚠️ [FetchTasks] failed to decode daily_task_placements, cache unchanged")
+            }
         }
 
         let remoteDupLog = Dictionary(grouping: tasks, by: { $0.id }).filter { $0.value.count > 1 }

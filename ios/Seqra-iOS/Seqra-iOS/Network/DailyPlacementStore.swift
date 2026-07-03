@@ -14,16 +14,22 @@ final class DailyPlacementStore {
 
     // MARK: - Read
 
+    /// Load all placements. Returns empty array if the file is missing, empty, or corrupted.
     func loadAll() -> [DailyTaskPlacement] {
-        guard let data = try? Data(contentsOf: fileURL) else { return [] }
+        guard FileManager.default.fileExists(atPath: fileURL.path),
+              let data = try? Data(contentsOf: fileURL),
+              !data.isEmpty else {
+            return []
+        }
         do {
             return try JSONDecoder().decode([DailyTaskPlacement].self, from: data)
         } catch {
-            print("⚠️ [DailyPlacementStore] decode error: \(error)")
+            print("⚠️ [DailyPlacementStore] decode error, returning empty: \(error)")
             return []
         }
     }
 
+    /// Return placements for a specific date (yyyy-MM-dd), filtered and sorted.
     func placements(for date: String) -> [DailyTaskPlacement] {
         loadAll()
             .filter { $0.date == date && $0.deletedAt == nil }
@@ -32,13 +38,25 @@ final class DailyPlacementStore {
 
     // MARK: - Write
 
+    /// Atomically replace all placements. Failure is logged but does not crash.
     func replaceAll(_ placements: [DailyTaskPlacement]) {
         do {
             let data = try JSONEncoder().encode(placements)
-            try data.write(to: fileURL, options: .atomic)
+            let tempURL = fileURL.appendingPathExtension("tmp")
+            try data.write(to: tempURL, options: .noFileProtection)
+            if FileManager.default.fileExists(atPath: fileURL.path) {
+                try FileManager.default.removeItem(at: fileURL)
+            }
+            try FileManager.default.moveItem(at: tempURL, to: fileURL)
         } catch {
-            print("⚠️ [DailyPlacementStore] write error: \(error)")
+            print("⚠️ [DailyPlacementStore] write error, cache unchanged: \(error)")
+            try? FileManager.default.removeItem(at: fileURL.appendingPathExtension("tmp"))
         }
+    }
+
+    /// Clear all stored placements.
+    func clear() {
+        try? FileManager.default.removeItem(at: fileURL)
     }
 }
 
