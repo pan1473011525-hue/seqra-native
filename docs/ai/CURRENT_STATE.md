@@ -19,7 +19,7 @@
 - Node LAN server 已支持 pairing、tasks、sync、health 等同步接口。
 - macOS 打包脚本会把 sync server、server dependencies 和 Node runtime 嵌入 app 包，并排除 `server/data`。
 - iOS 项目已存在于 `ios/Seqra-iOS`，使用 SwiftUI + SwiftData。
-- iOS 当前 UI 为 `看板` / `待办` / `设置` 三栏底部导航。
+- iOS 当前 UI 为 `看板` / `今日` / `待办` / `设置` 四栏底部导航。
 - iOS 已支持配对、拉取、推送、删除 tombstone、回收站恢复、任务详情、任务编辑器和部分设置页。
 - iOS 真机删除推送已完成一次端到端验证：`iOS删除同步验收 2026-07-01 17:44` 从 iPhone 删除并推送后，Mac server/SQLite 写入 `deleted_at=2026-07-01T09:45:11Z`，`sync_events` 记录 iPhone delete。
 - iOS 通知设置已接入系统通知授权、截止日期提醒调度和关闭后取消已排提醒；已完成构建、真机安装、启动和手机端手动验收。
@@ -45,6 +45,7 @@
 - 同步链路已修复日期字段漂移问题：planner date 使用 `yyyy-MM-dd`，timestamp 使用 ISO。
 - 同步链路已防止 iOS 覆盖 desktop-only 的 `note_color` 和 `sort_order`。
 - iOS UI 已按 restrained flat glass / liquid glass 方向多轮打磨，并已补齐暗色模式的雾灰背景、青色强调色和主要页面可视性。
+- **iOS 今日任务看板只读阶段已完成**：Mac 端 `daily_task_placements` 通过 LAN server `GET /api/v1/tasks`（含 `wal_checkpoint(RESTART)`）返回给 iOS；iOS 解析后存入本地 JSON 文件 `Documents/seqra_daily_placements.json`；`TodayScreen` 按日期展示任务卡片，支持日期切换、点击卡片打开任务详情编辑、便签摘要、空状态。**DailyTaskPlacement 在 iOS 端是 Codable struct，不是 SwiftData @Model。iOS 目前只读展示 Mac 今日任务，不支持添加、移除、排序、双向同步。**
 - Android 原生项目骨架已新增到 `android/`，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore；没有自动转换 Swift 代码。
 - Android 第一阶段已按现有 LAN 协议接入保存电脑地址、测试 `/health`、拉取 `/api/v1/tasks?includeDeleted=1`、推送 `/api/v1/sync/push` 和同步状态反馈；设置页包含已配对电脑、配对电脑、拉取任务、推送到电脑、同步冲突、回收站、外观设置入口。
 - Android 真实同步闭环已完成基础版本：配对电脑弹窗可输入 IP/端口并持久化到 DataStore，设置页显示真实 `IP:端口`；连接检测使用 `/health`；拉取任务成功后写入共享 `TaskRepository.tasks` StateFlow，看板和待办自动刷新真实任务；推送通过现有 LAN API `/api/v1/sync/push` 并显示成功/失败反馈。
@@ -55,6 +56,8 @@
 - Android 产品壳子已拆出 model/local/remote/repository/navigation/board/todo/settings/components 边界；三栏底部导航固定为看板、待办、设置；看板页有周期切换和任务卡片，待办页有筛选和截止日期分组，设置页有配对电脑和同步入口。
 
 ## 正在做
+
+- iOS 今日任务只读阶段收口：文档更新、分支合并准备。
 
 - 文档结构重构：长历史归档，根目录文档保留当前态，新增 AI 接手入口。
 - 明确 iOS 子项目 Git 边界，避免后续 Codex 只看根仓库状态而漏掉 iOS 变更。
@@ -75,7 +78,8 @@
 - 产品气质：简洁、轻快、可靠，像原生 macOS/iOS 工具，不像营销页或重装饰 SaaS 仪表盘。
 - macOS 当前视觉方向：flat glass / restrained glass，信息密度优先，任务卡颜色服务于分类和扫读。
 - iOS 当前视觉方向：轻薄 flatglass/liquid 风格底栏和控件，避免重玻璃拟物。
-- iOS 页面结构：`看板`、`待办`、`设置` 三栏底部导航。
+- iOS 页面结构：`看板`、`今日`、`待办`、`设置` 四栏底部导航。
+- iOS 今日：只读展示 Mac 今日任务，日期切换，空状态。
 - iOS 看板：周期视图、搜索、排序、添加任务、任务卡。
 - iOS 待办：按 deadline 组织，主要面向未完成任务。
 - iOS 设置：配对、拉取、推送、主题、通知、关于、回收站。
@@ -103,3 +107,4 @@
 5. 在 iPhone 上体验暗色模式：重点看设置、看板、待办、任务详情和任务编辑页是否还有低对比文字、突兀浅色块或过暗背景。
 6. 在 iPhone 上手动复测“拉取后双端修改同一任务”的冲突场景，确认进入设置页后不需要先点推送也能自动显示同步冲突；并确认差异对比能显示手机/电脑字段差异、批量处理、保留手机版本后自动推送、关于我们真实图标和版本号显示。
 7. 复测 macOS 设置页登录项开关真实行为。
+8. iOS 今日任务看板后续：添加任务到今日、从今日移除、拖拽排序、双向同步（DailyTaskPlacement 需先解决 @Model 迁移问题）。
