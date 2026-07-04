@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 struct SummaryView: View {
     @EnvironmentObject private var store: PlannerStore
@@ -6,6 +7,7 @@ struct SummaryView: View {
     let onClose: () -> Void
 
     @State private var weekStart: Date
+    @State private var toastMessage: String?
     private let headerControlHeight: CGFloat = 52
 
     init(onEditTask: @escaping (PlannerTask) -> Void = { _ in }, onClose: @escaping () -> Void) {
@@ -17,15 +19,26 @@ struct SummaryView: View {
     // MARK: - Body
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            Divider().padding(.horizontal, -20)
-            statsBar
-            taskList
+        ZStack(alignment: .bottom) {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                Divider().padding(.horizontal, -20)
+                statsBar
+                if !weekTasks.isEmpty {
+                    copyActions
+                }
+                taskList
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 14)
+            .background(SeqraTheme.appBackground)
+
+            if let msg = toastMessage {
+                toastView(msg)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-        .background(SeqraTheme.appBackground)
+        .animation(SeqraMotion.selection, value: toastMessage)
     }
 
     // MARK: - Header
@@ -147,9 +160,123 @@ struct SummaryView: View {
         .frame(maxWidth: .infinity)
     }
 
-    // MARK: - Task List
+    // MARK: - Copy Actions
+
+    private var copyActions: some View {
+        HStack(spacing: 8) {
+            copyButton("复制汇报文本", icon: "doc.plaintext") {
+                copyToClipboard(buildReportText(), toast: "已复制汇报文本")
+            }
+            copyButton("复制表格", icon: "tablecells") {
+                copyToClipboard(buildTableText(), toast: "已复制表格")
+            }
+        }
+    }
+
+    private func copyButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                Text(title)
+                    .font(.caption.weight(.semibold))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 28)
+            .contentShape(RoundedRectangle(cornerRadius: 6))
+        }
+        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 6))
+    }
+
+    private func copyToClipboard(_ text: String, toast: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        toastMessage = toast
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            withAnimation(SeqraMotion.selection) {
+                toastMessage = nil
+            }
+        }
+    }
+
+    private func toastView(_ message: String) -> some View {
+        Text(message)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(SeqraTheme.accent, in: RoundedRectangle(cornerRadius: 8))
+            .padding(.bottom, 24)
+    }
+
+    // MARK: - Copy Text Builders
 
     private static let statusOrder: [TaskStatus] = [.done, .active, .planning, .todo]
+
+    private func buildReportText() -> String {
+        let tasks = weekTasks
+        let byStatus = Dictionary(grouping: tasks, by: { $0.status })
+        let done = byStatus[.done]?.count ?? 0
+        let active = byStatus[.active]?.count ?? 0
+        let planning = byStatus[.planning]?.count ?? 0
+        let todo = byStatus[.todo]?.count ?? 0
+        let total = tasks.count
+        let rate = total > 0 ? Int(Double(done) / Double(total) * 100) : 0
+
+        var lines: [String] = []
+        lines.append("本周工作总结（\(formattedWeekRange)）")
+        lines.append("总计：\(total) 项")
+        lines.append("已完成：\(done) 项")
+        lines.append("推进中：\(active) 项")
+        lines.append("规划中：\(planning) 项")
+        lines.append("待开始：\(todo) 项")
+        lines.append("完成率：\(rate)%")
+
+        for status in Self.statusOrder {
+            guard let group = byStatus[status], !group.isEmpty else { continue }
+            lines.append("\(status.rawValue)（\(group.count)）：")
+            for (index, task) in group.enumerated() {
+                let dateStr = dateMMDD.string(from: task.end)
+                var taskLine = "\(index + 1). \(task.title)｜\(task.module)｜\(task.owner)｜截止 \(dateStr)"
+                lines.append(taskLine)
+                let note = sanitize(task.note)
+                if !note.isEmpty {
+                    lines.append("   便签：\(note)")
+                }
+            }
+        }
+
+        return lines.joined(separator: "\n")
+    }
+
+    private func buildTableText() -> String {
+        var lines: [String] = []
+        lines.append("任务名称\t模块\t负责人\t状态\t开始日期\t截止日期\t便签")
+        for task in weekTasks {
+            let startStr = dateMMDD.string(from: task.start)
+            let endStr = dateMMDD.string(from: task.end)
+            let note = sanitize(task.note)
+            lines.append("\(task.title)\t\(task.module)\t\(task.owner)\t\(task.status.rawValue)\t\(startStr)\t\(endStr)\t\(note)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    private func sanitize(_ text: String) -> String {
+        text
+            .replacingOccurrences(of: "\n", with: " ")
+            .replacingOccurrences(of: "\r", with: " ")
+            .replacingOccurrences(of: "\t", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var dateMMDD: DateFormatter {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "zh_CN")
+        fmt.dateFormat = "MM.dd"
+        return fmt
+    }
+
+    // MARK: - Task List
 
     @ViewBuilder
     private var taskList: some View {
