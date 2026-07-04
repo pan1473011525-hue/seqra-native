@@ -2,22 +2,26 @@ import SwiftUI
 
 struct SummaryView: View {
     @EnvironmentObject private var store: PlannerStore
+    let onEditTask: (PlannerTask) -> Void
     let onClose: () -> Void
 
     @State private var weekStart: Date
     private let headerControlHeight: CGFloat = 52
 
-    init(onClose: @escaping () -> Void) {
+    init(onEditTask: @escaping (PlannerTask) -> Void = { _ in }, onClose: @escaping () -> Void) {
+        self.onEditTask = onEditTask
         self.onClose = onClose
         _weekStart = State(initialValue: Self.startOfWeek(for: Date()))
     }
+
+    // MARK: - Body
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
             Divider().padding(.horizontal, -20)
             statsBar
-            Spacer()
+            taskList
         }
         .padding(.horizontal, 20)
         .padding(.top, 14)
@@ -143,6 +147,77 @@ struct SummaryView: View {
         .frame(maxWidth: .infinity)
     }
 
+    // MARK: - Task List
+
+    private static let statusOrder: [TaskStatus] = [.done, .active, .planning, .todo]
+
+    @ViewBuilder
+    private var taskList: some View {
+        let tasks = weekTasks
+        if tasks.isEmpty {
+            emptyTaskList
+        } else {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    ForEach(Self.statusOrder, id: \.self) { status in
+                        let group = tasks.filter { $0.status == status }
+                        if !group.isEmpty {
+                            taskGroup(status: status, tasks: group)
+                        }
+                    }
+                }
+                .padding(.bottom, 20)
+            }
+        }
+    }
+
+    private func taskGroup(status: TaskStatus, tasks: [PlannerTask]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(statusColor(for: status))
+                    .frame(width: 8, height: 8)
+                Text(status.rawValue)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.text)
+                Text("\(tasks.count)")
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(SeqraTheme.secondaryText)
+            }
+
+            ForEach(tasks) { task in
+                SummaryTaskRow(task: task, onTap: { onEditTask(task) })
+            }
+        }
+    }
+
+    private func statusColor(for status: TaskStatus) -> Color {
+        switch status {
+        case .done: return .green
+        case .active: return SeqraTheme.accent
+        case .planning: return .orange
+        case .todo: return SeqraTheme.secondaryText
+        }
+    }
+
+    private var emptyTaskList: some View {
+        VStack(spacing: 10) {
+            Spacer().frame(height: 40)
+            Image(systemName: "doc.text.magnifyingglass")
+                .font(.system(size: 32, weight: .light))
+                .foregroundStyle(SeqraTheme.secondaryText)
+            Text("本周暂无任务")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(SeqraTheme.text)
+            Text("当前周暂无开始或截止日期落在范围内的任务")
+                .font(.callout)
+                .foregroundStyle(SeqraTheme.secondaryText)
+                .multilineTextAlignment(.center)
+            Spacer()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
     // MARK: - Week Logic
 
     private var formattedWeekRange: String {
@@ -176,19 +251,13 @@ struct SummaryView: View {
 
     private var monthWeekLabel: String {
         let calendar = Calendar.planner
-        // Use Wednesday of the week to determine month ownership
         let wednesday = calendar.date(byAdding: .day, value: 3, to: weekStart) ?? weekStart
         let month = calendar.component(.month, from: wednesday)
         let year = calendar.component(.year, from: wednesday)
-
-        // Find the Monday of the week that contains the 1st of this month
         let firstOfMonth = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? wednesday
         let firstMondayOfMonth = Self.startOfWeek(for: firstOfMonth)
-
-        // Calculate which week of the month this is (1-based)
         let dayDiff = calendar.dateComponents([.day], from: firstMondayOfMonth, to: weekStart).day ?? 0
         let weekNumber = (dayDiff / 7) + 1
-
         return "\(month)月第\(weekNumber)周"
     }
 
@@ -204,17 +273,11 @@ struct SummaryView: View {
     }
 
     private func taskIntersectsWeek(_ task: PlannerTask) -> Bool {
-        // Rule: task time range intersects current week
         let start = task.start.startOfDay
         let end = task.end.startOfDay
         let ws = weekStart.startOfDay
         let we = weekEnd.startOfDay
-
-        if start <= we && end >= ws {
-            return true
-        }
-
-        return false
+        return start <= we && end >= ws
     }
 
     private static func startOfWeek(for date: Date) -> Date {
@@ -222,5 +285,70 @@ struct SummaryView: View {
         let weekday = calendar.component(.weekday, from: date)
         let delta = (weekday + 5) % 7
         return calendar.date(byAdding: .day, value: -delta, to: date.startOfDay) ?? date.startOfDay
+    }
+}
+
+// MARK: - Summary Task Row
+
+private struct SummaryTaskRow: View {
+    let task: PlannerTask
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(task.noteColor.signal)
+                    .frame(width: 3)
+                    .padding(.vertical, 4)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(task.title)
+                        .font(.system(size: 14, weight: .semibold))
+                        .lineLimit(1)
+                        .foregroundStyle(SeqraTheme.text)
+
+                    HStack(spacing: 6) {
+                        Text(task.module)
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.secondaryText)
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        Text(task.owner)
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.secondaryText)
+                        Text("·")
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        Text(dueDateStr)
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.secondaryText)
+                    }
+
+                    let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !note.isEmpty {
+                        Text(note)
+                            .font(.system(size: 12.5, weight: .regular))
+                            .foregroundStyle(SeqraTheme.secondaryText)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+
+                Spacer()
+            }
+            .padding(10)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
+            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var dueDateStr: String {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "zh_CN")
+        fmt.dateFormat = "MM/dd"
+        return fmt.string(from: task.end)
     }
 }

@@ -162,6 +162,7 @@ struct ContentView: View {
         } detail: {
             if showSummary {
                 SummaryView(
+                    onEditTask: { editingTask = $0 },
                     onClose: { withAnimation(SeqraMotion.selection) { showSummary = false } }
                 )
             } else if showDailyBoard {
