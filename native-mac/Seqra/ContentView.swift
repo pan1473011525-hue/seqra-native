@@ -56,6 +56,7 @@ struct ContentView: View {
     @State private var themeTransitionOverlayOpacity: CGFloat = 0
     @State private var isThemeTransitioning = false
     @State private var showDailyBoard = false
+    @State private var showSummary = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
@@ -159,7 +160,12 @@ struct ContentView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
         } detail: {
-            if showDailyBoard {
+            if showSummary {
+                SummaryView(
+                    onEditTask: { editingTask = $0 },
+                    onClose: { withAnimation(SeqraMotion.selection) { showSummary = false } }
+                )
+            } else if showDailyBoard {
                 DailyBoardView(
                     repository: dailyBoardRepository,
                     onEditTask: { editingTask = $0 },
@@ -177,6 +183,7 @@ struct ContentView: View {
             periodControls
             quickViewControls
             dailyBoardEntry
+            summaryEntry
             searchField
             moduleSection
             dataTools
@@ -310,6 +317,18 @@ struct ContentView: View {
             }
             .buttonStyle(SidebarButtonStyle(isActive: showDailyBoard))
         }
+    }
+
+    private var summaryEntry: some View {
+        Button {
+            withAnimation(SeqraMotion.selection) {
+                showSummary = true
+            }
+        } label: {
+            Label("任务总结", systemImage: "doc.text")
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .buttonStyle(SidebarButtonStyle(isActive: showSummary))
     }
 
     private func quickIconButton(_ item: PlannerQuickView, icon: String) -> some View {
