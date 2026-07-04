@@ -15,7 +15,21 @@
 
 - macOS 原生应用使用 SwiftUI + SQLite。
 - macOS 支持周/月/季度/全览排期、模块、负责人、状态、优先级、卡片颜色、便签、回收站和备份。
-- macOS package/app 版本已推进到 `1.4.1`。
+- **Mac 今日任务看板已完成**：`daily_task_placements` 数据层 + 侧边栏入口 + 日期切换 + 添加/移除/重添加 + 拖拽排序 + 卡片颜色继承(NoteColor) + 便签显示 + 点击编辑 + 稳定性补丁(事务/错误区分/软删除恢复)。
+- **Mac 任务总结 MVP 已完成**：侧边栏入口 + 周切换(含跨年) + 日期范围显示 + 状态统计与完成率 + 按状态分组任务列表(含未知状态兜底) + 点击任务编辑 + 复制汇报文本 + 复制 Tab 分隔表格 + 边界稳定性(空字段、长文本、跨年、编辑刷新)。代码位于 `feature/daily-board-and-summary`，已打 tag `weekly-summary-mvp-merged`。
+- **iOS 今日任务看板只读阶段已完成**：Mac 端 `daily_task_placements` 通过 LAN server 返回给 iOS；iOS 解析后存入本地 JSON 文件；`TodayScreen` 按日期展示任务卡片，支持日期切换、点击卡片打开任务详情编辑、便签摘要、空状态。iOS 暂不支持添加、移除、排序、双向同步。
+- macOS package/app 版本已推进到 `1.5.0`。
+
+## 正在做
+
+- 暂无活跃开发项。Mac 今日任务看板 + 任务总结 MVP 已收口，等待下一优先级确认。
+
+## 当前未完成
+
+- **Mac 任务总结后续**：CSV 文件导出（UTF-8 BOM 兼容 Excel）、Excel 模板导出、自定义汇报模板。
+- **iOS 今日任务写入**：添加、移除、排序功能未实现；iOS → Mac daily_task_placements 双向同步未实现。
+- **iOS 任务总结**：尚未开始。
+- **DailyTaskPlacement 存储方案**：iOS 端当前为 Codable struct + JSON 文件缓存；实现写入前需确定是否迁移为 SwiftData @Model 或继续 JSON 文件方案。
 - Node LAN server 已支持 pairing、tasks、sync、health 等同步接口。
 - macOS 打包脚本会把 sync server、server dependencies 和 Node runtime 嵌入 app 包，并排除 `server/data`。
 - iOS 项目已存在于 `ios/Seqra-iOS`，使用 SwiftUI + SwiftData。

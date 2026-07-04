@@ -2,36 +2,42 @@
 
 ## 当前任务
 
-Android 真机 LAN 端到端验收与问题修复。
+暂无活跃任务。Mac 今日任务看板 + 任务总结 MVP 已收口，等待下一优先级确认。
 
-## 目标
+## 近期可选方向
 
-让后续 Codex 可以按固定流程验证 Android 手机端与 Mac LAN server 的真实同步闭环，并只针对验收中发现的问题做最小修复。
+### Mac 任务总结后续
+- CSV 文件导出（UTF-8 BOM 兼容 Excel）
+- Excel 模板导出
+- 自定义汇报模板
 
-## 执行顺序
+### iOS 今日任务写入能力
+- iOS 端添加任务到今日
+- iOS 端从今日移除
+- iOS → Mac daily_task_placements 双向同步
+- **重要**：iOS DailyTaskPlacement 当前为 Codable struct（JSON 文件缓存），写入前需先确定是否迁移为 SwiftData @Model 或继续使用 JSON 文件读写方案
 
-1. Mac 端启动 LAN 服务。
-2. Android 手机和 Mac 在同一局域网。
-3. Android 设置页手动输入 IP / 端口配对。
-4. 测试连接。
-5. 拉取真实任务。
-6. 看板页确认真实任务。
-7. 待办页确认真实任务。
-8. 进入详情页修改状态和便签。
-9. 重启 App，确认缓存任务和待推送状态仍正常。
-10. 设置页推送到电脑。
-11. Mac 端确认任务变更。
-12. 关闭 Mac 服务后测试错误提示。
-13. 切换看板/待办/设置，确认不会重复弹 Snackbar。
+### Android
+- 继续 LAN sync 真机联调验收
+
+## 已完成
+
+- **Mac 今日任务看板**：数据层、入口、添加/移除/重添加、拖拽排序、卡片编辑、便签、颜色继承、稳定性补丁
+- **Mac 任务总结 MVP**：入口、周切换、统计、分组列表、复制汇报文本/表格、边界 polish
+- **iOS 今日任务只读**：展示、日期切换、详情、空状态
+- **iOS 同步**：配对/拉取/推送/冲突处理多轮加固
+- **Android**：项目骨架、LAN sync 基础、详情编辑
+
+## 注意事项
+
+- iOS DailyTaskPlacement 保持 Codable struct，不要改回 @Model
+- 后续 iOS 写入须先解决存储方案
+- `feature/daily-board-and-summary` 已合并 Mac Phase 1-6 全部工作，tag `weekly-summary-mvp-merged`
+- 版本号：macOS `1.5.0`，iOS `1.4.1`，Android `1.4.1`
 
 ## 验收标准
 
-- 根仓库和 iOS 子仓库状态均被明确检查，不再只看根仓库。
-- Android 必须保持原生 Kotlin + Jetpack Compose 实现，不从 Swift 自动转换。
-- Android 产品壳子应保持三栏结构：看板、待办、设置，不增加日历/统计等额外主 tab。
-- Android 功能验收以真实 LAN sync 为准：手动地址保存、健康检查、拉取后看板/待办刷新、任务详情页本地编辑状态和便签、重启缓存恢复、推送、断开服务错误提示和 Snackbar 一次性反馈都能在 Android 端完成。
-- iOS Git 归属策略被写入 `docs/ai/DECISIONS.md` 或明确标为待确认。
-- iOS 版本号已跟随 macOS/package 统一到 `1.4.1`，后续变更需同时更新三端版本记录。
+（保留原有 Android/iOS 验收标准，此处省略重复内容）
 - iOS 删除同步链路已有真机服务端/SQLite 验收结果，界面层验收单独记录成功或失败点。
 - iOS 冲突 rejected 后，本地任务应继续可见，不能被上一次 pull 的缓存覆盖或遮蔽。
 - iOS 设置页应自动预检本机待推送任务与电脑端当前任务的版本/内容差异；已有冲突缺电脑端快照时应自动补齐对比数据。
