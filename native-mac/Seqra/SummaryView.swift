@@ -213,6 +213,24 @@ struct SummaryView: View {
 
     private static let statusOrder: [TaskStatus] = [.done, .active, .planning, .todo]
 
+    private var groupedTasks: [(status: TaskStatus, tasks: [PlannerTask])] {
+        var groups: [(TaskStatus, [PlannerTask])] = []
+        let byStatus = Dictionary(grouping: weekTasks, by: { $0.status })
+        for status in Self.statusOrder {
+            if let tasks = byStatus[status], !tasks.isEmpty {
+                groups.append((status, tasks))
+            }
+        }
+        // Catch-all: unknown statuses
+        let knownStatuses = Set(Self.statusOrder)
+        let unknown = weekTasks.filter { !knownStatuses.contains($0.status) }
+        if !unknown.isEmpty {
+            // Group unknown under .todo as fallback display label "其他"
+            groups.append((.todo, unknown))
+        }
+        return groups
+    }
+
     private func buildReportText() -> String {
         let tasks = weekTasks
         let byStatus = Dictionary(grouping: tasks, by: { $0.status })
@@ -286,11 +304,9 @@ struct SummaryView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    ForEach(Self.statusOrder, id: \.self) { status in
-                        let group = tasks.filter { $0.status == status }
-                        if !group.isEmpty {
-                            taskGroup(status: status, tasks: group)
-                        }
+                    ForEach(Array(groupedTasks.enumerated()), id: \.offset) { _, group in
+                        let isUnknown = !Self.statusOrder.contains(group.status)
+                        taskGroup(status: group.status, tasks: group.tasks, isUnknown: isUnknown)
                     }
                 }
                 .padding(.bottom, 20)
@@ -298,13 +314,13 @@ struct SummaryView: View {
         }
     }
 
-    private func taskGroup(status: TaskStatus, tasks: [PlannerTask]) -> some View {
+    private func taskGroup(status: TaskStatus, tasks: [PlannerTask], isUnknown: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
                 Circle()
                     .fill(statusColor(for: status))
                     .frame(width: 8, height: 8)
-                Text(status.rawValue)
+                Text(isUnknown ? "其他" : status.rawValue)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(SeqraTheme.text)
                 Text("\(tasks.count)")
@@ -439,15 +455,19 @@ private struct SummaryTaskRow: View {
                         Text(task.module)
                             .font(.caption)
                             .foregroundStyle(SeqraTheme.secondaryText)
-                        Text("·")
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        if !task.module.isEmpty && !task.owner.isEmpty {
+                            Text("·")
+                                .font(.caption)
+                                .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        }
                         Text(task.owner)
                             .font(.caption)
                             .foregroundStyle(SeqraTheme.secondaryText)
-                        Text("·")
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        if (!task.module.isEmpty || !task.owner.isEmpty) {
+                            Text("·")
+                                .font(.caption)
+                                .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
+                        }
                         Text(dueDateStr)
                             .font(.caption)
                             .foregroundStyle(SeqraTheme.secondaryText)
