@@ -59,34 +59,60 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
     func addTaskToDailyBoard(taskId: String, date: Date) throws {
         let dayString = DateFormatter.plannerDay.string(from: date)
         let now = Date()
-        let id = UUID().uuidString
 
-        let sql = """
-        INSERT INTO daily_task_placements (id, date, task_id, sort_order, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?);
-        """
-        let statement = try prepare(sql)
-        defer { sqlite3_finalize(statement) }
+        try transaction {
+            // Check if a placement already exists for this date+task
+            let existing = try findPlacement(date: dayString, taskId: taskId)
 
-        // Determine next sort_order for this date
-        let maxOrder = try maxSortOrder(for: dayString)
-        let sortOrder = maxOrder + 10
+            if let existing {
+                if existing.deletedAt == nil {
+                    throw RepositoryError.duplicatePlacement(
+                        "Task \(taskId) is already on the daily board for \(dayString)"
+                    )
+                }
+                // Soft-deleted placement exists — restore it
+                let sql = """
+                UPDATE daily_task_placements
+                SET deleted_at = NULL, updated_at = ?, sort_order = ?
+                WHERE id = ?;
+                """
+                let statement = try prepare(sql)
+                defer { sqlite3_finalize(statement) }
 
-        try bind(id, to: statement, at: 1)
-        try bind(dayString, to: statement, at: 2)
-        try bind(taskId, to: statement, at: 3)
-        try bind(sortOrder, to: statement, at: 4)
-        try bind(date: now, to: statement, at: 5)
-        try bind(date: now, to: statement, at: 6)
+                let maxOrder = try maxSortOrder(for: dayString)
+                try bind(date: now, to: statement, at: 1)
+                try bind(maxOrder + 10, to: statement, at: 2)
+                try bind(existing.id, to: statement, at: 3)
+                try stepDone(statement)
+            } else {
+                // No existing placement — insert new
+                let id = UUID().uuidString
+                let sql = """
+                INSERT INTO daily_task_placements (id, date, task_id, sort_order, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?);
+                """
+                let statement = try prepare(sql)
+                defer { sqlite3_finalize(statement) }
 
-        let result = sqlite3_step(statement)
-        if result == SQLITE_CONSTRAINT {
-            throw RepositoryError.duplicatePlacement(
-                "Task \(taskId) is already on the daily board for \(dayString)"
-            )
-        }
-        if result != SQLITE_DONE {
-            throw RepositoryError.stepFailed(lastErrorMessage)
+                let maxOrder = try maxSortOrder(for: dayString)
+                try bind(id, to: statement, at: 1)
+                try bind(dayString, to: statement, at: 2)
+                try bind(taskId, to: statement, at: 3)
+                try bind(maxOrder + 10, to: statement, at: 4)
+                try bind(date: now, to: statement, at: 5)
+                try bind(date: now, to: statement, at: 6)
+
+                let result = sqlite3_step(statement)
+                if result == SQLITE_CONSTRAINT {
+                    // Race: another concurrent insert beat us
+                    throw RepositoryError.duplicatePlacement(
+                        "Task \(taskId) is already on the daily board for \(dayString)"
+                    )
+                }
+                if result != SQLITE_DONE {
+                    throw RepositoryError.stepFailed(lastErrorMessage)
+                }
+            }
         }
     }
 
@@ -134,6 +160,22 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
     }
 
     // MARK: - Private Helpers
+
+    private func findPlacement(date: String, taskId: String) throws -> DailyTaskPlacement? {
+        let sql = """
+        SELECT id, date, task_id, sort_order, created_at, updated_at, deleted_at
+        FROM daily_task_placements
+        WHERE date = ? AND task_id = ?;
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        try bind(date, to: statement, at: 1)
+        try bind(taskId, to: statement, at: 2)
+
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        return decodePlacement(statement)
+    }
 
     private func fetchTasks(ids: [String]) throws -> [String: PlannerTask] {
         guard !ids.isEmpty else { return [:] }
