@@ -37,6 +37,7 @@
 		B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */; };
 		B1000000000000000000003E /* DailyBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003F /* DailyBoardView.swift */; };
 		B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000042 /* AddToDailyBoardSheet.swift */; };
+		B10000000000000000000043 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* SummaryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -70,6 +71,7 @@
 		B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDailyBoardRepository.swift; sourceTree = "<group>"; };
 		B1000000000000000000003F /* DailyBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000042 /* AddToDailyBoardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToDailyBoardSheet.swift; sourceTree = "<group>"; };
+		B10000000000000000000044 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -100,6 +102,7 @@
 				B10000000000000000000016 /* AddTaskView.swift */,
 				B1000000000000000000003F /* DailyBoardView.swift */,
 				B10000000000000000000042 /* AddToDailyBoardSheet.swift */,
+				B10000000000000000000044 /* SummaryView.swift */,
 				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
 			);
@@ -232,6 +235,7 @@
 				B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */,
 				B1000000000000000000003E /* DailyBoardView.swift in Sources */,
 				B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */,
+				B10000000000000000000043 /* SummaryView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
