@@ -1,19 +1,29 @@
 import SwiftUI
 import AppKit
 
+enum PeriodMode: String, CaseIterable, Identifiable {
+    case week = "周"
+    case month = "月"
+    case quarter = "季度"
+    case year = "年度"
+    var id: String { rawValue }
+}
+
 struct SummaryView: View {
     @EnvironmentObject private var store: PlannerStore
     let onEditTask: (PlannerTask) -> Void
     let onClose: () -> Void
 
-    @State private var weekStart: Date
+    @State private var periodMode: PeriodMode = .week
+    @State private var periodStart: Date
     @State private var toastMessage: String?
+    @State private var isModePopoverPresented = false
     private let headerControlHeight: CGFloat = 52
 
     init(onEditTask: @escaping (PlannerTask) -> Void = { _ in }, onClose: @escaping () -> Void) {
         self.onEditTask = onEditTask
         self.onClose = onClose
-        _weekStart = State(initialValue: Self.startOfWeek(for: Date()))
+        _periodStart = State(initialValue: Self.startOfWeek(for: Date()))
     }
 
     // MARK: - Body
@@ -24,7 +34,7 @@ struct SummaryView: View {
                 header
                 Divider().padding(.horizontal, -20)
                 statsBar
-                if !weekTasks.isEmpty {
+                if !periodTasks.isEmpty {
                     copyActions
                 }
                 taskList
@@ -62,16 +72,16 @@ struct SummaryView: View {
 
             Spacer(minLength: 12)
 
-            weekNavigation
+            periodNavigation
         }
     }
 
-    // MARK: - Week Navigation
+    // MARK: - Period Navigation
 
-    private var weekNavigation: some View {
+    private var periodNavigation: some View {
         HStack(spacing: 6) {
             Button {
-                weekStart = Calendar.planner.date(byAdding: .day, value: -7, to: weekStart) ?? weekStart
+                periodStart = prevPeriod()
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
@@ -79,23 +89,16 @@ struct SummaryView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-            .help("上周")
+            .help("上一\(periodMode.rawValue)")
 
             Button {
-                weekStart = Self.startOfWeek(for: Date())
+                periodStart = currentPeriodStart()
             } label: {
                 VStack(spacing: 2) {
-                    HStack(spacing: 4) {
-                        Text(monthWeekLabel)
-                            .font(.system(size: 12, weight: .semibold))
-                        Text("·")
-                            .font(.system(size: 12))
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                        Text(weekOffsetLabel)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                    }
-                    Text(formattedWeekRange)
+                    Text("\(periodLabel) · \(periodOffsetLabel)")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.text)
+                    Text(formattedPeriodRange)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(SeqraTheme.secondaryText)
                 }
@@ -106,10 +109,10 @@ struct SummaryView: View {
             .buttonStyle(.plain)
             .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 7))
             .overlay(RoundedRectangle(cornerRadius: 7).stroke(SeqraTheme.controlStroke, lineWidth: 1))
-            .help("回到本周")
+            .help("回到当前\(periodMode.rawValue)")
 
             Button {
-                weekStart = Calendar.planner.date(byAdding: .day, value: 7, to: weekStart) ?? weekStart
+                periodStart = nextPeriod()
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 16, weight: .semibold))
@@ -117,14 +120,32 @@ struct SummaryView: View {
                     .contentShape(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-            .help("下周")
+            .help("下一\(periodMode.rawValue)")
+
+            // Period mode dropdown
+            Button {
+                isModePopoverPresented.toggle()
+            } label: {
+                Text(periodMode.rawValue)
+                    .font(.system(size: 12, weight: .semibold))
+                    .frame(width: 32, height: 32)
+                    .contentShape(RoundedRectangle(cornerRadius: 6))
+            }
+            .buttonStyle(FlatGlassIconButtonStyle(isActive: isModePopoverPresented, cornerRadius: 6))
+            .popover(isPresented: $isModePopoverPresented, arrowEdge: .bottom) {
+                PeriodModePopover(selectedMode: periodMode, onSelect: { mode in
+                    periodMode = mode
+                    periodStart = Self.periodStart(for: mode, date: Date())
+                    isModePopoverPresented = false
+                })
+            }
         }
     }
 
     // MARK: - Stats Bar
 
     private var statsBar: some View {
-        let tasks = weekTasks
+        let tasks = periodTasks
         let byStatus = Dictionary(grouping: tasks, by: { $0.status })
         let done = byStatus[.done]?.count ?? 0
         let active = byStatus[.active]?.count ?? 0
@@ -193,9 +214,7 @@ struct SummaryView: View {
         NSPasteboard.general.setString(text, forType: .string)
         toastMessage = toast
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            withAnimation(SeqraMotion.selection) {
-                toastMessage = nil
-            }
+            withAnimation(SeqraMotion.selection) { toastMessage = nil }
         }
     }
 
@@ -215,24 +234,18 @@ struct SummaryView: View {
 
     private var groupedTasks: [(status: TaskStatus, tasks: [PlannerTask])] {
         var groups: [(TaskStatus, [PlannerTask])] = []
-        let byStatus = Dictionary(grouping: weekTasks, by: { $0.status })
+        let byStatus = Dictionary(grouping: periodTasks, by: { $0.status })
         for status in Self.statusOrder {
-            if let tasks = byStatus[status], !tasks.isEmpty {
-                groups.append((status, tasks))
-            }
+            if let tasks = byStatus[status], !tasks.isEmpty { groups.append((status, tasks)) }
         }
-        // Catch-all: unknown statuses
         let knownStatuses = Set(Self.statusOrder)
-        let unknown = weekTasks.filter { !knownStatuses.contains($0.status) }
-        if !unknown.isEmpty {
-            // Group unknown under .todo as fallback display label "其他"
-            groups.append((.todo, unknown))
-        }
+        let unknown = periodTasks.filter { !knownStatuses.contains($0.status) }
+        if !unknown.isEmpty { groups.append((.todo, unknown)) }
         return groups
     }
 
     private func buildReportText() -> String {
-        let tasks = weekTasks
+        let tasks = periodTasks
         let byStatus = Dictionary(grouping: tasks, by: { $0.status })
         let done = byStatus[.done]?.count ?? 0
         let active = byStatus[.active]?.count ?? 0
@@ -242,7 +255,7 @@ struct SummaryView: View {
         let rate = total > 0 ? Int(Double(done) / Double(total) * 100) : 0
 
         var lines: [String] = []
-        lines.append("本周工作总结（\(formattedWeekRange)）")
+        lines.append("\(reportTitle)（\(formattedPeriodRange)）")
         lines.append("总计：\(total) 项")
         lines.append("已完成：\(done) 项")
         lines.append("推进中：\(active) 项")
@@ -255,22 +268,18 @@ struct SummaryView: View {
             lines.append("\(status.rawValue)（\(group.count)）：")
             for (index, task) in group.enumerated() {
                 let dateStr = dateMMDD.string(from: task.end)
-                var taskLine = "\(index + 1). \(task.title)｜\(task.module)｜\(task.owner)｜截止 \(dateStr)"
-                lines.append(taskLine)
+                lines.append("\(index + 1). \(task.title)｜\(task.module)｜\(task.owner)｜截止 \(dateStr)")
                 let note = sanitize(task.note)
-                if !note.isEmpty {
-                    lines.append("   便签：\(note)")
-                }
+                if !note.isEmpty { lines.append("   便签：\(note)") }
             }
         }
-
         return lines.joined(separator: "\n")
     }
 
     private func buildTableText() -> String {
         var lines: [String] = []
         lines.append("任务名称\t模块\t负责人\t状态\t开始日期\t截止日期\t便签")
-        for task in weekTasks {
+        for task in periodTasks {
             let startStr = dateMMDD.string(from: task.start)
             let endStr = dateMMDD.string(from: task.end)
             let note = sanitize(task.note)
@@ -280,25 +289,33 @@ struct SummaryView: View {
     }
 
     private func sanitize(_ text: String) -> String {
-        text
-            .replacingOccurrences(of: "\n", with: " ")
-            .replacingOccurrences(of: "\r", with: " ")
-            .replacingOccurrences(of: "\t", with: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        text.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\t", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private var dateMMDD: DateFormatter {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "zh_CN")
-        fmt.dateFormat = "MM.dd"
-        return fmt
+    private var dateMMDD: DateFormatter { let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "MM.dd"; return f }
+
+    private var reportTitle: String {
+        switch periodMode {
+        case .week: return "本周工作总结"
+        case .month:
+            let m = Calendar.planner.component(.month, from: periodStart)
+            let y = Calendar.planner.component(.year, from: periodStart)
+            return "\(y)年\(m)月工作总结"
+        case .quarter:
+            let y = Calendar.planner.component(.year, from: periodStart)
+            let q = (Calendar.planner.component(.month, from: periodStart) - 1) / 3 + 1
+            return "\(y)年第\(q)季度工作总结"
+        case .year:
+            let y = Calendar.planner.component(.year, from: periodStart)
+            return "\(y)年度工作总结"
+        }
     }
 
     // MARK: - Task List
 
     @ViewBuilder
     private var taskList: some View {
-        let tasks = weekTasks
+        let tasks = periodTasks
         if tasks.isEmpty {
             emptyTaskList
         } else {
@@ -317,185 +334,246 @@ struct SummaryView: View {
     private func taskGroup(status: TaskStatus, tasks: [PlannerTask], isUnknown: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Circle()
-                    .fill(statusColor(for: status))
-                    .frame(width: 8, height: 8)
-                Text(isUnknown ? "其他" : status.rawValue)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.text)
-                Text("\(tasks.count)")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(SeqraTheme.secondaryText)
+                Circle().fill(statusColor(for: status)).frame(width: 8, height: 8)
+                Text(isUnknown ? "其他" : status.rawValue).font(.system(size: 14, weight: .semibold)).foregroundStyle(SeqraTheme.text)
+                Text("\(tasks.count)").font(.system(size: 13, weight: .medium)).foregroundStyle(SeqraTheme.secondaryText)
             }
-
-            ForEach(tasks) { task in
-                SummaryTaskRow(task: task, onTap: { onEditTask(task) })
-            }
+            ForEach(tasks) { task in SummaryTaskRow(task: task, onTap: { onEditTask(task) }) }
         }
     }
 
     private func statusColor(for status: TaskStatus) -> Color {
-        switch status {
-        case .done: return .green
-        case .active: return SeqraTheme.accent
-        case .planning: return .orange
-        case .todo: return SeqraTheme.secondaryText
-        }
+        switch status { case .done: .green; case .active: SeqraTheme.accent; case .planning: .orange; case .todo: SeqraTheme.secondaryText }
     }
 
     private var emptyTaskList: some View {
         VStack(spacing: 10) {
             Spacer().frame(height: 40)
-            Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 32, weight: .light))
-                .foregroundStyle(SeqraTheme.secondaryText)
-            Text("本周暂无任务")
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(SeqraTheme.text)
-            Text("当前周暂无开始或截止日期落在范围内的任务")
-                .font(.callout)
-                .foregroundStyle(SeqraTheme.secondaryText)
-                .multilineTextAlignment(.center)
+            Image(systemName: "doc.text.magnifyingglass").font(.system(size: 32, weight: .light)).foregroundStyle(SeqraTheme.secondaryText)
+            Text("暂无任务").font(.title3.weight(.semibold)).foregroundStyle(SeqraTheme.text)
+            Text("当前\(periodMode.rawValue)暂无开始或截止日期落在范围内的任务").font(.callout).foregroundStyle(SeqraTheme.secondaryText).multilineTextAlignment(.center)
             Spacer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: - Week Logic
+    // MARK: - Period Logic
 
-    private var formattedWeekRange: String {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "zh_CN")
-        let sameYear = Calendar.planner.component(.year, from: weekStart) == Calendar.planner.component(.year, from: weekEnd)
-        if sameYear {
-            fmt.dateFormat = "yyyy.MM.dd"
-            let startStr = fmt.string(from: weekStart)
-            fmt.dateFormat = "MM.dd"
-            let endStr = fmt.string(from: weekEnd)
-            return "\(startStr) - \(endStr)"
-        } else {
-            fmt.dateFormat = "yyyy.MM.dd"
-            return "\(fmt.string(from: weekStart)) - \(fmt.string(from: weekEnd))"
+    private var periodEnd: Date {
+        switch periodMode {
+        case .week: return Calendar.planner.date(byAdding: .day, value: 6, to: periodStart) ?? periodStart
+        case .month:
+            return Calendar.planner.date(byAdding: DateComponents(month: 1, day: -1), to: periodStart) ?? periodStart
+        case .quarter:
+            return Calendar.planner.date(byAdding: DateComponents(month: 3, day: -1), to: periodStart) ?? periodStart
+        case .year:
+            return Calendar.planner.date(byAdding: DateComponents(year: 1, day: -1), to: periodStart) ?? periodStart
         }
     }
 
-    private var weekOffsetLabel: String {
-        let currentWeekStart = Self.startOfWeek(for: Date())
-        let diff = Calendar.planner.dateComponents([.day], from: currentWeekStart, to: weekStart).day ?? 0
-        let weeks = diff / 7
-        switch weeks {
-        case 0: return "本周"
-        case -1: return "上周"
-        case 1: return "下周"
-        case ..<0: return "\(-weeks) 周前"
-        default: return "\(weeks) 周后"
-        }
-    }
-
-    private var monthWeekLabel: String {
-        let calendar = Calendar.planner
-        let wednesday = calendar.date(byAdding: .day, value: 3, to: weekStart) ?? weekStart
-        let month = calendar.component(.month, from: wednesday)
-        let year = calendar.component(.year, from: wednesday)
-        let firstOfMonth = calendar.date(from: DateComponents(year: year, month: month, day: 1)) ?? wednesday
-        let firstMondayOfMonth = Self.startOfWeek(for: firstOfMonth)
-        let dayDiff = calendar.dateComponents([.day], from: firstMondayOfMonth, to: weekStart).day ?? 0
-        let weekNumber = (dayDiff / 7) + 1
-        return "\(month)月第\(weekNumber)周"
-    }
-
-    private var weekEnd: Date {
-        Calendar.planner.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-    }
-
-    private var weekTasks: [PlannerTask] {
+    private var periodTasks: [PlannerTask] {
         store.tasks.filter { task in
             guard task.deletedAt == nil else { return false }
-            return taskIntersectsWeek(task)
+            let s = task.start.startOfDay
+            let e = task.end.startOfDay
+            let ps = periodStart.startOfDay
+            let pe = periodEnd.startOfDay
+            return s <= pe && e >= ps
         }
     }
 
-    private func taskIntersectsWeek(_ task: PlannerTask) -> Bool {
-        let start = task.start.startOfDay
-        let end = task.end.startOfDay
-        let ws = weekStart.startOfDay
-        let we = weekEnd.startOfDay
-        return start <= we && end >= ws
+    private var formattedPeriodRange: String {
+        let fmt = DateFormatter(); fmt.locale = Locale(identifier: "zh_CN")
+        let sameYear = Calendar.planner.component(.year, from: periodStart) == Calendar.planner.component(.year, from: periodEnd)
+        if sameYear {
+            fmt.dateFormat = "yyyy.MM.dd"; let s = fmt.string(from: periodStart)
+            fmt.dateFormat = "MM.dd"; let e = fmt.string(from: periodEnd)
+            return "\(s) - \(e)"
+        } else {
+            fmt.dateFormat = "yyyy.MM.dd"
+            return "\(fmt.string(from: periodStart)) - \(fmt.string(from: periodEnd))"
+        }
+    }
+
+    private var periodLabel: String {
+        switch periodMode {
+        case .week:
+            let cal = Calendar.planner; let wed = cal.date(byAdding: .day, value: 3, to: periodStart) ?? periodStart
+            let m = cal.component(.month, from: wed); let y = cal.component(.year, from: wed)
+            let first = cal.date(from: DateComponents(year: y, month: m, day: 1)) ?? wed
+            let firstMon = Self.startOfWeek(for: first)
+            let diff = cal.dateComponents([.day], from: firstMon, to: periodStart).day ?? 0
+            return "\(m)月第\(diff / 7 + 1)周"
+        case .month:
+            let m = Calendar.planner.component(.month, from: periodStart)
+            let y = Calendar.planner.component(.year, from: periodStart)
+            return "\(y)年\(m)月"
+        case .quarter:
+            let y = Calendar.planner.component(.year, from: periodStart)
+            let q = (Calendar.planner.component(.month, from: periodStart) - 1) / 3 + 1
+            return "\(y)年第\(q)季度"
+        case .year:
+            return "\(Calendar.planner.component(.year, from: periodStart))年"
+        }
+    }
+
+    private var periodOffsetLabel: String {
+        let currentStart = Self.periodStart(for: periodMode, date: Date())
+        let diff = Calendar.planner.dateComponents([.day], from: currentStart, to: periodStart).day ?? 0
+        let units: Int
+        switch periodMode {
+        case .week: units = diff / 7
+        case .month: units = diff / 30
+        case .quarter: units = diff / 91
+        case .year: units = diff / 365
+        }
+        if units == 0 { return "本\(periodMode.rawValue)" }
+        if units == -1 { return "上\(periodMode.rawValue)" }
+        if units == 1 { return "下\(periodMode.rawValue)" }
+        if units < 0 { return "\(-units)\(periodMode.rawValue)前" }
+        return "\(units)\(periodMode.rawValue)后"
+    }
+
+    private func currentPeriodStart() -> Date {
+        Self.periodStart(for: periodMode, date: Date())
+    }
+
+    private func prevPeriod() -> Date {
+        switch periodMode {
+        case .week: return Calendar.planner.date(byAdding: .day, value: -7, to: periodStart) ?? periodStart
+        case .month: return Calendar.planner.date(byAdding: .month, value: -1, to: periodStart) ?? periodStart
+        case .quarter: return Calendar.planner.date(byAdding: .month, value: -3, to: periodStart) ?? periodStart
+        case .year: return Calendar.planner.date(byAdding: .year, value: -1, to: periodStart) ?? periodStart
+        }
+    }
+
+    private func nextPeriod() -> Date {
+        switch periodMode {
+        case .week: return Calendar.planner.date(byAdding: .day, value: 7, to: periodStart) ?? periodStart
+        case .month: return Calendar.planner.date(byAdding: .month, value: 1, to: periodStart) ?? periodStart
+        case .quarter: return Calendar.planner.date(byAdding: .month, value: 3, to: periodStart) ?? periodStart
+        case .year: return Calendar.planner.date(byAdding: .year, value: 1, to: periodStart) ?? periodStart
+        }
+    }
+
+    static func periodStart(for mode: PeriodMode, date: Date) -> Date {
+        let cal = Calendar.planner
+        switch mode {
+        case .week:
+            let wd = cal.component(.weekday, from: date)
+            return cal.date(byAdding: .day, value: -((wd + 5) % 7), to: date.startOfDay) ?? date.startOfDay
+        case .month:
+            return cal.date(from: cal.dateComponents([.year, .month], from: date)) ?? date.startOfDay
+        case .quarter:
+            let m = cal.component(.month, from: date)
+            let qm = ((m - 1) / 3) * 3 + 1
+            return cal.date(from: DateComponents(year: cal.component(.year, from: date), month: qm, day: 1)) ?? date.startOfDay
+        case .year:
+            return cal.date(from: DateComponents(year: cal.component(.year, from: date), month: 1, day: 1)) ?? date.startOfDay
+        }
     }
 
     private static func startOfWeek(for date: Date) -> Date {
-        let calendar = Calendar.planner
-        let weekday = calendar.component(.weekday, from: date)
-        let delta = (weekday + 5) % 7
-        return calendar.date(byAdding: .day, value: -delta, to: date.startOfDay) ?? date.startOfDay
+        let cal = Calendar.planner
+        let wd = cal.component(.weekday, from: date)
+        return cal.date(byAdding: .day, value: -((wd + 5) % 7), to: date.startOfDay) ?? date.startOfDay
+    }
+}
+
+// MARK: - Period Mode Popover
+
+private struct PeriodModePopover: View {
+    let selectedMode: PeriodMode
+    let onSelect: (PeriodMode) -> Void
+
+    var body: some View {
+        VStack(spacing: 8) {
+            ForEach(PeriodMode.allCases) { mode in
+                Button {
+                    onSelect(mode)
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.body.weight(.bold))
+                        .lineLimit(1)
+                        .frame(width: 100, height: 36)
+                        .contentShape(RoundedRectangle(cornerRadius: 9))
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: selectedMode == mode, height: 36, cornerRadius: 9))
+            }
+        }
+        .padding(12)
+        .background(SeqraTheme.sidebarBackground)
+        .clipShape(RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 8)
     }
 }
 
 // MARK: - Summary Task Row
 
+private let summaryCardCornerRadius: CGFloat = 10
+
 private struct SummaryTaskRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     let task: PlannerTask
     let onTap: () -> Void
 
+    private var isDarkCard: Bool { colorScheme == .dark }
+
     var body: some View {
         Button(action: onTap) {
-            HStack(alignment: .top, spacing: 10) {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(task.noteColor.signal)
-                    .frame(width: 3)
-                    .padding(.vertical, 4)
+            HStack(alignment: .center, spacing: 0) {
+                RoundedRectangle(cornerRadius: 4).fill(task.noteColor.signal).frame(width: 4, height: 50).padding(.trailing, 14)
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.title)
-                        .font(.system(size: 14, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(SeqraTheme.text)
-
-                    HStack(spacing: 6) {
-                        Text(task.module)
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                        if !task.module.isEmpty && !task.owner.isEmpty {
-                            Text("·")
-                                .font(.caption)
-                                .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
-                        }
-                        Text(task.owner)
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                        if (!task.module.isEmpty || !task.owner.isEmpty) {
-                            Text("·")
-                                .font(.caption)
-                                .foregroundStyle(SeqraTheme.secondaryText.opacity(0.5))
-                        }
-                        Text(dueDateStr)
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                    }
-
-                    let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !note.isEmpty {
-                        Text(note)
-                            .font(.system(size: 12.5, weight: .regular))
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                            .lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(task.title).font(.system(size: 15.5, weight: .semibold)).lineLimit(1).foregroundStyle(SeqraTheme.text)
+                    HStack(spacing: 4) {
+                        statusBadge.scaleEffect(0.92)
+                        infoLine.font(.system(size: 12.5, weight: .medium)).foregroundStyle(SeqraTheme.secondaryText).lineLimit(1)
                     }
                 }
+                .frame(width: 260, alignment: .leading)
 
-                Spacer()
+                Rectangle().fill(SeqraTheme.divider).frame(width: 1, height: 50).padding(.horizontal, 18)
+
+                let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
+                Text(note.isEmpty ? "暂无便签" : note)
+                    .font(.system(size: 13.5, weight: .regular))
+                    .foregroundStyle(note.isEmpty ? SeqraTheme.secondaryText.opacity(0.4) : SeqraTheme.secondaryText)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(10)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+            .padding(.horizontal, 18).padding(.vertical, 14).frame(maxWidth: .infinity)
+            .contentShape(RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
+        .background(cardBackground)
+        .overlay(cardBorder)
+        .clipShape(RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous))
     }
 
-    private var dueDateStr: String {
-        let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "zh_CN")
-        fmt.dateFormat = "MM/dd"
-        return fmt.string(from: task.end)
+    private var infoLine: Text { Text([task.module, task.owner, dateStr].filter { !$0.isEmpty }.joined(separator: " · ")) }
+    private var dateStr: String { let f = DateFormatter(); f.locale = Locale(identifier: "zh_CN"); f.dateFormat = "MM/dd"; return f.string(from: task.end) }
+
+    private var statusBadge: some View {
+        Text(task.status.rawValue).font(.caption2.weight(.bold)).foregroundStyle(statusTextColor)
+            .padding(.horizontal, 6).padding(.vertical, 3).background(statusBgColor, in: RoundedRectangle(cornerRadius: 4))
+    }
+    private var statusBgColor: Color {
+        switch task.status { case .done: .green.opacity(0.15); case .active: SeqraTheme.accent.opacity(0.15); case .planning: .orange.opacity(0.15); case .todo: SeqraTheme.controlFill }
+    }
+    private var statusTextColor: Color {
+        switch task.status { case .done: .green; case .active: SeqraTheme.accent; case .planning: .orange; case .todo: SeqraTheme.secondaryText }
+    }
+
+    private var cardBackground: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous).fill(isDarkCard ? SeqraTheme.darkTaskCardGlassBase : SeqraTheme.lightTaskCardGlassBase)
+            RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous).fill(task.noteColor.signal.opacity(isDarkCard ? SeqraTheme.darkTaskCardTintOpacity : SeqraTheme.lightTaskCardTintOpacity))
+            RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous).fill(task.noteColor.background.opacity(isDarkCard ? SeqraTheme.darkTaskCardWashOpacity : SeqraTheme.lightTaskCardWashOpacity))
+        }
+    }
+    private var cardBorder: some View {
+        RoundedRectangle(cornerRadius: summaryCardCornerRadius, style: .continuous).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1)
     }
 }

@@ -310,6 +310,7 @@ struct ContentView: View {
             Button {
                 withAnimation(SeqraMotion.selection) {
                     showDailyBoard = true
+                    showSummary = false
                 }
             } label: {
                 Label("今日任务", systemImage: "list.clipboard")
@@ -323,6 +324,7 @@ struct ContentView: View {
         Button {
             withAnimation(SeqraMotion.selection) {
                 showSummary = true
+                showDailyBoard = false
             }
         } label: {
             Label("任务总结", systemImage: "doc.text")
