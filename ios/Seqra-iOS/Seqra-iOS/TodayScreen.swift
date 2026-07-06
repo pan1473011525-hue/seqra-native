@@ -10,6 +10,10 @@ struct TodayScreen: View {
 
     @State private var selectedDate = Date()
     @State private var showSummary = false
+    @State private var showAddSheet = false
+    @State private var removeError: String?
+    @State private var todayItems: [DailyTaskItem] = []
+    @State private var refreshID = UUID()
 
     private var dateString: String {
         let formatter = DateFormatter()
@@ -19,8 +23,8 @@ struct TodayScreen: View {
         return formatter.string(from: selectedDate)
     }
 
-    private var todayItems: [DailyTaskItem] {
-        let placements = DailyPlacementStore.shared.placements(for: dateString)
+    private func loadItems() -> [DailyTaskItem] {
+        let placements = DailyPlacementStore.shared.effectivePlacements(for: dateString)
         var items: [DailyTaskItem] = []
         for placement in placements {
             if let task = tasks.first(where: { $0.id.uuidString == placement.taskId }) {
@@ -30,9 +34,14 @@ struct TodayScreen: View {
         return items
     }
 
+    private func refreshItems() {
+        todayItems = loadItems()
+    }
+
     private var isToday: Bool { Calendar.current.isDateInToday(selectedDate) }
 
     var body: some View {
+        let _ = refreshID
         ZStack {
             Rectangle()
                 .fill(appBackground)
@@ -42,6 +51,17 @@ struct TodayScreen: View {
                 header
                 dateBar
 
+                if let err = removeError {
+                    Text(err)
+                        .font(.caption.weight(.medium))
+                        .foregroundStyle(SeqraIOSPalette.red)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(SeqraIOSPalette.red.opacity(0.08))
+                        .padding(.horizontal, 20)
+                }
+
                 if todayItems.isEmpty {
                     emptyState
                 } else {
@@ -50,11 +70,33 @@ struct TodayScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .onAppear { todayItems = loadItems() }
+        .onChange(of: dateString) { _ in todayItems = loadItems() }
+        .onChange(of: tasks.count) { _ in todayItems = loadItems() }
+        .onChange(of: showAddSheet) { _ in if !showAddSheet { todayItems = loadItems() } }
         .navigationDestination(isPresented: $showSummary) {
             SummaryScreen(tasks: tasks, onOpen: onOpen, onEdit: onEdit)
         }
         .onChange(of: showSummary) { _, newValue in
             onDetailVisibilityChange(newValue)
+        }
+        .sheet(isPresented: $showAddSheet) {
+            AddToDailyBoardSheet(
+                date: dateString,
+                tasks: tasks,
+                todayPlacements: DailyPlacementStore.shared.placements(for: dateString),
+                onAdd: { taskId in
+                    let mutation = PendingDailyPlacementMutation(
+                        id: UUID().uuidString,
+                        type: .add,
+                        date: dateString,
+                        taskId: taskId,
+                        placementId: "local-\(UUID().uuidString)",
+                        createdAt: Date()
+                    )
+                    DailyPlacementMutationStore.shared.append(mutation)
+                }
+            )
         }
     }
 
@@ -75,6 +117,19 @@ struct TodayScreen: View {
                 showSummary = true
             } label: {
                 Text("任务总结")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(SeqraIOSPalette.pullText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(SeqraIOSPalette.pullBackground, in: Capsule())
+                    .overlay(Capsule().stroke(SeqraIOSPalette.blue.opacity(0.18), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showAddSheet = true
+            } label: {
+                Text("添加")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(SeqraIOSPalette.pullText)
                     .padding(.horizontal, 14)
@@ -149,15 +204,25 @@ struct TodayScreen: View {
     // MARK: - Task List
 
     private var taskList: some View {
-        ScrollView {
-            LazyVStack(spacing: 10) {
-                ForEach(todayItems) { item in
-                    Button { onOpen(item.task) } label: { TaskCard(task: item.task, density: .todo) }.buttonStyle(.plain)
-                }
+        List {
+            ForEach(todayItems) { item in
+                Button { onOpen(item.task) } label: { TaskCard(task: item.task, density: .todo) }
+                    .buttonStyle(.plain)
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            removeItem(item)
+                        } label: {
+                            Label("移除", systemImage: "trash")
+                        }
+                        .tint(.red)
+                    }
+                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 20)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
     }
 
     // MARK: - Empty State
@@ -177,6 +242,30 @@ struct TodayScreen: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+
+    // MARK: - Actions
+
+    private func removeItem(_ item: DailyTaskItem) {
+        if item.placement.id.hasPrefix("local-") {
+            // Local add that was never synced — just delete the pending add mutation
+            let pending = DailyPlacementMutationStore.shared.loadAll()
+            if let addMutation = pending.first(where: { $0.type == .add && $0.placementId == item.placement.id }) {
+                DailyPlacementMutationStore.shared.remove(id: addMutation.id)
+            }
+        } else {
+            // Server placement — write pending remove
+            let mutation = PendingDailyPlacementMutation(
+                id: UUID().uuidString,
+                type: .remove,
+                date: dateString,
+                taskId: item.task.id.uuidString,
+                placementId: item.placement.id,
+                createdAt: Date()
+            )
+            DailyPlacementMutationStore.shared.append(mutation)
+        }
+        refreshItems()
     }
 
     // MARK: - Helpers

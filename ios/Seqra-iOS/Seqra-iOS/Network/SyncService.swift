@@ -113,6 +113,158 @@ final class SyncService {
         return tasks
     }
 
+    /// POST a new daily task placement to the server.
+    func addDailyTaskPlacement(date: String, taskId: String) async throws {
+        guard let base = serverURL else {
+            throw SyncError.notConfigured
+        }
+        let url = URL(string: base + "/api/v1/daily-task-placements")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: String] = ["date": date, "task_id": taskId]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
+    /// DELETE a daily task placement from the server.
+    func deleteDailyTaskPlacement(id: String) async throws {
+        guard let base = serverURL else {
+            throw SyncError.notConfigured
+        }
+        let url = URL(string: base + "/api/v1/daily-task-placements/" + id)!
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
+    /// Flush all pending daily placement mutations to the server.
+    /// Each mutation is attempted in FIFO order; failures stop the batch.
+    /// Returns number of mutations that were successfully flushed.
+    @discardableResult
+    func flushPendingDailyMutations() async throws -> Int {
+        let pending = DailyPlacementMutationStore.shared.loadAll()
+        guard !pending.isEmpty else { return 0 }
+
+        var succeeded: Set<String> = []
+        var flushError: Error?
+
+        for m in pending {
+            do {
+                switch m.type {
+                case .add:
+                    guard let taskId = m.taskId else { continue }
+                    try await addDailyTaskPlacement(date: m.date, taskId: taskId)
+                case .remove:
+                    if let pid = m.placementId, !pid.hasPrefix("local-") {
+                        try await deleteDailyTaskPlacement(id: pid)
+                    }
+                case .reorder:
+                    guard let items = m.items else { continue }
+                    var mapped = mapDailyReorderItems(items, date: m.date)
+                    if mapped.count != items.count {
+                        _ = try await fetchTasks()
+                        mapped = mapDailyReorderItems(items, date: m.date)
+                    }
+                    guard mapped.count == items.count else {
+                        throw SyncError.dailyPlacementMappingPending
+                    }
+                    try await patchDailyPlacementReorder(date: m.date, items: mapped)
+                }
+                succeeded.insert(m.id)
+            } catch {
+                flushError = error
+                break
+            }
+        }
+
+        if !succeeded.isEmpty {
+            DailyPlacementMutationStore.shared.removeAll(ids: succeeded)
+            // Refresh server placements
+            let _ = try? await fetchTasks()
+            // Clean up mutations already reflected on server
+            cleanupStaleMutations()
+        }
+        if let flushError {
+            throw flushError
+        }
+        return succeeded.count
+    }
+
+    private func mapDailyReorderItems(
+        _ items: [PendingDailyPlacementMutation.ReorderItem],
+        date: String
+    ) -> [PendingDailyPlacementMutation.ReorderItem] {
+        let serverPlacements = DailyPlacementStore.shared.loadAll()
+        return items.compactMap { item in
+            guard let placement = serverPlacements.first(where: {
+                $0.taskId == item.id && $0.date == date && $0.deletedAt == nil
+            }) else {
+                return nil
+            }
+            return .init(id: placement.id, sortOrder: item.sortOrder)
+        }
+    }
+
+    /// After a successful fetch, clear pending mutations that the server
+    /// has already processed (e.g. add that now exists, remove that is gone).
+    private func cleanupStaleMutations() {
+        let serverPlacements = DailyPlacementStore.shared.loadAll()
+        let pending = DailyPlacementMutationStore.shared.loadAll()
+        var toRemove: Set<String> = []
+
+        for m in pending {
+            switch m.type {
+            case .add:
+                if let taskId = m.taskId,
+                   serverPlacements.contains(where: { $0.taskId == taskId && $0.date == m.date && $0.deletedAt == nil }) {
+                    toRemove.insert(m.id)
+                }
+            case .remove:
+                if let pid = m.placementId,
+                   !serverPlacements.contains(where: { $0.id == pid && $0.deletedAt == nil }) {
+                    toRemove.insert(m.id)
+                }
+            case .reorder:
+                break
+            }
+        }
+
+        if !toRemove.isEmpty {
+            DailyPlacementMutationStore.shared.removeAll(ids: toRemove)
+        }
+    }
+
+    /// PATCH reorder for a date.
+    private func patchDailyPlacementReorder(date: String, items: [PendingDailyPlacementMutation.ReorderItem]) async throws {
+        guard let base = serverURL else { throw SyncError.notConfigured }
+        let url = URL(string: base + "/api/v1/daily-task-placements/reorder")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "date": date,
+            "items": items.map { ["id": $0.id, "sort_order": $0.sortOrder] }
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
     /// Push local tasks to the desktop server.
     func pushTasks(_ tasks: [TaskItem]) async throws -> SyncPushResponseDTO {
         guard let base = serverURL else {
@@ -291,6 +443,7 @@ enum SyncError: LocalizedError {
     case unreachable
     case serverError(Int)
     case invalidResponse
+    case dailyPlacementMappingPending
 
     var errorDescription: String? {
         switch self {
@@ -302,6 +455,8 @@ enum SyncError: LocalizedError {
             return "服务器返回错误 (\(code))。"
         case .invalidResponse:
             return "服务器返回数据格式异常。"
+        case .dailyPlacementMappingPending:
+            return "今日任务排序还未完成同步，请稍后重试推送。"
         }
     }
 }

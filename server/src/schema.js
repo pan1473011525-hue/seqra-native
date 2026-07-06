@@ -94,6 +94,17 @@ function createTables(db) {
       last_seen_at TEXT,
       created_at  TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS daily_task_placements (
+      id         TEXT PRIMARY KEY,
+      date       TEXT NOT NULL,
+      task_id    TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      UNIQUE(date, task_id)
+    );
   `);
 }
 
@@ -113,6 +124,8 @@ function createIndexes(db) {
     CREATE INDEX IF NOT EXISTS idx_sync_events_user_device ON sync_events(user_id, device_id);
     CREATE INDEX IF NOT EXISTS idx_project_members_user_id ON project_members(user_id);
     CREATE INDEX IF NOT EXISTS idx_devices_user_id    ON devices(user_id);
+    CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_daily_placements_task_date ON daily_task_placements(date, task_id);
   `);
 }
 
