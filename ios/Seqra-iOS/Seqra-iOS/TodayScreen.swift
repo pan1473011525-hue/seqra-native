@@ -6,8 +6,10 @@ struct TodayScreen: View {
     let tasks: [TaskItem]
     let onOpen: (TaskItem) -> Void
     let onEdit: (TaskItem) -> Void
+    let onDetailVisibilityChange: (Bool) -> Void
 
     @State private var selectedDate = Date()
+    @State private var showSummary = false
 
     private var dateString: String {
         let formatter = DateFormatter()
@@ -48,6 +50,12 @@ struct TodayScreen: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .navigationDestination(isPresented: $showSummary) {
+            SummaryScreen()
+        }
+        .onChange(of: showSummary) { _, newValue in
+            onDetailVisibilityChange(newValue)
+        }
     }
 
     // MARK: - Header
@@ -63,6 +71,13 @@ struct TodayScreen: View {
                     .foregroundStyle(SeqraIOSPalette.blue)
             }
             Spacer()
+            Button {
+                showSummary = true
+            } label: {
+                Text("任务总结")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(SeqraIOSPalette.blue)
+            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
