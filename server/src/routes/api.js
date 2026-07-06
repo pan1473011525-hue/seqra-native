@@ -187,6 +187,128 @@ router.get("/api/v1/tasks", (req, res) => {
   res.json({ ...okList(rows), daily_task_placements: dailyPlacements });
 });
 
+// ── POST /api/v1/daily-task-placements ────────────────────
+
+router.post("/api/v1/daily-task-placements", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const crypto = require("node:crypto");
+
+  const date = requiredString(req.body.date, "date");
+  const taskId = requiredString(req.body.task_id, "task_id");
+
+  // Verify the referenced task exists
+  const task = db.prepare("SELECT id FROM tasks WHERE id = ?").get(taskId);
+  if (!task) {
+    fail("NOT_FOUND", `任务不存在: ${taskId}`, 404);
+  }
+
+  // Check for existing placement (including soft-deleted)
+  const existing = db.prepare(
+    "SELECT * FROM daily_task_placements WHERE date = ? AND task_id = ?"
+  ).get(date, taskId);
+
+  if (existing) {
+    if (existing.deleted_at === null) {
+      // Already active — return existing
+      return res.json(ok(existing));
+    }
+    // Restore soft-deleted placement
+    const maxSort = db.prepare(
+      "SELECT COALESCE(MAX(sort_order), 0) AS m FROM daily_task_placements WHERE date = ? AND deleted_at IS NULL"
+    ).get(date).m;
+
+    db.prepare(`
+      UPDATE daily_task_placements
+      SET deleted_at = NULL, updated_at = ?, sort_order = ?
+      WHERE id = ?
+    `).run(now, maxSort + 1, existing.id);
+
+    const restored = db.prepare("SELECT * FROM daily_task_placements WHERE id = ?").get(existing.id);
+    return res.status(200).json(ok(restored));
+  }
+
+  // New placement
+  const id = crypto.randomUUID();
+  const maxSort = db.prepare(
+    "SELECT COALESCE(MAX(sort_order), 0) AS m FROM daily_task_placements WHERE date = ? AND deleted_at IS NULL"
+  ).get(date).m;
+
+  try {
+    db.prepare(`
+      INSERT INTO daily_task_placements (id, date, task_id, sort_order, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, date, taskId, maxSort + 1, now, now);
+  } catch (err) {
+    if (String(err.message || "").includes("UNIQUE constraint failed")) {
+      fail("DUPLICATE", "该任务已在今日任务中", 409);
+    }
+    throw err;
+  }
+
+  const placement = db.prepare("SELECT * FROM daily_task_placements WHERE id = ?").get(id);
+  res.status(201).json(ok(placement));
+});
+
+// ── DELETE /api/v1/daily-task-placements/:id ───────────────
+
+router.delete("/api/v1/daily-task-placements/:id", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const id = req.params.id;
+
+  const existing = db.prepare("SELECT * FROM daily_task_placements WHERE id = ?").get(id);
+  if (!existing) {
+    fail("NOT_FOUND", `今日任务不存在: ${id}`, 404);
+  }
+  if (existing.deleted_at !== null) {
+    // Already deleted — idempotent
+    return res.json(ok(existing));
+  }
+
+  db.prepare(`
+    UPDATE daily_task_placements SET deleted_at = ?, updated_at = ?
+    WHERE id = ?
+  `).run(now, now, id);
+
+  const updated = db.prepare("SELECT * FROM daily_task_placements WHERE id = ?").get(id);
+  res.json(ok(updated));
+});
+
+// ── PATCH /api/v1/daily-task-placements/reorder ────────────
+
+router.patch("/api/v1/daily-task-placements/reorder", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+
+  const date = requiredString(req.body.date, "date");
+  const items = req.body.items;
+  if (!Array.isArray(items) || items.length === 0) {
+    fail("MISSING_FIELD", "items 不能为空", 400);
+  }
+
+  const txn = db.transaction(() => {
+    for (const item of items) {
+      if (!item.id || typeof item.sort_order !== "number") {
+        fail("INVALID_FIELD", "每项必须包含 id 和 sort_order", 400);
+      }
+      const placement = db.prepare(
+        "SELECT * FROM daily_task_placements WHERE id = ? AND date = ? AND deleted_at IS NULL"
+      ).get(item.id, date);
+      if (!placement) {
+        fail("NOT_FOUND", `今日任务不存在或不属于该日期: ${item.id}`, 404);
+      }
+      db.prepare(`
+        UPDATE daily_task_placements SET sort_order = ?, updated_at = ?
+        WHERE id = ?
+      `).run(item.sort_order, now, item.id);
+    }
+  });
+
+  txn();
+  res.json(ok({ date, updatedCount: items.length }));
+});
+
 // ── POST /api/v1/tasks ───────────────────────────────────
 
 function requiredString(value, name) {
