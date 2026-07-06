@@ -79,14 +79,10 @@ struct DailyBoardView: View {
                 .font(.system(size: 24, weight: .bold))
                 .lineLimit(1)
 
-            addTaskButton
-
             Spacer(minLength: 12)
 
+            addTaskButton
             dateNavigation
-
-            DateSelectorButton(title: "选择日期", date: $selectedDate)
-                .frame(width: 218)
         }
     }
 
@@ -97,47 +93,41 @@ struct DailyBoardView: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                 Text("添加任务")
-                    .font(.callout.weight(.bold))
             }
-            .padding(.horizontal, 12)
-            .frame(height: 34)
-            .contentShape(RoundedRectangle(cornerRadius: 7))
         }
-        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
+        .buttonStyle(HeaderAccentTextButtonStyle())
+        .help("添加任务到今日")
     }
 
     private var dateNavigation: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             Button {
                 selectedDate = Calendar.planner.date(byAdding: .day, value: -1, to: selectedDate) ?? selectedDate
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 34, height: 34)
+                    .frame(width: 34, height: headerControlHeight)
                     .contentShape(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
             .help("前一天")
 
-            Button("今天") {
-                selectedDate = Date().startOfDay
-            }
-            .font(.callout.weight(.bold))
-            .frame(height: 34)
-            .padding(.horizontal, 10)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(SeqraTheme.controlStroke, lineWidth: 1))
-            .buttonStyle(.plain)
-            .help("回到今天")
+            DateSelectorButton(
+                title: "指定日期",
+                date: $selectedDate,
+                showsTitle: true
+            )
+            .frame(width: 242)
+            .help("选择日期")
 
             Button {
                 selectedDate = Calendar.planner.date(byAdding: .day, value: 1, to: selectedDate) ?? selectedDate
             } label: {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 34, height: 34)
+                    .frame(width: 34, height: headerControlHeight)
                     .contentShape(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
@@ -378,9 +368,9 @@ struct DailyTaskCard: View {
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
                 HStack(alignment: .center, spacing: 0) {
-                    // Left priority strip
+                    // Left note-color strip
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(item.task.priority.stripColor)
+                        .fill(item.task.noteColor.signal)
                         .frame(width: 4, height: 50)
                         .padding(.trailing, 14)
 

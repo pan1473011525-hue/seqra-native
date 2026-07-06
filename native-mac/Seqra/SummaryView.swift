@@ -34,9 +34,6 @@ struct SummaryView: View {
                 header
                 Divider().padding(.horizontal, -20)
                 statsBar
-                if !periodTasks.isEmpty {
-                    copyActions
-                }
                 taskList
             }
             .padding(.horizontal, 20)
@@ -72,6 +69,7 @@ struct SummaryView: View {
 
             Spacer(minLength: 12)
 
+            copyActions
             periodNavigation
         }
     }
@@ -79,7 +77,29 @@ struct SummaryView: View {
     // MARK: - Period Navigation
 
     private var periodNavigation: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
+            Button {
+                isModePopoverPresented.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(periodMode.rawValue)
+                        .lineLimit(1)
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .bold))
+                        .opacity(0.72)
+                }
+                .frame(width: 78)
+            }
+            .buttonStyle(HeaderAccentTextButtonStyle())
+            .popover(isPresented: $isModePopoverPresented, arrowEdge: .bottom) {
+                PeriodModePopover(selectedMode: periodMode, onSelect: { mode in
+                    periodMode = mode
+                    periodStart = Self.periodStart(for: mode, date: Date())
+                    isModePopoverPresented = false
+                })
+            }
+            .help("选择总结周期")
+
             Button {
                 periodStart = prevPeriod()
             } label: {
@@ -94,21 +114,12 @@ struct SummaryView: View {
             Button {
                 periodStart = currentPeriodStart()
             } label: {
-                VStack(spacing: 2) {
-                    Text("\(periodLabel) · \(periodOffsetLabel)")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.text)
-                    Text(formattedPeriodRange)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SeqraTheme.secondaryText)
-                }
-                .padding(.horizontal, 12)
-                .frame(minWidth: 170, minHeight: 52)
-                .contentShape(RoundedRectangle(cornerRadius: 7))
+                HeaderPeriodInfoButtonLabel(
+                    title: "\(periodLabel) · \(periodOffsetLabel)",
+                    subtitle: formattedPeriodRange
+                )
             }
             .buttonStyle(.plain)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(SeqraTheme.controlStroke, lineWidth: 1))
             .help("回到当前\(periodMode.rawValue)")
 
             Button {
@@ -121,24 +132,6 @@ struct SummaryView: View {
             }
             .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
             .help("下一\(periodMode.rawValue)")
-
-            // Period mode dropdown
-            Button {
-                isModePopoverPresented.toggle()
-            } label: {
-                Text(periodMode.rawValue)
-                    .font(.system(size: 12, weight: .semibold))
-                    .frame(width: 32, height: 32)
-                    .contentShape(RoundedRectangle(cornerRadius: 6))
-            }
-            .buttonStyle(FlatGlassIconButtonStyle(isActive: isModePopoverPresented, cornerRadius: 6))
-            .popover(isPresented: $isModePopoverPresented, arrowEdge: .bottom) {
-                PeriodModePopover(selectedMode: periodMode, onSelect: { mode in
-                    periodMode = mode
-                    periodStart = Self.periodStart(for: mode, date: Date())
-                    isModePopoverPresented = false
-                })
-            }
         }
     }
 
@@ -151,34 +144,42 @@ struct SummaryView: View {
         let active = byStatus[.active]?.count ?? 0
         let planning = byStatus[.planning]?.count ?? 0
         let todo = byStatus[.todo]?.count ?? 0
+        let other = tasks.filter { !Self.statusOrder.contains($0.status) }.count
         let total = tasks.count
         let rate = total > 0 ? Double(done) / Double(total) : 0
 
-        return HStack(spacing: 16) {
+        return HStack(spacing: 10) {
             statBox(label: "总计", value: "\(total)")
             statBox(label: "已完成", value: "\(done)")
             statBox(label: "推进中", value: "\(active)")
             statBox(label: "规划中", value: "\(planning)")
             statBox(label: "待开始", value: "\(todo)")
+            statBox(label: "其他", value: "\(other)")
             statBox(label: "完成率", value: String(format: "%.0f%%", rate * 100))
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 20)
+        .padding(10)
         .frame(maxWidth: .infinity)
-        .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(SeqraTheme.divider, lineWidth: 1))
     }
 
     private func statBox(label: String, value: String) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             Text(label)
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.bold))
                 .foregroundStyle(SeqraTheme.secondaryText)
+                .lineLimit(1)
             Text(value)
-                .font(.title2.weight(.bold))
+                .font(.system(size: 22, weight: .bold))
                 .foregroundStyle(SeqraTheme.text)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.72)
         }
         .frame(maxWidth: .infinity)
+        .frame(minHeight: 70)
+        .padding(.horizontal, 8)
+        .background(SeqraTheme.metricBackground, in: RoundedRectangle(cornerRadius: 8))
     }
 
     // MARK: - Copy Actions
@@ -198,15 +199,12 @@ struct SummaryView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                 Text(title)
-                    .font(.caption.weight(.semibold))
             }
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .contentShape(RoundedRectangle(cornerRadius: 6))
         }
-        .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 6))
+        .buttonStyle(HeaderAccentTextButtonStyle())
+        .disabled(periodTasks.isEmpty)
     }
 
     private func copyToClipboard(_ text: String, toast: String) {
@@ -480,6 +478,29 @@ struct SummaryView: View {
     }
 }
 
+// MARK: - Header Components
+
+private struct HeaderPeriodInfoButtonLabel: View {
+    let title: String
+    let subtitle: String
+
+    var body: some View {
+        VStack(alignment: .center, spacing: 2) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(SeqraTheme.secondaryText)
+                .lineLimit(1)
+            Text(subtitle)
+                .font(.title3.weight(.bold))
+                .foregroundStyle(SeqraTheme.text)
+                .monospacedDigit()
+                .lineLimit(1)
+        }
+        .multilineTextAlignment(.center)
+        .fieldPill(height: 52, width: 242)
+    }
+}
+
 // MARK: - Period Mode Popover
 
 private struct PeriodModePopover: View {
@@ -495,16 +516,16 @@ private struct PeriodModePopover: View {
                     Text(mode.rawValue)
                         .font(.body.weight(.bold))
                         .lineLimit(1)
-                        .frame(width: 100, height: 36)
+                        .frame(width: 154, height: 42)
                         .contentShape(RoundedRectangle(cornerRadius: 9))
                 }
-                .buttonStyle(FlatGlassTextButtonStyle(isActive: selectedMode == mode, height: 36, cornerRadius: 9))
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: selectedMode == mode, height: 42, cornerRadius: 9))
             }
         }
         .padding(12)
         .background(SeqraTheme.sidebarBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(SeqraTheme.controlStroke, lineWidth: 1))
         .shadow(color: .black.opacity(0.18), radius: 14, x: 0, y: 8)
     }
 }
