@@ -157,6 +157,7 @@ final class SyncService {
         guard !pending.isEmpty else { return 0 }
 
         var succeeded: Set<String> = []
+        var flushError: Error?
 
         for m in pending {
             do {
@@ -169,22 +170,20 @@ final class SyncService {
                         try await deleteDailyTaskPlacement(id: pid)
                     }
                 case .reorder:
-                    break
-                case .reorder:
                     guard let items = m.items else { continue }
-                    // Map taskIds → server placement ids
-                    let serverPlacements = DailyPlacementStore.shared.loadAll()
-                    var mapped: [PendingDailyPlacementMutation.ReorderItem] = []
-                    for item in items {
-                        if let p = serverPlacements.first(where: { $0.taskId == item.id && $0.date == m.date && $0.deletedAt == nil }) {
-                            mapped.append(.init(id: p.id, sortOrder: item.sortOrder))
-                        }
+                    var mapped = mapDailyReorderItems(items, date: m.date)
+                    if mapped.count != items.count {
+                        _ = try await fetchTasks()
+                        mapped = mapDailyReorderItems(items, date: m.date)
                     }
-                    if mapped.isEmpty { continue }
+                    guard mapped.count == items.count else {
+                        throw SyncError.dailyPlacementMappingPending
+                    }
                     try await patchDailyPlacementReorder(date: m.date, items: mapped)
                 }
                 succeeded.insert(m.id)
             } catch {
+                flushError = error
                 break
             }
         }
@@ -196,7 +195,25 @@ final class SyncService {
             // Clean up mutations already reflected on server
             cleanupStaleMutations()
         }
+        if let flushError {
+            throw flushError
+        }
         return succeeded.count
+    }
+
+    private func mapDailyReorderItems(
+        _ items: [PendingDailyPlacementMutation.ReorderItem],
+        date: String
+    ) -> [PendingDailyPlacementMutation.ReorderItem] {
+        let serverPlacements = DailyPlacementStore.shared.loadAll()
+        return items.compactMap { item in
+            guard let placement = serverPlacements.first(where: {
+                $0.taskId == item.id && $0.date == date && $0.deletedAt == nil
+            }) else {
+                return nil
+            }
+            return .init(id: placement.id, sortOrder: item.sortOrder)
+        }
     }
 
     /// After a successful fetch, clear pending mutations that the server
@@ -426,6 +443,7 @@ enum SyncError: LocalizedError {
     case unreachable
     case serverError(Int)
     case invalidResponse
+    case dailyPlacementMappingPending
 
     var errorDescription: String? {
         switch self {
@@ -437,6 +455,8 @@ enum SyncError: LocalizedError {
             return "服务器返回错误 (\(code))。"
         case .invalidResponse:
             return "服务器返回数据格式异常。"
+        case .dailyPlacementMappingPending:
+            return "今日任务排序还未完成同步，请稍后重试推送。"
         }
     }
 }

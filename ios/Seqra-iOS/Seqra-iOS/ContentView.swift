@@ -365,7 +365,7 @@ struct ContentView: View {
                 let pendingTaskCount = SyncService.pendingTasks(from: tasksToPush).count
                 let service = SyncService()
                 let result = try await service.pushTasks(tasksToPush)
-                let placementFlushed = (try? await service.flushPendingDailyMutations()) ?? 0
+                let placementFlushed = try await service.flushPendingDailyMutations()
                 let remoteTasksForConflicts = result.rejected.contains(where: isRejectedConflict)
                     ? ((try? await service.fetchTasks()) ?? [])
                     : []
