@@ -51,7 +51,7 @@ struct TodayScreen: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .navigationDestination(isPresented: $showSummary) {
-            SummaryScreen()
+            SummaryScreen(tasks: tasks, onOpen: onOpen, onEdit: onEdit)
         }
         .onChange(of: showSummary) { _, newValue in
             onDetailVisibilityChange(newValue)
