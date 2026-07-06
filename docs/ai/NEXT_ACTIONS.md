@@ -2,7 +2,7 @@
 
 ## 当前任务
 
-暂无活跃任务。`daily-board-and-summary-mvp` 已合并 `main`，tag 为 `daily-board-and-summary-mvp-merged`，main HEAD 为 `05441ce1`，当前主线 clean。
+iOS 任务总结只读阶段已完成（`feature/ios-summary-entry`），等待合并 main。
 
 ## 近期可选方向
 
@@ -32,6 +32,7 @@
 - **Mac 任务总结 MVP**：入口、周/月/季度/年度周期选择弹窗、统计、分组列表、复制汇报文本/表格、边界 polish
 - **Mac UI 收口**：今日任务/任务总结顶栏按钮、日期/周期控件、左侧工作辅助入口已按主界面 flatglass 按钮与日历控件规范对齐
 - **iOS 今日任务只读**：展示、日期切换、详情、空状态
+- **iOS 任务总结只读**：周期切换、本地统计、状态分组、复制汇报文本、复制表格
 - **iOS 同步**：配对/拉取/推送/冲突处理多轮加固
 - **Android**：项目骨架、LAN sync 基础、详情编辑
 

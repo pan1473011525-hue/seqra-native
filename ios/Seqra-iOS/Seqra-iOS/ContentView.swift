@@ -51,6 +51,7 @@ struct ContentView: View {
     @State private var colorSchemeChoice: ColorSchemeChoice = ColorSchemeChoice.load()
     @State private var isTabBarCollapsed = false
     @State private var isSettingsDetailPresented = false
+    @State private var isTodayDetailPresented = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -74,7 +75,12 @@ struct ContentView: View {
                         onDelete: markDeleted
                     )
                 case .today:
-                    TodayScreen(tasks: activeTasks, onOpen: openTaskDetail, onEdit: openEditTask)
+                    NavigationStack {
+                        TodayScreen(tasks: activeTasks, onOpen: openTaskDetail, onEdit: openEditTask,
+                                    onDetailVisibilityChange: { isVisible in
+                            withAnimation(seqraTabBarAnimation) { isTodayDetailPresented = isVisible }
+                        })
+                    }
                 case .todo:
                     TodoScreen(
                         tasks: todoTasks,
@@ -129,7 +135,7 @@ struct ContentView: View {
                     }
             )
 
-            if !isSettingsDetailPresented {
+            if !isSettingsDetailPresented && !isTodayDetailPresented {
                 LiquidFlatTabBar(
                     selectedTab: $selectedTab,
                     isCollapsed: $isTabBarCollapsed

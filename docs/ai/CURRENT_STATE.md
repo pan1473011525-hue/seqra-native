@@ -23,13 +23,13 @@
 
 ## 正在做
 
-- 暂无活跃开发项。`daily-board-and-summary-mvp` 已合并 `main`，主线当前 clean。
+- iOS 任务总结只读阶段收口：文档更新、构建验证、准备合并 main。
 
 ## 当前未完成
 
 - **Mac 任务总结后续**：CSV 文件导出（UTF-8 BOM 兼容 Excel）、Excel 模板导出、自定义汇报模板。
 - **iOS 今日任务写入**：添加、移除、排序功能未实现；iOS → Mac daily_task_placements 双向同步未实现。
-- **iOS 任务总结**：尚未开始。
+- **iOS 任务总结只读阶段已完成**：今日页右上角胶囊入口 → SummaryScreen（二级页，进入后隐藏主底栏）；周/月/季/年周期切换 + 前后翻页；本地统计（总计/已完成/推进中/规划中/待开始/完成率）；按状态分组任务列表（复用 TaskCard，点击进详情）；底部操作栏（复制汇报文本/复制表格，对齐主底栏展开/收缩交互）。不显示「其他」。分支 `feature/ios-summary-entry`，待合并。
 - **DailyTaskPlacement 存储方案**：iOS 端当前为 Codable struct + JSON 文件缓存；实现写入前需确定是否迁移为 SwiftData @Model 或继续 JSON 文件方案。
 - Node LAN server 已支持 pairing、tasks、sync、health 等同步接口。
 - macOS 打包脚本会把 sync server、server dependencies 和 Node runtime 嵌入 app 包，并排除 `server/data`。
@@ -117,5 +117,5 @@
 
 1. 实际安装包回归测试：使用 `安装包/序格-1.5.1-arm64.dmg` 安装/覆盖安装，重点回归主界面、今日任务、任务总结、左侧入口、浅色/深色模式、复制操作和日期/周期切换。
 2. Mac 任务总结后续可选：CSV 文件导出（UTF-8 BOM 兼容 Excel）或 Excel 模板导出。
-3. iOS 今日任务写入能力暂缓：添加、移除、排序、双向同步先不做；DailyTaskPlacement 写入前仍需先确定 SwiftData @Model 或 JSON 文件方案。
+3. iOS 任务总结已进入只读收口阶段：复制汇报文本、复制表格已完成；后续可选导出/模板化汇报。iOS 今日任务写入能力暂缓：添加、移除、排序、双向同步先不做。
 4. 继续保留 Android/iOS 既有同步验收项；如切回移动端工作，先分别检查根仓库和 `ios/Seqra-iOS` 子仓库状态。
