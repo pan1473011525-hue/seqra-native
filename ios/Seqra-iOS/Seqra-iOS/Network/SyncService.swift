@@ -168,11 +168,24 @@ final class SyncService {
                     if let pid = m.placementId, !pid.hasPrefix("local-") {
                         try await deleteDailyTaskPlacement(id: pid)
                     }
-                    // local adds that were never synced just get discarded
+                case .reorder:
+                    break
+                case .reorder:
+                    guard let items = m.items else { continue }
+                    // Map taskIds → server placement ids
+                    let serverPlacements = DailyPlacementStore.shared.loadAll()
+                    var mapped: [PendingDailyPlacementMutation.ReorderItem] = []
+                    for item in items {
+                        if let p = serverPlacements.first(where: { $0.taskId == item.id && $0.date == m.date && $0.deletedAt == nil }) {
+                            mapped.append(.init(id: p.id, sortOrder: item.sortOrder))
+                        }
+                    }
+                    if mapped.isEmpty { continue }
+                    try await patchDailyPlacementReorder(date: m.date, items: mapped)
                 }
                 succeeded.insert(m.id)
             } catch {
-                break // stop on first failure, remaining stay pending
+                break
             }
         }
 
@@ -205,11 +218,33 @@ final class SyncService {
                    !serverPlacements.contains(where: { $0.id == pid && $0.deletedAt == nil }) {
                     toRemove.insert(m.id)
                 }
+            case .reorder:
+                break
             }
         }
 
         if !toRemove.isEmpty {
             DailyPlacementMutationStore.shared.removeAll(ids: toRemove)
+        }
+    }
+
+    /// PATCH reorder for a date.
+    private func patchDailyPlacementReorder(date: String, items: [PendingDailyPlacementMutation.ReorderItem]) async throws {
+        guard let base = serverURL else { throw SyncError.notConfigured }
+        let url = URL(string: base + "/api/v1/daily-task-placements/reorder")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: Any] = [
+            "date": date,
+            "items": items.map { ["id": $0.id, "sort_order": $0.sortOrder] }
+        ]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
         }
     }
 

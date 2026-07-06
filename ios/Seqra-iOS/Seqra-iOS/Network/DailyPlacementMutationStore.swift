@@ -5,25 +5,29 @@ import Foundation
 enum DailyPlacementMutationType: String, Codable {
     case add
     case remove
+    case reorder
 }
 
 struct PendingDailyPlacementMutation: Codable, Identifiable, Hashable {
     var id: String
     var type: DailyPlacementMutationType
-    var date: String          // yyyy-MM-dd
-    var taskId: String?       // for add & remove
-    var placementId: String?  // server placement id for remove, local-xxx for add
+    var date: String
+    var taskId: String?
+    var placementId: String?
     var sortOrder: Int?
+    var items: [ReorderItem]?    // for reorder: ordered id+sortOrder pairs
     var createdAt: Date
 
     var isLocal: Bool { placementId?.hasPrefix("local-") ?? true }
+
+    struct ReorderItem: Codable, Hashable {
+        var id: String
+        var sortOrder: Int
+    }
 }
 
 // MARK: - Mutation Store
 
-/// Persists pending daily placement mutations as a separate JSON file.
-/// Used for offline-first write: mutations survive app restarts and are
-/// flushed to the Mac/server when connectivity is available.
 final class DailyPlacementMutationStore {
     static let shared = DailyPlacementMutationStore()
     private let queue = DispatchQueue(label: "seqra.daily.mutations", attributes: .concurrent)
@@ -73,6 +77,14 @@ final class DailyPlacementMutationStore {
         replaceAll(all)
     }
 
+    /// Replace the latest reorder mutation for a date (only keep one).
+    func replaceReorder(_ mutation: PendingDailyPlacementMutation) {
+        var all = loadAll()
+        all.removeAll { $0.type == .reorder && $0.date == mutation.date }
+        all.append(mutation)
+        replaceAll(all)
+    }
+
     func replaceAll(_ mutations: [PendingDailyPlacementMutation]) {
         queue.async(flags: .barrier) {
             do {
@@ -95,12 +107,10 @@ final class DailyPlacementMutationStore {
     }
 }
 
-// MARK: - Placement Store Extension (local merge)
+// MARK: - Placement Store Extension
 
 extension DailyPlacementStore {
 
-    /// Returns placements for a date, merged with local pending mutations.
-    /// Server data is the baseline; pending add/remove overlay on top.
     func effectivePlacements(for date: String) -> [DailyTaskPlacement] {
         let server = placements(for: date)
         let pending = DailyPlacementMutationStore.shared.mutations(for: date)
@@ -112,9 +122,8 @@ extension DailyPlacementStore {
         let removedTaskIds = Set(pending.filter { $0.type == .remove }.compactMap { $0.taskId })
         result.removeAll { removedPlacementIds.contains($0.id) || removedTaskIds.contains($0.taskId) }
 
-        // Apply pending adds (generate local placements)
+        // Apply pending adds
         for m in pending where m.type == .add {
-            // Skip if already present (dedup by date+taskId)
             if result.contains(where: { $0.taskId == m.taskId }) { continue }
             let local = DailyTaskPlacement(
                 id: m.placementId ?? "local-\(UUID().uuidString)",
@@ -128,10 +137,28 @@ extension DailyPlacementStore {
             result.append(local)
         }
 
+        // Apply pending reorder if present (matches by taskId)
+        if let reorder = pending.first(where: { $0.type == .reorder }),
+           let items = reorder.items {
+            var reordered: [DailyTaskPlacement] = []
+            var seen: Set<String> = []
+            for item in items {
+                if let placement = result.first(where: { $0.taskId == item.id }), !seen.contains(placement.taskId) {
+                    var p = placement
+                    p.sortOrder = item.sortOrder
+                    reordered.append(p)
+                    seen.insert(placement.taskId)
+                }
+            }
+            for p in result where !seen.contains(p.taskId) {
+                reordered.append(p)
+            }
+            return reordered
+        }
+
         return result.sorted { $0.sortOrder < $1.sortOrder }
     }
 
-    /// Returns the set of taskIds that are currently active (server + pending adds, minus removes).
     func activeTaskIds(for date: String) -> Set<String> {
         Set(effectivePlacements(for: date).map { $0.taskId })
     }
