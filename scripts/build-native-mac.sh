@@ -6,6 +6,7 @@ MODULE_CACHE="$ROOT/.swift-module-cache"
 DERIVED_DATA="$ROOT/native-mac/build/DerivedData"
 APP_PATH="$ROOT/native-mac/build/Debug/Seqra.app"
 KEEP_NATIVE_APP="${KEEP_NATIVE_APP:-0}"
+NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
 
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA"
 
@@ -19,6 +20,18 @@ xcodebuild \
   CLANG_MODULE_CACHE_PATH="$MODULE_CACHE" \
   CODE_SIGNING_ALLOWED=NO \
   build
+
+RESOURCES="$APP_PATH/Contents/Resources"
+rm -rf "$RESOURCES/sync-server" "$RESOURCES/node"
+mkdir -p "$RESOURCES/sync-server" "$RESOURCES/node/bin"
+rsync -a \
+  --exclude data \
+  --exclude ".DS_Store" \
+  "$ROOT/server/" \
+  "$RESOURCES/sync-server/"
+NODE_REALPATH="$(realpath "$NODE_SOURCE")"
+ditto "$NODE_REALPATH" "$RESOURCES/node/bin/node"
+chmod +x "$RESOURCES/node/bin/node"
 
 codesign \
   --force \

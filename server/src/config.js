@@ -3,11 +3,15 @@ const path = require("node:path");
 const PORT = parseInt(process.env.PORT || "3100", 10);
 const HOST = "0.0.0.0";
 
-const DATA_DIR = path.resolve(__dirname, "..", "data");
-const DB_PATH = path.join(DATA_DIR, "seqra-server.sqlite");
+const DATA_DIR = path.resolve(
+  process.env.HOME || "~",
+  "Library/Application Support/Seqra"
+);
+const DB_PATH = path.join(DATA_DIR, "seqra.sqlite");
 
 const SERVICE_NAME = "seqra-lan-server";
 const VERSION = "0.1.0";
 const API_VERSION = "v1";
+const SYNC_GUARD_VERSION = "ios-desktop-field-guard-2026-06-30b";
 
-module.exports = { PORT, HOST, DATA_DIR, DB_PATH, SERVICE_NAME, VERSION, API_VERSION };
+module.exports = { PORT, HOST, DATA_DIR, DB_PATH, SERVICE_NAME, VERSION, API_VERSION, SYNC_GUARD_VERSION };

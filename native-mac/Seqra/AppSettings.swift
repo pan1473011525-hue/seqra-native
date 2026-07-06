@@ -198,32 +198,19 @@ enum AppSettings {
 
     static func setLaunchAtLogin(_ enabled: Bool) throws {
         if enabled {
-            if SMAppService.mainApp.status != .enabled {
-                try SMAppService.mainApp.register()
-            }
-        } else if SMAppService.mainApp.status == .enabled {
+            try SMAppService.mainApp.register()
+        } else {
             try SMAppService.mainApp.unregister()
         }
         UserDefaults.standard.set(enabled, forKey: Keys.launchAtLogin)
     }
 
     static var launchAtLoginStatusText: String {
-        switch SMAppService.mainApp.status {
-        case .enabled: return "已加入登录项"
-        case .requiresApproval: return "需要在系统设置中批准"
-        case .notRegistered: return "未启用"
-        case .notFound: return "当前构建暂不支持"
-        @unknown default: return "状态未知"
-        }
+        UserDefaults.standard.bool(forKey: Keys.launchAtLogin) ? "已请求开机自启动" : "未启用"
     }
 
     static var launchAtLoginToggleValue: Bool {
-        switch SMAppService.mainApp.status {
-        case .enabled, .requiresApproval:
-            return true
-        default:
-            return UserDefaults.standard.bool(forKey: Keys.launchAtLogin)
-        }
+        UserDefaults.standard.bool(forKey: Keys.launchAtLogin)
     }
 }
 

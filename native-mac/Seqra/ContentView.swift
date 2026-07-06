@@ -22,6 +22,7 @@ struct ContentView: View {
     @AppStorage(AppSettings.Keys.taskSortDirection) private var taskSortDirectionRaw = TaskSortDirection.ascending.rawValue
     @Namespace private var moduleSelectionNamespace
     private let canvasRepository: TaskCanvasRepository
+    private let dailyBoardRepository: DailyBoardRepository
 
     @State private var viewMode: PlannerViewMode = .week
     @State private var quickView: PlannerQuickView = .current
@@ -54,11 +55,14 @@ struct ContentView: View {
     @State private var themeTransitionTarget: SeqraAppearanceMode?
     @State private var themeTransitionOverlayOpacity: CGFloat = 0
     @State private var isThemeTransitioning = false
+    @State private var showDailyBoard = false
+    @State private var showSummary = false
     private let sidebarControlHeight: CGFloat = 34
     private let headerControlHeight: CGFloat = 52
 
-    init(canvasRepository: TaskCanvasRepository) {
+    init(canvasRepository: TaskCanvasRepository, dailyBoardRepository: DailyBoardRepository) {
         self.canvasRepository = canvasRepository
+        self.dailyBoardRepository = dailyBoardRepository
         let startupFocus = AppSettings.startupFocus
         _viewMode = State(initialValue: startupFocus == .all ? .all : AppSettings.defaultViewMode)
         _quickView = State(initialValue: startupFocus == .incomplete ? .incomplete : .current)
@@ -156,7 +160,20 @@ struct ContentView: View {
             sidebar
                 .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
         } detail: {
-            workspace
+            if showSummary {
+                SummaryView(
+                    onEditTask: { editingTask = $0 },
+                    onClose: { withAnimation(SeqraMotion.selection) { showSummary = false } }
+                )
+            } else if showDailyBoard {
+                DailyBoardView(
+                    repository: dailyBoardRepository,
+                    onEditTask: { editingTask = $0 },
+                    onClose: { withAnimation(SeqraMotion.selection) { showDailyBoard = false } }
+                )
+            } else {
+                workspace
+            }
         }
     }
 
@@ -165,6 +182,7 @@ struct ContentView: View {
             brand
             periodControls
             quickViewControls
+            workAssistSection
             searchField
             moduleSection
             dataTools
@@ -266,6 +284,7 @@ struct ContentView: View {
                     ForEach(Array(items.enumerated()), id: \.element.view.id) { _, item in
                         Button {
                             withAnimation(plannerSelectionAnimation) {
+                                leaveFocusedPage()
                                 quickView = item.view
                             }
                         } label: {
@@ -285,8 +304,36 @@ struct ContentView: View {
         }
     }
 
+    private var workAssistSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            SectionLabel("工作辅助")
+            Button {
+                withAnimation(SeqraMotion.selection) {
+                    showDailyBoard = true
+                    showSummary = false
+                }
+            } label: {
+                Label("今日任务", systemImage: "list.clipboard")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(SidebarButtonStyle(isActive: showDailyBoard))
+
+            Button {
+                withAnimation(SeqraMotion.selection) {
+                    showSummary = true
+                    showDailyBoard = false
+                }
+            } label: {
+                Label("任务总结", systemImage: "doc.text")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(SidebarButtonStyle(isActive: showSummary))
+        }
+    }
+
     private func quickIconButton(_ item: PlannerQuickView, icon: String) -> some View {
         Button {
+            leaveFocusedPage()
             quickView = item
         } label: {
             Label(item.rawValue, systemImage: icon)
@@ -354,6 +401,7 @@ struct ContentView: View {
     private func moduleButton(_ module: String, count: Int) -> some View {
         Button {
             withAnimation(plannerSelectionAnimation) {
+                leaveFocusedPage()
                 activeModule = module
             }
         } label: {
@@ -397,6 +445,7 @@ struct ContentView: View {
     private func moduleRow(_ module: String, count: Int) -> some View {
         Button {
             withAnimation(plannerSelectionAnimation) {
+                leaveFocusedPage()
                 activeModule = module
             }
         } label: {
@@ -520,6 +569,7 @@ struct ContentView: View {
             HStack(spacing: 8) {
                 dataIcon("trash", title: "回收站") {
                     withAnimation(SeqraMotion.selection) {
+                        leaveFocusedPage()
                         quickView = .trash
                     }
                 }
@@ -1095,6 +1145,7 @@ struct ContentView: View {
 
     private func moveRange(_ direction: Int) {
         withAnimation(SeqraMotion.selection) {
+            leaveFocusedPage()
             quickView = .current
             let calendar = Calendar.planner
             switch viewMode {
@@ -1147,11 +1198,17 @@ struct ContentView: View {
     }
 
     private func presentAddTask() {
+        leaveFocusedPage()
         isAddingTask = true
     }
 
     private func presentEditTask(_ task: PlannerTask) {
         editingTask = task
+    }
+
+    private func leaveFocusedPage() {
+        showDailyBoard = false
+        showSummary = false
     }
 }
 
@@ -1245,6 +1302,62 @@ struct HeaderAccentIconButtonStyle: ButtonStyle {
             .scaleEffect(configuration.isPressed && isEnabled ? 0.995 : 1)
             .opacity(isEnabled ? 1 : 0.48)
             .animation(SeqraMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct HeaderAccentTextButtonStyle: ButtonStyle {
+    var height: CGFloat = 52
+    var inset: CGFloat = flatGlassSelectionInset
+    var cornerRadius: CGFloat = 9
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.bold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .frame(height: height - inset * 2)
+            .background(PlannerGlass.accentMaterial, in: RoundedRectangle(cornerRadius: cornerRadius - 1))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius - 1)
+                    .strokeBorder(.white.opacity(0.24), lineWidth: 1)
+            )
+            .shadow(color: PlannerGlass.accent.opacity(0.16), radius: 5, x: 0, y: 3)
+            .padding(inset)
+            .frame(height: height)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .flatGlassCapsule(cornerRadius: cornerRadius)
+            .offset(y: configuration.isPressed && isEnabled ? 1 : 0)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.995 : 1)
+            .opacity(isEnabled ? 1 : 0.48)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
+    }
+}
+
+struct HeaderGlassTextButtonStyle: ButtonStyle {
+    var isActive = false
+    var height: CGFloat = 52
+    var cornerRadius: CGFloat = 9
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.callout.weight(.bold))
+            .foregroundStyle(PlannerGlass.accent)
+            .padding(.horizontal, 14)
+            .frame(height: height)
+            .contentShape(RoundedRectangle(cornerRadius: cornerRadius))
+            .background(activeTint, in: RoundedRectangle(cornerRadius: cornerRadius))
+            .flatGlassCapsule(cornerRadius: cornerRadius)
+            .offset(y: configuration.isPressed && isEnabled ? 1 : 0)
+            .scaleEffect(configuration.isPressed && isEnabled ? 0.995 : 1)
+            .opacity(isEnabled ? 1 : 0.48)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
+            .animation(SeqraMotion.reveal, value: isActive)
+    }
+
+    private var activeTint: Color {
+        isActive ? PlannerGlass.accent.opacity(0.10) : .clear
     }
 }
 
@@ -1831,9 +1944,15 @@ struct SidebarUtilityButtonStyle: ButtonStyle {
 }
 
 struct DateSelectorButton: View {
+    enum Presentation {
+        case fieldPill
+        case headerCompact
+    }
+
     let title: String
     @Binding var date: Date
     var showsTitle = true
+    var presentation: Presentation = .fieldPill
     @State private var isPresented = false
     @State private var visibleMonth = Date().startOfDay
 
@@ -1846,6 +1965,18 @@ struct DateSelectorButton: View {
             visibleMonth = monthStart(for: date)
             isPresented.toggle()
         } label: {
+            buttonLabel
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            calendarPopover
+        }
+    }
+
+    @ViewBuilder
+    private var buttonLabel: some View {
+        switch presentation {
+        case .fieldPill:
             HStack(spacing: 12) {
                 Image(systemName: "calendar")
                     .font(.system(size: showsTitle ? 24 : 16, weight: .semibold))
@@ -1865,10 +1996,20 @@ struct DateSelectorButton: View {
             }
             .frame(maxWidth: .infinity, alignment: .center)
             .fieldPill(height: showsTitle ? 52 : .plannerFieldHeight)
-        }
-        .buttonStyle(.plain)
-        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
-            calendarPopover
+        case .headerCompact:
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 15, weight: .semibold))
+                Text(DateFormatter.plannerShortDay.string(from: date))
+                    .font(.callout.weight(.bold))
+                    .monospacedDigit()
+                    .lineLimit(1)
+            }
+            .foregroundStyle(PlannerGlass.accent)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .frame(height: 52)
+            .contentShape(RoundedRectangle(cornerRadius: 9))
+            .flatGlassCapsule(cornerRadius: 9)
         }
     }
 

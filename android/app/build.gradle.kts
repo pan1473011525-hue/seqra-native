@@ -1,0 +1,75 @@
+import java.util.Locale
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+val seqraVersionName = "1.4.1"
+
+android {
+    namespace = "com.seqra.mobile"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "com.seqra.mobile"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = seqraVersionName
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+val installPackageDir = rootProject.projectDir.parentFile.resolve("安装包")
+
+androidComponents {
+    onVariants { variant ->
+        val capitalizedName = variant.name.replaceFirstChar {
+            if (it.isLowerCase()) it.titlecase(Locale.ROOT) else it.toString()
+        }
+        val copyTask = tasks.register<Copy>("copy${capitalizedName}ApkToInstallers") {
+            from(layout.buildDirectory.file("outputs/apk/${variant.name}/app-${variant.name}.apk"))
+            into(installPackageDir)
+            rename {
+                "Seqra-${seqraVersionName}-android-${variant.name}.apk"
+            }
+        }
+
+        tasks.matching { it.name == "assemble$capitalizedName" }.configureEach {
+            finalizedBy(copyTask)
+        }
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
+
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.datastore:datastore-preferences:1.1.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}

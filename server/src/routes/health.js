@@ -1,6 +1,6 @@
 const { Router } = require("express");
 const { getDatabase } = require("../db");
-const { SERVICE_NAME, VERSION } = require("../config");
+const { SERVICE_NAME, VERSION, SYNC_GUARD_VERSION } = require("../config");
 
 const router = Router();
 
@@ -18,6 +18,7 @@ router.get("/health", (_req, res) => {
     ok: true,
     service: SERVICE_NAME,
     version: VERSION,
+    syncGuardVersion: SYNC_GUARD_VERSION,
     time: new Date().toISOString(),
     serverId: meta.server_id || null,
     schemaVersion: meta.schema_version || null,
@@ -29,6 +30,7 @@ router.get("/version", (_req, res) => {
     service: SERVICE_NAME,
     version: VERSION,
     apiVersion: "v1",
+    syncGuardVersion: SYNC_GUARD_VERSION,
   });
 });
 

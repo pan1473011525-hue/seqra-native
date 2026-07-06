@@ -3,7 +3,7 @@ import Foundation
 enum AppBrand {
     static let nameCN = "序格"
     static let nameEN = "Seqra"
-    static let version = "1.3.5"
+    static let version = "1.5.0"
 
     static let applicationSupportDirectoryName = nameEN
     // Legacy compatibility: keep old product paths and keys readable for safe in-place upgrades.

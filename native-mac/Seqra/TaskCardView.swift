@@ -567,8 +567,11 @@ struct PlainNoteTextView: NSViewRepresentable {
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
 
-        let textView = NSTextView()
+        let textView = DismissibleNoteNSTextView()
         textView.delegate = context.coordinator
+        textView.onFinishEditing = {
+            context.coordinator.finishEditing()
+        }
         textView.isRichText = false
         textView.importsGraphics = false
         textView.allowsUndo = true
@@ -607,10 +610,23 @@ struct PlainNoteTextView: NSViewRepresentable {
             DispatchQueue.main.async {
                 scrollView.window?.makeFirstResponder(textView)
             }
+            context.coordinator.startOutsideClickMonitor(scrollView: scrollView)
         } else if !isFocused, scrollView.window?.firstResponder === textView {
             DispatchQueue.main.async {
                 scrollView.window?.makeFirstResponder(nil)
             }
+            context.coordinator.stopOutsideClickMonitor()
+        } else if isFocused {
+            context.coordinator.startOutsideClickMonitor(scrollView: scrollView)
+        } else {
+            context.coordinator.stopOutsideClickMonitor()
+        }
+    }
+
+    static func dismantleNSView(_ scrollView: NSScrollView, coordinator: Coordinator) {
+        coordinator.stopOutsideClickMonitor()
+        if scrollView.window?.firstResponder === scrollView.documentView {
+            scrollView.window?.makeFirstResponder(nil)
         }
     }
 
@@ -631,11 +647,47 @@ struct PlainNoteTextView: NSViewRepresentable {
         textView.textStorage?.addAttributes(textView.typingAttributes, range: fullRange)
     }
 
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: PlainNoteTextView
+        private var outsideClickMonitor: Any?
+        private weak var monitoredScrollView: NSScrollView?
 
         init(_ parent: PlainNoteTextView) {
             self.parent = parent
+        }
+
+        func startOutsideClickMonitor(scrollView: NSScrollView) {
+            guard outsideClickMonitor == nil else {
+                monitoredScrollView = scrollView
+                return
+            }
+            monitoredScrollView = scrollView
+            outsideClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self, weak scrollView] event in
+                let location = event.locationInWindow
+                Task { @MainActor in
+                    guard let self, let scrollView, self.parent.isFocused else { return }
+                    let point = scrollView.convert(location, from: nil)
+                    if !scrollView.bounds.contains(point) {
+                        self.finishEditing()
+                    }
+                }
+                return event
+            }
+        }
+
+        func stopOutsideClickMonitor() {
+            if let outsideClickMonitor {
+                NSEvent.removeMonitor(outsideClickMonitor)
+            }
+            outsideClickMonitor = nil
+            monitoredScrollView = nil
+        }
+
+        func finishEditing() {
+            guard parent.isFocused else { return }
+            parent.isFocused = false
+            parent.onBlur()
         }
 
         func textDidChange(_ notification: Notification) {
@@ -648,11 +700,31 @@ struct PlainNoteTextView: NSViewRepresentable {
         }
 
         func textDidEndEditing(_ notification: Notification) {
-            parent.isFocused = false
-            DispatchQueue.main.async {
-                self.parent.onBlur()
-            }
+            finishEditing()
         }
+    }
+}
+
+private final class DismissibleNoteNSTextView: NSTextView {
+    var onFinishEditing: (() -> Void)?
+
+    override func keyDown(with event: NSEvent) {
+        let isEscape = event.keyCode == 53
+        let isCommandReturn = event.keyCode == 36 && event.modifierFlags.contains(.command)
+        if isEscape || isCommandReturn {
+            window?.makeFirstResponder(nil)
+            onFinishEditing?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let result = super.resignFirstResponder()
+        if result {
+            onFinishEditing?()
+        }
+        return result
     }
 }
 

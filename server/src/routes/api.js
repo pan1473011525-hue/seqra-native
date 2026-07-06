@@ -172,7 +172,245 @@ router.get("/api/v1/tasks", (req, res) => {
     `)
     .all(...params);
 
-  res.json(okList(rows));
+  // Flush WAL so we see writes from the native Mac app
+  db.pragma("wal_checkpoint(RESTART)");
+
+  const dailyPlacements = db
+    .prepare(`
+      SELECT id, date, task_id, sort_order, created_at, updated_at, deleted_at
+      FROM daily_task_placements
+      WHERE deleted_at IS NULL
+      ORDER BY date, sort_order ASC
+    `)
+    .all();
+
+  res.json({ ...okList(rows), daily_task_placements: dailyPlacements });
+});
+
+// ── POST /api/v1/tasks ───────────────────────────────────
+
+function requiredString(value, name) {
+  if (value === undefined || value === null || String(value).trim() === "") {
+    fail("MISSING_FIELD", `${name} 不能为空`, 400);
+  }
+  return String(value).trim();
+}
+
+function normalizeDay(value, fallback) {
+  const raw = value === undefined || value === null ? "" : String(value).trim();
+  if (!raw) return fallback;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+
+  const parsed = new Date(raw);
+  if (!Number.isNaN(parsed.getTime())) {
+    return parsed.toISOString().slice(0, 10);
+  }
+  return fallback;
+}
+
+function requiredDay(value, name) {
+  const s = requiredString(value, name);
+  const day = normalizeDay(s);
+  if (!day) {
+    fail("INVALID_FIELD", `${name} 必须是有效的日期`, 400);
+  }
+  return day;
+}
+
+function recordSyncEvent(db, entityType, entityId, operation, userId, deviceId, payload) {
+  const crypto = require("node:crypto");
+  db.prepare(`
+    INSERT INTO sync_events (id, entity_type, entity_id, operation, user_id, device_id, payload_json, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    crypto.randomUUID(),
+    entityType,
+    entityId,
+    operation,
+    userId || null,
+    deviceId || null,
+    JSON.stringify(payload),
+    new Date().toISOString()
+  );
+}
+
+router.post("/api/v1/tasks", (req, res) => {
+  const db = getDatabase();
+  const crypto = require("node:crypto");
+  const now = new Date().toISOString();
+
+  const title = requiredString(req.body.title, "title");
+  const module = requiredString(req.body.module, "module");
+  const status = requiredString(req.body.status, "status");
+  const priority = requiredString(req.body.priority, "priority");
+  const noteColor = requiredString(req.body.note_color, "note_color");
+  const ownerId = requiredString(req.body.owner_id, "owner_id");
+  const ownerName = requiredString(req.body.owner_name, "owner_name");
+  const startDate = requiredDay(req.body.start_date, "start_date");
+  const dueDate = requiredDay(req.body.due_date, "due_date");
+
+  const id = req.body.id || crypto.randomUUID();
+  const description = (req.body.description || "").trim();
+  const projectId = (req.body.project_id || "").trim() || null;
+  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : 0;
+  const userId = (req.body.last_modified_by || "").trim() || null;
+  const deviceId = (req.body.device_id || "").trim() || null;
+
+  const existing = db.prepare("SELECT id FROM tasks WHERE id = ?").get(id);
+  if (existing) {
+    fail("DUPLICATE_ID", `任务 id 已存在: ${id}`, 409);
+  }
+
+  db.prepare(`
+    INSERT INTO tasks (id, title, description, module, status, priority, note_color,
+      owner_id, owner_name, project_id, start_date, due_date,
+      created_at, updated_at, version, last_modified_by, sync_status, sort_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'synced', ?)
+  `).run(id, title, description, module, status, priority, noteColor,
+    ownerId, ownerName, projectId, startDate, dueDate,
+    now, now, userId, sortOrder);
+
+  const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+  recordSyncEvent(db, "task", id, "create", userId, deviceId, task);
+  res.status(201).json(ok(task));
+});
+
+// ── PUT /api/v1/tasks/:id ─────────────────────────────────
+
+router.put("/api/v1/tasks/:id", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const id = req.params.id;
+
+  const existing = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+  if (!existing) {
+    fail("NOT_FOUND", `任务不存在: ${id}`, 404);
+  }
+
+  const clientVersion = typeof req.body.version === "number" ? req.body.version : undefined;
+  if (clientVersion !== undefined && clientVersion !== existing.version) {
+    fail("VERSION_CONFLICT",
+      `版本冲突: 客户端 version=${clientVersion}, 服务端 version=${existing.version}`, 409);
+  }
+
+  const title = optionalString(req.body.title, "title") ?? existing.title;
+  const description = req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
+  const module = optionalString(req.body.module, "module") ?? existing.module;
+  const status = optionalString(req.body.status, "status") ?? existing.status;
+  const priority = optionalString(req.body.priority, "priority") ?? existing.priority;
+  const noteColor = optionalString(req.body.note_color, "note_color") ?? existing.note_color;
+  const ownerId = optionalString(req.body.owner_id, "owner_id") ?? existing.owner_id;
+  const ownerName = optionalString(req.body.owner_name, "owner_name") ?? existing.owner_name;
+  const projectId = req.body.project_id !== undefined
+    ? ((req.body.project_id || "").trim() || null)
+    : existing.project_id;
+  const startDate = normalizeDay(optionalString(req.body.start_date, "start_date"), existing.start_date);
+  const dueDate = normalizeDay(optionalString(req.body.due_date, "due_date"), existing.due_date);
+  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : existing.sort_order;
+  const deletedAt = req.body.deleted_at !== undefined
+    ? (req.body.deleted_at ? String(req.body.deleted_at).trim() : null)
+    : existing.deleted_at;
+  const userId = (req.body.last_modified_by || "").trim() || null;
+  const deviceId = (req.body.device_id || "").trim() || null;
+
+  const newVersion = existing.version + 1;
+
+  db.prepare(`
+    UPDATE tasks SET
+      title = ?, description = ?, module = ?, status = ?, priority = ?, note_color = ?,
+      owner_id = ?, owner_name = ?, project_id = ?, start_date = ?, due_date = ?,
+      updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?
+    WHERE id = ?
+  `).run(title, description, module, status, priority, noteColor,
+    ownerId, ownerName, projectId, startDate, dueDate,
+    now, newVersion, userId, deletedAt, sortOrder, id);
+
+  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+  recordSyncEvent(db, "task", id, "update", userId, deviceId, updated);
+  res.json(ok(updated));
+});
+
+// ── DELETE /api/v1/tasks/:id ──────────────────────────────
+
+router.delete("/api/v1/tasks/:id", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const id = req.params.id;
+
+  const existing = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+  if (!existing) {
+    fail("NOT_FOUND", `任务不存在: ${id}`, 404);
+  }
+
+  const userId = (req.body?.last_modified_by || "").trim() || null;
+  const deviceId = (req.body?.device_id || "").trim() || null;
+  const newVersion = existing.version + 1;
+
+  db.prepare(`
+    UPDATE tasks SET deleted_at = ?, updated_at = ?, version = ?, last_modified_by = ?
+    WHERE id = ?
+  `).run(now, now, newVersion, userId, id);
+
+  const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
+  recordSyncEvent(db, "task", id, "delete", userId, deviceId, updated);
+  res.json(ok(updated));
+});
+
+// ── POST /api/v1/modules ──────────────────────────────────
+
+router.post("/api/v1/modules", (req, res) => {
+  const db = getDatabase();
+  const crypto = require("node:crypto");
+  const now = new Date().toISOString();
+
+  const name = requiredString(req.body.name, "name").trim();
+
+  const duplicate = db.prepare("SELECT id FROM modules WHERE name = ? AND deleted_at IS NULL").get(name);
+  if (duplicate) {
+    fail("DUPLICATE_NAME", `模块已存在: ${name}`, 409);
+  }
+
+  const id = req.body.id || crypto.randomUUID();
+  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : 0;
+
+  db.prepare(`
+    INSERT INTO modules (id, name, sort_order, created_at, updated_at)
+    VALUES (?, ?, ?, ?, ?)
+  `).run(id, name, sortOrder, now, now);
+
+  const module = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
+  res.status(201).json(ok(module));
+});
+
+// ── PUT /api/v1/modules/:id ───────────────────────────────
+
+router.put("/api/v1/modules/:id", (req, res) => {
+  const db = getDatabase();
+  const now = new Date().toISOString();
+  const id = req.params.id;
+
+  const existing = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
+  if (!existing) {
+    fail("NOT_FOUND", `模块不存在: ${id}`, 404);
+  }
+
+  const name = requiredString(req.body.name, "name").trim();
+
+  const duplicate = db.prepare(
+    "SELECT id FROM modules WHERE name = ? AND deleted_at IS NULL AND id != ?"
+  ).get(name, id);
+  if (duplicate) {
+    fail("DUPLICATE_NAME", `模块名已被占用: ${name}`, 409);
+  }
+
+  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : existing.sort_order;
+
+  db.prepare(`
+    UPDATE modules SET name = ?, sort_order = ?, updated_at = ? WHERE id = ?
+  `).run(name, sortOrder, now, id);
+
+  const updated = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
+  res.json(ok(updated));
 });
 
 module.exports = router;

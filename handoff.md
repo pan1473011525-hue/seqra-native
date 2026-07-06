@@ -1,719 +1,105 @@
-# 序格 Seqra Handoff
+# Seqra / 序格 当前交接文档
 
-## Current State
+更新时间：2026-07-03
+当前分支：`feature/ios-desktop-sync`
+当前版本：macOS/package 为 `1.4.1`；iOS Xcode target `MARKETING_VERSION` 已统一为 `1.4.1`；Android 骨架使用 `versionName = 1.4.1`
+工作区状态：根仓库新增 Android 原生项目骨架与本次文档更新；`ios/Seqra-iOS` 是嵌套独立 Git 仓库，本次未修改 iOS 子仓库
 
-- Current git branch: `codex/canvas-alignment-guides`.
-- Task Canvas v1.7 grouping is in progress on `codex/canvas-alignment-guides`: canvas items now have nullable `group_id` persistence with a backward-compatible SQLite migration. Multi-selected items can be grouped from the toolbar/context menu or `⌘G`; selected groups can be ungrouped via toolbar/context menu or `⇧⌘G`. Selecting any item inside a group selects the whole group, additive selection toggles groups as units, and drag/delete/copy/paste/bring-to-front/send-to-back respect grouped selections. Copied groups get fresh group IDs so pasted groups are independent from originals. Pending: full local build verification once command approval/usage is available again.
-- Task Canvas v1.6 alignment guides are implemented on `codex/canvas-alignment-guides`: dragging a single item or selected group now shows live cyan/blue guide lines and snaps within a 6px screen-distance threshold to stationary items' left/center/right and top/center/bottom anchors. Guide line width is compensated against canvas zoom, drag updates remain non-animated, and positions still persist only once on drag end. SQLite schema is unchanged.
-- Task Canvas v1.5 multi-select has been merged back to `main`: Shift/Command-click toggles items into the selection set; dragging any selected item moves the selected group; Delete, copy, paste, and context-menu copy operate on the selected set; selected items show subtle shared outlines and the toolbar shows a multi-select count. SQLite schema is unchanged and the UI still uses `TaskCanvasRepository`.
-- `codex/motiontest-snapshot-crossfade` has been merged back to `main`. Snapshot Crossfade was tested but rejected because the sidebar and main surface still changed as separate layers and the click felt delayed. The app now uses the lighter combined transition instead: the toolbar button responds immediately, a brief full-window veil covers the redraw, `ContentView` only writes the target preference, and `SeqraApp` remains the single main-window appearance entry. Reduced-motion mode still switches immediately.
-- 2026-06-30 shadcn theme mapping is macOS-only and dark-mode-only for color. The selected OKLCH shadcn palette was translated into native SwiftUI `SeqraTheme` dark tokens for app/sidebar/panel/canvas surfaces, text, dividers, controls, and the shared primary accent. Light mode now uses a softer mist-cyan surface system for app/sidebar/panel/summary/control layers while keeping the original Seqra blue for primary buttons and selected states. The dark Task Canvas background has been lifted from near-black to a softer cyan-neutral work surface so it no longer reads as an empty black field. Interaction motion is unified across light and dark to avoid split-feel UX: `SeqraMotion` now uses shadcn-like short ease-out timings, 1pt press-down feedback, faster hover reveal, and shared popover/collapse tokens. Appearance settings now live under General, labels are `浅色模式` / `深色模式`, and the main toolbar has a light/dark quick toggle between task density and the narrowed date selector. The toolbar appearance toggle uses the same bordered flat-glass + 4pt inset active-fill structure as sort/density controls, with blue in light mode and cyan in dark mode. `windows-tauri` is intentionally untouched because Windows work is being continued on another machine. Verification: `./scripts/build-native-mac.sh` passed on 2026-06-30; local CoreSimulator/Xcode cache warnings still appear, but the macOS app target succeeds. Packaging: `./scripts/package-native-mac.sh` created and verified `安装包/Seqra-1.3.5-arm64.dmg` after the mist-cyan light theme and `1.3.5` version bump.
-- Windows Tauri: Rust SQLite repository integrated (rusqlite bundled), replacing localStorage for Tauri runtime.
-- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows) / `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
-- Frontend still uses `PlannerRepository` boundary; `App.tsx` does not access SQLite/localStorage directly.
-- Browser dev keeps `localStorage` fallback.
-- No LAN sync, no account system, no Task Canvas Windows port, no backup/restore UI in this phase.
-- Native main-board task note editor now shares the exact same outer container, padding, typography, and fixed height between display and editing states; entering note edit mode should only reveal the cursor without moving card content.
-- Sidebar quick views now follow a range-first workflow: `当前周期`, `未完成`, and `已完成`. `未完成` / `已完成` respect the selected week/month/quarter/all range.
-- The floating add-task button uses a custom task-card-plus glyph instead of the generic system plus icon.
-- Motion polish:
-  - `codex/motiontest` was merged into `main` with merge commit `397d76df`.
-  - `native-mac/Seqra/SeqraMotion.swift` centralizes selection, press, hover, reveal, and grid animations.
-  - Main-board range navigation, current-view return, module changes, import reset, task-grid filtering/insertion/removal, empty-state reveal, task-card hover, drag-handle reveal, and canvas reset/fit viewport now use the shared motion tokens.
-  - Drag/resize frame-by-frame updates remain non-animated to avoid jitter.
-- Task card canvas entry polish:
-  - Canvas entry now works from passive card areas instead of relying on the date/header affordance alone.
-  - Full task cards use a delayed hover reveal: a slim vertical side pill is shown by default, then edit/delete or restore/delete buttons appear after a short hover delay.
-  - Compact overview cards intentionally do not use this hover reveal; they keep the simpler context-menu flow.
-  - Canvas text items now rotate around their own center, matching image item rotation.
-  - Known follow-up: text rotation is usable, but the apparent anchor can still sit closer to the text baseline/bottom center than the true glyph visual center. Later polish should measure the displayed glyph bounds more precisely and rotate around the intersection of the actual horizontal and vertical visual midlines.
-  - This is a visual/interaction polish only; PlannerStore, repositories, SQLite schema, and Task Canvas data logic are unchanged.
-- Settings branch:
-  - `settingtest` adds the first native macOS settings page.
-  - Entry is in the macOS app menu directly under "关于序格", with `⌘,` as a shortcut.
-  - Settings UI lives in `native-mac/Seqra/SettingsView.swift`; persisted settings and AppKit window/login-item bridging live in `native-mac/Seqra/AppSettings.swift`.
-  - Implemented settings:开机自启动、点击 X 时退出/隐藏后台、恢复窗口位置、启动默认视角、默认周期视图、新任务默认模块/负责人、当前视图是否显示已完成、自动每日备份、备份保留数量、打开数据/备份目录、立即备份、外观、任务密度、减弱动效。
-  - Real behavior wiring:
-    - Startup daily backup now respects automatic-backup and retention settings.
-    - Main-window close uses the configured X-button action.
-    - Dock reopen restores the hidden main window.
-    - New-task sheets use configured default module and owner.
-    - Main task filtering honors the completed-task visibility setting.
-    - Task density and reduced-motion settings affect the live UI.
-  - Dark theme pass:
-    - `native-mac/Seqra/SeqraTheme.swift` centralizes adaptive light/dark color tokens.
-    - Appearance settings now include `深色模式` in addition to system and light.
-    - Dark styling is wired through the main planner, sidebar controls, summary panel, empty states, date picker, module popovers/sheets, settings window, add/edit task sheets, and Task Canvas.
-    - Main-window appearance is bound to the settings `@AppStorage` value and applies `NSApp.appearance`, so light/system/dark changes now refresh live without restarting.
-    - Task cards now use no-gradient tinted frosted-glass layers in both light and dark modes, with retained priority strips and readable text.
-    - Note colors now map to six frosted-glass choices: 月雾青、冷湖蓝、薄藤紫、烛金琥珀、樱雾粉、雾钢蓝. Existing raw values are preserved to avoid data migration.
-    - The inline "颜色" field no longer shows the extra small color dot; color swatches remain in picker menus.
-    - Flat-glass sidebar buttons no longer draw the extra 1px white top highlight overlay that read as an unintended border line in dark mode.
-    - Add-module now uses a compact popover: one module-name field plus a smaller lightweight external checkmark confirm button. Enter or the checkmark adds, while outside click/Esc dismisses without creating a module.
-    - Task-card hover action strips are adaptive: dark cards keep the white strip, while light cards use a subdued frosted gray-black strip so the reveal handle remains visible without becoming loud.
-    - Task-card hover uses a low-cost local effect only on the hovered card. The global pointer tracker, per-card geometry calculation, radial gradient, neighboring-card falloff, and scroll listener were removed to keep scrolling smooth on lower-end Macs.
-    - The retained hover affordance is a restrained full-card surface wash, subtle stroke, and small shadow; text/content layers remain unscaled. In light mode the hover keeps the gray-blue material wash and the original stroke/shadow strength, with only the wash opacity reduced so frosted cards do not darken as much.
-    - Task Canvas default black/gray text adapts to readable theme text in dark mode, and new text items default to a light text color when the effective appearance is dark.
-  - Sorting controls:
-    - Main toolbar now includes a custom flat-glass sort selector next to density/date controls. The selector shows the active mode directly in a fixed-width blue inner button and opens a text-only glass popover instead of the system menu. Supported modes: 默认/手动、开始日期、截止日期、优先级、状态、模块、负责人.
-    - Flat-glass selected states now share a 4pt inner inset across segmented controls, quick-view controls, sort controls, and density controls. Week-day chips intentionally keep a full-card active fill because they are independent date cards, not one segmented control.
-    - Sort mode and direction persist through `AppSettings` user defaults. The direction toggle is disabled in 默认 mode because that mode represents the manual drag order.
-    - The previous 添加时间 sort was renamed to 开始日期 and now compares the task card `start` date directly. The raw setting value remains compatible with the earlier build so existing preferences migrate silently.
-    - Drag reorder remains available only in 默认 mode, avoiding accidental order writes while viewing a computed sort.
-  - Verification: `./scripts/build-native-mac.sh` passed on 2026-06-29 after replacing the hover light field with the low-cost local hover effect, passed again after the final light-mode gray-blue wash opacity tuning, and passed after adding task sorting controls. `./scripts/package-native-mac.sh` rebuilt `安装包/Seqra-1.3.4-arm64.dmg` on 2026-06-29 with task sorting controls included, and `hdiutil verify` reported the checksum is valid. The build can still print local CoreSimulator/Xcode cache warnings, but the macOS app target succeeds.
+## 一句话状态
 
-- Project path: `/Users/monarch/Documents/工作快速排期`
-- Native SwiftUI macOS app using SwiftUI + AppKit. The previous Electron build has been fully retired (archived in `docs/legacy-electron-and-widget.md`).
-- App display name: `序格`.
-- English product/build name: `Seqra`.
-- Current package version: `1.3.5`.
-- Latest DMG target: `安装包/Seqra-1.3.5-arm64.dmg` (built and verified)
-- Product design context: `PRODUCT.md`.
-- Data storage:
-  - Native macOS source of truth: SQLite at `~/Library/Application Support/Seqra/seqra.sqlite`.
-  - Data path: `UI -> PlannerStore -> PlannerRepository -> SQLitePlannerRepository -> seqra.sqlite`.
-  - `LegacyJSONPlannerRepository` remains for old JSON migration, import/export, and startup fallback.
-  - Legacy JSON file remains named `native-planner.json` for import/export compatibility, now under `~/Library/Application Support/Seqra/`.
-  - On first 1.1.3 launch, if `~/Library/Application Support/Seqra/` is missing and the old support directory exists, the app copies the old directory into the new one and preserves the old directory.
-  - Bundle identifier remains `com.local.xiaomaplan.native` intentionally so macOS upgrade identity and existing preferences are not reset.
-- Phase 3 LAN server: Node.js + Express on `0.0.0.0:3100` (read-only API only, no auth, no sync yet).
-- Key design docs: `docs/SYNC_DESIGN.md`, `docs/server-security.md`, `docs/backup-restore.md`.
-- Legacy history archived in: `docs/legacy-electron-and-widget.md`.
+Seqra / 序格当前主线是本地优先的 SwiftUI macOS 排期工具，已扩展到 iOS + 局域网同步，并开始 Android 原生 Kotlin + Jetpack Compose 手机端第一阶段。macOS 1.4.1 已包含 LAN sync server 打包、iOS 同步防覆盖、日期同步修复和若干 iOS UI/交互修复；Android 当前先复用现有 LAN 协议，不改桌面端接口。
 
-## Windows Phase 1 - Rust SQLite Repository - 2026-06-27
+## 当前目标
 
-- Current branch: `test/windows-installer-validation`.
-- Branch purpose: verify Windows packaging and installer build readiness before Windows host testing.
-- Packaging: `npm run dist:win` (native Windows PS), `npm run dist:win:mac-cross` (macOS cross).
-- Bundle targets: NSIS + MSI.
-- Baseline verified: `npm run build` ✅, `cargo check` ✅.
-- Pending: full `tauri build` on Windows host for installer generation.
-- Added `rusqlite` (bundled), `uuid`, `chrono` to Cargo.toml.
-- `db.rs`: Database struct with Mutex<Connection>, schema init, default seed, load/save tasks+modules, backups, JSON export/import.
-- Tauri commands: `load_planner_data`, `save_planner_data`, `export_planner_json`, `import_planner_json`, `create_manual_backup`, `list_backups`.
-- SQLite path: `%APPDATA%/Seqra/seqra.sqlite` (Windows), `~/Library/Application Support/Seqra/seqra.sqlite` (macOS dev).
-- Legacy migration: copy `%APPDATA%/小马排期/xiaoma-planner.sqlite` → new path if new DB missing.
-- Frontend `TauriPlannerRepository` invokes Tauri commands; browser dev keeps localStorage fallback.
-- Backup: `create_manual_backup` uses VACUUM INTO, `list_backups` scans backups dir, prunes to 14.
-- All CRUD operations persisted through `save_planner_data`.
-- No LAN sync, account system, Task Canvas, or restore UI.
-- Verification: `cargo check` passed, `npm run build` passed.
-- Pending Windows host testing for full runtime and installer packaging.
+当前阶段目标是维护 macOS + iOS 局域网同步链路，搭建 Android 原生端同步基础能力，并继续让 AI / Codex 后续接手时优先读取短上下文文件，而不是反复加载完整历史流水账。
 
-## Seqra Task Canvas v1.4 Rotation - 2026-06-26
-- 复制/粘贴保留 rotation。
-- 不新增 SQLite 字段。
-- 当前仍不支持精确旋转碰撞、旋转后裁切、导出画布。
+## 当前已完成
 
-## Seqra Task Canvas v1.3 Text Formatting - 2026-06-26
+- macOS 主应用使用 SwiftUI + SQLite，本地优先，支持任务排期、模块、状态、优先级、卡片颜色、便签、回收站和备份。
+- macOS 1.4.1 包版本已写入 `package.json`、`native-mac/Seqra/AppBrand.swift` 和 Xcode `MARKETING_VERSION`。
+- LAN sync server 已进入 macOS app 打包流程，打包时嵌入 `server/`、`node_modules` 和单文件 Node，并排除 `server/data`。
+- 同步服务健康检查使用 `syncGuardVersion = ios-desktop-field-guard-2026-06-30b` 防止旧 Node 服务误接管同步。
+- iOS 已有 SwiftUI/SwiftData 项目，当前形态包含 `看板`、`待办`、`设置` 三栏底部导航。
+- iOS 已完成配对、拉取、推送、删除 tombstone、回收站恢复、任务详情、任务编辑器、最小冲突处理入口和部分设置子页。
+- iOS 删除推送已做一次真机服务端验收：测试任务 `3B1B0EC1-4B03-4664-B0C7-7B2EC98E1838` 从 iPhone 删除并推送后，Mac server/SQLite 写入 `deleted_at=2026-07-01T09:45:11Z`，`sync_events` 记录 iPhone device delete。
+- iOS 通知设置已接入系统通知授权、截止日期提醒调度和关闭开关取消待排通知；已构建、安装、启动并通过手机端手动验收，版本 `1.4.1`。
+- iOS 同步冲突处理已加入电脑端快照保存、字段差异对比、单条处理、批量处理，以及保留手机版本后自动推送到电脑；关于我们页已改为真实应用图标、工具能力描述和版本号显示。已构建、安装并启动到 iPhone `卤鸡爪`，版本 `1.4.1`。
+- iOS 已修复冲突后任务在手机端看起来消失的问题：复现路径是先从电脑拉取，随后双端修改同一任务，再从手机推送；根因是 `pulledVisibleTasks` 的旧桌面快照在展示合并时覆盖了本地 SwiftData 冲突任务。现在本地任务优先覆盖拉取缓存，且 push rejected/version_conflict 后会移除对应 pulled cache。已构建、安装并启动到 iPhone `卤鸡爪`，版本 `1.4.1`。
+- iOS 已修复手机编辑后推送显示“没有待推送更新”的问题：根因是编辑入口可能拿到 pulled cache 里的任务对象，保存时只改了内存缓存，没有把 SwiftData 持久任务标记为 `pendingUpdate`。现在普通编辑保存和详情页“完成任务”都会先按 id 找本地持久任务，必要时复制入库，再进入待推送。已构建、安装并启动到 iPhone `卤鸡爪`，版本 `1.4.1`。
+- iOS 针对“编辑后仍提示没有待推送更新”继续加固：新增 `PendingUpdateQueue`，保存、创建、恢复、完成会写入待推送快照，push 时合并 SwiftData、本地删除队列和本地更新队列。已完成 generic iOS build、签名 generic iPhoneOS build、`devicectl` 安装和启动，安装到 iPhone `卤鸡爪` 的版本为 `1.4.1`。
+- iOS 已修复 push 显示“0 项成功，1 项冲突”但同步冲突入口为空的问题：若 rejected 冲突来自 `PendingUpdateQueue`，会先把对应快照写回 SwiftData，再由 `applyPushResult` 标记为 `conflict` 和保存电脑端快照。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 继续加固同步冲突入口：新增 `PendingConflictQueue`，入口数据源合并 SwiftData conflict 和 pending conflict snapshots；rejected 判断放宽到 `reason/status` 为 conflict/version_conflict 或带 client/server version。已完成 generic iOS build、iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 同步冲突现已支持设置页自动预检：进入设置页会拉取电脑端任务，和本机待推送变更做版本/内容比对，提前标记同步冲突；已有冲突缺少电脑端快照时会自动回填对比数据。冲突处理按钮文案统一为“保留电脑版本 / 保留手机版本”。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 同步冲突差异对比继续加固：若先点推送触发 version conflict，push 后会尝试重新拉取电脑端任务补齐电脑快照；打开同步冲突页时也会再次补齐缺失快照。离线编辑先进入本地待推送队列，联网后再补快照或推送，不会因为离线时拉不到电脑快照而丢待推送。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 已修复杀掉后台再打开后看板/待办为空、进入设置页后才恢复的问题：上次拉取/预检得到的任务会写入本地展示缓存，启动时先恢复缓存；旧版本首次升级后若缓存为空且已配对，会静默从电脑端拉取一次填充首屏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 任务详情页与编辑页分工已收口：任务卡点击进入详情页，用于查看完整信息和快速推进状态；完整字段修改仍通过“编辑完整信息”进入编辑页。详情页快速状态更新会写入 SwiftData、`PendingUpdateQueue` 和展示缓存，等待下一次推送到电脑。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 任务详情页进一步改为“状态 + 便签”快速草稿：四个状态按钮只负责选择具体任务状态，便签可直接编辑，底部按钮统一为“应用调整”；完整字段仍通过“编辑完整信息”进入编辑页。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 任务卡元信息密度已微调：看板/待办任务卡日期展示改为 `yy-M-d`，例如 `26-7-12`；元信息图标和文字间距收紧。该改动只影响任务卡 UI 展示，不改变同步、存储或编辑器日期格式。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 列表-详情-状态更新链路已完成手机端验收：看板/待办任务卡、详情页状态与便签快速应用、返回列表刷新、任务卡紧凑元信息均确认一致，无需新增待办页规则。
+- iOS 动效与交互体验第一轮已完成代码接入、iPhone signed build、`devicectl` 安装和启动：顶部看板周期按钮与待办筛选按钮统一为滑块选中态；底栏收起/展开改为当前 tab 图标共享元素向右侧圆形按钮收纳/回位，文字渐隐；任务卡、详情页、列表变化与设置同步按钮增加轻量动效/触感。
+- iOS 动效细节已按 Liquid Glass/产品 UI 的减法方向继续收口：普通点击底栏切换时只保留选中滑块移动，图标和文字不再做跳动/缩放；顶部看板周期和待办筛选选中态已从 matched geometry 改为直接计算位置的胶囊滑块；底栏收起不再整体缩放，只做轻量右移淡出并保留当前 tab 图标连续性。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`，等待手机端体验确认。
+- iOS 顶栏/底栏滑块已进一步对齐 macOS 端 `SlidingSelectionBackground`：动画曲线使用 macOS `SeqraMotion.selection` 对应的 `.easeOut(duration: 0.16)`，滑块按 `selectedIndex` 而不是 enum/object 触发动画，分段宽度与 inset 计算方式也贴近 macOS。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 设置二级页面已隐藏主底栏：从设置进入同步冲突、回收站、通知设置、关于我们时，底栏会退出并释放底部空间；返回设置首页后恢复底栏。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS 暗色模式已完成重绘：不沿用 macOS 过深底色，改用雾灰暗色背景；原蓝色主按钮/滑块在暗色模式下同步为 macOS 暗色主题青色；设置、看板、待办、任务详情、任务编辑、底栏、任务卡和弹出菜单已接入 adaptive surface/text token，减少未适配浅色块和低对比文字。已完成 iPhone signed build、`devicectl` 安装和启动，版本 `1.4.1`。
+- iOS Xcode target `MARKETING_VERSION` 已跟随产品版本统一到 `1.4.1`。
+- iOS 到 desktop 同步已防止手机端覆盖桌面专属 `note_color` / `sort_order`。
+- planner 日期字段 `start_date` / `due_date` 已按 `yyyy-MM-dd` 解析和发送，避免同步后漂移到当前日期；时间戳仍使用 ISO。
+- iOS board/todo 排序已加入稳定 fallback，减少滚动或刷新时同排序键任务跳动。
+- iOS UI 已按 flatglass/liquid 风格做过多轮收敛，包括底栏、任务卡、排序/筛选 popover、设置行、任务编辑控件和暗色模式。
+- Android 原生项目已新增到 `android/`，是独立 Gradle 工程，采用 Kotlin + Jetpack Compose + Material 3 + ViewModel/StateFlow + Coroutines + OkHttp + DataStore；没有尝试自动转换 Swift 代码。
+- Android 第一阶段已实现手动输入/保存电脑端 IP 和端口、测试 `/health`、从 `/api/v1/tasks?includeDeleted=1` 拉取任务、把本机待推送任务 POST 到 `/api/v1/sync/push`、显示同步成功/失败状态。设置页已包含已配对电脑、配对电脑、拉取任务、推送到电脑、同步冲突、回收站、外观设置入口。
+- Android 真实同步闭环已收口到基础可验证状态：配对弹窗可输入 IP/端口并写入 DataStore，设置页展示真实 `IP:端口`；连接检测使用 `/health`；拉取成功会写入 `TaskRepository.tasks` 的共享 StateFlow，看板页和待办页自动刷新真实任务；推送会通过现有 LAN API 发送当前待推送任务并展示成功/失败反馈。mock 任务仅作为未连接或未拉取前的 fallback。
+- Android 已新增任务详情页基础闭环：看板/待办任务卡可点击进入详情，详情展示完整任务字段；状态和便签可本地编辑，进度由状态表达，保存后更新共享任务 StateFlow 并标记待推送。设置页 Snackbar 已改为显示后消费，切换回设置页不会重复播放旧的拉取成功提示。
+- Android 第二阶段已加入最近任务缓存和真机验收文档：任务列表使用 DataStore + JSON 快照缓存，启动时优先恢复缓存，没有缓存或缓存解析失败才回到 mock；本地创建/编辑、拉取成功、推送结果都会更新缓存。设置页“推送到电脑”显示本地待推送数量，待推送状态可随缓存保留到重启后。
+- Android 构建环境已安装为用户级共享环境：JDK 17 位于 `~/.local/share/jdks/temurin-17`，Android SDK 位于 `~/Library/Android/sdk`，Gradle 8.9 位于 `~/.local/opt/gradle-8.9` 并通过 `~/.local/bin/gradle` 暴露；环境变量已写入 `~/.zshrc` 和 `~/.zprofile`。
+- Android 已完成 `gradle assembleDebug` 构建验证，产物为 `android/app/build/outputs/apk/debug/app-debug.apk`。
+- Android 产品壳子已拆出轻量结构：`data/model` 放 `SeqraTask` / `TaskStatus` / `TaskPriority`，`data/local` 放 DataStore，`data/remote` 放 `SeqraApiClient`，`data/repository` 放 `TaskRepository` / `PairingRepository`，UI 拆为 `board`、`todo`、`settings`、`components`、`navigation`。
+- Android 当前三栏底部导航固定为看板、待办、设置；返回键在非看板 tab 回到看板，不在三个主 tab 之间堆返回栈。看板页已有周期切换和任务卡片，待办页已有筛选和截止日期分组，设置页已有同步入口和基础反馈。
+- 根目录旧长 `handoff.md` 与 `CHANGELOG.md` 已原样归档到 `docs/archive/`。
+- 新增 AI 专用入口文档位于 `docs/ai/`，后续新会话应优先读取这些短文档。
 
-- `task_canvas_items` 新增文字样式字段：text_font_size、text_color、text_bold、text_italic、text_alignment。
-- 向后兼容迁移：旧数据库启动时 ALTER TABLE 补齐字段，已有数据默认 17pt/黑色/左对齐。
-- 选中文字元素时工具栏显示样式控件：字号增减、B/I 切换、6 色色板、左中右对齐。
-- 文字渲染应用字号、加粗、斜体、颜色、对齐方式。
-- 复制/粘贴保留文字样式。
-- 不影响主任务表、图片元素。
+## 当前未完成
 
-- 图片资产管理规则：
-  - 图片导入时复制到 `canvas-assets/`，SQLite 只存 imagePath。
-  - 删除元素只软删除记录，不删除 canvas-assets 文件。
-  - 复制/粘贴图片元素复用 imagePath，不重复复制。
-  - 多元素可引用同一 imagePath。
-  - 未来裁切不修改原图，优先保存裁切参数。
+- iOS 与根仓库的 Git 关系待确认：`ios/Seqra-iOS` 当前是嵌套独立仓库，根仓库不跟踪 `ios/` 源码；未来需决定保持独立、改 submodule，还是合并进根仓库。
+- iOS 冲突处理、保留手机后自动推送、冲突后任务继续可见、关于我们优化、编辑待推送队列加固、rejected 冲突入口显示、pending conflict 独立兜底队列、设置页自动预检冲突、缺快照自动补齐、push 后/冲突页补齐电脑端快照、杀后台启动恢复、详情页状态+便签快速应用，以及任务卡紧凑元信息已完成代码接入、构建、真机安装、启动和手机端验收。
+- iOS 删除同步曾定位到 tombstone upload 路径，当前已有多轮加固，且真机服务端/SQLite 验收已通过；仍建议补 Mac UI 自动刷新、回收站显示和 iOS 再拉取界面确认。
+- Android 构建环境已通过；本轮产品壳子完成后仍需执行 `gradle assembleDebug` 验证。若 Codex 自动审批额度拦住构建，需要用户稍后批准/重试。
+- Android 当前任务列表为 StateFlow + DataStore JSON 快照：启动时先恢复最近任务缓存，真实拉取成功后被远端任务覆盖，详情页本地编辑也写回同一 StateFlow 和缓存；配对电脑信息同样持久化在 DataStore，当前只支持手动输入 IP / 端口配对，扫码/自动发现尚未实装；暂未接 Room。下一阶段重点是真机 LAN 验收、扫码/自动发现配对、冲突详情、回收站详情和 flatglass/liquid 视觉精修。
+- macOS 设置页登录项开关曾有 `SMAppService.status()` 相关崩溃风险，目前以 UserDefaults 兜底，register/unregister 真机行为仍建议复测。
+- macOS Task Canvas 曾有 SwiftUI `ScrollEnvironmentStorage` 崩溃记录，是否已完全规避待确认。
+- `README.md` 已更新到当前 `1.4.1` 和 LAN sync 状态。
 
-## Seqra Task Canvas v1.2 Viewport Controls - 2026-06-26
+## 关键技术决策
 
-- 画布缩放：支持 0.4–2.0 范围，工具栏按钮 +/-0.1 步进，显示当前比例（如 100%）。统一使用 Seqra flat glass 图标/文字按钮风格。
-- 画布空白拖拽平移：在空白区域拖动画布视野，不改变元素坐标。
-- 回到中心：一键重置 scale=1.0, offset=0。
-- 适配视图：根据所有元素的 bounding box 计算合适的 scale 和 offset，让所有元素进入视野（scale 限制 0.4–1.2）。
-- 元素拖拽/缩放已适配 canvasScale：视觉拖动距离自动除以当前缩放比，保证不同缩放下的操作手感一致。
-- 背景修复：画布背景独立于缩放层，缩放/平移时不再出现拼接痕迹。
-- 层级逻辑修复：点击、拖动、缩放元素不再自动置顶。zIndex 仅在右键"置于顶层"/"置于底层"或新建/粘贴元素时改变。
-- 坐标系统：item.x/y/width/height 始终存储世界坐标（未缩放），屏幕显示 = 世界坐标 × canvasScale + canvasOffset。
-- 暂未支持 ⌘ + 滚轮 / 触控板手势缩放，当前通过工具栏按钮控制缩放。
-- 不修改 item 坐标存储结构。
+- macOS 主数据源使用本地 SQLite，UI 以本地数据库为主要 source of truth。
+- 产品保持本地优先；局域网同步是本机/手机之间的 LAN 能力，不是云同步。
+- macOS 同步服务通过本地 Node LAN server 暴露 pairing、tasks、sync、health 等接口。
+- planner 日期字段必须按日期字符串 `yyyy-MM-dd` 处理，不应把 `start_date` / `due_date` 当 ISO timestamp。
+- iOS 任务卡可用 `yy-M-d` 作为紧凑展示格式；这不是同步或存储格式，编辑器和 API 仍保持 `yyyy-MM-dd`。
+- iOS 正常任务 push 不应覆盖 desktop-only 字段：卡片颜色 `note_color` 和手动排序 `sort_order`。
+- 删除采用 soft delete / tombstone，同步后桌面进入回收站，而不是直接硬删除。
+- iOS 当前产品结构采用 `看板` / `待办` / `设置` 三栏底部导航。
+- Android 当前产品结构也采用 `看板` / `待办` / `设置` 三栏底部导航，技术实现必须保持原生 Kotlin + Jetpack Compose，不做 Swift 自动转换。
+- UI 方向保持 restrained flat glass / liquid glass：轻、平、原生感，避免重玻璃拟物和营销页式装饰。
+- iOS 版本跟随产品版本，当前与 macOS/package 统一为 `1.4.1`。
+- iOS 冲突处理保存电脑端快照用于字段级对比；设置页会自动预检本机待推送变更与电脑端当前任务的差异；处理动作支持单条和批量，保留电脑版本会拉取并应用桌面端内容，保留手机版本会转为待推送更新并自动推送到电脑。
+- iOS 任务详情页定位为查看和快速动作，支持快速改状态和便签；编辑页定位为完整字段修改；详情页不要重复塞完整表单。
+- iOS 设置二级页面定位为局部任务页，不保留三栏主底栏。
+- Windows Tauri 版本存在，但当前阶段主上下文聚焦 macOS + iOS + LAN sync；Windows 细节需要时再读对应目录。
+- iOS 子项目的 Git 归属待确认，后续 Codex 检查变更必须同时检查根仓库和 `ios/Seqra-iOS` 子仓库。
 
-## Seqra Task Canvas v1.1 Polish - 2026-06-26
+## 下一步建议
 
-- 画布顶部工具栏优化：显示任务标题 + 日期/模块/负责人简要信息，保持 flat glass 风格。
-- 空画布状态优化：无元素时显示居中轻提示"添加文字或图片，整理这个任务的资料与灵感"，并带有添加文字/图片按钮。
-- 新增元素右键菜单：复制、置于顶层、置于底层、删除。
-  - 复制元素生成新 id，位置偏移 24px，自动选中并置顶。图片复用 imagePath。
-- 新增键盘快捷键：
-  - Delete：删除选中元素
-  - ⌘C：复制元素到画布剪贴板
-  - ⌘V：粘贴剪贴板元素（偏移 24px，选中置顶）
-  - Esc：退出文字编辑或取消选中
-  - ⌘Enter：完成文字编辑
-- 文字编辑体验优化：Esc/⌘Enter 完成编辑，文字为空时显示"双击编辑文字"，编辑时才写库。
-- 图片丢失保护：图片文件不存在时显示灰色占位块"图片文件不存在"，仍支持选中/拖动/缩放/删除。
-- 图片显示逻辑说明：画布显示的图片是复制到 canvas-assets 的副本，删除原始导入图片不影响画布显示。仅 canvas-assets 中副本缺失时显示占位。
-- 修复图片缩放闪烁：为图片元素增加 NSImage 缓存，缩放过程中不再重复从磁盘读取图片，避免缩放时 FileManager+NSImage 重复 I/O 导致的视觉闪烁。
-- 当前仍不支持：画笔、连线、导出、Windows Tauri、LAN sync、canvas-assets 单文件备份。
+1. 先决定 `ios/Seqra-iOS` 的 Git 归属：继续独立仓库、改 submodule，或合并进根仓库。
+2. 按 `docs/android-lan-sync-test.md` 用可访问 Mac LAN IP 的 Android 设备验证已安装的 `安装包/Seqra-1.4.1-android-debug.apk`：手动输入 IP/端口保存地址、测试连接、拉取任务后看板/待办刷新、进入详情页编辑状态/便签、重启后确认缓存仍展示任务、再从设置页推送到电脑。
+3. Android 下一阶段补扫码/自动发现配对、冲突详情页、回收站详情页、本地任务缓存策略和 flatglass/liquid 视觉 polish；Room 可在真实同步流程稳定后接入。
+4. 补 Mac UI 自动刷新、回收站显示，以及 iOS 再拉取后任务不复活的界面层验收。
+5. 在 iPhone 上体验暗色模式：重点看雾灰背景、青色强调按钮/滑块、设置/看板/待办/详情/编辑页的可视性和美观性。
+6. 在 iPhone 上验证进入设置页即可自动显示同步冲突，且同步冲突页字段差异、批量处理、保留手机版本后自动推送、真实图标和版本号显示正常。
+7. 复测“先从电脑拉取、手机修改并保存、电脑也修改同一任务、进入手机设置页”的路径，确认不点击推送也能进入同步冲突。
+8. 对 macOS 设置页登录项开关做一次实机 register/unregister 验证。
 
-## Seqra 1.2.0-dev Task Canvas v1 - 2026-06-26
+## 历史归档
 
-- 双击任务标题/日期区域进入独立任务画布。
-- 画布隐藏左侧边栏，点击「返回排期」后恢复主界面。
-- 支持添加文字、编辑文字、添加图片。
-- 支持文字/图片拖动、缩放、选中置顶、Delete 删除。
-- 图片复制到 `~/Library/Application Support/Seqra/canvas-assets/`。
-- 画布内容保存到 SQLite 独立表 `task_canvas_items`。
-- 不修改现有任务/模块/用户等表结构。
-- 当前限制：canvas-assets 暂不纳入 SQLite 单文件备份；Windows Tauri 暂未实现；LAN sync 暂不同步；暂不支持连线/画笔/导出。
-- 开发版 DMG：`安装包/Seqra-1.2.0-dev-arm64.dmg`。
-
-## Task Canvas First Pass - 2026-06-25
-
-- Added a native macOS per-task free canvas without changing the existing planner task/module/user/project/sync tables.
-- Development package target: `1.2.0-dev` DMG (`Seqra-1.2.0-dev-arm64.dmg`); Xcode `MARKETING_VERSION` uses `1.2.0` while `AppBrand.version` and package metadata carry the `-dev` suffix.
-- Entry: double-click a task card title/date area to open that task's canvas in the main detail area; use `返回排期` to return to the planner.
-- New SQLite table: `task_canvas_items`.
-  - Columns: `id`, `task_id`, `item_type`, `text_content`, `image_path`, `x`, `y`, `width`, `height`, `z_index`, `rotation`, `created_at`, `updated_at`, `deleted_at`.
-  - `item_type` currently supports `text` and `image`.
-  - Existing planner schema and task models remain unchanged.
-- Repository boundary:
-  - `TaskCanvasRepository` defines `loadItems(taskId:)`, `saveItem(_:)`, `updateItems(_:)`, and `deleteItem(id:)`.
-  - `SQLiteTaskCanvasRepository` owns all SQLite reads/writes for canvas items.
-  - UI does not read or write SQLite directly.
-- Asset storage:
-  - `CanvasAssetService` copies user-selected images into `~/Library/Application Support/Seqra/canvas-assets/`.
-  - SQLite stores the copied local file path only; image blobs are not stored in SQLite.
-- UI scope:
-  - `TaskCanvasView` supports adding text, editing text by double-clicking, adding images, selecting items, dragging items, resizing items, deleting the selected item with Delete, and restoring saved canvas contents per task.
-  - Opening a canvas now switches the root detail experience into a focused full-window canvas view instead of keeping the left planner sidebar visible.
-  - Canvas item selection exits any active text editor before selecting another item, brings the clicked item to the front, and uses a combined tap+drag gesture that prevents the canvas background deselect handler from intercepting item taps.
-  - Removed the oversized content-shape rectangle from canvas items so hit areas match actual rendered content and do not trap clicks from older or overlapping items.
-  - Canvas items no longer render default material cards or borders: images are placed directly, and text only shows an adaptive editing box while the text is being edited.
-  - Drag/resize writes are saved only when the gesture ends, not on every frame.
-- Task-card note editing fix:
-  - Main-board task notes now save when note editing finishes instead of writing through `PlannerStore` on every keystroke.
-  - External task refreshes preserve active owner/note drafts, preventing space or IME input from canceling the note editor mid-entry.
-- First-pass limitations:
-  - No drawing tools, connectors, layer panel, export, LAN sync, account permissions, or Windows Tauri implementation.
-- Verification: `./scripts/build-native-mac.sh` passed after the first-pass implementation.
-
-## Seqra 1.1.4 Scroll And Color Picker Polish - 2026-06-25
-
-- The add/edit task note color picker now uses wider, more visible color swatches so pale note colors are legible.
-- The right workspace layout keeps header controls and the summary panel fixed; only the task card grid scrolls vertically.
-- Version metadata was bumped to `1.1.4` for root package metadata, native Xcode `MARKETING_VERSION`, `AppBrand.version`, and native mac packaging.
-- Expected DMG output: `安装包/Seqra-1.1.4-arm64.dmg`.
-
-## Seqra Development Naming Cleanup - 2026-06-25
-
-- Native macOS development naming was cleaned up without changing product behavior, data models, UI layout, or SQLite schema.
-- Xcode project path is now `native-mac/Seqra.xcodeproj`.
-- Native source folder is now `native-mac/Seqra/`.
-- Xcode target/scheme name is now `Seqra`.
-- Swift app entry file/type is now `native-mac/Seqra/SeqraApp.swift` / `SeqraApp`.
-- Build scripts now build/package `native-mac/Seqra.xcodeproj` with scheme `Seqra`.
-- DMG staging copies the built product as `序格.app` so Finder/Applications displays the Chinese product name after install.
-- Windows Tauri shell crate entry was renamed from the old Xiaoma development name to `seqra_windows_tauri_lib`.
-- Current design preview asset filenames now use `seqra-` prefixes and visible preview branding says `序格`.
-- Compatibility names intentionally retained:
-  - Native macOS bundle identifier remains `com.local.xiaomaplan.native` to avoid resetting macOS app identity and preferences during upgrade.
-  - Legacy support directory/file names remain readable for migration from `~/Library/Application Support/小马排期/` and `xiaoma-planner.sqlite`.
-  - Legacy backup prefixes remain restorable.
-  - Legacy LAN service/defaults keys remain accepted.
-  - Windows localStorage key remains unchanged so existing Windows dev data does not appear empty.
-
-## Priority Quick Popover Material Polish - 2026-06-25
-
-- Main-board task priority quick-change popover now uses `regularMaterial` presentation background to better match the sidebar add-module popover texture.
-- The priority quick picker still keeps the same three textless color bars, with unchanged bar width/height and vertical layout.
-- Verification: `./scripts/build-native-mac.sh` passed.
-
-## Task Grid Scroll Performance Polish - 2026-06-25
-
-- Task-grid vertical scrolling was optimized without changing business logic, data shape, card layout, or drag-sorting behavior.
-- Removed repeated real-time shadows from task-card containers and reusable field pills/select labels in the card grid; cards keep their sticky-note background color and thin border.
-- Replaced the parent-level `hoveringDragHandleID` state with local `TaskDragHandle` state so moving across card drag handles does not refresh the full `LazyVGrid`.
-- Verification: `./scripts/build-native-mac.sh` passed.
-
-## Native macOS Flat Glass Controls - 2026-06-24
-
-- Active branch for this appearance pass: `codex/mac-flat-glass-controls`.
-- Direction comes from memory note `2026-06-24-xiaoma-flat-glass-ui-direction.md`:
-  - Use restrained Apple-like flat glass controls, not heavy glassmorphism.
-  - Keep the app primarily flat and efficient.
-  - Preserve current layout, sidebar structure, task-board density, Chinese labels, and task-card information hierarchy.
-  - Do not change data flow and do not touch Windows Tauri behavior in this pass.
-- Implemented a reusable SwiftUI flat-glass control layer in `native-mac/Seqra/ContentView.swift`:
-  - `PlannerGlass`
-  - `FlatGlassControlModifier`
-  - `FlatGlassCapsuleModifier`
-  - `FlatGlassIconButtonStyle`
-  - `FlatGlassTextButtonStyle`
-  - `FlatGlassCircleButtonStyle`
-- Applied it to interactive controls only:
-  - Sidebar module rows, quick-view icons, data tools, period segmented control, date navigation buttons, module add, header return, weekday buttons, `速览 / 默认`, date selector and calendar popover buttons.
-  - Task-card action buttons and selectable fields in `native-mac/Seqra/TaskCardView.swift`.
-  - Floating add-task button.
-- Intentionally did not glassify task cards, summary panels, or the sidebar background; task cards remain soft sticky notes.
-- Verification:
-  - `./scripts/build-native-mac.sh` passed.
-- Packaging:
-  - `./scripts/package-native-mac.sh` passed.
-  - Final DMG: `安装包/小马排期-1.1.2-arm64.dmg` (historical artifact from before the Seqra rename).
-  - `hdiutil verify` reported the DMG checksum is valid.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after packaging.
-- Follow-up form polish from screenshot feedback:
-  - Add/edit task date fields now use the same 40pt control height as the other fields.
-  - Date fields and owner fields no longer carry the extra gray overlay, so they align visually with the module/status/color select fields.
-  - Add task bottom button now reads `添加排期` without the plus icon.
-  - Edit task bottom button now reads `确认修改` without the checkmark icon; the confirmation alert uses the same wording.
-  - Task-card owner editing no longer gets immediately canceled by the card tap gesture, so the owner field can be typed into.
-  - Owner-field focus now uses only light brightening and a subtle accent stroke instead of a strong blue highlight.
-  - Floating add button no longer draws the inner white highlight ring.
-  - Add/edit sheet animation is preserved; repeated `regularMaterial` usage was replaced with static light glass fills to reduce presentation-time compositing work.
-  - Repeated form-control and task-card shadows were reduced to lower GPU overdraw while keeping the flat-glass feel.
-- Latest follow-up flat-glass consistency pass:
-  - Task-card owner field default state now uses the same flat-glass surface as module/status/color fields; focus only adds a slight brighten and weak accent stroke.
-  - Shared `fieldPill` default stroke was softened so text inputs and selectable labels use the same baseline material.
-  - Priority/module/status/note-color popover rows now share one flat-glass row surface.
-  - Priority popover uses compact swatches instead of oversized color bars, matching the other pickers more closely.
-- Latest focus and popover correction:
-  - Added shared `dismissTextInputFocus()` for macOS first-responder cleanup.
-  - Any non-input click path in task cards, add task, and edit task now dismisses active text input.
-  - Task-card owner editing persists before exiting; blank owner still normalizes to `我` through existing save behavior.
-  - Date/select popovers and action buttons clear text focus before continuing.
-  - Priority/select popover swatches no longer draw dark outlines.
-  - Priority select popovers are narrower and center their short labels.
-- Latest native popover and segmented motion polish:
-  - Add/edit date, priority, module, status, and note-color popovers no longer set custom presentation backgrounds; they now rely on the same native popover rendering path as sidebar add-module.
-  - Calendar day cells use light strokes instead of dark outlines.
-  - `速览 / 默认` density toggle uses matched-geometry sliding highlight animation.
-  - Sidebar `周期视图` segmented control uses matched-geometry sliding highlight animation, including jumps across multiple segments.
-- Latest main-board priority and density animation polish:
-  - Main-board task priority quick picker now uses a compact native popover panel with title and small swatch rows instead of oversized color bars.
-  - `速览 / 默认` density toggle now uses a fixed-track spring slider so the blue highlight moves independently from the text layer.
-- Latest sidebar popover and sliding-selection polish:
-  - Sidebar add-module popover title was removed; the input placeholder is now `新增模块名称`, and the input's right edge aligns with the add button.
-  - Main-board priority quick picker is back to three textless color bars, but still uses the same native popover rendering path as sidebar add-module.
-  - Sidebar quick-view buttons, sidebar module filters, sidebar period view, header week strip, and `速览 / 默认` all use the same spring-based sliding selection behavior.
-  - Horizontal selectors use fixed-track sliders so the blue block glides on cross-segment clicks instead of rebuilding each selected button background.
-- Latest verification:
-  - `./scripts/build-native-mac.sh` passed after the latest sidebar popover and sliding-selection polish.
-- Remaining before merge:
-  - Visually inspect the running app after the latest DMG install.
-
-## Seqra 1.1.3 Product Rename And Icon Update - 2026-06-25
-
-- Product rename target:
-  - Chinese name: `序格`
-  - English name: `Seqra`
-  - Positioning: lightweight local work scheduling board.
-- Branding implementation:
-  - Added `native-mac/Seqra/AppBrand.swift` for centralized names, version, data directory names, and server compatibility constants.
-  - Native app display name is `序格`; app bundle/product output is `Seqra.app`.
-  - Sidebar brand text is `序格`; sidebar icon now uses the same Seqra source image as the app icon.
-  - Version is `1.1.3` in root package metadata, native Xcode `MARKETING_VERSION`, and package script.
-- Icon implementation:
-  - Source PNG: `/Users/monarch/Downloads/排期图标待转矢量图.png`
-  - Workspace source copy: `build/seqra-icon-source.png`
-  - Asset catalog: `native-mac/Seqra/Assets.xcassets/AppIcon.appiconset`
-  - Sidebar asset: `native-mac/Seqra/Assets.xcassets/SidebarIcon.imageset`
-  - `iconutil` still reports `Invalid Iconset` on this machine, so the authoritative `.icns` verification is Xcode's generated `Seqra.app/Contents/Resources/AppIcon.icns`.
-- Data migration:
-  - New support directory: `~/Library/Application Support/Seqra/`
-  - Legacy support directory: `~/Library/Application Support/小马排期/`
-  - Startup migration copies the old directory to the new directory only if the new directory does not already exist.
-  - The old directory is not deleted.
-  - `xiaoma-planner.sqlite`, `-wal`, and `-shm` are copied to `seqra.sqlite`, `seqra.sqlite-wal`, and `seqra.sqlite-shm` when present.
-  - Existing `backups/` and `native-planner.json` are carried over.
-  - New backup files use `seqra-` prefixes; old `xiaoma-planner-` backup files are still listed and restorable.
-- Compatibility decisions:
-  - Native macOS bundle identifier remains `com.local.xiaomaplan.native` to avoid macOS treating this as a separate app identity during upgrade.
-  - Mac server connection accepts both `seqra-lan-server` and the legacy `xiaoma-planner-lan-server` service names.
-  - Windows localStorage key remains `xiaoma-planner.windows.local-data.v1` to avoid making existing Windows dev data look empty.
-
-## Native macOS 1.1.2 Focus Polish - 2026-06-23
-
-- Bumped native macOS version metadata and packaging script to `1.1.2`.
-- Fixed startup focus behavior on default task cards:
-  - The `负责人` field now renders as a non-editing display pill until the user clicks it.
-  - Clicking `负责人` switches that field into a TextField and focuses it.
-  - Submitting, clicking outside, or receiving updated task data exits owner editing mode.
-  - This prevents macOS from automatically selecting the first card's owner text when the app opens.
-- This pass does not change SQLite schema, PlannerStore data flow, JSON import/export, Windows Tauri code, or task data.
-
-## Windows Tauri App Start - 2026-06-23
-
-- Active branch for this work: `feature/windows-tauri-app`.
-- Product direction comes from memory note `2026-06-23-xiaoma-windows-tauri-decision.md`:
-  - Windows client uses Tauri 2.x, not WinUI 3.
-  - UI should closely preserve the current macOS visual language and interactions, not return to the retired Electron look and not become overly Windows-native.
-  - Data access must keep the Repository boundary; UI must not directly read/write SQLite or JSON.
-  - LAN sync, account system, and multi-user permissions remain out of scope unless a later phase explicitly reopens them.
-- Added independent `windows-tauri/` project:
-  - React + TypeScript + Vite frontend.
-  - Tauri 2.x Rust shell under `windows-tauri/src-tauri/`.
-  - Static first-pass UI covering sidebar, period switch, quick views, search, modules, week header, `速览 / 默认`, summary, task grid, default-card actions, and floating add button.
-  - Frontend repository interface lives in `windows-tauri/src/repositories/plannerRepository.ts`; browser dev falls back to mock data, Tauri runtime calls `load_planner_data`.
-  - Rust currently exposes a mock `load_planner_data` command and carries the macOS SQLite schema in `windows-tauri/src-tauri/src/schema.rs` for the next repository implementation step.
-- Dependency state:
-  - `npm install` completed inside `windows-tauri/` and generated `windows-tauri/package-lock.json`.
-  - Current frontend/Tauri npm line: `vite@8.0.16`, `@vitejs/plugin-react@6.0.2`, `@tauri-apps/api@2.11.1`, `@tauri-apps/cli@2.11.3`, explicit `esbuild@0.28.1`.
-  - `npm install` / `npm audit` currently report 0 vulnerabilities.
-  - `npm run build` passed for the React/Vite frontend.
-  - `cargo check` and Windows installer packaging could not run on this machine because `cargo` is not installed in PATH.
-  - This machine is Apple Silicon macOS and the local Tauri CLI only exposes macOS bundle types (`app`, `dmg`) here, not Windows `nsis`/`msi`.
-  - Local Vite page returned `HTTP/1.1 200 OK` at `http://127.0.0.1:1420/`; the dev server was stopped afterward.
-- Windows dev packaging state:
-  - Version has been changed to `1.1.1-dev` in `windows-tauri/package.json`, `windows-tauri/src-tauri/Cargo.toml`, and `windows-tauri/src-tauri/tauri.conf.json`.
-  - Added `windows-tauri/scripts/package-windows.ps1`.
-  - On a Windows machine with Node.js and Rust installed, run `npm run dist:win` from repo root or `npm run dist:win` inside `windows-tauri/`.
-  - The script runs Tauri build and copies generated `.exe` / `.msi` installers into root `安装包/` as `小马排期-1.1.1-dev-windows-installer.exe` and/or `小马排期-1.1.1-dev-windows-msi.msi`.
-- Root npm scripts:
-  - `npm run win:dev`
-  - `npm run win:web:build`
-  - `npm run win:build`
-  - `npm run dist:win` (Windows host)
-  - `npm run dist:win:mac-cross` (macOS cross-build host with Rust, Homebrew, NSIS, LLVM, and cargo-xwin installed)
-- Next Windows Tauri steps:
-  1. Replace the localStorage bridge with a `rusqlite` repository that opens `%APPDATA%/小马排期/xiaoma-planner.sqlite`.
-  2. Add JSON import/export compatibility using the existing `PlannerData` shape.
-  3. Add backup/restore UI and validation hooks.
-  4. Rebuild the Windows dev installer after each functional pass and copy it into `安装包/`.
-
-## Windows Tauri Local Functionality Pass - 2026-06-23
-
-- The first installable Tauri build was too static. This pass makes the Windows UI functional enough for local daily testing.
-- Data persistence now uses `windows-tauri/src/repositories/plannerRepository.ts` with Tauri WebView `localStorage`:
-  - It seeds from `mockPlannerRepository` only on first launch or invalid saved data.
-  - It saves every committed UI change.
-  - This is intentionally a bridge until the Rust/SQLite repository replaces it.
-- Implemented user-facing interactions in `windows-tauri/src/App.tsx`:
-  - Task create/edit dialog.
-  - Soft delete to trash.
-  - Restore and permanent delete from trash.
-  - Module add/rename/delete, with deleted-module tasks moved to `其他`.
-  - Search across title/module/owner/status/note.
-  - Selected date, today, previous/next period, week buttons.
-  - Week/month/quarter/all view filtering.
-  - `速览` right-click edit/restore.
-  - `默认` edit/delete/restore/permanent-delete and up/down ordering controls.
-  - Drag-over-card ordering for visible tasks.
-- Updated CSS for the functional controls, modal, empty state, module actions, date input, swatches, and card actions.
-- Verification:
-  - `npm run build` passed in `windows-tauri/`.
-- Packaging:
-  - `npm run dist:win:mac-cross` passed after the functional pass.
-  - Final Windows dev installer: `安装包/小马排期-1.1.1-dev-windows-installer.exe`.
-  - Size on disk: about 1.9 MB.
-  - `file` result: `PE32 executable (GUI) Intel 80386, for MS Windows, Nullsoft Installer self-extracting archive`.
-- Remaining Windows Tauri gaps:
-  - Replace localStorage with Rust SQLite repository.
-  - Add import/export and backup/restore UI.
-  - Rebuild the Windows dev installer after each follow-up functional pass and copy it into `安装包/`.
-
-## Latest Native UI Fix - 2026-06-22
-
-- Temporarily hid the sidebar LAN server settings UI because server deployment is paused. The underlying server connection service remains in code for future phases.
-- Moved `速览 / 默认` back into a right-side header control group beside `指定日期`, with a 12pt gap, instead of centering it between week buttons and date selection.
-- Polished task overview interactions after the density-switch pass:
-  - Enlarged effective hit areas for header controls, sidebar controls, data-tool buttons, module add, and the floating add button so clicks do not have to land exactly on text or icons.
-  - Centered `速览 / 默认` between the week strip and date selector with equal flexible spacing.
-  - Raised week day buttons to the same height as the density switch and date selector.
-  - Changed the card drag handle from always-visible to hover-visible while preserving the top-edge drag zone and reorder behavior.
-  - Narrowed the drag handle hit area to a small centered top zone to avoid conflicts with compact-card edit/delete buttons.
-  - Removed always-visible edit/delete actions from compact overview cards; `速览` cards now use right-click context menu actions for edit/delete, and restore/permanent-delete in trash.
-  - Fixed compact-card date positioning so dates stay in a consistent row above module/owner/status pills instead of following title wrapping.
-- Added task-card density switching:
-  - Main header now has a `速览 / 默认` segmented control aligned to the surrounding header controls.
-  - `默认` keeps the existing full task-card editing layout.
-  - `速览` uses `CompactTaskCardView` to show smaller sticky-note cards with title, date range, priority strip, module, owner, status, and note preview.
-  - `速览` intentionally does not show the note-color field; color remains part of the full/default card.
-  - Compact grid uses a smaller adaptive minimum width so weeks with more than six tasks can be scanned more easily in the default window.
-- Restored task-card drag sorting after the card/layout refactors had dropped the drag gesture:
-  - `ContentView.taskGrid` now adds a top-edge drag handle to each task card.
-  - `TaskReorderDropDelegate` reorders the currently visible task list as the dragged card enters another card.
-  - `PlannerStore.reorderTasks(visibleTasks:dragging:target:)` updates task `order` values and saves through the active `PlannerRepository`, so SQLite `sort_order` persists the new order.
-  - `visibleTasks(...)` now sorts by `order` before date for all modes, including `全览`; default order remains date-like because `normalizeOrder()` initializes order from start date.
-- Verification:
-  - `./scripts/build-native-mac.sh` passed.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty.
-
-## Latest Data Layer Pass - 2026-06-18
-
-- Phase 1 SQLite storage has been merged into `main`:
-  - `before-sqlite-storage-merge -> 260273f`
-  - `phase1-sqlite-storage-ready -> 255bed1`
-  - `phase1-sqlite-storage-merged -> 0859242`
-- Phase 2 first small step was on branch `phase2/sqlite-backup` (merged).
-- Added local SQLite backup protection:
-  - New service: `native-mac/Seqra/Data/SQLiteBackupService.swift`.
-  - Current backup directory: `~/Library/Application Support/Seqra/backups/`; legacy backups from `~/Library/Application Support/小马排期/backups/` remain discoverable after migration.
-  - Automatic backups run after SQLite initialization and startup migration succeed.
-  - Automatic backup filename: `xiaoma-planner-yyyyMMdd-HHmmss.sqlite`.
-  - Manual backup method is reserved as `SQLiteBackupService.createManualBackup()`.
-  - Manual backup filename: `xiaoma-planner-manual-yyyyMMdd-HHmmss.sqlite`.
-  - Automatic and manual backups share retention and keep the newest 14 matching backup files.
-- Backup implementation details:
-  - Uses SQLite's official `sqlite3_backup_init / sqlite3_backup_step / sqlite3_backup_finish` API.
-  - Does not directly copy the live `.sqlite` file, so it avoids inconsistent `.sqlite` / `.sqlite-wal` / `.sqlite-shm` copies.
-  - Cleanup only scans the backups directory and only removes files matching the expected backup name patterns.
-  - If the main SQLite file does not exist, backup returns `skippedDatabaseMissing` and app startup continues.
-- Fallback behavior:
-  - If SQLite initialization or migration fails, app still falls back to `LegacyJSONPlannerRepository`.
-  - Fallback logs now include the backups directory path.
-  - The app does not automatically restore or overwrite SQLite from a backup; choose-backup restore is reserved for a later phase.
-- Future sync work must still go through `PlannerRepository` or repository-level extensions; do not make UI read/write SQLite or JSON directly.
-
-## Phase 2 Step 2 - Backup Validation And Pre-Restore Protection - 2026-06-18
-
-- Was on branch: `deepseek-backend` (merged).
-- Added backup validation capability:
-  - `SQLiteBackupService.validateBackup(at:) -> BackupValidationResult`
-  - Uses SQLite URI read-only immutable mode: `file:/path?mode=ro&immutable=1`
-  - Checks: file existence, .sqlite extension, location inside backups directory, SQLite read-only open, PRAGMA integrity_check, required tables (tasks/modules/users/projects/sync_state), and row counts.
-  - Returns `BackupValidationStatus` (valid / fileNotFound / notSqliteExtension / outsideBackupsDirectory / cannotOpenReadOnly / integrityCheckFailed / missingRequiredTables / queryFailed) with taskCount, moduleCount, and clear message.
-  - Validation failures do NOT delete backup files.
-  - No automatic validation at app startup — methods are provided for future UI to call on demand.
-- Added pre-restore protection:
-  - `SQLiteBackupService.createPreRestoreBackup() throws -> BackupResult`
-  - Creates a safety backup of the current main database before a potential restore operation.
-  - Filename: `xiaoma-planner-before-restore-yyyyMMdd-HHmmss.sqlite`
-  - Uses SQLite backup API, same as automatic/manual backups.
-  - Does NOT restore or overwrite the main database — this only creates a backup.
-  - Included in unified pruneBackups retention policy.
-- Added backup listing:
-  - `SQLiteBackupService.listBackups() -> [BackupInfo]`
-  - Scans only the backups directory.
-  - Identifies backup kind by filename prefix: automatic, manual, beforeRestore, unknown.
-  - BackupInfo includes: url, fileName, createdAt, fileSize, kind.
-- Updated retention:
-  - `pruneBackups(keepLatest:)` now uses `listBackupFilesRaw()` which recognizes all four backup kinds.
-  - Before-restore backups are included in the unified 14-backup retention policy.
-  - Delete logic only acts on files inside the backups directory matching naming rules.
-- New types:
-  - `BackupKind` (automatic / manual / beforeRestore / unknown)
-  - `BackupInfo` (url, fileName, createdAt, fileSize, kind)
-  - `BackupValidationStatus` (valid / fileNotFound / notSqliteExtension / outsideBackupsDirectory / cannotOpenReadOnly / integrityCheckFailed / missingRequiredTables / queryFailed)
-  - `BackupValidationResult` (status, backupURL, taskCount, moduleCount, message) with static factory methods for each failure case.
-- Current limitations (intentional):
-  - No backup restore.
-  - No automatic overwrite of current SQLite main database.
-  - No UI for validation, pre-restore backup, or backup listing.
-  - No PlannerStore changes.
-  - No changes to existing app pages or layout.
-  - No LAN sync, account system, or multi-user permissions.
-  - Future restore feature must call `createPreRestoreBackup()` before overwriting the main database.
-- Verification:
-  - `./scripts/build-native-mac.sh` passed.
-  - Real backup validation: integrity_check=ok, 5 required tables present, tasks=7, modules=5.
-  - Invalid .sqlite file test: fails gracefully with `file is not a database`.
-  - Read-only URI mode and immutable mode both work correctly.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returned empty after build.
-
-## Phase 2 Step 3 - Restore Core Workflow - 2026-06-18
-
-- Was on branch: `phase2/sqlite-restore-core` (merged).
-- Added manual restore core workflow — no UI, no auto-restore:
-  - `SQLiteBackupService.restoreFromBackup(at:) -> RestoreResult`
-  - Strict 6-step flow:
-    1. Validate target backup via `validateBackup(at:)` (read-only, immutable).
-    2. Create pre-restore safety backup via `createPreRestoreBackup()`.
-    3. Close current SQLite connection.
-    4. Replace main database file: clean old WAL/SHM, delete old main DB, copy validated backup.
-    5. Reopen SQLite database.
-    6. Validate restored database (integrity_check, required tables, row counts).
-  - If any step fails, the method stops immediately and returns a descriptive `RestoreResult`.
-  - Backup directory is never modified by restore operations.
-- New types:
-  - `RestoreStatus` (restored / validationFailed / preRestoreBackupFailed / closeFailed / replaceFailed / reopenFailed / restoredDatabaseInvalid)
-  - `RestoreResult` (status, restoredFromURL, preRestoreBackupURL, taskCount, moduleCount, message)
-- WAL/SHM handling:
-  - Before replacing the main DB file, old `-wal` and `-shm` files alongside it are deleted.
-  - This prevents stale WAL data from contaminating the restored database.
-- Safety guarantees:
-  - Restore only inside `SQLiteBackupService` — no new files needed.
-  - Pre-restore backup is mandatory — cannot be skipped.
-  - Failed restore returns a clear status and message; no silent failure.
-  - Backups directory files are never deleted during restore.
-- Current limitations (intentional):
-  - No UI for restore.
-  - No auto-restore at app startup.
-  - No PlannerStore changes.
-  - No old JSON deletion.
-  - No LAN sync, account system, or multi-user.
-  - Future UI restore must call `restoreFromBackup(at:)`.
-
-## Phase 3 Step 1 - LAN Server Skeleton - 2026-06-18
-
-- Was on branch: `phase3/lan-server-skeleton` (merged).
-- Added a lightweight LAN server skeleton for future multi-user collaboration:
-  - New directory: `server/`
-  - Tech stack: Node.js + Express + better-sqlite3
-  - Server listens on `0.0.0.0:3100` (configurable via `PORT` env).
-  - No login, no user accounts, no sync — pure skeleton.
-- Server structure:
-  - `server/package.json` — dependencies and scripts (`npm start`, `npm run dev`)
-  - `server/src/index.js` — Express app entry point
-  - `server/src/config.js` — port, host, DB path, service name
-  - `server/src/db.js` — SQLite initialization with `server_meta` table
-  - `server/src/routes/health.js` — `/health` and `/version` endpoints
-  - `server/src/middleware/errorHandler.js` — JSON error responses
-  - `server/data/` — SQLite database storage
-  - `server/README.md` — setup, Windows firewall, LAN access instructions
-- Server database: `server/data/xiaoma-planner-server.sqlite`
-  - `server_meta` table with keys: `schema_version`, `server_id`, `created_at`
-  - Auto-initialized on first startup with UUID server ID
-- API endpoints:
-  - `GET /health` — service status, version, server ID, schema version
-  - `GET /version` — service name, version, API version
-- Current limitations (intentional):
-  - No task sync with Mac App.
-  - No PlannerStore or SQLitePlannerRepository changes.
-  - No authentication or user management.
-  - No Windows client.
-  - Does not affect Mac App build or packaging.
-- Verification:
-  - `npm install` succeeded.
-  - `npm run dev` / `npm start` start the server.
-  - `/health` returns correct JSON with serverId and schemaVersion.
-  - `/version` returns correct JSON.
-  - `server/data/xiaoma-planner-server.sqlite` created with `server_meta`.
-  - `./scripts/build-native-mac.sh` still passes.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
-
-## Phase 3 Step 2 - Server Database Schema - 2026-06-18
-
-- Was on branch: `phase3/server-schema` (merged).
-- Added full service-side database schema for future multi-user collaboration:
-  - New file: `server/src/schema.js` — schema definitions separated from connection logic.
-  - Updated: `server/src/db.js` — delegates to `initializeSchema(db)`.
-- Schema version upgraded from 1 to 2 (idempotent).
-- New tables:
-  - `users` — id, display_name, role (member/admin/owner), password_hash (reserved), is_active
-  - `projects` — id, name, description, status, created_by
-  - `project_members` — project_id, user_id, role
-  - `modules` — id, name (unique), sort_order
-  - `tasks` — fields mirror Mac local tasks table for future sync
-  - `sync_events` — id, entity_type, entity_id, operation, user_id, device_id, payload_json (reserved for sync log)
-  - `devices` — id, user_id, device_name, platform, last_seen_at (reserved for device registration)
-- Indexes:
-  - tasks: owner_id, project_id, dates, updated_at, deleted_at, sync_status
-  - sync_events: entity, created_at, user_device
-  - project_members: user_id
-  - devices: user_id
-- Default seed data (idempotent, ON CONFLICT DO NOTHING):
-  - User: local_user / 我 / owner
-  - Modules: 内容生产, 客户交付, 运营管理, 效率工具, 其他
-  - server_meta: schema_version=2, server_id=<UUID>, created_at
-- Current limitations:
-  - No login, no user management APIs.
-  - No sync APIs.
-  - No Mac App changes.
-  - No Windows client.
-- Verification:
-  - `npm install` → `npm run dev` starts successfully.
-  - All 8 tables created: devices, modules, project_members, projects, server_meta, sync_events, tasks, users.
-  - server_meta: schema_version=2, server_id preserved across restarts.
-  - Default user (local_user/我/owner) and 5 modules present.
-  - 8 indexes on tasks confirmed.
-  - `/health` and `/version` return correct responses.
-  - Idempotent restart: data not duplicated.
-  - `./scripts/build-native-mac.sh` passes.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
-
-## Phase 3 Step 3 - Server Read-Only API - 2026-06-18
-
-- Was on branch: `phase3/server-readonly-api` (merged).
-- Added read-only API endpoints for future Mac App connectivity:
-  - `server/src/routes/api.js` — all API endpoints in one router
-  - `server/src/index.js` — mounts apiRoutes
-  - `server/src/middleware/errorHandler.js` — updated with `{code, message}` error format
-- New endpoints:
-  - `GET /api/v1/bootstrap` — server metadata + counts + defaults
-  - `GET /api/v1/users` — user list (no password_hash)
-  - `GET /api/v1/modules` — module list (by sort_order)
-  - `GET /api/v1/projects` — project list (by updated_at desc)
-  - `GET /api/v1/tasks` — task list with query filters
-- Task query parameters:
-  - `includeDeleted=1` — include soft-deleted tasks
-  - `ownerId=<id>` — filter by owner
-  - `projectId=<id>` — filter by project
-  - `updatedSince=<ISO>` — filter by update time
-- Security:
-  - All SQL uses parameterized queries (no string concatenation).
-  - password_hash never returned in responses.
-  - Invalid query parameters return 400 with `INVALID_QUERY_PARAM`.
-  - Server errors return 500 with `INTERNAL_ERROR` code.
-  - No login, no auth — but endpoint structure supports future auth middleware.
-- Response format: `{ok, data}` for objects, `{ok, data, count}` for lists, `{ok:false, error:{code,message}}` for errors.
-- No POST/PUT/DELETE, no sync push/pull, no Mac App changes.
-- Verification:
-  - All 5 API endpoints return correct data.
-  - `/api/v1/users` does not include password_hash.
-  - `updatedSince=not-a-date` returns 400.
-  - `/health` and `/version` still work.
-  - `./scripts/build-native-mac.sh` passes.
-
-## Phase 3 Step 4 - App Server Connection - 2026-06-18
-
-- Was on branch: `phase3/app-server-connection` (merged).
-- Added server connection layer to the Mac App:
-  - `ServerConnectionService` — health check, bootstrap fetch, URL validation
-  - `ServerConnectionModels` — ServerConnectionStatus, ServerHealthResult, ServerBootstrapResult
-  - Minimal sidebar UI: server URL input + test connection button
-- Server address stored in `UserDefaults` under key `xiaomaPlanner.serverBaseURL`.
-  - No SQLite, no JSON, no PlannerRepository changes.
-- Health check: `GET {baseURL}/health` → validates `ok==true`, `service=="xiaoma-planner-lan-server"`
-- Bootstrap: `GET {baseURL}/api/v1/bootstrap` → serverId, schemaVersion, apiVersion, currentUserId, counts
-- Connection timeout: 5 seconds.
-- Statuses: notConfigured / reachable / unreachable / invalidURL / incompatible
-- Current limitations:
-  - No task sync (no push/pull of tasks between app and server).
-  - No login or authentication.
-  - No POST/PUT/DELETE operations.
-  - No local data modified by server responses.
-  - Legacy JSON import/export unaffected.
-- Verification:
-  - `./scripts/build-native-mac.sh` passes.
-  - `find native-mac -maxdepth 6 -name '*.app' -type d -print` returns empty.
-
-## Phase 3 Step 5 - Win Server Deployment Docs - 2026-06-18
-
-- Was on branch: `phase3/win-server-deploy-docs` (merged).
-- Added Windows server deployment documentation and helper scripts:
-  - `server/README.md` — Windows deployment guide (install Node.js, npm install, start, firewall)
-  - `server/scripts/check-health.js` — health check script (configurable via SERVER_URL env)
-  - `server/scripts/start-server.ps1` — PowerShell start helper
-- Target host: `10.100.11.86`
-- Recommended directory: `D:\帝王洁具（品牌部）\xiaoma-planner-server\`
-- Firewall: `New-NetFirewallRule` for port 3100
-- Security emphasized: SQLite only writable by Node service; no shared-dir access; no passwords in files
-- No Mac App changes, no sync, no login
-- Verification:
-  - `node scripts/check-health.js` passes locally (127.0.0.1:3100)
-  - `SERVER_URL=http://10.100.11.86:3100 node scripts/check-health.js` fails (server not deployed on Win host yet)
-  - `./scripts/build-native-mac.sh` passes
-
-## Current Packaging
-
-- Latest DMG: `安装包/小马排期-1.1.1-arm64.dmg` (built before Phase 3, still current since Phase 3 added no UI/code changes requiring repackage).
-- Build: `./scripts/build-native-mac.sh`
-- Package: `./scripts/package-native-mac.sh`
-- Build cleanup removes `.app` bundles automatically.
-- `.gitignore` excludes `node_modules/`, `native-mac/build/`, `安装包/`, `server/data/*.sqlite*`.
-
-## Design Documents
-
-| 文档 | 内容 |
-|------|------|
-| `docs/SYNC_DESIGN.md` | 同步策略设计：字段映射、冲突规则、状态流转 |
-| `docs/server-security.md` | 服务端安全设计：token 鉴权、防火墙、SQLite 保护 |
-| `docs/backup-restore.md` | 备份恢复 UI 计划 |
-| `docs/legacy-electron-and-widget.md` | Electron/WidgetKit 历史归档 |
-
-## Next Steps
-
-1. **Win 主机部署 server** — 将 server 目录复制到 `10.100.11.86`，按 `server/README.md` 步骤启动。
-2. **服务端认证** — 在写 POST/PUT/DELETE API 前实施 token 鉴权（见 `docs/server-security.md`）。
-3. **同步写入 API** — 确认 `docs/SYNC_DESIGN.md` 后实现 tasks CRUD 端点。
-4. **Mac App SyncService** — 独立于 PlannerStore 的同步服务 + 手动同步按钮。
-5. **备份恢复 UI** — 备份列表、校验按钮、恢复确认（见 `docs/backup-restore.md`）。
-6. **DMG 重新打包** — 下次代码变更后重新打 `1.1.2+` DMG。
+- `docs/archive/handoff-2026-07-01-before-ai-docs-restructure.md`：本次重构前完整 `handoff.md`，包含 macOS/iOS 同步、打包、UI、Task Canvas 等长历史。
+- `docs/archive/changelog-2026-07-01-before-ai-docs-restructure.md`：本次重构前完整 `CHANGELOG.md`，包含历史版本和阶段性变更流水。

@@ -2,6 +2,7 @@ import Foundation
 
 struct ServerConnectionService: @unchecked Sendable {
     private static let defaultsKey = AppBrand.serverDefaultsKey
+    private static let expectedSyncGuardVersion = "ios-desktop-field-guard-2026-06-30b"
     private let urlSession: URLSession
     private let defaults: UserDefaults
 
@@ -93,6 +94,11 @@ struct ServerConnectionService: @unchecked Sendable {
             return .incompatible("service 不匹配")
         }
 
+        guard let syncGuardVersion = json["syncGuardVersion"] as? String,
+              syncGuardVersion == Self.expectedSyncGuardVersion else {
+            return .incompatible("同步服务版本过旧，请点击「刷新服务」后重试")
+        }
+
         let serverId = json["serverId"] as? String
         let schemaVersion = json["schemaVersion"] as? String
 
@@ -161,6 +167,144 @@ struct ServerConnectionService: @unchecked Sendable {
 
     private static func isCompatibleServiceName(_ service: String) -> Bool {
         service == AppBrand.serverServiceName || service == AppBrand.legacyServerServiceName
+    }
+
+    // MARK: - Sync API Methods
+
+    func fetchTasks() async throws -> [ServerTaskDTO] {
+        try await getList("/api/v1/tasks")
+    }
+
+    func fetchModules() async throws -> [ServerModuleDTO] {
+        try await getList("/api/v1/modules")
+    }
+
+    func listDevices() async throws -> [ServerDeviceDTO] {
+        try await getList("/api/v1/devices")
+    }
+
+    func removeDevice(id: String) async throws {
+        let _: APIResponse<[String: String]> = try await syncDelete("/api/v1/devices/\(id)")
+    }
+
+    func generatePairing(serverURL: String) async throws -> PairingGenerateResult {
+        let body = ["serverURL": serverURL]
+        let result: APIResponse<PairingGenerateResult> = try await syncPost("/api/v1/pairing/generate", body: body)
+        guard let data = result.data else {
+            throw ServerConnectionError.invalidURL("pairing response missing data")
+        }
+        return data
+    }
+
+    func pushTasks(_ tasks: [PlannerTask], deviceId: String) async throws -> SyncPushResultDTO {
+        let dtos = tasks.map { ServerTaskDTO.from($0) }
+        let bodyDict: [String: Any] = ["tasks": dtos, "deviceId": deviceId, "userId": "local_user"]
+        let bodyData = try JSONSerialization.data(withJSONObject: bodyDict)
+        let result: APIResponse<SyncPushResultDTO> = try await syncPostData("/api/v1/sync/push", body: bodyData)
+        guard let data = result.data else {
+            throw ServerConnectionError.invalidURL("sync push response missing data")
+        }
+        return data
+    }
+
+    func fetchChanges(since: Date) async throws -> [ServerTaskDTO] {
+        let iso = ISO8601DateFormatter().string(from: since)
+        let result: APIResponse<SyncChangesResultDTO> = try await syncGet("/api/v1/sync/changes?since=\(iso)")
+        guard let data = result.data else {
+            throw ServerConnectionError.invalidURL("sync changes response missing data")
+        }
+        return data.tasks
+    }
+
+    func fetchSyncStatus() async throws -> SyncStatusResultDTO {
+        let result: APIResponse<SyncStatusResultDTO> = try await syncGet("/api/v1/sync/status")
+        guard let data = result.data else {
+            throw ServerConnectionError.invalidURL("sync status response missing data")
+        }
+        return data
+    }
+
+    // MARK: - HTTP helpers
+
+    private var syncSession: URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 10
+        config.timeoutIntervalForResource = 10
+        return URLSession(configuration: config)
+    }
+
+    private func syncGet<T: Codable>(_ path: String) async throws -> APIResponse<T> {
+        guard let baseURL = getServerBaseURL() else {
+            throw ServerConnectionError.invalidURL("not configured")
+        }
+        let url = urlFromPath(path, baseURL: baseURL)
+        var request = URLRequest(url: url)
+        request.httpMethod = "GET"
+        return try await syncPerform(request)
+    }
+
+    private func getList<T: Codable>(_ path: String) async throws -> [T] {
+        let response: APIResponse<[T]> = try await syncGet(path)
+        guard let data = response.data else {
+            throw ServerConnectionError.invalidURL("\(path) response missing data")
+        }
+        return data
+    }
+
+    private func syncPost<T: Codable>(_ path: String, body: some Encodable) async throws -> APIResponse<T> {
+        guard let baseURL = getServerBaseURL() else {
+            throw ServerConnectionError.invalidURL("not configured")
+        }
+        let url = urlFromPath(path, baseURL: baseURL)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let encoder = JSONEncoder()
+        request.httpBody = try encoder.encode(body)
+        return try await syncPerform(request)
+    }
+
+    private func syncPostData<T: Codable>(_ path: String, body: Data) async throws -> APIResponse<T> {
+        guard let baseURL = getServerBaseURL() else {
+            throw ServerConnectionError.invalidURL("not configured")
+        }
+        let url = urlFromPath(path, baseURL: baseURL)
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = body
+        return try await syncPerform(request)
+    }
+
+    private func syncDelete<T: Codable>(_ path: String) async throws -> APIResponse<T> {
+        guard let baseURL = getServerBaseURL() else {
+            throw ServerConnectionError.invalidURL("not configured")
+        }
+        let url = urlFromPath(path, baseURL: baseURL)
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        return try await syncPerform(request)
+    }
+
+    private func urlFromPath(_ path: String, baseURL: URL) -> URL {
+        let trimmed = path.hasPrefix("/") ? String(path.dropFirst()) : path
+        return baseURL.appendingPathComponent(trimmed)
+    }
+
+    private func syncPerform<T: Codable>(_ request: URLRequest) async throws -> APIResponse<T> {
+        let (data, response) = try await syncSession.data(for: request)
+
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw ServerConnectionError.invalidURL("Not an HTTP response")
+        }
+
+        guard (200...299).contains(httpResponse.statusCode) else {
+            let body = String(data: data, encoding: .utf8) ?? ""
+            throw ServerConnectionError.invalidURL("HTTP \(httpResponse.statusCode): \(body)")
+        }
+
+        let decoder = JSONDecoder()
+        return try decoder.decode(APIResponse<T>.self, from: data)
     }
 }
 
