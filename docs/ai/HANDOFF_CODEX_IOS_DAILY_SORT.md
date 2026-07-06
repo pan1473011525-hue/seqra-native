@@ -8,13 +8,17 @@
   1. `8b208f6e` feat(server): add daily task placement write APIs
   2. `ac67d21d` feat(ios): add daily task placement creation
   3. `e60d0944` feat(ios): add pending daily placement mutations
-- 工作区：**非 clean**，3 个文件 modified（排序实验残留，已回退 TodayScreen，保留 MutationStore + SyncService 的正确改进）
+- 工作区：**非 clean**，Codex 已接手并完成最小稳定实现：
+  - `TodayScreen.swift` 使用 `ScrollView/LazyVStack + TodaySwipeableTaskRow`，支持长按拖拽排序、点击详情、自定义左滑移除。
+  - `SyncService.swift` 修复 reorder flush：taskId 必须全部映射到 server placement.id 才 PATCH；映射失败会保留 pending 并报错。
+  - `ContentView.swift` 修复推送提示：不再吞掉今日任务 flush 错误。
 
 ```bash
 git diff --stat
+# TodayScreen.swift                  — 自定义排序/左滑行
+# SyncService.swift                  — reorder 全量映射 + 失败外抛
+# ContentView.swift                  — 推送不再吞掉 daily flush 失败
 # DailyPlacementMutationStore.swift  — 保留：reorder type + replaceReorder + taskId 匹配
-# SyncService.swift                  — 保留：flush reorder + taskId→placementId 映射
-# TodayScreen.swift                  — 已 git checkout 回退
 ```
 
 ## 2. 已完成并可依赖的能力
@@ -23,8 +27,9 @@ git diff --stat
 - **iOS 添加**：AddToDailyBoardSheet → server POST，已提交
 - **iOS pending mutation**：DailyPlacementMutationStore（JSON 文件），支持 add/remove/reorder
 - **本地立显**：添加/移除立即更新 UI，离线保留
-- **flush**：SyncService.flushPendingDailyMutations() → FIFO 推送到 server
-- **左滑移除**：`.swipeActions(edge: .trailing)` + `trash` + `.tint(.red)`，对齐主界面样式
+- **flush**：SyncService.flushPendingDailyMutations() → FIFO 推送到 server，reorder 需要完整 taskId→placement.id 映射
+- **左滑移除**：今日页已从系统 `.swipeActions` 切为自定义 `TodaySwipeableTaskRow`，红色背景 + trash + “移除”
+- **排序**：今日页长按卡片后拖拽重排，无「排序」按钮、无「完成」按钮、无 editMode
 - **任务总结**：SummaryScreen 完整功能，不应改动
 
 ## 3. 当前排序需求
@@ -55,23 +60,13 @@ git diff --stat
 ### 方案 C：List + onInsert
 - 结果：改后直接无法拖拽
 
-## 5. 推荐给 Codex 的方向
+## 5. 已采用方案
 
-### 方向 1（推荐）：自定义 ScrollView/LazyVStack + 自定义 SwipeableRow
-- 优点：完全可控，可同时支持长按拖拽和左滑移除
-- 缺点：需自实现左滑删除视觉（必须对齐主界面 `.swipeActions` 样式：红色背景 + trash 图标 + "移除"文字）
-- 可参考主界面 ContentView.swift 中 BoardScreen 的 `.swipeActions` 样式
-
-### 方向 2：第三方/系统兼容的长按拖拽方案
-- 保留 List + swipeActions
-- 寻找不必 editMode 即可触发的拖拽方案
-
-### 方向 3：接受隐式长按入口
-- 不显示按钮
-- 长按后进入局部拖拽态
-- 不使用全局 editMode
-
-**重要提醒**：如果无法稳定同时实现"系统左滑删除 + 默认长按拖拽排序"，必须先汇报技术限制，不要硬写半成品。
+采用自定义 `ScrollView/LazyVStack + TodaySwipeableTaskRow`：
+- 不再依赖 `List` 的 editMode/onMove，也不使用 `onDrag/onDrop`。
+- 每行用长按后拖拽，跨过其它行中点时立即更新 `todayItems`。
+- 拖拽结束写入 `PendingDailyPlacementMutation(type: .reorder)`，`items.id` 使用 taskId，`sortOrder` 从 1 开始。
+- 左滑删除使用自定义红色操作面，保留 `trash` 图标和“移除”文字。
 
 ## 6. pending reorder 数据要求（已实现，在 MutationStore 和 SyncService 中）
 
@@ -122,5 +117,16 @@ server/src/schema.js                                         — 表结构
 - reorder flush 时 taskId → server placement.id 映射
 - 新增 `patchDailyPlacementReorder` 方法
 - `cleanupStaleMutations` 增加 `case .reorder: break`
+- Codex 修复：删除重复 `case .reorder`，映射不完整时刷新 server placements 后重试，仍不完整则抛错且不清掉 reorder。
 
-**TodayScreen.swift** — 已回退到 e60d0944 版本（无排序 UI）
+**TodayScreen.swift**：
+- Codex 实现：`ScrollView/LazyVStack` 今日列表、自定义 `TodaySwipeableTaskRow`、长按拖拽排序、排序结束写 pending reorder。
+
+**ContentView.swift**：
+- Codex 修复：推送时 `flushPendingDailyMutations()` 不再使用 `try?`，今日任务同步失败会显示真实错误。
+
+## 10. 验证记录
+
+- `xcodebuild -project Seqra-iOS.xcodeproj -scheme Seqra-iOS -destination 'id=28D36254-E2F2-59E9-AED1-30942B44C034' -derivedDataPath ./build/DerivedData-device -allowProvisioningUpdates build`：通过。
+- `xcrun devicectl device install app --device 28D36254-E2F2-59E9-AED1-30942B44C034 build/DerivedData-device/Build/Products/Debug-iphoneos/Seqra-iOS.app`：安装成功。
+- 模拟器 generic build 受当前机器 CoreSimulator runtime 不可用影响，失败在 asset catalog，不是 Swift 编译错误。
