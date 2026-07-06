@@ -2,16 +2,21 @@
 
 ## 当前任务
 
-暂无活跃任务。Mac 今日任务看板 + 任务总结 MVP 已收口，等待下一优先级确认。
+暂无活跃任务。`daily-board-and-summary-mvp` 已合并 `main`，tag 为 `daily-board-and-summary-mvp-merged`，main HEAD 为 `05441ce1`，当前主线 clean。
 
 ## 近期可选方向
+
+### 安装包回归测试
+- 使用 `安装包/序格-1.5.1-arm64.dmg` 做实际安装/覆盖安装回归。
+- 重点验证主界面、左侧「工作辅助」入口、今日任务、任务总结、顶栏按钮、日期/周期控件、复制操作、浅色/深色模式。
 
 ### Mac 任务总结后续
 - CSV 文件导出（UTF-8 BOM 兼容 Excel）
 - Excel 模板导出
-- 自定义汇报模板
+- 自定义汇报模板暂不优先，建议先做 CSV 或 Excel 导出之一
 
 ### iOS 今日任务写入能力
+- 暂缓。
 - iOS 端添加任务到今日
 - iOS 端从今日移除
 - iOS → Mac daily_task_placements 双向同步
@@ -22,8 +27,10 @@
 
 ## 已完成
 
+- **daily-board-and-summary-mvp 已合并 main**：merge commit `05441ce1`，tag `daily-board-and-summary-mvp-merged`
 - **Mac 今日任务看板**：数据层、入口、添加/移除/重添加、拖拽排序、卡片编辑、便签、颜色继承、稳定性补丁
-- **Mac 任务总结 MVP**：入口、周切换、统计、分组列表、复制汇报文本/表格、边界 polish
+- **Mac 任务总结 MVP**：入口、周/月/季度/年度周期选择弹窗、统计、分组列表、复制汇报文本/表格、边界 polish
+- **Mac UI 收口**：今日任务/任务总结顶栏按钮、日期/周期控件、左侧工作辅助入口已按主界面 flatglass 按钮与日历控件规范对齐
 - **iOS 今日任务只读**：展示、日期切换、详情、空状态
 - **iOS 同步**：配对/拉取/推送/冲突处理多轮加固
 - **Android**：项目骨架、LAN sync 基础、详情编辑
@@ -32,8 +39,9 @@
 
 - iOS DailyTaskPlacement 保持 Codable struct，不要改回 @Model
 - 后续 iOS 写入须先解决存储方案
-- `feature/daily-board-and-summary` 已合并 Mac Phase 1-6 全部工作，tag `weekly-summary-mvp-merged`
-- 版本号：macOS `1.5.0`，iOS `1.4.1`，Android `1.4.1`
+- `feature/daily-board-and-summary` 已合并 Mac Phase 1-6 全部工作，tag `daily-board-and-summary-mvp-merged`
+- 当前主线 `main` clean，HEAD `05441ce1`
+- 版本号：macOS `1.5.1`，iOS `1.4.1`，Android `1.4.1`
 
 ## 验收标准
 
@@ -54,7 +62,7 @@
 - iOS 编辑保存后必须让 SwiftData 持久任务进入 `pendingUpdate`；即使编辑入口来自 pulled cache，也不能只改内存缓存对象。
 - 任何修改都不破坏 macOS 本地 SQLite 数据和 `server/data` 排除打包策略。
 - AI 接手文档保持短小，不把新流水账继续塞回根目录 `handoff.md`。
-- 本阶段不新增功能；只做真机验收和验收问题的最小修复。
+- 当前优先做实际安装包回归测试；如进入新增能力，优先评估 CSV 或 Excel 导出。iOS 今日任务写入能力暂缓。
 
 ## 注意事项
 
