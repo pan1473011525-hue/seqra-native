@@ -362,9 +362,10 @@ struct ContentView: View {
                 let queuedDeletes = PendingDeleteQueue.load().map { $0.toTaskItem() }
                 let queuedUpdates = PendingUpdateQueue.load().map { $0.toTaskItem() }
                 let tasksToPush = mergeTasksForPush(localTasks, queuedDeletes, queuedUpdates)
-                let pendingCount = SyncService.pendingTasks(from: tasksToPush).count
+                let pendingTaskCount = SyncService.pendingTasks(from: tasksToPush).count
                 let service = SyncService()
                 let result = try await service.pushTasks(tasksToPush)
+                let placementFlushed = (try? await service.flushPendingDailyMutations()) ?? 0
                 let remoteTasksForConflicts = result.rejected.contains(where: isRejectedConflict)
                     ? ((try? await service.fetchTasks()) ?? [])
                     : []
@@ -383,16 +384,20 @@ struct ContentView: View {
                     }
                     savePulledTaskCache()
                     isPushing = false
-                    if let successPrefix, result.rejected.isEmpty, pendingCount > 0 {
-                        syncMessage = "\(successPrefix)，\(result.accepted.count) 项已同步到电脑"
+                    if let successPrefix, result.rejected.isEmpty, pendingTaskCount > 0 {
+                        syncMessage = "\(successPrefix)，\(result.accepted.count) 项任务已同步到电脑"
                     } else if let successPrefix, !result.rejected.isEmpty {
                         syncMessage = "\(successPrefix)，\(result.accepted.count) 项成功，\(result.rejected.count) 项仍冲突"
                     } else if !result.rejected.isEmpty {
-                        syncMessage = "待推送 \(pendingCount) 项，\(result.accepted.count) 项成功，\(result.rejected.count) 项冲突"
-                    } else if pendingCount == 0 {
+                        syncMessage = "待推送 \(pendingTaskCount) 项任务，\(result.accepted.count) 项成功，\(result.rejected.count) 项冲突"
+                    } else if pendingTaskCount == 0 && placementFlushed > 0 {
+                        syncMessage = "今日任务已同步 \(placementFlushed) 项变更"
+                    } else if pendingTaskCount > 0 && placementFlushed > 0 {
+                        syncMessage = "已同步 \(result.accepted.count) 项任务、今日 \(placementFlushed) 项变更"
+                    } else if pendingTaskCount == 0 && placementFlushed == 0 {
                         syncMessage = "没有待推送变更"
                     } else {
-                        syncMessage = "待推送 \(pendingCount) 项，\(result.accepted.count) 项已同步"
+                        syncMessage = "已同步 \(result.accepted.count) 项任务"
                     }
                     refreshDeadlineReminders()
                 }

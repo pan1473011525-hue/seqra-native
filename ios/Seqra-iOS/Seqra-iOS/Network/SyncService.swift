@@ -132,6 +132,87 @@ final class SyncService {
         }
     }
 
+    /// DELETE a daily task placement from the server.
+    func deleteDailyTaskPlacement(id: String) async throws {
+        guard let base = serverURL else {
+            throw SyncError.notConfigured
+        }
+        let url = URL(string: base + "/api/v1/daily-task-placements/" + id)!
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
+    /// Flush all pending daily placement mutations to the server.
+    /// Each mutation is attempted in FIFO order; failures stop the batch.
+    /// Returns number of mutations that were successfully flushed.
+    @discardableResult
+    func flushPendingDailyMutations() async throws -> Int {
+        let pending = DailyPlacementMutationStore.shared.loadAll()
+        guard !pending.isEmpty else { return 0 }
+
+        var succeeded: Set<String> = []
+
+        for m in pending {
+            do {
+                switch m.type {
+                case .add:
+                    guard let taskId = m.taskId else { continue }
+                    try await addDailyTaskPlacement(date: m.date, taskId: taskId)
+                case .remove:
+                    if let pid = m.placementId, !pid.hasPrefix("local-") {
+                        try await deleteDailyTaskPlacement(id: pid)
+                    }
+                    // local adds that were never synced just get discarded
+                }
+                succeeded.insert(m.id)
+            } catch {
+                break // stop on first failure, remaining stay pending
+            }
+        }
+
+        if !succeeded.isEmpty {
+            DailyPlacementMutationStore.shared.removeAll(ids: succeeded)
+            // Refresh server placements
+            let _ = try? await fetchTasks()
+            // Clean up mutations already reflected on server
+            cleanupStaleMutations()
+        }
+        return succeeded.count
+    }
+
+    /// After a successful fetch, clear pending mutations that the server
+    /// has already processed (e.g. add that now exists, remove that is gone).
+    private func cleanupStaleMutations() {
+        let serverPlacements = DailyPlacementStore.shared.loadAll()
+        let pending = DailyPlacementMutationStore.shared.loadAll()
+        var toRemove: Set<String> = []
+
+        for m in pending {
+            switch m.type {
+            case .add:
+                if let taskId = m.taskId,
+                   serverPlacements.contains(where: { $0.taskId == taskId && $0.date == m.date && $0.deletedAt == nil }) {
+                    toRemove.insert(m.id)
+                }
+            case .remove:
+                if let pid = m.placementId,
+                   !serverPlacements.contains(where: { $0.id == pid && $0.deletedAt == nil }) {
+                    toRemove.insert(m.id)
+                }
+            }
+        }
+
+        if !toRemove.isEmpty {
+            DailyPlacementMutationStore.shared.removeAll(ids: toRemove)
+        }
+    }
+
     /// Push local tasks to the desktop server.
     func pushTasks(_ tasks: [TaskItem]) async throws -> SyncPushResponseDTO {
         guard let base = serverURL else {

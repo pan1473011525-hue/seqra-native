@@ -14,7 +14,7 @@ struct AddToDailyBoardSheet: View {
     @State private var isAdding = false
 
     private var alreadyAddedTaskIds: Set<String> {
-        Set(todayPlacements.map { $0.taskId })
+        DailyPlacementStore.shared.activeTaskIds(for: date)
     }
 
     private var availableTasks: [TaskItem] {
@@ -142,7 +142,7 @@ struct AddToDailyBoardSheet: View {
             } catch {
                 await MainActor.run {
                     isAdding = false
-                    errorMessage = "添加失败，请确认已连接 Mac 主机"
+                    errorMessage = "已先保存到本机，连接 Mac 后会同步"
                 }
             }
         }
