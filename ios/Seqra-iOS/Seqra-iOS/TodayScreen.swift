@@ -75,9 +75,14 @@ struct TodayScreen: View {
                 showSummary = true
             } label: {
                 Text("任务总结")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(SeqraIOSPalette.blue)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(SeqraIOSPalette.pullText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(SeqraIOSPalette.pullBackground, in: Capsule())
+                    .overlay(Capsule().stroke(SeqraIOSPalette.blue.opacity(0.18), lineWidth: 1))
             }
+            .buttonStyle(.plain)
         }
         .padding(.horizontal, 20)
         .padding(.top, 12)
