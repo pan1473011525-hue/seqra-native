@@ -10,6 +10,7 @@ struct TodayScreen: View {
 
     @State private var selectedDate = Date()
     @State private var showSummary = false
+    @State private var showAddSheet = false
 
     private var dateString: String {
         let formatter = DateFormatter()
@@ -56,6 +57,17 @@ struct TodayScreen: View {
         .onChange(of: showSummary) { _, newValue in
             onDetailVisibilityChange(newValue)
         }
+        .sheet(isPresented: $showAddSheet) {
+            AddToDailyBoardSheet(
+                date: dateString,
+                tasks: tasks,
+                todayPlacements: DailyPlacementStore.shared.placements(for: dateString),
+                onAdd: { taskId in
+                    try await SyncService().addDailyTaskPlacement(date: dateString, taskId: taskId)
+                    let _ = try await SyncService().fetchTasks()
+                }
+            )
+        }
     }
 
     // MARK: - Header
@@ -75,6 +87,19 @@ struct TodayScreen: View {
                 showSummary = true
             } label: {
                 Text("任务总结")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(SeqraIOSPalette.pullText)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 7)
+                    .background(SeqraIOSPalette.pullBackground, in: Capsule())
+                    .overlay(Capsule().stroke(SeqraIOSPalette.blue.opacity(0.18), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                showAddSheet = true
+            } label: {
+                Text("添加")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(SeqraIOSPalette.pullText)
                     .padding(.horizontal, 14)

@@ -113,6 +113,25 @@ final class SyncService {
         return tasks
     }
 
+    /// POST a new daily task placement to the server.
+    func addDailyTaskPlacement(date: String, taskId: String) async throws {
+        guard let base = serverURL else {
+            throw SyncError.notConfigured
+        }
+        let url = URL(string: base + "/api/v1/daily-task-placements")!
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let body: [String: String] = ["date": date, "task_id": taskId]
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
+
+        let (_, response) = try await urlSession.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200...299).contains(httpResponse.statusCode) else {
+            throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
     /// Push local tasks to the desktop server.
     func pushTasks(_ tasks: [TaskItem]) async throws -> SyncPushResponseDTO {
         guard let base = serverURL else {
