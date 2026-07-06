@@ -368,9 +368,9 @@ struct DailyTaskCard: View {
         ZStack(alignment: .topTrailing) {
             Button(action: onTap) {
                 HStack(alignment: .center, spacing: 0) {
-                    // Left note-color strip
+                    // Left priority strip
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(item.task.noteColor.signal)
+                        .fill(item.task.priority.stripColor)
                         .frame(width: 4, height: 50)
                         .padding(.trailing, 14)
 

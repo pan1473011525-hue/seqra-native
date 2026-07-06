@@ -262,7 +262,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -290,7 +290,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.5.0;
+				MARKETING_VERSION = 1.5.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_VERSION = 6.0;

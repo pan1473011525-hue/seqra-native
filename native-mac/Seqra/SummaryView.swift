@@ -544,7 +544,7 @@ private struct SummaryTaskRow: View {
     var body: some View {
         Button(action: onTap) {
             HStack(alignment: .center, spacing: 0) {
-                RoundedRectangle(cornerRadius: 4).fill(task.noteColor.signal).frame(width: 4, height: 50).padding(.trailing, 14)
+                RoundedRectangle(cornerRadius: 4).fill(task.priority.stripColor).frame(width: 4, height: 50).padding(.trailing, 14)
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text(task.title).font(.system(size: 15.5, weight: .semibold)).lineLimit(1).foregroundStyle(SeqraTheme.text)

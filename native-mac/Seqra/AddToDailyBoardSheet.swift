@@ -96,7 +96,7 @@ struct AddToDailyBoardSheet: View {
     // MARK: - Data
 
     private var availableTasks: [PlannerTask] {
-        let tasks = store.tasks.filter { $0.deletedAt == nil }
+        let tasks = store.tasks.filter { $0.deletedAt == nil && $0.status != .done }
         guard !searchQuery.isEmpty else { return tasks }
         let q = searchQuery.lowercased()
         return tasks.filter {
