@@ -50,7 +50,7 @@ export function App() {
   const [density, setDensity] = useState<DensityMode>("overview");
   const [selectedModule, setSelectedModule] = useState("全部");
   const [search, setSearch] = useState("");
-  const [selectedDate, setSelectedDate] = useState("2026-06-22");
+  const [selectedDate, setSelectedDate] = useState(todayString());
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [draggingTaskID, setDraggingTaskID] = useState<string | null>(null);
 
