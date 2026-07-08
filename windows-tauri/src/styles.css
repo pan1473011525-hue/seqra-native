@@ -277,6 +277,55 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-size: 12px; font-weight: 820;
 }
 
+/* Card header / meta / note (default density) */
+.card-header { display: grid; gap: 4px; }
+.card-header time { font-size: 11px; }
+
+.card-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.card-field {
+  display: grid; gap: 2px;
+}
+.card-field-label {
+  font-size: 10px; font-weight: 850; color: var(--muted);
+}
+.card-field-value select,
+.card-field-value input {
+  width: 100%; min-height: 28px; padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 5px;
+  background: oklch(100% 0 0 / 0.7); color: var(--ink);
+  font-size: 12px; font-weight: 750;
+}
+
+.card-note { display: grid; gap: 4px; }
+.card-note label {
+  font-size: 10px; font-weight: 850; color: var(--muted);
+}
+.card-note textarea {
+  width: 100%; min-height: 44px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 5px;
+  background: oklch(100% 0 0 / 0.7); color: var(--ink);
+  font-size: 12px; font-weight: 720; line-height: 1.4;
+  resize: vertical;
+}
+
+/* Hover action rail */
+.action-rail {
+  position: absolute; right: 6px; top: 6px;
+  display: flex; flex-direction: column; gap: 2px;
+  opacity: 0; transition: opacity 140ms ease;
+}
+.task-card:hover .action-rail { opacity: 1; }
+.action-rail button {
+  display: grid; width: 26px; height: 26px; place-items: center;
+  border-radius: 5px; background: oklch(100% 0 0 / 0.8);
+  color: var(--muted); border: 1px solid var(--line);
+}
+.action-rail button:hover { color: var(--ink); background: var(--button); }
+
 /* Empty state */
 .empty-state {
   display: grid; min-height: 160px; place-items: center; align-content: center;

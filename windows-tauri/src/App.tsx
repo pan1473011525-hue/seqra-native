@@ -1,6 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArchiveRestore,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -12,8 +11,6 @@ import {
   Edit3,
   FileDown,
   FileUp,
-  GripVertical,
-  HardDrive,
   LayoutGrid,
   ListTodo,
   Moon,
@@ -26,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { plannerRepository } from "./repositories/plannerRepository";
+import { TaskCard } from "./components/TaskCard";
 import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ViewMode } from "./types";
 
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -217,6 +215,12 @@ export function App() {
     setEditingTask(null);
   }
 
+  // onUpdate: save a single task's field change (used by TaskCard inline edits)
+  async function updateTask(task: PlannerTask) {
+    const nextTasks = data.tasks.map((item) => (item.id === task.id ? task : item));
+    await commit({ ...data, tasks: nextTasks });
+  }
+
   async function softDeleteTask(task: PlannerTask) {
     await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? { ...item, deletedAt: new Date().toISOString() } : item)) });
     showToast("任务已移入回收站", "success");
@@ -398,6 +402,7 @@ export function App() {
               density={density}
               quickView={quickView}
               onEdit={setEditingTask}
+              onUpdate={updateTask}
               onDelete={softDeleteTask}
               onRestore={restoreTask}
               onPermanentDelete={permanentlyDeleteTask}
@@ -457,64 +462,6 @@ function CompactMetric(props: { label: string; value: number }) {
       <span>{props.label}</span>
       <strong>{props.value}</strong>
     </div>
-  );
-}
-
-function TaskCard(props: {
-  task: PlannerTask; density: DensityMode; quickView: QuickView;
-  onEdit: (task: PlannerTask) => void; onDelete: (task: PlannerTask) => void;
-  onRestore: (task: PlannerTask) => void; onPermanentDelete: (task: PlannerTask) => void;
-  onMove: (task: PlannerTask, direction: -1 | 1) => void;
-  onDragStart: (id: string) => void; onDrop: (task: PlannerTask) => void;
-}) {
-  const { task, density, quickView } = props;
-  const inTrash = quickView === "回收站";
-  return (
-    <article
-      className={`task-card note-${task.noteColor} priority-${task.priority}`}
-      draggable
-      onDragStart={() => props.onDragStart(task.id)}
-      onDragOver={(event) => event.preventDefault()}
-      onDrop={() => props.onDrop(task)}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        if (inTrash) props.onRestore(task);
-        else props.onEdit(task);
-      }}
-      title={inTrash ? "右键恢复" : "右键编辑"}
-    >
-      <div className="priority-strip" />
-      <div className="task-content">
-        <div className="task-title-row">
-          <GripVertical size={13} />
-          <h2>{task.title}</h2>
-        </div>
-        <time>{task.start} / {task.end}</time>
-        <div className="task-tags">
-          <span>{task.module}</span>
-          <span>{task.owner}</span>
-          <span>{task.status}</span>
-        </div>
-        {task.note ? <p>{task.note}</p> : null}
-        {density === "default" ? (
-          <div className="card-actions">
-            {inTrash ? (
-              <>
-                <button onClick={() => props.onRestore(task)}><ArchiveRestore size={13} />恢复</button>
-                <button onClick={() => props.onPermanentDelete(task)}>彻底删除</button>
-              </>
-            ) : (
-              <>
-                <button onClick={() => props.onEdit(task)}>编辑</button>
-                <button onClick={() => props.onDelete(task)}>删除</button>
-                <button aria-label="上移" onClick={() => props.onMove(task, -1)}>↑</button>
-                <button aria-label="下移" onClick={() => props.onMove(task, 1)}>↓</button>
-              </>
-            )}
-          </div>
-        ) : null}
-      </div>
-    </article>
   );
 }
 
