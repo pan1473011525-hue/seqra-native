@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArchiveRestore,
   CalendarDays,
@@ -6,17 +6,24 @@ import {
   ChevronLeft,
   ChevronRight,
   CirclePlus,
+  Database,
+  Download,
   Edit3,
+  FileDown,
+  FileUp,
   GripVertical,
+  HardDrive,
   LayoutGrid,
   Plus,
   RotateCcw,
+  Save,
   Search,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import { plannerRepository } from "./repositories/plannerRepository";
-import type { DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ViewMode } from "./types";
+import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ViewMode } from "./types";
 
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
 const quickViews: { value: QuickView; icon: typeof LayoutGrid; label: string }[] = [
@@ -43,6 +50,15 @@ const emptyTask = (modules: string[]): PlannerTask => ({
   deletedAt: null,
 });
 
+// ── Tauri invoke helper ──
+async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<T>(cmd, args);
+  }
+  throw new Error("Tauri runtime not available");
+}
+
 export function App() {
   const [data, setData] = useState<PlannerData>({ tasks: [], modules: [] });
   const [viewMode, setViewMode] = useState<ViewMode>("周");
@@ -54,15 +70,124 @@ export function App() {
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [draggingTaskID, setDraggingTaskID] = useState<string | null>(null);
 
+  // ── Toast ──
+  const [toast, setToast] = useState<{ message: string; kind: "success" | "error" } | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = useCallback((message: string, kind: "success" | "error" = "success") => {
+    setToast({ message, kind });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  // ── Module modal ──
+  const [moduleModal, setModuleModal] = useState<{ kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string } | null>(null);
+  const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     plannerRepository.loadPlannerData().then(setData).catch((error) => {
-      console.error("[PlannerRepository] load failed", error);
+      showToast(`数据加载失败: ${error instanceof Error ? error.message : String(error)}`, "error");
     });
-  }, []);
+  }, [showToast]);
 
   async function commit(next: PlannerData) {
     setData(next);
-    await plannerRepository.savePlannerData(next);
+    try {
+      await plannerRepository.savePlannerData(next);
+    } catch (err) {
+      showToast(`保存失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  // ── Import / Export / Backup ──
+  async function handleExport() {
+    try {
+      const json = await tauriInvoke<string>("export_planner_json");
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `Seqra-${todayString()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已导出 JSON 文件", "success");
+    } catch (err) {
+      showToast(`导出失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function handleImport() {
+    const file = fileInputRef.current?.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      await tauriInvoke("import_planner_json", { json: text });
+      const next = await plannerRepository.loadPlannerData();
+      setData(next);
+      showToast("已导入 JSON 数据", "success");
+    } catch (err) {
+      showToast(`导入失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    } finally {
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
+
+  async function handleCreateBackup() {
+    try {
+      const info = await tauriInvoke<BackupInfo>("create_manual_backup");
+      showToast(`备份已创建: ${info.fileName}`, "success");
+    } catch (err) {
+      showToast(`备份失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function handleListBackups() {
+    try {
+      const list = await tauriInvoke<BackupInfo[]>("list_backups");
+      setBackupList(list);
+    } catch (err) {
+      showToast(`读取备份列表失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  // ── Module management (modal-based, no window.prompt/confirm) ──
+  async function handleModuleAdd(name: string) {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    if (data.modules.includes(trimmed)) {
+      showToast(`模块 "${trimmed}" 已存在`, "error");
+      return;
+    }
+    await commit({ ...data, modules: [...data.modules, trimmed] });
+    showToast(`已添加模块 "${trimmed}"`, "success");
+    setModuleModal(null);
+  }
+
+  async function handleModuleRename(oldName: string, newName: string) {
+    const trimmed = newName.trim();
+    if (!trimmed || trimmed === oldName) return;
+    if (data.modules.includes(trimmed)) {
+      showToast(`模块 "${trimmed}" 已存在`, "error");
+      return;
+    }
+    await commit({
+      modules: data.modules.map((m) => (m === oldName ? trimmed : m)),
+      tasks: data.tasks.map((t) => (t.module === oldName ? { ...t, module: trimmed } : t)),
+    });
+    if (selectedModule === oldName) setSelectedModule(trimmed);
+    showToast(`已重命名为 "${trimmed}"`, "success");
+    setModuleModal(null);
+  }
+
+  async function handleModuleDelete(name: string) {
+    const modules = unique(data.modules.filter((m) => m !== name).concat("其他"));
+    await commit({
+      modules,
+      tasks: data.tasks.map((t) => (t.module === name ? { ...t, module: "其他" } : t)),
+    });
+    if (selectedModule === name) setSelectedModule("全部");
+    showToast(`已删除模块 "${name}"，任务移至"其他"`, "success");
+    setModuleModal(null);
   }
 
   const weekDays = useMemo(() => makeWeekDays(selectedDate), [selectedDate]);
@@ -85,45 +210,23 @@ export function App() {
     const nextTasks = exists ? data.tasks.map((item) => (item.id === normalized.id ? normalized : item)) : [...data.tasks, normalized];
     const nextModules = unique([...data.modules, normalized.module]);
     await commit({ tasks: nextTasks, modules: nextModules });
+    showToast(exists ? "任务已更新" : "已添加任务", "success");
     setEditingTask(null);
   }
 
   async function softDeleteTask(task: PlannerTask) {
     await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? { ...item, deletedAt: new Date().toISOString() } : item)) });
+    showToast("任务已移入回收站", "success");
   }
 
   async function restoreTask(task: PlannerTask) {
     await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? { ...item, deletedAt: null } : item)) });
+    showToast("任务已恢复", "success");
   }
 
   async function permanentlyDeleteTask(task: PlannerTask) {
     await commit({ ...data, tasks: data.tasks.filter((item) => item.id !== task.id) });
-  }
-
-  async function addModule() {
-    const name = window.prompt("新增模块名称")?.trim();
-    if (!name || data.modules.includes(name)) return;
-    await commit({ ...data, modules: [...data.modules, name] });
-  }
-
-  async function renameModule(name: string) {
-    const nextName = window.prompt("重命名模块", name)?.trim();
-    if (!nextName || nextName === name || data.modules.includes(nextName)) return;
-    await commit({
-      modules: data.modules.map((module) => (module === name ? nextName : module)),
-      tasks: data.tasks.map((task) => (task.module === name ? { ...task, module: nextName } : task)),
-    });
-    if (selectedModule === name) setSelectedModule(nextName);
-  }
-
-  async function deleteModule(name: string) {
-    if (!window.confirm(`删除模块“${name}”？该模块下任务会移动到“其他”。`)) return;
-    const modules = unique(data.modules.filter((module) => module !== name).concat("其他"));
-    await commit({
-      modules,
-      tasks: data.tasks.map((task) => (task.module === name ? { ...task, module: "其他" } : task)),
-    });
-    if (selectedModule === name) setSelectedModule("全部");
+    showToast("任务已彻底删除", "success");
   }
 
   async function moveTask(task: PlannerTask, direction: -1 | 1) {
@@ -199,7 +302,7 @@ export function App() {
         <section className="side-section modules-section">
           <div className="section-row">
             <h2>模块</h2>
-            <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={addModule}><Plus size={17} /></button>
+            <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={() => setModuleModal({ kind: "add" })}><Plus size={17} /></button>
           </div>
           <ModuleButton name="全部" count={data.tasks.filter((task) => !task.deletedAt).length} selected={selectedModule === "全部"} onClick={setSelectedModule} />
           {data.modules.map((module) => (
@@ -209,10 +312,22 @@ export function App() {
               count={data.tasks.filter((task) => task.module === module && !task.deletedAt).length}
               selected={selectedModule === module}
               onClick={setSelectedModule}
-              onRename={renameModule}
-              onDelete={deleteModule}
+              onRename={(name) => setModuleModal({ kind: "rename", name })}
+              onDelete={(name) => setModuleModal({ kind: "delete", name })}
             />
           ))}
+        </section>
+
+        {/* ── 数据工具 ── */}
+        <section className="side-section">
+          <h2>数据</h2>
+          <div className="tool-buttons">
+            <button onClick={handleExport} title="导出 JSON"><FileDown size={16} />导出</button>
+            <button onClick={() => fileInputRef.current?.click()} title="导入 JSON"><FileUp size={16} />导入</button>
+            <button onClick={handleCreateBackup} title="创建备份"><Save size={16} />备份</button>
+            <button onClick={handleListBackups} title="备份列表"><Database size={16} />备份列表</button>
+          </div>
+          <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleImport} />
         </section>
       </aside>
 
@@ -251,7 +366,7 @@ export function App() {
         </section>
 
         <section className={`task-grid ${density}`} aria-label="任务列表">
-          {visibleTasks.length === 0 ? <EmptyState onAdd={() => setEditingTask(emptyTask(data.modules))} /> : null}
+          {visibleTasks.length === 0 ? <EmptyState onAdd={() => setEditingTask(emptyTask(data.modules))} hasTasks={data.tasks.length > 0} /> : null}
           {visibleTasks.map((task) => (
             <TaskCard
               key={task.id}
@@ -275,9 +390,18 @@ export function App() {
       </section>
 
       {editingTask ? <TaskDialog task={editingTask} modules={data.modules} onCancel={() => setEditingTask(null)} onSave={saveTask} /> : null}
+      {moduleModal ? <ModuleModal modal={moduleModal} modules={data.modules} onClose={() => setModuleModal(null)} onAdd={handleModuleAdd} onRename={handleModuleRename} onDelete={handleModuleDelete} /> : null}
+      {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
+
+      {/* ── Toast ── */}
+      {toast ? <div className={`toast toast-${toast.kind}`}>{toast.message}</div> : null}
     </main>
   );
 }
+
+// ══════════════════════════════════════════
+// Components
+// ══════════════════════════════════════════
 
 function Brand() {
   return (
@@ -417,14 +541,109 @@ function TaskDialog(props: { task: PlannerTask; modules: string[]; onCancel: () 
   );
 }
 
-function EmptyState({ onAdd }: { onAdd: () => void }) {
+// ── Module modal (replaces window.prompt / window.confirm) ──
+function ModuleModal(props: {
+  modal: { kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string };
+  modules: string[];
+  onClose: () => void;
+  onAdd: (name: string) => void;
+  onRename: (oldName: string, newName: string) => void;
+  onDelete: (name: string) => void;
+}) {
+  const modal = props.modal;
+  const [value, setValue] = useState(modal.kind === "rename" ? modal.name : "");
+
+  if (modal.kind === "delete") {
+    return (
+      <div className="dialog-backdrop" role="presentation">
+        <div className="modal-box">
+          <header>
+            <h2>删除模块</h2>
+            <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
+          </header>
+          <p className="modal-body">确定删除模块"{modal.name}"？该模块下的任务将移动到"其他"。</p>
+          <footer>
+            <button onClick={props.onClose}>取消</button>
+            <button className="primary danger" onClick={() => props.onDelete(modal.name)}>确认删除</button>
+          </footer>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="empty-state">
-      <strong>当前视图没有任务</strong>
-      <button onClick={onAdd}>新增任务</button>
+    <div className="dialog-backdrop" role="presentation">
+      <form
+        className="modal-box"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (modal.kind === "add") props.onAdd(value);
+          else props.onRename(modal.name, value);
+        }}
+      >
+        <header>
+          <h2>{modal.kind === "add" ? "新增模块" : "重命名模块"}</h2>
+          <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
+        </header>
+        <label>模块名称<input value={value} onChange={(e) => setValue(e.target.value)} autoFocus placeholder="输入模块名称" /></label>
+        <footer>
+          <button type="button" onClick={props.onClose}>取消</button>
+          <button type="submit" className="primary">确定</button>
+        </footer>
+      </form>
     </div>
   );
 }
+
+// ── Backup list modal ──
+function BackupListModal(props: { backups: BackupInfo[]; onClose: () => void }) {
+  return (
+    <div className="dialog-backdrop" role="presentation">
+      <div className="modal-box backup-list-modal">
+        <header>
+          <h2>备份列表</h2>
+          <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
+        </header>
+        {props.backups.length === 0 ? (
+          <p className="modal-body">暂无备份文件。</p>
+        ) : (
+          <ul className="backup-list">
+            {props.backups.map((b) => (
+              <li key={b.fileName}>
+                <strong>{b.fileName}</strong>
+                <span>{formatFileSize(b.fileSize)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        <footer>
+          <button onClick={props.onClose}>关闭</button>
+        </footer>
+      </div>
+    </div>
+  );
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+// ── Empty state ──
+function EmptyState({ onAdd, hasTasks }: { onAdd: () => void; hasTasks: boolean }) {
+  return (
+    <div className="empty-state">
+      <strong>{hasTasks ? "当前筛选没有匹配的任务" : "这里还没有任务"}</strong>
+      <p>{hasTasks ? "试试调整搜索、模块筛选或切换周期视图。" : "点击右下角 + 添加第一个任务"}</p>
+      {!hasTasks ? <button onClick={onAdd}>新增任务</button> : null}
+    </div>
+  );
+}
+
+// ══════════════════════════════════════════
+// Utility functions
+// ══════════════════════════════════════════
 
 function dateToLocalDateString(d: Date): string {
   const year = d.getFullYear();

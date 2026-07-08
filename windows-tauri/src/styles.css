@@ -523,16 +523,24 @@ textarea:focus-visible {
   display: grid;
   min-height: 182px;
   place-items: center;
-  gap: 12px;
+  align-content: center;
+  gap: 8px;
   border: 1px dashed var(--line);
   border-radius: var(--radius);
   background: oklch(98% 0.006 140);
   color: var(--muted);
+  padding: 32px;
+  text-align: center;
 }
 
 .empty-state strong {
   color: var(--ink);
   font-size: 16px;
+}
+
+.empty-state p {
+  margin: 0;
+  font-size: 14px;
 }
 
 .empty-state button,
@@ -655,6 +663,163 @@ textarea:focus-visible {
   border-radius: 50%;
   background: var(--blue);
   color: white;
+}
+
+/* ── Tool buttons (sidebar data section) ── */
+.tool-buttons {
+  display: grid;
+  gap: 6px;
+}
+
+.tool-buttons button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: var(--button);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 820;
+}
+
+.tool-buttons button:hover {
+  background: oklch(95% 0.01 140);
+}
+
+/* ── Generic modal ── */
+.modal-box {
+  display: grid;
+  gap: 16px;
+  width: min(420px, 100%);
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.modal-box header,
+.modal-box footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-box h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.modal-box header button,
+.modal-box footer button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 8px;
+  background: oklch(92% 0.01 140);
+  color: var(--ink);
+  font-weight: 820;
+}
+
+.modal-box footer button.primary {
+  background: var(--blue);
+  color: white;
+}
+
+.modal-box footer button.danger {
+  background: oklch(55% 0.19 15);
+  color: white;
+}
+
+.modal-box label {
+  display: grid;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 850;
+}
+
+.modal-box input {
+  width: 100%;
+  min-height: 42px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  padding: 0 12px;
+}
+
+.modal-body {
+  margin: 0;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* ── Backup list ── */
+.backup-list-modal {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.backup-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.backup-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: oklch(97% 0.008 140);
+  font-size: 13px;
+}
+
+.backup-list li strong {
+  font-weight: 820;
+  word-break: break-all;
+}
+
+.backup-list li span {
+  color: var(--muted);
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+/* ── Toast ── */
+.toast {
+  position: fixed;
+  bottom: 36px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 12px 24px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 820;
+  box-shadow: 0 4px 18px oklch(20% 0.02 240 / 0.16);
+  animation: toast-in 220ms ease;
+}
+
+.toast-success {
+  background: oklch(92% 0.13 160);
+  color: oklch(30% 0.08 160);
+}
+
+.toast-error {
+  background: oklch(92% 0.08 15);
+  color: oklch(35% 0.08 15);
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+  to { opacity: 1; transform: translateX(-50%) translateY(0); }
 }
 
 @media (max-width: 1250px) {

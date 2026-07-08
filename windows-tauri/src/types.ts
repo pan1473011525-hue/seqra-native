@@ -29,3 +29,10 @@ export interface PlannerRepository {
   loadPlannerData(): Promise<PlannerData>;
   savePlannerData(data: PlannerData): Promise<void>;
 }
+
+export interface BackupInfo {
+  fileName: string;
+  path: string;
+  fileSize: number;
+  createdAt: string;
+}
