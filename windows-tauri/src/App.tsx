@@ -1,5 +1,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -36,6 +39,21 @@ const quickViews: { value: QuickView; icon: typeof LayoutGrid; label: string }[]
 const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
+
+// ── Sort ──
+type SortField = "default" | "priority" | "endDate" | "startDate" | "status" | "module" | "owner";
+const sortFields: { value: SortField; label: string }[] = [
+  { value: "default", label: "默认" },
+  { value: "priority", label: "优先级" },
+  { value: "endDate", label: "截止日期" },
+  { value: "startDate", label: "开始日期" },
+  { value: "status", label: "状态" },
+  { value: "module", label: "模块" },
+  { value: "owner", label: "负责人" },
+];
+const priorityWeight: Record<string, number> = { "高": 0, "中": 1, "低": 2 };
+const statusWeight: Record<string, number> = { "待开始": 0, "规划中": 1, "推进中": 2, "已完成": 3 };
+
 const emptyTask = (modules: string[]): PlannerTask => ({
   id: crypto.randomUUID(),
   title: "",
@@ -69,6 +87,11 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState(todayString());
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [draggingTaskID, setDraggingTaskID] = useState<string | null>(null);
+
+  // ── Sort ──
+  const [sortMode, setSortMode] = useState<SortField>("default");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  const [sortOpen, setSortOpen] = useState(false);
 
   // Toast
   const [toast, setToast] = useState<{ message: string; kind: "success" | "error" } | null>(null);
@@ -202,6 +225,24 @@ export function App() {
       .sort((left, right) => left.order - right.order);
   }, [data.tasks, quickView, search, selectedDate, selectedModule, viewMode]);
 
+  const sortedTasks = useMemo(() => {
+    const list = [...visibleTasks];
+    if (sortMode === "default") return list;
+    const dir = sortDir === "asc" ? 1 : -1;
+    return list.sort((a, b) => {
+      let cmp = 0;
+      if (sortMode === "priority") { cmp = (priorityWeight[a.priority] ?? 99) - (priorityWeight[b.priority] ?? 99); }
+      else if (sortMode === "status") { cmp = (statusWeight[a.status] ?? 99) - (statusWeight[b.status] ?? 99); }
+      else if (sortMode === "endDate") { cmp = (a.end || "").localeCompare(b.end || ""); }
+      else if (sortMode === "startDate") { cmp = (a.start || "").localeCompare(b.start || ""); }
+      else if (sortMode === "module") { cmp = (a.module || "").localeCompare(b.module || "", "zh"); }
+      else if (sortMode === "owner") { cmp = (a.owner || "").localeCompare(b.owner || "", "zh"); }
+      return cmp * dir;
+    });
+  }, [visibleTasks, sortMode, sortDir]);
+
+  const displayTasks = sortedTasks;
+
   const activeCount = visibleTasks.filter((task) => task.status === "推进中").length;
   const doneCount = visibleTasks.filter((task) => task.status === "已完成").length;
 
@@ -237,8 +278,12 @@ export function App() {
   }
 
   async function moveTask(task: PlannerTask, direction: -1 | 1) {
-    const index = visibleTasks.findIndex((item) => item.id === task.id);
-    const target = visibleTasks[index + direction];
+    if (sortMode !== "default") {
+      showToast("当前排序模式下不可手动调整顺序，请切换到默认排序", "error");
+      return;
+    }
+    const index = displayTasks.findIndex((item) => item.id === task.id);
+    const target = displayTasks[index + direction];
     if (!target) return;
     await commit({
       ...data,
@@ -251,8 +296,13 @@ export function App() {
   }
 
   async function dropOnTask(target: PlannerTask) {
+    if (sortMode !== "default") {
+      showToast("当前排序模式下不可拖拽排序，请切换到默认排序", "error");
+      setDraggingTaskID(null);
+      return;
+    }
     if (!draggingTaskID || draggingTaskID === target.id) return;
-    const dragging = visibleTasks.find((task) => task.id === draggingTaskID);
+    const dragging = displayTasks.find((task) => task.id === draggingTaskID);
     if (!dragging) return;
     await commit({
       ...data,
@@ -369,6 +419,7 @@ export function App() {
             ))}
           </nav>
           <div className="header-controls">
+            <SortDropdown sortMode={sortMode} sortDir={sortDir} sortOpen={sortOpen} setSortOpen={setSortOpen} setSortMode={setSortMode} setSortDir={setSortDir} />
             <button className="icon-btn" title="夜间模式（即将推出）" onClick={() => showToast("夜间模式将在后续版本同步", "success")}><Moon size={15} /></button>
             <div className="density-switch" role="group" aria-label="任务卡片密度">
               <button className={density === "overview" ? "selected" : ""} onClick={() => setDensity("overview")}>速览</button>
@@ -383,18 +434,18 @@ export function App() {
         </header>
 
         <section className="summary-bar" aria-label="周期总结">
-          <CompactMetric label="周期工作" value={visibleTasks.length} />
+          <CompactMetric label="周期工作" value={displayTasks.length} />
           <CompactMetric label="推进中" value={activeCount} />
           <CompactMetric label="已完成" value={doneCount} />
           <div className="summary-copy">
             <span>总结</span>
-            <p>{viewMode}排期共 {visibleTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
+            <p>{viewMode}排期共 {displayTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
           </div>
         </section>
 
         <section className={`task-grid ${density}`} aria-label="任务列表">
-          {visibleTasks.length === 0 ? <EmptyState onAdd={() => setEditingTask(emptyTask(data.modules))} hasTasks={data.tasks.length > 0} /> : null}
-          {visibleTasks.map((task) => (
+          {displayTasks.length === 0 ? <EmptyState onAdd={() => setEditingTask(emptyTask(data.modules))} hasTasks={data.tasks.length > 0} /> : null}
+          {displayTasks.map((task) => (
             <TaskCard
               key={task.id}
               task={task}
@@ -422,6 +473,40 @@ export function App() {
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
       {toast ? <div className={`toast toast-${toast.kind}`}>{toast.message}</div> : null}
     </main>
+  );
+}
+
+// ══════════════════════════════════════════
+// Sort dropdown
+// ══════════════════════════════════════════
+
+function SortDropdown(props: {
+  sortMode: SortField; sortDir: "asc" | "desc"; sortOpen: boolean;
+  setSortOpen: (v: boolean) => void; setSortMode: (v: SortField) => void;
+  setSortDir: (v: "asc" | "desc") => void;
+}) {
+  return (
+    <div className="sort-control">
+      <button className="sort-trigger" onClick={() => props.setSortOpen(!props.sortOpen)} title="排序字段">
+        <ArrowUpDown size={13} />
+        <span>{sortFields.find((f) => f.value === props.sortMode)?.label ?? "默认"}</span>
+      </button>
+      <button className="sort-dir-btn" onClick={() => props.setSortDir(props.sortDir === "asc" ? "desc" : "asc")} title={props.sortDir === "asc" ? "升序" : "降序"}>
+        {props.sortDir === "asc" ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+      </button>
+      {props.sortOpen ? (
+        <>
+          <div className="sort-backdrop" onClick={() => props.setSortOpen(false)} />
+          <div className="sort-dropdown">
+            {sortFields.map((f) => (
+              <button key={f.value} className={props.sortMode === f.value ? "selected" : ""} onClick={() => { props.setSortMode(f.value); props.setSortOpen(false); }}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
+    </div>
   );
 }
 
