@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::fs;
 use std::sync::Mutex;
 
 mod db;
@@ -146,6 +147,7 @@ pub fn run() {
     let app_state = Mutex::new(AppState { db });
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .invoke_handler(tauri::generate_handler![
             load_planner_data,
@@ -153,8 +155,51 @@ pub fn run() {
             export_planner_json,
             import_planner_json,
             create_manual_backup,
-            list_backups
+            list_backups,
+            export_planner_json_to_file,
+            import_planner_json_from_file
         ])
         .run(tauri::generate_context!())
         .expect("error while running Seqra Windows Tauri app");
+}
+
+// ── File-based export / import (for native dialog flow) ──
+
+#[tauri::command]
+fn export_planner_json_to_file(
+    state: tauri::State<'_, Mutex<AppState>>,
+    path: String,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let tasks: Vec<PlannerTask> = state
+        .db
+        .load_tasks()?
+        .into_iter()
+        .map(PlannerTask::from)
+        .collect();
+    let modules = state.db.load_modules()?;
+    let data = PlannerData { tasks, modules };
+    let json = serde_json::to_string_pretty(&data)
+        .map_err(|e| format!("Serialization failed: {}", e))?;
+    fs::write(&path, json).map_err(|e| format!("Failed to write file: {}", e))?;
+    Ok(())
+}
+
+#[tauri::command]
+fn import_planner_json_from_file(
+    state: tauri::State<'_, Mutex<AppState>>,
+    path: String,
+) -> Result<(), String> {
+    let json = fs::read_to_string(&path)
+        .map_err(|e| format!("Failed to read file: {}", e))?;
+    let data: PlannerData =
+        serde_json::from_str(&json).map_err(|e| format!("Invalid JSON: {}", e))?;
+    if data.modules.is_empty() {
+        return Err("JSON must contain a modules array".into());
+    }
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    state.db.save_tasks(&rows)?;
+    state.db.save_modules(&data.modules)?;
+    Ok(())
 }

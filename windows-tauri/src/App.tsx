@@ -82,7 +82,6 @@ export function App() {
   // Modals
   const [moduleModal, setModuleModal] = useState<{ kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string } | null>(null);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     plannerRepository.loadPlannerData().then(setData).catch((error) => {
@@ -99,37 +98,38 @@ export function App() {
     }
   }
 
-  // ── Import / Export / Backup ──
+  // ── Import / Export (native dialog) ──
   async function handleExport() {
     try {
-      const json = await tauriInvoke<string>("export_planner_json");
       const filename = `seqra-planner-${dateToLocalDateString(new Date()).replace(/-/g, "")}-${String(new Date().getHours()).padStart(2, "0")}${String(new Date().getMinutes()).padStart(2, "0")}${String(new Date().getSeconds()).padStart(2, "0")}.json`;
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast(`已导出: ${filename}`, "success");
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const filePath = await save({
+        defaultPath: filename,
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (!filePath) { showToast("已取消导出", "success"); return; }
+      await tauriInvoke("export_planner_json_to_file", { path: filePath });
+      showToast(`已导出到: ${filePath}`, "success");
     } catch (err) {
       showToast(`导出失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
   }
 
   async function handleImport() {
-    const file = fileInputRef.current?.files?.[0];
-    if (!file) return;
     try {
-      const text = await file.text();
-      await tauriInvoke("import_planner_json", { json: text });
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const filePath = await open({
+        filters: [{ name: "JSON", extensions: ["json"] }],
+        multiple: false,
+      });
+      if (!filePath) { showToast("已取消导入", "success"); return; }
+      const path = typeof filePath === "string" ? filePath : (filePath as { path: string }).path;
+      await tauriInvoke("import_planner_json_from_file", { path });
       const next = await plannerRepository.loadPlannerData();
       setData(next);
-      showToast("已导入 JSON 数据", "success");
+      showToast("导入成功", "success");
     } catch (err) {
       showToast(`导入失败: ${err instanceof Error ? err.message : String(err)}`, "error");
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = "";
     }
   }
 
@@ -350,11 +350,10 @@ export function App() {
           <h2>个人数据</h2>
           <div className="data-actions">
             <button onClick={handleExport} title="导出 JSON"><FileDown size={14} /></button>
-            <button onClick={() => fileInputRef.current?.click()} title="导入 JSON"><FileUp size={14} /></button>
+            <button onClick={handleImport} title="导入 JSON"><FileUp size={14} /></button>
             <button onClick={handleCreateBackup} title="创建备份"><Save size={14} /></button>
             <button onClick={handleListBackups} title="备份列表"><Database size={14} /></button>
           </div>
-          <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleImport} />
         </section>
       </aside>
 
