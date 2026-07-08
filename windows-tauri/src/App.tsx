@@ -6,6 +6,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CirclePlus,
+  ClipboardList,
   Database,
   Download,
   Edit3,
@@ -14,6 +15,8 @@ import {
   GripVertical,
   HardDrive,
   LayoutGrid,
+  ListTodo,
+  Moon,
   Plus,
   RotateCcw,
   Save,
@@ -50,7 +53,6 @@ const emptyTask = (modules: string[]): PlannerTask => ({
   deletedAt: null,
 });
 
-// ── Tauri invoke helper ──
 async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
     const { invoke } = await import("@tauri-apps/api/core");
@@ -70,7 +72,7 @@ export function App() {
   const [editingTask, setEditingTask] = useState<PlannerTask | null>(null);
   const [draggingTaskID, setDraggingTaskID] = useState<string | null>(null);
 
-  // ── Toast ──
+  // Toast
   const [toast, setToast] = useState<{ message: string; kind: "success" | "error" } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = useCallback((message: string, kind: "success" | "error" = "success") => {
@@ -79,7 +81,7 @@ export function App() {
     toastTimer.current = setTimeout(() => setToast(null), 3200);
   }, []);
 
-  // ── Module modal ──
+  // Modals
   const [moduleModal, setModuleModal] = useState<{ kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string } | null>(null);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -103,14 +105,15 @@ export function App() {
   async function handleExport() {
     try {
       const json = await tauriInvoke<string>("export_planner_json");
+      const filename = `seqra-planner-${dateToLocalDateString(new Date()).replace(/-/g, "")}-${String(new Date().getHours()).padStart(2, "0")}${String(new Date().getMinutes()).padStart(2, "0")}${String(new Date().getSeconds()).padStart(2, "0")}.json`;
       const blob = new Blob([json], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `Seqra-${todayString()}.json`;
+      a.download = filename;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("已导出 JSON 文件", "success");
+      showToast(`已导出: ${filename}`, "success");
     } catch (err) {
       showToast(`导出失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -135,7 +138,7 @@ export function App() {
   async function handleCreateBackup() {
     try {
       const info = await tauriInvoke<BackupInfo>("create_manual_backup");
-      showToast(`备份已创建: ${info.fileName}`, "success");
+      showToast(`备份已创建: ${info.file_name}`, "success");
     } catch (err) {
       showToast(`备份失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -150,7 +153,7 @@ export function App() {
     }
   }
 
-  // ── Module management (modal-based, no window.prompt/confirm) ──
+  // ── Module management (modal-based) ──
   async function handleModuleAdd(name: string) {
     const trimmed = name.trim();
     if (!trimmed) return;
@@ -260,7 +263,10 @@ export function App() {
   return (
     <main className="app-shell">
       <aside className="sidebar" aria-label="序格导航">
+        {/* 1. 品牌区 */}
         <Brand />
+
+        {/* 2. 周期视图 */}
         <section className="side-section">
           <h2>周期视图</h2>
           <div className="segmented" role="group" aria-label="周期视图">
@@ -270,39 +276,56 @@ export function App() {
           </div>
         </section>
 
+        {/* 3. 日历周期 */}
         <section className="side-section calendar-panel">
-          <h2>国历周期</h2>
+          <h2>日历周期</h2>
           <strong>{formatPeriod(selectedDate, viewMode)}</strong>
           <div className="date-nav">
-            <button aria-label="上一周期" onClick={() => setSelectedDate(shiftDate(selectedDate, viewMode, -1))}><ChevronLeft size={22} /></button>
-            <button onClick={() => setSelectedDate(todayString())}>回到今天</button>
-            <button aria-label="下一周期" onClick={() => setSelectedDate(shiftDate(selectedDate, viewMode, 1))}><ChevronRight size={22} /></button>
+            <button aria-label="上一周期" onClick={() => setSelectedDate(shiftDate(selectedDate, viewMode, -1))}><ChevronLeft size={18} /></button>
+            <button onClick={() => setSelectedDate(todayString())}>今天</button>
+            <button aria-label="下一周期" onClick={() => setSelectedDate(shiftDate(selectedDate, viewMode, 1))}><ChevronRight size={18} /></button>
           </div>
         </section>
 
+        {/* 4. 快速查看 */}
         <section className="side-section">
           <h2>快速查看</h2>
           <div className="quick-actions">
             {quickViews.map(({ value, icon: Icon, label }) => (
               <button key={value} title={label} aria-label={label} className={quickView === value ? "selected" : ""} onClick={() => setQuickView(value)}>
-                <Icon size={18} />
+                <Icon size={16} />
               </button>
             ))}
           </div>
         </section>
 
+        {/* 5. 工作辅助 */}
+        <section className="side-section">
+          <h2>工作辅助</h2>
+          <div className="tool-links">
+            <button onClick={() => showToast("今日任务功能将在后续版本同步", "success")} title="今日任务（即将推出）">
+              <ListTodo size={15} />今日任务
+            </button>
+            <button onClick={() => showToast("任务总结功能将在后续版本同步", "success")} title="任务总结（即将推出）">
+              <ClipboardList size={15} />任务总结
+            </button>
+          </div>
+        </section>
+
+        {/* 6. 搜索 */}
         <section className="side-section">
           <h2>搜索</h2>
           <label className="search-field">
-            <Search size={17} />
+            <Search size={15} />
             <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="搜索工作、模块、便签" />
           </label>
         </section>
 
+        {/* 7. 模块 */}
         <section className="side-section modules-section">
           <div className="section-row">
             <h2>模块</h2>
-            <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={() => setModuleModal({ kind: "add" })}><Plus size={17} /></button>
+            <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={() => setModuleModal({ kind: "add" })}><Plus size={15} /></button>
           </div>
           <ModuleButton name="全部" count={data.tasks.filter((task) => !task.deletedAt).length} selected={selectedModule === "全部"} onClick={setSelectedModule} />
           {data.modules.map((module) => (
@@ -318,14 +341,14 @@ export function App() {
           ))}
         </section>
 
-        {/* ── 数据工具 ── */}
-        <section className="side-section">
-          <h2>数据</h2>
-          <div className="tool-buttons">
-            <button onClick={handleExport} title="导出 JSON"><FileDown size={16} />导出</button>
-            <button onClick={() => fileInputRef.current?.click()} title="导入 JSON"><FileUp size={16} />导入</button>
-            <button onClick={handleCreateBackup} title="创建备份"><Save size={16} />备份</button>
-            <button onClick={handleListBackups} title="备份列表"><Database size={16} />备份列表</button>
+        {/* 8. 个人数据 */}
+        <section className="side-section personal-data">
+          <h2>个人数据</h2>
+          <div className="data-actions">
+            <button onClick={handleExport} title="导出 JSON"><FileDown size={14} /></button>
+            <button onClick={() => fileInputRef.current?.click()} title="导入 JSON"><FileUp size={14} /></button>
+            <button onClick={handleCreateBackup} title="创建备份"><Save size={14} /></button>
+            <button onClick={handleListBackups} title="备份列表"><Database size={14} /></button>
           </div>
           <input ref={fileInputRef} type="file" accept=".json" style={{ display: "none" }} onChange={handleImport} />
         </section>
@@ -343,25 +366,26 @@ export function App() {
             ))}
           </nav>
           <div className="header-controls">
+            <button className="icon-btn" title="夜间模式（即将推出）" onClick={() => showToast("夜间模式将在后续版本同步", "success")}><Moon size={15} /></button>
             <div className="density-switch" role="group" aria-label="任务卡片密度">
               <button className={density === "overview" ? "selected" : ""} onClick={() => setDensity("overview")}>速览</button>
               <button className={density === "default" ? "selected" : ""} onClick={() => setDensity("default")}>默认</button>
             </div>
             <label className="date-picker">
-              <CalendarDays size={17} />
-              <span>指定日期</span>
+              <CalendarDays size={14} />
+              <span>日期</span>
               <input type="date" value={selectedDate} onChange={(event) => setSelectedDate(event.target.value)} />
             </label>
           </div>
         </header>
 
         <section className="summary-bar" aria-label="周期总结">
-          <Metric label="周期工作" value={visibleTasks.length} />
-          <Metric label="推进中" value={activeCount} />
-          <Metric label="已完成" value={doneCount} />
+          <CompactMetric label="周期工作" value={visibleTasks.length} />
+          <CompactMetric label="推进中" value={activeCount} />
+          <CompactMetric label="已完成" value={doneCount} />
           <div className="summary-copy">
             <span>总结</span>
-            <p>{viewMode}排期共 {visibleTasks.length} 项任务，覆盖 {selectedModule === "全部" ? unique(visibleTasks.map((task) => task.module)).join("、") || "暂无模块" : selectedModule}。推进中 {activeCount} 项，已完成 {doneCount} 项。</p>
+            <p>{viewMode}排期共 {visibleTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
           </div>
         </section>
 
@@ -385,15 +409,13 @@ export function App() {
         </section>
 
         <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={() => setEditingTask(emptyTask(data.modules))}>
-          <CirclePlus size={24} />
+          <CirclePlus size={22} />
         </button>
       </section>
 
       {editingTask ? <TaskDialog task={editingTask} modules={data.modules} onCancel={() => setEditingTask(null)} onSave={saveTask} /> : null}
       {moduleModal ? <ModuleModal modal={moduleModal} modules={data.modules} onClose={() => setModuleModal(null)} onAdd={handleModuleAdd} onRename={handleModuleRename} onDelete={handleModuleDelete} /> : null}
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
-
-      {/* ── Toast ── */}
       {toast ? <div className={`toast toast-${toast.kind}`}>{toast.message}</div> : null}
     </main>
   );
@@ -406,11 +428,8 @@ export function App() {
 function Brand() {
   return (
     <div className="brand">
-      <div className="brand-mark" aria-hidden="true">马</div>
-      <div>
-        <strong>序格</strong>
-        <span>Windows Tauri 版</span>
-      </div>
+      <div className="brand-mark" aria-hidden="true">序</div>
+      <strong>序格</strong>
     </div>
   );
 }
@@ -420,19 +439,19 @@ function ModuleButton(props: { name: string; count: number; selected: boolean; o
     <div className={`module-row ${props.selected ? "selected" : ""}`}>
       <button className="module-main" onClick={() => props.onClick(props.name)}>
         <span>{props.name}</span>
-        <strong>{props.count}</strong>
+        <span className="module-badge">{props.count}</span>
       </button>
       {props.name !== "全部" ? (
         <span className="module-actions">
-          <button title="重命名模块" onClick={() => props.onRename?.(props.name)}><Edit3 size={13} /></button>
-          <button title="删除模块" onClick={() => props.onDelete?.(props.name)}><X size={13} /></button>
+          <button title="重命名模块" onClick={() => props.onRename?.(props.name)}><Edit3 size={12} /></button>
+          <button title="删除模块" onClick={() => props.onDelete?.(props.name)}><X size={12} /></button>
         </span>
       ) : null}
     </div>
   );
 }
 
-function Metric(props: { label: string; value: number }) {
+function CompactMetric(props: { label: string; value: number }) {
   return (
     <div className="metric">
       <span>{props.label}</span>
@@ -442,16 +461,11 @@ function Metric(props: { label: string; value: number }) {
 }
 
 function TaskCard(props: {
-  task: PlannerTask;
-  density: DensityMode;
-  quickView: QuickView;
-  onEdit: (task: PlannerTask) => void;
-  onDelete: (task: PlannerTask) => void;
-  onRestore: (task: PlannerTask) => void;
-  onPermanentDelete: (task: PlannerTask) => void;
+  task: PlannerTask; density: DensityMode; quickView: QuickView;
+  onEdit: (task: PlannerTask) => void; onDelete: (task: PlannerTask) => void;
+  onRestore: (task: PlannerTask) => void; onPermanentDelete: (task: PlannerTask) => void;
   onMove: (task: PlannerTask, direction: -1 | 1) => void;
-  onDragStart: (id: string) => void;
-  onDrop: (task: PlannerTask) => void;
+  onDragStart: (id: string) => void; onDrop: (task: PlannerTask) => void;
 }) {
   const { task, density, quickView } = props;
   const inTrash = quickView === "回收站";
@@ -472,7 +486,7 @@ function TaskCard(props: {
       <div className="priority-strip" />
       <div className="task-content">
         <div className="task-title-row">
-          <GripVertical size={15} />
+          <GripVertical size={13} />
           <h2>{task.title}</h2>
         </div>
         <time>{task.start} / {task.end}</time>
@@ -481,12 +495,12 @@ function TaskCard(props: {
           <span>{task.owner}</span>
           <span>{task.status}</span>
         </div>
-        <p>{task.note || "暂无便签"}</p>
+        {task.note ? <p>{task.note}</p> : null}
         {density === "default" ? (
           <div className="card-actions">
             {inTrash ? (
               <>
-                <button onClick={() => props.onRestore(task)}><ArchiveRestore size={15} />恢复</button>
+                <button onClick={() => props.onRestore(task)}><ArchiveRestore size={13} />恢复</button>
                 <button onClick={() => props.onPermanentDelete(task)}>彻底删除</button>
               </>
             ) : (
@@ -506,19 +520,17 @@ function TaskCard(props: {
 
 function TaskDialog(props: { task: PlannerTask; modules: string[]; onCancel: () => void; onSave: (task: PlannerTask) => void }) {
   const [draft, setDraft] = useState(props.task);
-
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!draft.title.trim()) return;
     props.onSave({ ...draft, title: draft.title.trim(), module: draft.module.trim() || "其他", owner: draft.owner.trim() || "我" });
   }
-
   return (
     <div className="dialog-backdrop" role="presentation">
       <form className="task-dialog" onSubmit={submit}>
         <header>
           <h2>{props.task.title ? "编辑任务" : "新增任务"}</h2>
-          <button type="button" aria-label="关闭" onClick={props.onCancel}><X size={18} /></button>
+          <button type="button" aria-label="关闭" onClick={props.onCancel}><X size={16} /></button>
         </header>
         <label>任务标题<input value={draft.title} onChange={(event) => setDraft({ ...draft, title: event.target.value })} autoFocus /></label>
         <div className="form-grid">
@@ -541,26 +553,18 @@ function TaskDialog(props: { task: PlannerTask; modules: string[]; onCancel: () 
   );
 }
 
-// ── Module modal (replaces window.prompt / window.confirm) ──
 function ModuleModal(props: {
   modal: { kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string };
-  modules: string[];
-  onClose: () => void;
-  onAdd: (name: string) => void;
-  onRename: (oldName: string, newName: string) => void;
-  onDelete: (name: string) => void;
+  modules: string[]; onClose: () => void;
+  onAdd: (name: string) => void; onRename: (oldName: string, newName: string) => void; onDelete: (name: string) => void;
 }) {
   const modal = props.modal;
   const [value, setValue] = useState(modal.kind === "rename" ? modal.name : "");
-
   if (modal.kind === "delete") {
     return (
       <div className="dialog-backdrop" role="presentation">
         <div className="modal-box">
-          <header>
-            <h2>删除模块</h2>
-            <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
-          </header>
+          <header><h2>删除模块</h2><button type="button" aria-label="关闭" onClick={props.onClose}><X size={16} /></button></header>
           <p className="modal-body">确定删除模块"{modal.name}"？该模块下的任务将移动到"其他"。</p>
           <footer>
             <button onClick={props.onClose}>取消</button>
@@ -570,21 +574,10 @@ function ModuleModal(props: {
       </div>
     );
   }
-
   return (
     <div className="dialog-backdrop" role="presentation">
-      <form
-        className="modal-box"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (modal.kind === "add") props.onAdd(value);
-          else props.onRename(modal.name, value);
-        }}
-      >
-        <header>
-          <h2>{modal.kind === "add" ? "新增模块" : "重命名模块"}</h2>
-          <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
-        </header>
+      <form className="modal-box" onSubmit={(e) => { e.preventDefault(); if (modal.kind === "add") props.onAdd(value); else props.onRename(modal.name, value); }}>
+        <header><h2>{modal.kind === "add" ? "新增模块" : "重命名模块"}</h2><button type="button" aria-label="关闭" onClick={props.onClose}><X size={16} /></button></header>
         <label>模块名称<input value={value} onChange={(e) => setValue(e.target.value)} autoFocus placeholder="输入模块名称" /></label>
         <footer>
           <button type="button" onClick={props.onClose}>取消</button>
@@ -595,30 +588,24 @@ function ModuleModal(props: {
   );
 }
 
-// ── Backup list modal ──
 function BackupListModal(props: { backups: BackupInfo[]; onClose: () => void }) {
   return (
     <div className="dialog-backdrop" role="presentation">
       <div className="modal-box backup-list-modal">
-        <header>
-          <h2>备份列表</h2>
-          <button type="button" aria-label="关闭" onClick={props.onClose}><X size={18} /></button>
-        </header>
+        <header><h2>备份列表</h2><button type="button" aria-label="关闭" onClick={props.onClose}><X size={16} /></button></header>
         {props.backups.length === 0 ? (
           <p className="modal-body">暂无备份文件。</p>
         ) : (
           <ul className="backup-list">
             {props.backups.map((b) => (
-              <li key={b.fileName}>
-                <strong>{b.fileName}</strong>
-                <span>{formatFileSize(b.fileSize)}</span>
+              <li key={b.file_name}>
+                <strong>{b.file_name}</strong>
+                <span>{formatFileSize(b.file_size)}</span>
               </li>
             ))}
           </ul>
         )}
-        <footer>
-          <button onClick={props.onClose}>关闭</button>
-        </footer>
+        <footer><button onClick={props.onClose}>关闭</button></footer>
       </div>
     </div>
   );
@@ -630,7 +617,6 @@ function formatFileSize(bytes: number): string {
   return `${(bytes / 1048576).toFixed(1)} MB`;
 }
 
-// ── Empty state ──
 function EmptyState({ onAdd, hasTasks }: { onAdd: () => void; hasTasks: boolean }) {
   return (
     <div className="empty-state">
@@ -642,7 +628,7 @@ function EmptyState({ onAdd, hasTasks }: { onAdd: () => void; hasTasks: boolean 
 }
 
 // ══════════════════════════════════════════
-// Utility functions
+// Utilities
 // ══════════════════════════════════════════
 
 function dateToLocalDateString(d: Date): string {
@@ -652,13 +638,8 @@ function dateToLocalDateString(d: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function todayString() {
-  return dateToLocalDateString(new Date());
-}
-
-function unique(values: string[]) {
-  return [...new Set(values.map((value) => value.trim()).filter(Boolean))];
-}
+function todayString() { return dateToLocalDateString(new Date()); }
+function unique(values: string[]) { return [...new Set(values.map((v) => v.trim()).filter(Boolean))]; }
 
 function filterQuickView(task: PlannerTask, quickView: QuickView) {
   if (quickView === "回收站") return Boolean(task.deletedAt);
@@ -673,55 +654,41 @@ function isTaskInScope(task: PlannerTask, selectedDate: string, mode: ViewMode) 
   const start = new Date(`${task.start}T00:00:00`);
   const end = new Date(`${task.end}T23:59:59`);
   const selected = new Date(`${selectedDate}T12:00:00`);
-  if (mode === "周") {
-    const [weekStart, weekEnd] = weekRange(selected);
-    return end >= weekStart && start <= weekEnd;
-  }
+  if (mode === "周") { const [ws, we] = weekRange(selected); return end >= ws && start <= we; }
   if (mode === "月") return start.getFullYear() === selected.getFullYear() && start.getMonth() === selected.getMonth();
-  const quarter = Math.floor(selected.getMonth() / 3);
-  return start.getFullYear() === selected.getFullYear() && Math.floor(start.getMonth() / 3) === quarter;
+  const q = Math.floor(selected.getMonth() / 3);
+  return start.getFullYear() === selected.getFullYear() && Math.floor(start.getMonth() / 3) === q;
 }
 
 function makeWeekDays(selectedDate: string) {
   const [start] = weekRange(new Date(`${selectedDate}T12:00:00`));
-  return Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(start);
-    date.setDate(start.getDate() + index);
-    return { label: `周${"一二三四五六日"[index]}`, value: dateToLocalDateString(date), day: `${date.getMonth() + 1}/${date.getDate()}` };
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(start); d.setDate(start.getDate() + i);
+    return { label: `周${"一二三四五六日"[i]}`, value: dateToLocalDateString(d), day: `${d.getMonth() + 1}/${d.getDate()}` };
   });
 }
 
 function weekRange(date: Date): [Date, Date] {
-  const start = new Date(date);
-  const day = start.getDay() || 7;
-  start.setDate(start.getDate() - day + 1);
-  start.setHours(0, 0, 0, 0);
-  const end = new Date(start);
-  end.setDate(start.getDate() + 6);
-  end.setHours(23, 59, 59, 999);
-  return [start, end];
+  const s = new Date(date); const day = s.getDay() || 7; s.setDate(s.getDate() - day + 1); s.setHours(0, 0, 0, 0);
+  const e = new Date(s); e.setDate(s.getDate() + 6); e.setHours(23, 59, 59, 999);
+  return [s, e];
 }
 
-function shiftDate(value: string, mode: ViewMode, direction: -1 | 1) {
-  const date = new Date(`${value}T12:00:00`);
-  if (mode === "周") date.setDate(date.getDate() + direction * 7);
-  else if (mode === "月") date.setMonth(date.getMonth() + direction);
-  else if (mode === "季度") date.setMonth(date.getMonth() + direction * 3);
-  else date.setFullYear(date.getFullYear() + direction);
-  return dateToLocalDateString(date);
+function shiftDate(value: string, mode: ViewMode, dir: -1 | 1) {
+  const d = new Date(`${value}T12:00:00`);
+  if (mode === "周") d.setDate(d.getDate() + dir * 7);
+  else if (mode === "月") d.setMonth(d.getMonth() + dir);
+  else if (mode === "季度") d.setMonth(d.getMonth() + dir * 3);
+  else d.setFullYear(d.getFullYear() + dir);
+  return dateToLocalDateString(d);
 }
 
 function formatPeriod(value: string, mode: ViewMode) {
-  const date = new Date(`${value}T12:00:00`);
-  if (mode === "周") {
-    const [start, end] = weekRange(date);
-    return `${shortDate(start)} - ${shortDate(end)}`;
-  }
-  if (mode === "月") return `${date.getFullYear()}-${date.getMonth() + 1}`;
-  if (mode === "季度") return `${date.getFullYear()} Q${Math.floor(date.getMonth() / 3) + 1}`;
+  const d = new Date(`${value}T12:00:00`);
+  if (mode === "周") { const [s, e] = weekRange(d); return `${shortDate(s)} - ${shortDate(e)}`; }
+  if (mode === "月") return `${d.getFullYear()}-${d.getMonth() + 1}`;
+  if (mode === "季度") return `${d.getFullYear()} Q${Math.floor(d.getMonth() / 3) + 1}`;
   return "全部任务";
 }
 
-function shortDate(date: Date) {
-  return `${String(date.getFullYear()).slice(2)}-${date.getMonth() + 1}-${date.getDate()}`;
-}
+function shortDate(d: Date) { return `${String(d.getFullYear()).slice(2)}-${d.getMonth() + 1}-${d.getDate()}`; }

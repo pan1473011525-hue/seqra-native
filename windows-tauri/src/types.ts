@@ -31,8 +31,8 @@ export interface PlannerRepository {
 }
 
 export interface BackupInfo {
-  fileName: string;
+  file_name: string;
   path: string;
-  fileSize: number;
-  createdAt: string;
+  file_size: number;
+  created_at: string;
 }
