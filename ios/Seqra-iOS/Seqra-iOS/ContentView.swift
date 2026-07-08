@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import UIKit
 import UserNotifications
+import Combine
 
 private let seqraTabBarAnimation = Animation.easeOut(duration: 0.20)
 private let seqraQuickAnimation = Animation.easeOut(duration: 0.18)
@@ -42,6 +43,8 @@ struct ContentView: View {
     @State private var pairingMessage: String?
     @State private var pairingSuccess = false
     @State private var isPaired: Bool = UserDefaults.standard.string(forKey: "seqra.serverURL") != nil
+    @State private var isDesktopConnected = false
+    @State private var connectionCheckTimer = Timer.publish(every: 8, on: .main, in: .common).autoconnect()
     @State private var isPulling = false
     @State private var isPushing = false
     @State private var isCheckingConflicts = false
@@ -91,6 +94,7 @@ struct ContentView: View {
                 case .settings:
                     SettingsScreen(
                         isPaired: isPaired,
+                        isDesktopConnected: isDesktopConnected,
                         isPulling: isPulling,
                         isPushing: isPushing,
                         isCheckingConflicts: isCheckingConflicts,
@@ -158,7 +162,12 @@ struct ContentView: View {
         .onChange(of: selectedTab) { _, newTab in
             if newTab != .settings {
                 isSettingsDetailPresented = false
+            } else {
+                checkDesktopConnection()
             }
+        }
+        .onReceive(connectionCheckTimer) { _ in
+            if selectedTab == .settings { checkDesktopConnection() }
         }
         .sheet(isPresented: $showScanner) {
             QRScannerView { code in
@@ -315,8 +324,16 @@ struct ContentView: View {
                 await MainActor.run {
                     isPulling = false
                     syncMessage = error.localizedDescription
+                    isDesktopConnected = false
                 }
             }
+        }
+    }
+
+    private func checkDesktopConnection() {
+        Task {
+            let connected = await SyncService().checkDesktopHealth()
+            await MainActor.run { isDesktopConnected = connected }
         }
     }
 
@@ -405,6 +422,7 @@ struct ContentView: View {
                 await MainActor.run {
                     isPushing = false
                     syncMessage = error.localizedDescription
+                    isDesktopConnected = false
                 }
             }
         }
@@ -518,6 +536,7 @@ struct ContentView: View {
                 await MainActor.run {
                     isPulling = false
                     syncMessage = error.localizedDescription
+                    isDesktopConnected = false
                 }
             }
         }
@@ -1035,6 +1054,7 @@ private struct SettingsScreen: View {
     }
 
     let isPaired: Bool
+    let isDesktopConnected: Bool
     let isPulling: Bool
     let isPushing: Bool
     let isCheckingConflicts: Bool
@@ -1091,7 +1111,7 @@ private struct SettingsScreen: View {
 
                             Spacer()
 
-                            ConnectionPill(isPaired: isPaired)
+                            ConnectionPill(isPaired: isPaired, isConnected: isDesktopConnected)
                         }
 
                         if let syncMessage {
@@ -2632,18 +2652,33 @@ private struct StatusPill: View {
 
 private struct ConnectionPill: View {
     let isPaired: Bool
+    let isConnected: Bool
+
+    private var statusText: String {
+        if !isPaired { return "未连接" }
+        return isConnected ? "已连接" : "离线"
+    }
+    private var statusColor: Color {
+        if !isPaired { return SeqraIOSPalette.tertiaryText }
+        return isConnected ? SeqraIOSPalette.green : SeqraIOSPalette.orange
+    }
+    private var statusBg: Color {
+        if !isPaired { return SeqraIOSPalette.controlSurface }
+        return isConnected ? SeqraIOSPalette.connectedBackground : SeqraIOSPalette.warningBackground
+    }
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: isPaired ? "wifi" : "wifi.slash")
-            Text(isPaired ? "已连接" : "未连接")
+            Image(systemName: isConnected ? "wifi" : "wifi.exclamationmark")
+            Text(statusText)
         }
         .font(.caption.weight(.bold))
-        .foregroundStyle(isPaired ? SeqraIOSPalette.green : SeqraIOSPalette.tertiaryText)
+        .foregroundStyle(statusColor)
+        .frame(minWidth: 72)
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
-        .background(isPaired ? SeqraIOSPalette.connectedBackground : SeqraIOSPalette.controlSurface, in: Capsule())
-        .overlay(Capsule().stroke(isPaired ? SeqraIOSPalette.green.opacity(0.18) : SeqraIOSPalette.glassStroke, lineWidth: 1))
+        .background(statusBg, in: Capsule())
+        .overlay(Capsule().stroke(statusColor.opacity(0.18), lineWidth: 1))
     }
 }
 

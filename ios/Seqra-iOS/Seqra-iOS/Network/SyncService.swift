@@ -46,6 +46,13 @@ struct SyncMergeReport {
     var visibleLocal = 0
 }
 
+struct ServerModuleDTO: Codable {
+    var id: String
+    var name: String
+    var sort_order: Double?
+    var deleted_at: String?
+}
+
 // MARK: - Sync Service
 
 final class SyncService {
@@ -102,6 +109,15 @@ final class SyncService {
                 DailyPlacementStore.shared.replaceAll(placements)
             } else {
                 print("⚠️ [FetchTasks] failed to decode daily_task_placements, cache unchanged")
+            }
+        }
+
+        // Parse modules if present
+        if let moduleList = json["modules"] as? [[String: Any]] {
+            let moduleDTOData = try? JSONSerialization.data(withJSONObject: moduleList)
+            if let moduleDTOData,
+               let moduleDTOs = try? decoder.decode([ServerModuleDTO].self, from: moduleDTOData) {
+                SharedModuleStore.shared.replaceAll(moduleDTOs)
             }
         }
 
@@ -262,6 +278,24 @@ final class SyncService {
         guard let httpResponse = response as? HTTPURLResponse,
               (200...299).contains(httpResponse.statusCode) else {
             throw SyncError.serverError((response as? HTTPURLResponse)?.statusCode ?? 0)
+        }
+    }
+
+    /// Lightweight health check — returns true if the server is reachable.
+    func checkDesktopHealth() async -> Bool {
+        guard let base = serverURL else { return false }
+        guard let url = URL(string: base + "/health") else { return false }
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 2
+        do {
+            let (data, response) = try await urlSession.data(for: request)
+            guard let httpResponse = response as? HTTPURLResponse,
+                  (200...299).contains(httpResponse.statusCode),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  json["ok"] as? Bool == true else { return false }
+            return true
+        } catch {
+            return false
         }
     }
 

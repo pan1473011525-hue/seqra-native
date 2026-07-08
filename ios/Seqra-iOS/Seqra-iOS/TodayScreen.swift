@@ -14,6 +14,7 @@ struct TodayScreen: View {
     @State private var removeError: String?
     @State private var todayItems: [DailyTaskItem] = []
     @State private var refreshID = UUID()
+    @State private var openSwipeId: String?
 
     private var dateString: String {
         let formatter = DateFormatter()
@@ -204,25 +205,27 @@ struct TodayScreen: View {
     // MARK: - Task List
 
     private var taskList: some View {
-        List {
-            ForEach(todayItems) { item in
-                Button { onOpen(item.task) } label: { TaskCard(task: item.task, density: .todo) }
-                    .buttonStyle(.plain)
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) {
-                            removeItem(item)
-                        } label: {
-                            Label("移除", systemImage: "trash")
-                        }
-                        .tint(.red)
+        ScrollView {
+            LazyVStack(spacing: 10) {
+                ForEach(todayItems) { item in
+                    SwipeActionRow(
+                        id: item.placement.id,
+                        actionTitle: "移除",
+                        actionSystemImage: "trash",
+                        openSwipeId: $openSwipeId,
+                        onAction: { removeItem(item) },
+                        onTapContent: { onOpen(item.task) }
+                    ) {
+                        TaskCard(task: item.task, density: .todo)
                     }
-                    .listRowInsets(EdgeInsets(top: 4, leading: 20, bottom: 4, trailing: 20))
-                    .listRowBackground(Color.clear)
-                    .listRowSeparator(.hidden)
+                    .padding(.horizontal, 20)
+                }
             }
+            .padding(.bottom, 18)
         }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 8).onChanged { _ in openSwipeId = nil }
+        )
     }
 
     // MARK: - Empty State

@@ -184,7 +184,16 @@ router.get("/api/v1/tasks", (req, res) => {
     `)
     .all();
 
-  res.json({ ...okList(rows), daily_task_placements: dailyPlacements });
+  const modules = db
+    .prepare(`
+      SELECT id, name, sort_order, created_at, updated_at, deleted_at
+      FROM modules
+      WHERE deleted_at IS NULL
+      ORDER BY sort_order ASC
+    `)
+    .all();
+
+  res.json({ ...okList(rows), daily_task_placements: dailyPlacements, modules: modules });
 });
 
 // ── POST /api/v1/daily-task-placements ────────────────────
