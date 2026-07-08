@@ -426,8 +426,15 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
   );
 }
 
+function dateToLocalDateString(d: Date): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function todayString() {
-  return new Date().toISOString().slice(0, 10);
+  return dateToLocalDateString(new Date());
 }
 
 function unique(values: string[]) {
@@ -461,7 +468,7 @@ function makeWeekDays(selectedDate: string) {
   return Array.from({ length: 7 }, (_, index) => {
     const date = new Date(start);
     date.setDate(start.getDate() + index);
-    return { label: `周${"一二三四五六日"[index]}`, value: date.toISOString().slice(0, 10), day: `${date.getMonth() + 1}/${date.getDate()}` };
+    return { label: `周${"一二三四五六日"[index]}`, value: dateToLocalDateString(date), day: `${date.getMonth() + 1}/${date.getDate()}` };
   });
 }
 
@@ -482,7 +489,7 @@ function shiftDate(value: string, mode: ViewMode, direction: -1 | 1) {
   else if (mode === "月") date.setMonth(date.getMonth() + direction);
   else if (mode === "季度") date.setMonth(date.getMonth() + direction * 3);
   else date.setFullYear(date.getFullYear() + direction);
-  return date.toISOString().slice(0, 10);
+  return dateToLocalDateString(date);
 }
 
 function formatPeriod(value: string, mode: ViewMode) {
