@@ -1,0 +1,239 @@
+import type { LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerTask, TaskPriority, TaskStatus } from "../types";
+
+const configStorageKey = "seqra.lanSync.config";
+const expectedService = "seqra-lan-server";
+const fallbackModules = ["内容生产", "客户交付", "运营管理", "效率工具", "其他"];
+const priorities: TaskPriority[] = ["高", "中", "低"];
+const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
+const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
+
+interface ApiResponse<T> {
+  ok: boolean;
+  data?: T;
+  count?: number;
+  modules?: ServerModuleDTO[];
+  error?: { code?: string; message?: string };
+}
+
+interface ServerTaskDTO {
+  id: string;
+  title?: string;
+  description?: string | null;
+  module?: string | null;
+  status?: string | null;
+  priority?: string | null;
+  note_color?: string | null;
+  noteColor?: string | null;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  owner?: string | null;
+  project_id?: string | null;
+  start_date?: string | null;
+  start?: string | null;
+  due_date?: string | null;
+  end?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
+  deletedAt?: string | null;
+  version?: number;
+  last_modified_by?: string | null;
+  sync_status?: string | null;
+  sort_order?: number;
+  order?: number;
+}
+
+interface ServerModuleDTO {
+  id?: string;
+  name: string;
+  sort_order?: number;
+}
+
+interface SyncPushResponse {
+  accepted?: unknown[];
+  rejected?: unknown[];
+}
+
+export const lanSyncService = {
+  readConfig(): LanSyncConfig {
+    const saved = window.localStorage.getItem(configStorageKey);
+    if (!saved) return { host: "", port: "3100" };
+    try {
+      const parsed = JSON.parse(saved) as Partial<LanSyncConfig>;
+      return {
+        host: typeof parsed.host === "string" ? parsed.host : "",
+        port: typeof parsed.port === "string" ? parsed.port : "3100",
+      };
+    } catch {
+      return { host: "", port: "3100" };
+    }
+  },
+
+  saveConfig(config: LanSyncConfig): LanSyncConfig {
+    const normalized = normalizeConfig(config);
+    window.localStorage.setItem(configStorageKey, JSON.stringify(normalized));
+    return normalized;
+  },
+
+  async checkHealth(config: LanSyncConfig): Promise<LanSyncHealth> {
+    const baseUrl = buildBaseUrl(config);
+    const health = await requestJson<LanSyncHealth>(`${baseUrl}/health`);
+    if (!health.ok) throw new Error("健康检查响应 ok 不为 true");
+    if (health.service && health.service !== expectedService) {
+      throw new Error(`服务不匹配: ${health.service}`);
+    }
+    return health;
+  },
+
+  async pullPlannerData(config: LanSyncConfig): Promise<LanSyncPullResult> {
+    const baseUrl = buildBaseUrl(config);
+    const response = await requestJson<ApiResponse<ServerTaskDTO[]>>(`${baseUrl}/api/v1/tasks?includeDeleted=1`);
+    if (!response.ok || !Array.isArray(response.data)) {
+      throw new Error(response.error?.message ?? "任务响应结构不匹配");
+    }
+    const tasks = response.data.map(toPlannerTask);
+    const remoteModules = (response.modules ?? [])
+      .map((item) => item.name)
+      .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
+    const modules = unique([...remoteModules, ...tasks.map((task) => task.module), ...fallbackModules]);
+    return {
+      data: { tasks, modules },
+      taskCount: tasks.filter((task) => !task.deletedAt).length,
+      moduleCount: modules.length,
+    };
+  },
+
+  async pushPlannerData(config: LanSyncConfig, data: PlannerData): Promise<LanSyncPushResult> {
+    const baseUrl = buildBaseUrl(config);
+    const response = await requestJson<ApiResponse<SyncPushResponse>>(`${baseUrl}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        platform: "windows",
+        deviceId: "windows-tauri",
+        userId: "local_user",
+        tasks: data.tasks.map(toServerTask),
+      }),
+    });
+    if (!response.ok || !response.data) {
+      throw new Error(response.error?.message ?? "推送响应结构不匹配");
+    }
+    return {
+      accepted: Array.isArray(response.data.accepted) ? response.data.accepted.length : 0,
+      rejected: Array.isArray(response.data.rejected) ? response.data.rejected.length : 0,
+    };
+  },
+};
+
+function normalizeConfig(config: LanSyncConfig): LanSyncConfig {
+  const host = config.host.trim().replace(/\/+$/, "");
+  const port = (config.port.trim() || "3100").replace(/[^\d]/g, "") || "3100";
+  return { host, port };
+}
+
+function buildBaseUrl(config: LanSyncConfig): string {
+  const normalized = normalizeConfig(config);
+  if (!normalized.host) throw new Error("请先输入服务器地址");
+  if (/^https?:\/\//i.test(normalized.host)) {
+    const url = new URL(normalized.host);
+    if (!url.port && normalized.port) url.port = normalized.port;
+    return url.toString().replace(/\/+$/, "");
+  }
+  return `http://${normalized.host}:${normalized.port}`;
+}
+
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 7000);
+  try {
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    const text = await response.text();
+    const body = text ? JSON.parse(text) as T : ({} as T);
+    if (!response.ok) {
+      const message = getErrorMessage(body) || `HTTP ${response.status}`;
+      throw new Error(message);
+    }
+    return body;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+function getErrorMessage(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const error = (value as { error?: { message?: unknown } }).error;
+  return typeof error?.message === "string" ? error.message : "";
+}
+
+function toPlannerTask(task: ServerTaskDTO): PlannerTask {
+  const start = normalizeDay(task.start_date ?? task.start);
+  const end = normalizeDay(task.due_date ?? task.end) || start;
+  return {
+    id: task.id,
+    title: task.title?.trim() || "未命名任务",
+    module: task.module?.trim() || "其他",
+    owner: task.owner_name?.trim() || task.owner?.trim() || "我",
+    start,
+    end: end < start ? start : end,
+    order: typeof task.sort_order === "number" ? task.sort_order : (typeof task.order === "number" ? task.order : 0),
+    priority: asPriority(task.priority),
+    status: asStatus(task.status),
+    noteColor: asNoteColor(task.note_color ?? task.noteColor),
+    note: task.description ?? "",
+    deletedAt: task.deleted_at ?? task.deletedAt ?? null,
+  };
+}
+
+function toServerTask(task: PlannerTask): ServerTaskDTO {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.note,
+    module: task.module,
+    status: task.status,
+    priority: task.priority,
+    note_color: task.noteColor,
+    owner_id: "local_user",
+    owner_name: task.owner,
+    project_id: null,
+    start_date: task.start,
+    due_date: task.end,
+    deleted_at: task.deletedAt ?? null,
+    sort_order: task.order,
+  };
+}
+
+function normalizeDay(value: string | null | undefined): string {
+  if (!value) return todayString();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return todayString();
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function todayString(): string {
+  const date = new Date();
+  const year = date.getFullYear();
+  const month = `${date.getMonth() + 1}`.padStart(2, "0");
+  const day = `${date.getDate()}`.padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function asPriority(value: string | null | undefined): TaskPriority {
+  return priorities.includes(value as TaskPriority) ? value as TaskPriority : "中";
+}
+
+function asStatus(value: string | null | undefined): TaskStatus {
+  return statuses.includes(value as TaskStatus) ? value as TaskStatus : "待开始";
+}
+
+function asNoteColor(value: string | null | undefined): NoteColor {
+  return noteColors.includes(value as NoteColor) ? value as NoteColor : "paper";
+}
+
+function unique(values: string[]): string[] {
+  return Array.from(new Set(values.map((value) => value.trim()).filter(Boolean)));
+}

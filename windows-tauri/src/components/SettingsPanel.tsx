@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Database, FolderSync, Info, Monitor, SlidersHorizontal, X } from "lucide-react";
-import type { BackupInfo, ThemeMode } from "../types";
+import type { BackupInfo, LanSyncConfig, LanSyncHealth, ThemeMode } from "../types";
 
 type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
 const themeOptions: { value: ThemeMode; label: string }[] = [
@@ -27,12 +27,21 @@ export function SettingsPanel(props: {
   onRestoreBackup: (backup: BackupInfo) => Promise<boolean>;
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
+  initialLanSyncConfig: LanSyncConfig;
+  onSaveLanSyncConfig: (config: LanSyncConfig) => LanSyncConfig;
+  onTestLanSync: (config: LanSyncConfig) => Promise<LanSyncHealth | null>;
+  onPullLanSync: (config: LanSyncConfig) => Promise<string | null>;
+  onPushLanSync: (config: LanSyncConfig) => Promise<string | null>;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("通用");
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
   const [backupLoading, setBackupLoading] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<BackupInfo | null>(null);
   const [restoreLoading, setRestoreLoading] = useState(false);
+  const [lanConfig, setLanConfig] = useState<LanSyncConfig>(props.initialLanSyncConfig);
+  const [lanHealth, setLanHealth] = useState<LanSyncHealth | null>(null);
+  const [lanStatus, setLanStatus] = useState("尚未测试连接");
+  const [lanLoading, setLanLoading] = useState<"test" | "pull" | "push" | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -66,6 +75,34 @@ export function SettingsPanel(props: {
       setRestoreTarget(null);
     }
     setRestoreLoading(false);
+  }
+
+  function saveLanConfig() {
+    const saved = props.onSaveLanSyncConfig(lanConfig);
+    setLanConfig(saved);
+    setLanStatus("已保存服务器地址");
+  }
+
+  async function testLanConnection() {
+    setLanLoading("test");
+    const health = await props.onTestLanSync(lanConfig);
+    setLanHealth(health);
+    setLanStatus(health ? `连接成功，schema ${health.schemaVersion ?? "unknown"}` : "连接失败");
+    setLanLoading(null);
+  }
+
+  async function pullLanTasks() {
+    setLanLoading("pull");
+    const message = await props.onPullLanSync(lanConfig);
+    if (message) setLanStatus(message);
+    setLanLoading(null);
+  }
+
+  async function pushLanTasks() {
+    setLanLoading("push");
+    const message = await props.onPushLanSync(lanConfig);
+    if (message) setLanStatus(message);
+    setLanLoading(null);
   }
 
   const body = useMemo(() => {
@@ -131,11 +168,28 @@ export function SettingsPanel(props: {
       return (
         <SettingsSection title="同步">
           <InfoGrid items={[
-            ["LAN 同步", "未启用"],
-            ["配对设备", "未启用"],
-            ["服务器连接", "未启用"],
+            ["LAN 同步", "手动同步"],
+            ["服务器连接", lanStatus],
+            ["服务版本", lanHealth?.version ?? "未连接"],
+            ["服务 ID", lanHealth?.serverId ?? "未连接"],
           ]} />
-          <p className="settings-copy">LAN 同步将在后续版本同步。</p>
+          <div className="settings-lan-form">
+            <label>
+              <span>服务器地址</span>
+              <input value={lanConfig.host} onChange={(event) => setLanConfig({ ...lanConfig, host: event.target.value })} placeholder="例如 10.100.11.86" />
+            </label>
+            <label>
+              <span>端口</span>
+              <input value={lanConfig.port} onChange={(event) => setLanConfig({ ...lanConfig, port: event.target.value })} placeholder="3100" />
+            </label>
+          </div>
+          <div className="settings-actions">
+            <button onClick={saveLanConfig}>保存地址</button>
+            <button className="primary" onClick={testLanConnection} disabled={lanLoading !== null}>{lanLoading === "test" ? "测试中..." : "测试连接"}</button>
+            <button onClick={pullLanTasks} disabled={lanLoading !== null}>{lanLoading === "pull" ? "拉取中..." : "拉取任务"}</button>
+            <button onClick={pushLanTasks} disabled={lanLoading !== null}>{lanLoading === "push" ? "推送中..." : "推送任务"}</button>
+          </div>
+          <p className="settings-copy">当前为手动 LAN 同步基础版，不做后台自动同步，不启用账号或云端依赖。</p>
         </SettingsSection>
       );
     }
@@ -151,7 +205,7 @@ export function SettingsPanel(props: {
         ]} />
       </SettingsSection>
     );
-  }, [activeTab, backupLoading, backups, props, restoreLoading]);
+  }, [activeTab, backupLoading, backups, lanConfig, lanHealth, lanLoading, lanStatus, props, restoreLoading]);
 
   return (
     <div className="dialog-backdrop settings-backdrop" role="presentation">

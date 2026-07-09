@@ -72,3 +72,29 @@ export interface BackupInfo {
   file_size: number;
   created_at: string;
 }
+
+export interface LanSyncConfig {
+  host: string;
+  port: string;
+}
+
+export interface LanSyncHealth {
+  ok: boolean;
+  service?: string;
+  version?: string;
+  syncGuardVersion?: string;
+  serverId?: string | null;
+  schemaVersion?: string | null;
+  time?: string;
+}
+
+export interface LanSyncPullResult {
+  data: PlannerData;
+  taskCount: number;
+  moduleCount: number;
+}
+
+export interface LanSyncPushResult {
+  accepted: number;
+  rejected: number;
+}

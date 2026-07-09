@@ -20,12 +20,13 @@ import {
   X,
 } from "lucide-react";
 import { plannerRepository } from "./repositories/plannerRepository";
+import { lanSyncService } from "./services/lanSyncService";
 import { DailyBoard } from "./components/DailyBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCanvas } from "./components/TaskCanvas";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, CanvasItem, DailyTaskPlacement, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, CanvasItem, DailyTaskPlacement, DensityMode, LanSyncConfig, LanSyncHealth, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -517,6 +518,54 @@ export function App() {
     }
   }
 
+  function saveLanSyncConfig(config: LanSyncConfig): LanSyncConfig {
+    const saved = lanSyncService.saveConfig(config);
+    showToast("已保存 LAN 服务器地址", "success");
+    return saved;
+  }
+
+  async function testLanSync(config: LanSyncConfig): Promise<LanSyncHealth | null> {
+    try {
+      const saved = lanSyncService.saveConfig(config);
+      const health = await lanSyncService.checkHealth(saved);
+      showToast("LAN 服务器连接成功", "success");
+      return health;
+    } catch (err) {
+      showToast(`LAN 连接失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      return null;
+    }
+  }
+
+  async function pullLanSync(config: LanSyncConfig): Promise<string | null> {
+    try {
+      const saved = lanSyncService.saveConfig(config);
+      const result = await lanSyncService.pullPlannerData(saved);
+      await plannerRepository.savePlannerData(result.data);
+      setData(result.data);
+      const message = `已拉取 ${result.taskCount} 项任务、${result.moduleCount} 个模块`;
+      showToast(message, "success");
+      return message;
+    } catch (err) {
+      const message = `LAN 拉取失败: ${err instanceof Error ? err.message : String(err)}`;
+      showToast(message, "error");
+      return null;
+    }
+  }
+
+  async function pushLanSync(config: LanSyncConfig): Promise<string | null> {
+    try {
+      const saved = lanSyncService.saveConfig(config);
+      const result = await lanSyncService.pushPlannerData(saved, data);
+      const message = `推送完成：成功 ${result.accepted}，冲突/失败 ${result.rejected}`;
+      showToast(message, result.rejected > 0 ? "error" : "success");
+      return message;
+    } catch (err) {
+      const message = `LAN 推送失败: ${err instanceof Error ? err.message : String(err)}`;
+      showToast(message, "error");
+      return null;
+    }
+  }
+
   async function migrateLegacyDailySelections() {
     const legacy = readLegacyDailySelections();
     const entries = Object.entries(legacy).filter(([, ids]) => ids.length > 0);
@@ -760,6 +809,11 @@ export function App() {
           onRestoreBackup={handleRestoreBackup}
           themeMode={themeMode}
           onThemeModeChange={changeThemeMode}
+          initialLanSyncConfig={lanSyncService.readConfig()}
+          onSaveLanSyncConfig={saveLanSyncConfig}
+          onTestLanSync={testLanSync}
+          onPullLanSync={pullLanSync}
+          onPushLanSync={pushLanSync}
         />
       ) : null}
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}

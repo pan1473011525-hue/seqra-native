@@ -1330,6 +1330,36 @@ body.theme-dark .swatch.note-wheat { --note-bg: oklch(36% 0.062 82); }
   background: var(--blue);
   color: var(--blue-ink);
 }
+.settings-actions button:disabled {
+  opacity: 0.58;
+  cursor: default;
+}
+.settings-actions button:disabled:hover {
+  background: var(--button);
+}
+.settings-lan-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  gap: 10px;
+}
+.settings-lan-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.settings-lan-form input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field-bg);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 760;
+}
 .settings-backup-list {
   display: grid;
   gap: 7px;
