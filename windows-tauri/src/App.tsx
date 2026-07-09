@@ -24,7 +24,7 @@ import { DailyBoard } from "./components/DailyBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, DailyBoardSelections, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -37,6 +37,7 @@ const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
 const themeStorageKey = "seqra.themeMode";
+const dailyBoardStorageKey = "seqra.dailyBoard.taskIdsByDate";
 const themeModeLabels: Record<ThemeMode, string> = {
   system: "跟随系统",
   light: "浅色模式",
@@ -86,6 +87,7 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("周");
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
+  const [dailySelections, setDailySelections] = useState<DailyBoardSelections>(() => readDailySelections());
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
@@ -135,6 +137,10 @@ export function App() {
   useEffect(() => {
     window.localStorage?.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
+
+  useEffect(() => {
+    window.localStorage?.setItem(dailyBoardStorageKey, JSON.stringify(dailySelections));
+  }, [dailySelections]);
 
   useEffect(() => {
     document.body.classList.remove("theme-light", "theme-dark");
@@ -301,14 +307,22 @@ export function App() {
   const displayTasks = sortedTasks;
 
   const dailyTasks = useMemo(() => {
+    const selectedIds = dailySelections[today] ?? [];
     return data.tasks
-      .filter((task) => !task.deletedAt && task.start <= today && task.end >= today)
+      .filter((task) => selectedIds.includes(task.id))
+      .filter((task) => !task.deletedAt)
       .sort((left, right) => {
         const leftDone = left.status === "已完成" ? 1 : 0;
         const rightDone = right.status === "已完成" ? 1 : 0;
-        return leftDone - rightDone || left.order - right.order;
+        return leftDone - rightDone || selectedIds.indexOf(left.id) - selectedIds.indexOf(right.id);
       });
-  }, [data.tasks, today]);
+  }, [dailySelections, data.tasks, today]);
+
+  const dailyCandidateTasks = useMemo(() => {
+    return data.tasks
+      .filter((task) => !task.deletedAt && task.status !== "已完成")
+      .sort((left, right) => left.order - right.order);
+  }, [data.tasks]);
 
   const summaryTasks = useMemo(() => {
     return data.tasks
@@ -328,6 +342,9 @@ export function App() {
     const nextTasks = exists ? data.tasks.map((item) => (item.id === normalized.id ? normalized : item)) : [...data.tasks, normalized];
     const nextModules = unique([...data.modules, normalized.module]);
     if (!await commit({ tasks: nextTasks, modules: nextModules })) return;
+    if (!exists && workspaceMode === "daily") {
+      addDailyTaskId(today, normalized.id);
+    }
     showToast(exists ? "任务已更新" : "已添加任务", "success");
     setEditingTask(null);
   }
@@ -401,6 +418,22 @@ export function App() {
 
   function startNewTask() {
     setEditingTask(emptyTask(data.modules, workspaceMode === "daily" ? today : selectedDate));
+  }
+
+  function addDailyTaskId(date: string, taskId: string) {
+    setDailySelections((current) => {
+      const ids = current[date] ?? [];
+      if (ids.includes(taskId)) return current;
+      return { ...current, [date]: [...ids, taskId] };
+    });
+  }
+
+  function removeDailyTaskId(date: string, taskId: string) {
+    setDailySelections((current) => {
+      const ids = current[date] ?? [];
+      return { ...current, [date]: ids.filter((id) => id !== taskId) };
+    });
+    showToast("已从今日任务移除", "success");
   }
 
   return (
@@ -560,10 +593,13 @@ export function App() {
         ) : workspaceMode === "daily" ? (
           <DailyBoard
             tasks={dailyTasks}
+            availableTasks={dailyCandidateTasks}
+            addedTaskIds={dailySelections[today] ?? []}
             density={density}
             today={today}
-            totalTasks={data.tasks.filter((task) => !task.deletedAt).length}
             onAdd={startNewTask}
+            onAddTask={(taskId) => addDailyTaskId(today, taskId)}
+            onRemoveTask={(taskId) => removeDailyTaskId(today, taskId)}
             onEdit={setEditingTask}
             onUpdate={updateTask}
             onDelete={softDeleteTask}
@@ -575,6 +611,7 @@ export function App() {
             tasks={summaryTasks}
             viewMode={viewMode}
             periodLabel={formatPeriod(selectedDate, viewMode)}
+            periodRange={formatReportPeriod(selectedDate, viewMode)}
             today={today}
             onCopy={copySummaryText}
           />
@@ -847,6 +884,22 @@ function readStoredThemeMode(): ThemeMode {
   return themeModeValues.includes(value as ThemeMode) ? (value as ThemeMode) : "system";
 }
 
+function readDailySelections(): DailyBoardSelections {
+  if (typeof window === "undefined") return {};
+  const raw = window.localStorage?.getItem(dailyBoardStorageKey);
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).map(([date, ids]) => [
+      date,
+      Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [],
+    ]));
+  } catch {
+    return {};
+  }
+}
+
 function getSystemTheme(): "light" | "dark" {
   if (typeof window === "undefined") return "light";
   return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -925,6 +978,17 @@ function formatPeriod(value: string, mode: ViewMode) {
   return "全部任务";
 }
 
+function formatReportPeriod(value: string, mode: ViewMode) {
+  const d = new Date(`${value}T12:00:00`);
+  if (mode === "周") {
+    const [start, end] = weekRange(d);
+    return `${fullDotDate(start)} - ${sameYear(start, end) ? monthDayDot(end) : fullDotDate(end)}`;
+  }
+  if (mode === "月") return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}`;
+  if (mode === "季度") return `${d.getFullYear()}年第${Math.floor(d.getMonth() / 3) + 1}季度`;
+  return "全部任务";
+}
+
 function getWorkspaceTitle(viewMode: ViewMode, quickView: QuickView) {
   if (quickView === "已完成") return "已完成";
   if (quickView === "回收站") return "回收站";
@@ -936,3 +1000,6 @@ function getWorkspaceTitle(viewMode: ViewMode, quickView: QuickView) {
 }
 
 function shortDate(d: Date) { return `${String(d.getFullYear()).slice(2)}-${d.getMonth() + 1}-${d.getDate()}`; }
+function fullDotDate(d: Date) { return `${d.getFullYear()}.${monthDayDot(d)}`; }
+function monthDayDot(d: Date) { return `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`; }
+function sameYear(left: Date, right: Date) { return left.getFullYear() === right.getFullYear(); }

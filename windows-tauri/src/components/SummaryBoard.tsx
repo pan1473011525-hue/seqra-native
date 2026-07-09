@@ -7,6 +7,7 @@ interface SummaryBoardProps {
   tasks: PlannerTask[];
   viewMode: ViewMode;
   periodLabel: string;
+  periodRange: string;
   today: string;
   onCopy: (text: string) => void;
 }
@@ -23,7 +24,7 @@ export function SummaryBoard(props: SummaryBoardProps) {
     .filter((task) => task.status !== "已完成" && task.end >= props.today)
     .sort((left, right) => left.end.localeCompare(right.end) || left.order - right.order)
     .slice(0, 5);
-  const reportText = buildReportText(props.tasks, props.viewMode, props.periodLabel, rate);
+  const reportText = buildReportText(props.tasks, props.viewMode, props.periodRange, rate);
 
   return (
     <section className="summary-board" aria-label="任务总结">
@@ -120,16 +121,16 @@ function buildModuleStats(tasks: PlannerTask[]) {
     .slice(0, 8);
 }
 
-function buildReportText(tasks: PlannerTask[], viewMode: ViewMode, periodLabel: string, rate: number) {
-  const title = viewMode === "周" ? "本周工作总结" : viewMode === "月" ? "本月工作总结" : viewMode === "季度" ? "本季度工作总结" : "全部工作总结";
+function buildReportText(tasks: PlannerTask[], viewMode: ViewMode, periodRange: string, rate: number) {
+  const title = reportTitle(viewMode, periodRange);
   const lines = [
-    `${title}（${periodLabel}）`,
-    `总计：${tasks.length} 项`,
-    `已完成：${tasks.filter((task) => task.status === "已完成").length} 项`,
-    `推进中：${tasks.filter((task) => task.status === "推进中").length} 项`,
-    `规划中：${tasks.filter((task) => task.status === "规划中").length} 项`,
-    `待开始：${tasks.filter((task) => task.status === "待开始").length} 项`,
-    `完成率：${rate}%`,
+    `${title}（${periodRange}）`,
+    `总计： ${tasks.length} 项`,
+    `已完成： ${tasks.filter((task) => task.status === "已完成").length} 项`,
+    `推进中： ${tasks.filter((task) => task.status === "推进中").length} 项`,
+    `规划中： ${tasks.filter((task) => task.status === "规划中").length} 项`,
+    `待开始： ${tasks.filter((task) => task.status === "待开始").length} 项`,
+    `完成率： ${rate}%`,
   ];
 
   for (const status of statusOrder) {
@@ -137,13 +138,32 @@ function buildReportText(tasks: PlannerTask[], viewMode: ViewMode, periodLabel: 
     if (group.length === 0) continue;
     lines.push(`${status}（${group.length}）：`);
     group.forEach((task, index) => {
-      lines.push(`${index + 1}. ${sanitize(task.title)}｜${sanitize(task.module)}｜${sanitize(task.owner)}｜截止 ${task.end}`);
+      lines.push(`${index + 1}. ${sanitize(task.title)}｜${sanitize(task.module)}｜${sanitize(task.owner)}｜截止 ${formatMonthDay(task.end)}`);
       const note = sanitize(task.note);
-      if (note) lines.push(`   便签：${note}`);
+      if (note) lines.push(`  便签： ${note}`);
     });
   }
 
   return lines.join("\n");
+}
+
+function reportTitle(viewMode: ViewMode, periodRange: string) {
+  if (viewMode === "周") return "本周工作总结";
+  if (viewMode === "月") {
+    const [year, month] = periodRange.split(".").map((part) => Number(part));
+    return Number.isFinite(year) && Number.isFinite(month) ? `${year}年${month}月工作总结` : "本月工作总结";
+  }
+  if (viewMode === "季度") {
+    const match = periodRange.match(/^(\d{4})年第(\d)季度$/);
+    return match ? `${match[1]}年第${match[2]}季度工作总结` : "本季度工作总结";
+  }
+  return "全部工作总结";
+}
+
+function formatMonthDay(value: string) {
+  const parts = value.split("-");
+  if (parts.length !== 3) return value;
+  return `${parts[1]}.${parts[2]}`;
 }
 
 function sanitize(value: string) {

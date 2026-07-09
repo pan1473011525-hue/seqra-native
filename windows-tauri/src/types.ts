@@ -7,6 +7,8 @@ export type DensityMode = "overview" | "default";
 export type ThemeMode = "system" | "light" | "dark";
 export type WorkspaceMode = "planner" | "daily" | "summary";
 
+export type DailyBoardSelections = Record<string, string[]>;
+
 export interface PlannerTask {
   id: string;
   title: string;
