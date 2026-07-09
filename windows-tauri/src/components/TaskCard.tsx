@@ -65,7 +65,7 @@ export function TaskCard(props: TaskCardProps) {
             <h2>{task.title}</h2>
           </div>
           <time>{task.start} / {task.end}</time>
-          <div className="task-tags">
+          <div className="task-tags overview-tags">
             <span>{task.module}</span><span>{task.owner}</span><span>{task.status}</span>
           </div>
           <div className="card-actions">
@@ -106,8 +106,6 @@ export function TaskCard(props: TaskCardProps) {
             <div className="action-rail">
               <button onClick={() => props.onEdit(task)} title="编辑"><Edit3 size={12} /></button>
               <button onClick={() => props.onDelete(task)} title="删除"><Trash2 size={12} /></button>
-              <button onClick={() => props.onMove(task, -1)} title="上移">↑</button>
-              <button onClick={() => props.onMove(task, 1)} title="下移">↓</button>
             </div>
           ) : null}
         </div>
@@ -181,8 +179,6 @@ export function TaskCard(props: TaskCardProps) {
           <div className="action-rail">
             <button onClick={() => props.onEdit(task)} title="编辑"><Edit3 size={13} /></button>
             <button onClick={() => props.onDelete(task)} title="删除"><Trash2 size={13} /></button>
-            <button onClick={() => props.onMove(task, -1)} title="上移">↑</button>
-            <button onClick={() => props.onMove(task, 1)} title="下移">↓</button>
           </div>
         ) : null}
       </div>
