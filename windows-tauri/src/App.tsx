@@ -92,6 +92,7 @@ export function App() {
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
   const [dailyPlacements, setDailyPlacements] = useState<DailyTaskPlacement[]>([]);
   const [canvasItems, setCanvasItems] = useState<CanvasItem[]>([]);
+  const [canvasOwnerTaskId, setCanvasOwnerTaskId] = useState<string | null>(null);
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
@@ -129,6 +130,14 @@ export function App() {
       showToast(`数据加载失败: ${error instanceof Error ? error.message : String(error)}`, "error");
     });
   }, [showToast]);
+
+  useEffect(() => {
+    const handleContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+    };
+    window.addEventListener("contextmenu", handleContextMenu);
+    return () => window.removeEventListener("contextmenu", handleContextMenu);
+  }, []);
 
   useEffect(() => {
     const query = window.matchMedia?.("(prefers-color-scheme: dark)");
@@ -290,7 +299,10 @@ export function App() {
   }
 
   const weekDays = useMemo(() => makeWeekDays(selectedDate), [selectedDate]);
-  const openPlanner = useCallback(() => setWorkspaceMode("planner"), []);
+  const openPlanner = useCallback(() => {
+    setWorkspaceMode("planner");
+    setCanvasOwnerTaskId(null);
+  }, []);
 
   const loadDailyPlacements = useCallback(async () => {
     try {
@@ -302,11 +314,12 @@ export function App() {
 
   const loadCanvasItems = useCallback(async () => {
     try {
-      setCanvasItems(await plannerRepository.loadCanvasItems());
+      if (!canvasOwnerTaskId) return;
+      setCanvasItems(await plannerRepository.loadCanvasItems(canvasOwnerTaskId));
     } catch (err) {
       showToast(`读取任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
-  }, [showToast]);
+  }, [canvasOwnerTaskId, showToast]);
 
   useEffect(() => {
     if (workspaceMode === "daily") {
@@ -315,16 +328,26 @@ export function App() {
   }, [loadDailyPlacements, workspaceMode]);
 
   useEffect(() => {
-    if (workspaceMode === "canvas") {
+    if (workspaceMode === "canvas" && canvasOwnerTaskId) {
       void loadCanvasItems();
     }
-  }, [loadCanvasItems, workspaceMode]);
+  }, [canvasOwnerTaskId, loadCanvasItems, workspaceMode]);
 
   useEffect(() => {
     if (dailyMigrationRan.current || data.tasks.length === 0) return;
     dailyMigrationRan.current = true;
     void migrateLegacyDailySelections();
   }, [data.tasks.length]);
+
+  const activeTasks = useMemo(() => data.tasks.filter((task) => !task.deletedAt), [data.tasks]);
+
+  const usableModules = useMemo(() => {
+    return unique([
+      ...data.modules,
+      ...activeTasks.map((task) => task.module),
+      "其他",
+    ]);
+  }, [activeTasks, data.modules]);
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -381,14 +404,27 @@ export function App() {
 
   const activeCount = visibleTasks.filter((task) => task.status === "推进中").length;
   const doneCount = visibleTasks.filter((task) => task.status === "已完成").length;
-  const workspaceTitle = workspaceMode === "daily" ? "今日任务" : workspaceMode === "summary" ? "任务总结" : workspaceMode === "canvas" ? "任务画布" : getWorkspaceTitle(viewMode, quickView);
+  const canvasOwnerTask = canvasOwnerTaskId ? data.tasks.find((task) => task.id === canvasOwnerTaskId && !task.deletedAt) ?? null : null;
+  const workspaceTitle = workspaceMode === "daily"
+    ? "今日任务"
+    : workspaceMode === "summary"
+      ? "任务总结"
+      : workspaceMode === "canvas"
+        ? `任务画布${canvasOwnerTask ? ` · ${canvasOwnerTask.title}` : ""}`
+        : getWorkspaceTitle(viewMode, quickView);
   const showWeekStrip = workspaceMode === "planner" && viewMode === "周" && quickView === "当前周期";
+
+  useEffect(() => {
+    if (workspaceMode === "canvas" && canvasOwnerTaskId && !canvasOwnerTask) {
+      openPlanner();
+    }
+  }, [canvasOwnerTask, canvasOwnerTaskId, openPlanner, workspaceMode]);
 
   async function saveTask(task: PlannerTask) {
     const normalized = { ...task, end: task.end < task.start ? task.start : task.end };
     const exists = data.tasks.some((item) => item.id === normalized.id);
     const nextTasks = exists ? data.tasks.map((item) => (item.id === normalized.id ? normalized : item)) : [...data.tasks, normalized];
-    const nextModules = unique([...data.modules, normalized.module]);
+    const nextModules = unique([...usableModules, normalized.module]);
     if (!await commit({ tasks: nextTasks, modules: nextModules })) return;
     if (!exists && workspaceMode === "daily") {
       await addDailyTaskId(today, normalized.id);
@@ -465,7 +501,7 @@ export function App() {
   }
 
   function startNewTask() {
-    setEditingTask(emptyTask(data.modules, workspaceMode === "daily" ? today : selectedDate));
+    setEditingTask(emptyTask(usableModules, workspaceMode === "daily" ? today : selectedDate));
   }
 
   async function addDailyTaskId(date: string, taskId: string) {
@@ -489,13 +525,22 @@ export function App() {
   }
 
   async function addCanvasTask(taskId: string) {
+    if (!canvasOwnerTaskId) {
+      showToast("请先从任务卡片进入画布", "error");
+      return;
+    }
     try {
-      await plannerRepository.addCanvasItem(taskId);
+      await plannerRepository.addCanvasItem(canvasOwnerTaskId, taskId);
       await loadCanvasItems();
       showToast("已添加到任务画布", "success");
     } catch (err) {
       showToast(`添加到任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
+  }
+
+  function openTaskCanvas(task: PlannerTask) {
+    setCanvasOwnerTaskId(task.id);
+    setWorkspaceMode("canvas");
   }
 
   async function updateCanvasItem(item: CanvasItem) {
@@ -635,14 +680,11 @@ export function App() {
           <section className="side-section">
             <h2>工作辅助</h2>
             <div className="tool-links">
-              <button className={workspaceMode === "daily" ? "selected" : ""} onClick={() => setWorkspaceMode("daily")} title="今日任务">
+              <button className={workspaceMode === "daily" ? "selected" : ""} onClick={() => { setCanvasOwnerTaskId(null); setWorkspaceMode("daily"); }} title="今日任务">
                 <ListTodo size={15} />今日任务
               </button>
-              <button className={workspaceMode === "summary" ? "selected" : ""} onClick={() => setWorkspaceMode("summary")} title="任务总结">
+              <button className={workspaceMode === "summary" ? "selected" : ""} onClick={() => { setCanvasOwnerTaskId(null); setWorkspaceMode("summary"); }} title="任务总结">
                 <ClipboardList size={15} />任务总结
-              </button>
-              <button className={workspaceMode === "canvas" ? "selected" : ""} onClick={() => setWorkspaceMode("canvas")} title="任务画布">
-                <CanvasIcon size={15} />任务画布
               </button>
             </div>
           </section>
@@ -662,12 +704,12 @@ export function App() {
               <h2>模块</h2>
               <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={() => setModuleModal({ kind: "add" })}><Plus size={15} /></button>
             </div>
-            <ModuleButton name="全部" count={data.tasks.filter((task) => !task.deletedAt).length} selected={selectedModule === "全部" && workspaceMode === "planner"} onClick={(name) => { openPlanner(); setSelectedModule(name); }} />
-            {data.modules.map((module) => (
+            <ModuleButton name="全部" count={activeTasks.length} selected={selectedModule === "全部" && workspaceMode === "planner"} onClick={(name) => { openPlanner(); setSelectedModule(name); }} />
+            {usableModules.map((module) => (
               <ModuleButton
                 key={module}
                 name={module}
-                count={data.tasks.filter((task) => task.module === module && !task.deletedAt).length}
+                count={activeTasks.filter((task) => task.module === module).length}
                 selected={selectedModule === module && workspaceMode === "planner"}
                 onClick={(name) => { openPlanner(); setSelectedModule(name); }}
                 onMenu={(name, x, y) => setModuleMenu({ name, x, y })}
@@ -744,6 +786,8 @@ export function App() {
                   onMove={moveTask}
                   onDragStart={setDraggingTaskID}
                   onDrop={dropOnTask}
+                  modules={usableModules}
+                  onOpenCanvas={openTaskCanvas}
                 />
               ))}
             </section>
@@ -763,15 +807,21 @@ export function App() {
             onDelete={softDeleteTask}
             onDragStart={() => undefined}
             onDrop={() => undefined}
+            modules={usableModules}
+            onOpenCanvas={openTaskCanvas}
           />
         ) : workspaceMode === "canvas" ? (
-          <TaskCanvas
-            tasks={data.tasks.filter((task) => !task.deletedAt)}
-            items={canvasItems}
-            onAddTask={addCanvasTask}
-            onUpdateItem={updateCanvasItem}
-            onRemoveItem={removeCanvasItem}
-          />
+          canvasOwnerTask ? (
+            <TaskCanvas
+              ownerTask={canvasOwnerTask}
+              tasks={activeTasks}
+              items={canvasItems}
+              onAddTask={addCanvasTask}
+              onUpdateItem={updateCanvasItem}
+              onRemoveItem={removeCanvasItem}
+              onBack={openPlanner}
+            />
+          ) : null
         ) : (
           <SummaryBoard
             tasks={summaryTasks}
@@ -789,8 +839,8 @@ export function App() {
         </button>
       </section>
 
-      {editingTask ? <TaskDialog task={editingTask} modules={data.modules} onCancel={() => setEditingTask(null)} onSave={saveTask} /> : null}
-      {moduleModal ? <ModuleModal modal={moduleModal} modules={data.modules} onClose={() => setModuleModal(null)} onAdd={handleModuleAdd} onRename={handleModuleRename} onDelete={handleModuleDelete} /> : null}
+      {editingTask ? <TaskDialog task={editingTask} modules={usableModules} onCancel={() => setEditingTask(null)} onSave={saveTask} /> : null}
+      {moduleModal ? <ModuleModal modal={moduleModal} modules={usableModules} onClose={() => setModuleModal(null)} onAdd={handleModuleAdd} onRename={handleModuleRename} onDelete={handleModuleDelete} /> : null}
       {moduleMenu ? (
         <ModuleContextMenu
           menu={moduleMenu}
@@ -878,15 +928,6 @@ function IncompleteIcon({ size = 16 }: { size?: number }) {
   );
 }
 
-function CanvasIcon({ size = 16 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-      <rect x="2.5" y="3" width="11" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M5.2 6.1h5.6M5.2 9h3.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function ModuleButton(props: { name: string; count: number; selected: boolean; onClick: (name: string) => void; onMenu?: (name: string, x: number, y: number) => void }) {
   return (
     <div
@@ -934,6 +975,7 @@ function CompactMetric(props: { label: string; value: number }) {
 function TaskDialog(props: { task: PlannerTask; modules: string[]; onCancel: () => void; onSave: (task: PlannerTask) => Promise<void> }) {
   const [draft, setDraft] = useState(props.task);
   const [error, setError] = useState("");
+  const moduleOptions = useMemo(() => unique([...props.modules, draft.module || "其他"]), [draft.module, props.modules]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!draft.title.trim()) {
@@ -955,12 +997,11 @@ function TaskDialog(props: { task: PlannerTask; modules: string[]; onCancel: () 
         <div className="form-grid">
           <label>开始日期<input type="date" value={draft.start} onChange={(event) => setDraft({ ...draft, start: event.target.value })} /></label>
           <label>结束日期<input type="date" value={draft.end} onChange={(event) => setDraft({ ...draft, end: event.target.value })} /></label>
-          <label>模块<input list="module-options" value={draft.module} onChange={(event) => setDraft({ ...draft, module: event.target.value })} /></label>
+          <label>模块<select value={draft.module} onChange={(event) => setDraft({ ...draft, module: event.target.value })}>{moduleOptions.map((module) => <option key={module} value={module}>{module}</option>)}</select></label>
           <label>负责人<input value={draft.owner} onChange={(event) => setDraft({ ...draft, owner: event.target.value })} /></label>
           <label>优先级<select value={draft.priority} onChange={(event) => setDraft({ ...draft, priority: event.target.value as TaskPriority })}>{priorities.map((item) => <option key={item}>{item}</option>)}</select></label>
           <label>状态<select value={draft.status} onChange={(event) => setDraft({ ...draft, status: event.target.value as TaskStatus })}>{statuses.map((item) => <option key={item}>{item}</option>)}</select></label>
         </div>
-        <datalist id="module-options">{props.modules.map((module) => <option key={module} value={module} />)}</datalist>
         <div className="color-row">{noteColors.map((color) => <button type="button" key={color} className={`swatch note-${color} ${draft.noteColor === color ? "selected" : ""}`} onClick={() => setDraft({ ...draft, noteColor: color })} />)}</div>
         <label>便签<textarea value={draft.note} onChange={(event) => setDraft({ ...draft, note: event.target.value })} /></label>
         <footer>

@@ -280,11 +280,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .header-spacer { min-width: 0; }
 .week-strip {
   display: grid;
-  grid-template-columns: repeat(7, minmax(52px, 1fr));
+  grid-template-columns: repeat(7, 72px);
+  justify-content: start;
   gap: 7px;
 }
 .week-strip button {
-  display: grid; place-items: center; min-height: 46px;
+  display: grid; place-items: center; width: 72px; min-height: 46px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: var(--button); color: var(--ink);
   font-weight: 780; font-size: 12px;
@@ -793,9 +794,22 @@ body.theme-dark .sort-dir-btn:hover { background: oklch(57% 0.15 255); }
   border-radius: 12px;
   background: var(--button);
 }
-.task-canvas-toolbar div { display: flex; align-items: baseline; gap: 8px; }
+.task-canvas-toolbar div { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .task-canvas-toolbar span { color: var(--muted); font-size: 12px; font-weight: 820; }
-.task-canvas-toolbar strong { font-size: 20px; font-weight: 900; }
+.task-canvas-toolbar strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 900;
+}
+.task-canvas-toolbar small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 760;
+  white-space: nowrap;
+}
 .task-canvas-toolbar button,
 .task-canvas-empty button {
   display: inline-flex;
@@ -809,6 +823,14 @@ body.theme-dark .sort-dir-btn:hover { background: oklch(57% 0.15 255); }
   color: var(--blue-ink);
   font-size: 12px;
   font-weight: 840;
+}
+.task-canvas-toolbar button.task-canvas-back {
+  background: var(--button);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.task-canvas-toolbar button.task-canvas-back:hover {
+  background: var(--control-hover);
 }
 .task-canvas-board {
   position: relative;

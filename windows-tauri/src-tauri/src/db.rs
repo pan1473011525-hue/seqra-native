@@ -36,6 +36,50 @@ impl Database {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         conn.execute_batch(super::schema::SCHEMA_SQL)
             .map_err(|e| format!("Schema init failed: {}", e))?;
+        Self::migrate_canvas_owner_task_id(&conn)?;
+        Ok(())
+    }
+
+    fn migrate_canvas_owner_task_id(conn: &Connection) -> Result<(), String> {
+        let has_owner: bool = conn
+            .prepare("PRAGMA table_info(task_canvas_items)")
+            .map_err(|e| format!("Prepare canvas schema check: {}", e))?
+            .query_map([], |row| row.get::<_, String>(1))
+            .map_err(|e| format!("Read canvas schema: {}", e))?
+            .filter_map(Result::ok)
+            .any(|name| name == "owner_task_id");
+
+        if !has_owner {
+            conn.execute("ALTER TABLE task_canvas_items ADD COLUMN owner_task_id TEXT", [])
+                .map_err(|e| format!("Add canvas owner_task_id: {}", e))?;
+            conn.execute(
+                "UPDATE task_canvas_items
+                 SET owner_task_id = task_id
+                 WHERE owner_task_id IS NULL OR owner_task_id = ''",
+                [],
+            )
+            .map_err(|e| format!("Backfill canvas owner_task_id: {}", e))?;
+        }
+
+        conn.execute(
+            "UPDATE task_canvas_items
+             SET owner_task_id = task_id
+             WHERE owner_task_id IS NULL OR owner_task_id = ''",
+            [],
+        )
+        .map_err(|e| format!("Repair canvas owner_task_id: {}", e))?;
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_task_canvas_items_owner_task_id
+             ON task_canvas_items(owner_task_id)",
+            [],
+        )
+        .map_err(|e| format!("Create canvas owner index: {}", e))?;
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_task_canvas_items_owner_active
+             ON task_canvas_items(owner_task_id, deleted_at, z_index)",
+            [],
+        )
+        .map_err(|e| format!("Create canvas owner active index: {}", e))?;
         Ok(())
     }
 
@@ -388,20 +432,20 @@ impl Database {
 
     // ── Task canvas ────────────────────────────────────────
 
-    pub fn load_canvas_items(&self) -> Result<Vec<CanvasItemRow>, String> {
+    pub fn load_canvas_items(&self, owner_task_id: &str) -> Result<Vec<CanvasItemRow>, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let mut stmt = conn
             .prepare(
-                "SELECT id, task_id, x, y, width, height, rotation, z_index,
+                "SELECT id, owner_task_id, task_id, x, y, width, height, rotation, z_index,
                         created_at, updated_at, deleted_at
                  FROM task_canvas_items
-                 WHERE deleted_at IS NULL
+                 WHERE owner_task_id = ?1 AND deleted_at IS NULL
                  ORDER BY z_index ASC, created_at ASC",
             )
             .map_err(|e| format!("Prepare load_canvas_items: {}", e))?;
 
         let rows = stmt
-            .query_map([], |row| Self::canvas_item_from_row(row))
+            .query_map(rusqlite::params![owner_task_id], |row| Self::canvas_item_from_row(row))
             .map_err(|e| format!("Query canvas items: {}", e))?;
 
         let mut items = Vec::new();
@@ -411,25 +455,25 @@ impl Database {
         Ok(items)
     }
 
-    pub fn add_canvas_item(&self, task_id: &str) -> Result<CanvasItemRow, String> {
+    pub fn add_canvas_item(&self, owner_task_id: &str, task_id: &str) -> Result<CanvasItemRow, String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
 
-        if let Some(existing) = Self::find_active_canvas_item(&conn, task_id)? {
+        if let Some(existing) = Self::find_active_canvas_item(&conn, owner_task_id, task_id)? {
             return Ok(existing);
         }
 
         let active_count: i64 = conn
             .query_row(
-                "SELECT COUNT(*) FROM task_canvas_items WHERE deleted_at IS NULL",
-                [],
+                "SELECT COUNT(*) FROM task_canvas_items WHERE owner_task_id = ?1 AND deleted_at IS NULL",
+                rusqlite::params![owner_task_id],
                 |row| row.get(0),
             )
             .map_err(|e| format!("Read canvas count: {}", e))?;
         let max_z: i64 = conn
             .query_row(
-                "SELECT COALESCE(MAX(z_index), 0) FROM task_canvas_items WHERE deleted_at IS NULL",
-                [],
+                "SELECT COALESCE(MAX(z_index), 0) FROM task_canvas_items WHERE owner_task_id = ?1 AND deleted_at IS NULL",
+                rusqlite::params![owner_task_id],
                 |row| row.get(0),
             )
             .map_err(|e| format!("Read canvas z-index: {}", e))?;
@@ -438,9 +482,9 @@ impl Database {
         let stagger = ((active_count % 8) as f64) * 28.0;
         conn.execute(
             "INSERT INTO task_canvas_items
-             (id, task_id, x, y, width, height, rotation, z_index, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, 250, 148, 0, ?5, ?6, ?6)",
-            rusqlite::params![id, task_id, 72.0 + stagger, 72.0 + stagger, max_z + 10, now],
+             (id, owner_task_id, task_id, x, y, width, height, rotation, z_index, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, 250, 148, 0, ?6, ?7, ?7)",
+            rusqlite::params![id, owner_task_id, task_id, 72.0 + stagger, 72.0 + stagger, max_z + 10, now],
         )
         .map_err(|e| format!("Insert canvas item: {}", e))?;
 
@@ -488,16 +532,17 @@ impl Database {
 
     fn find_active_canvas_item(
         conn: &Connection,
+        owner_task_id: &str,
         task_id: &str,
     ) -> Result<Option<CanvasItemRow>, String> {
         conn.query_row(
-            "SELECT id, task_id, x, y, width, height, rotation, z_index,
+            "SELECT id, owner_task_id, task_id, x, y, width, height, rotation, z_index,
                     created_at, updated_at, deleted_at
              FROM task_canvas_items
-             WHERE task_id = ?1 AND deleted_at IS NULL
+             WHERE owner_task_id = ?1 AND task_id = ?2 AND deleted_at IS NULL
              ORDER BY updated_at DESC
              LIMIT 1",
-            rusqlite::params![task_id],
+            rusqlite::params![owner_task_id, task_id],
             |row| Self::canvas_item_from_row(row),
         )
         .optional()
@@ -509,7 +554,7 @@ impl Database {
         id: &str,
     ) -> Result<Option<CanvasItemRow>, String> {
         conn.query_row(
-            "SELECT id, task_id, x, y, width, height, rotation, z_index,
+            "SELECT id, owner_task_id, task_id, x, y, width, height, rotation, z_index,
                     created_at, updated_at, deleted_at
              FROM task_canvas_items
              WHERE id = ?1 AND deleted_at IS NULL
@@ -524,16 +569,17 @@ impl Database {
     fn canvas_item_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CanvasItemRow> {
         Ok(CanvasItemRow {
             id: row.get(0)?,
-            task_id: row.get(1)?,
-            x: row.get(2)?,
-            y: row.get(3)?,
-            width: row.get(4)?,
-            height: row.get(5)?,
-            rotation: row.get(6)?,
-            z_index: row.get(7)?,
-            created_at: row.get(8)?,
-            updated_at: row.get(9)?,
-            deleted_at: row.get(10)?,
+            owner_task_id: row.get(1)?,
+            task_id: row.get(2)?,
+            x: row.get(3)?,
+            y: row.get(4)?,
+            width: row.get(5)?,
+            height: row.get(6)?,
+            rotation: row.get(7)?,
+            z_index: row.get(8)?,
+            created_at: row.get(9)?,
+            updated_at: row.get(10)?,
+            deleted_at: row.get(11)?,
         })
     }
 
@@ -768,6 +814,7 @@ pub struct DailyPlacementRow {
 #[derive(Debug, Clone)]
 pub struct CanvasItemRow {
     pub id: String,
+    pub owner_task_id: String,
     pub task_id: String,
     pub x: f64,
     pub y: f64,

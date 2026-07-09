@@ -86,35 +86,35 @@ class TauriPlannerRepository implements PlannerRepository {
     await localStorageFallback.reorderDailyPlacements(date, taskIds);
   }
 
-  async loadCanvasItems(): Promise<CanvasItem[]> {
+  async loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem[]>("load_canvas_items");
+        return await invoke<CanvasItem[]>("load_task_canvas_items", { ownerTaskId });
       } catch (err) {
         console.error("[TauriRepo] load canvas items failed, falling back to localStorage:", err);
       }
     }
-    return localStorageFallback.loadCanvasItems();
+    return localStorageFallback.loadCanvasItems(ownerTaskId);
   }
 
-  async addCanvasItem(taskId: string): Promise<CanvasItem> {
+  async addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem>("add_canvas_item", { taskId });
+        return await invoke<CanvasItem>("add_task_canvas_item", { ownerTaskId, taskId });
       } catch (err) {
         console.error("[TauriRepo] add canvas item failed, falling back to localStorage:", err);
       }
     }
-    return localStorageFallback.addCanvasItem(taskId);
+    return localStorageFallback.addCanvasItem(ownerTaskId, taskId);
   }
 
   async updateCanvasItem(item: CanvasItem): Promise<CanvasItem> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem>("update_canvas_item", { item });
+        return await invoke<CanvasItem>("update_task_canvas_item", { item });
       } catch (err) {
         console.error("[TauriRepo] update canvas item failed, falling back to localStorage:", err);
       }
@@ -126,7 +126,7 @@ class TauriPlannerRepository implements PlannerRepository {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("remove_canvas_item", { id });
+        await invoke("remove_task_canvas_item", { id });
         return;
       } catch (err) {
         console.error("[TauriRepo] remove canvas item failed, falling back to localStorage:", err);
@@ -187,20 +187,22 @@ class LocalPlannerRepository implements PlannerRepository {
     this.writeDailyIds(byDate);
   }
 
-  async loadCanvasItems(): Promise<CanvasItem[]> {
-    return this.readCanvasItems().filter((item) => !item.deletedAt);
+  async loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]> {
+    return this.readCanvasItems().filter((item) => item.ownerTaskId === ownerTaskId && !item.deletedAt);
   }
 
-  async addCanvasItem(taskId: string): Promise<CanvasItem> {
+  async addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem> {
     const items = this.readCanvasItems();
-    const existing = items.find((item) => item.taskId === taskId && !item.deletedAt);
+    const existing = items.find((item) => item.ownerTaskId === ownerTaskId && item.taskId === taskId && !item.deletedAt);
     if (existing) return existing;
     const timestamp = new Date().toISOString();
-    const activeCount = items.filter((item) => !item.deletedAt).length;
-    const maxZ = Math.max(0, ...items.filter((item) => !item.deletedAt).map((item) => item.zIndex));
+    const activeItems = items.filter((item) => item.ownerTaskId === ownerTaskId && !item.deletedAt);
+    const activeCount = activeItems.length;
+    const maxZ = Math.max(0, ...activeItems.map((item) => item.zIndex));
     const stagger = (activeCount % 8) * 28;
     const item: CanvasItem = {
       id: crypto.randomUUID(),
+      ownerTaskId,
       taskId,
       x: 72 + stagger,
       y: 72 + stagger,
@@ -267,7 +269,10 @@ class LocalPlannerRepository implements PlannerRepository {
     if (!saved) return [];
     try {
       const parsed = JSON.parse(saved) as unknown;
-      return Array.isArray(parsed) ? parsed.filter(isCanvasItem) : [];
+      return Array.isArray(parsed) ? parsed.filter(isCanvasItem).map((item) => ({
+        ...item,
+        ownerTaskId: item.ownerTaskId || item.taskId,
+      })) : [];
     } catch {
       return [];
     }
@@ -282,6 +287,7 @@ function isCanvasItem(value: unknown): value is CanvasItem {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string"
+    && (typeof item.ownerTaskId === "string" || typeof item.taskId === "string")
     && typeof item.taskId === "string"
     && typeof item.x === "number"
     && typeof item.y === "number"

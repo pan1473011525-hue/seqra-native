@@ -17,6 +17,8 @@ interface DailyBoardProps {
   onDelete: (task: PlannerTask) => void;
   onDragStart: (id: string) => void;
   onDrop: (task: PlannerTask) => void;
+  modules: string[];
+  onOpenCanvas: (task: PlannerTask) => void;
 }
 
 export function DailyBoard(props: DailyBoardProps) {
@@ -69,6 +71,8 @@ export function DailyBoard(props: DailyBoardProps) {
                 onMove={() => undefined}
                 onDragStart={props.onDragStart}
                 onDrop={props.onDrop}
+                modules={props.modules}
+                onOpenCanvas={props.onOpenCanvas}
               />
             </div>
           ))}

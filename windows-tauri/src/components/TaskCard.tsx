@@ -21,6 +21,8 @@ interface TaskCardProps {
   onMove: (task: PlannerTask, direction: -1 | 1) => void;
   onDragStart: (id: string) => void;
   onDrop: (task: PlannerTask) => void;
+  modules: string[];
+  onOpenCanvas: (task: PlannerTask) => void;
 }
 
 export function TaskCard(props: TaskCardProps) {
@@ -28,6 +30,7 @@ export function TaskCard(props: TaskCardProps) {
   const inTrash = quickView === "回收站";
   const [noteDraft, setNoteDraft] = useState(task.note);
   const [hover, setHover] = useState(false);
+  const moduleOptions = props.modules.includes(task.module) ? props.modules : [...props.modules, task.module];
 
   // Sync noteDraft when task changes externally
   if (noteDraft !== task.note && document.activeElement?.tagName !== "TEXTAREA") {
@@ -51,26 +54,32 @@ export function TaskCard(props: TaskCardProps) {
     }
   }, []);
 
+  const handleCanvasDoubleClick = useCallback((event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target as HTMLElement;
+    if (target.closest("[data-no-canvas-open],button,input,textarea,select,a,label,h2,time,.task-tags,.card-meta-grid,.card-note,.action-rail,.task-title-row")) {
+      return;
+    }
+    props.onOpenCanvas(task);
+  }, [props, task]);
+
   if (inTrash) {
     return (
       <article
         className="task-card note-paper"
-        onContextMenu={(e) => { e.preventDefault(); props.onRestore(task); }}
-        title="右键恢复"
       >
         <div className="priority-strip" />
         <div className="task-content">
           <div className="task-title-row">
             <GripVertical size={13} />
-            <h2>{task.title}</h2>
+            <h2 data-no-canvas-open>{task.title}</h2>
           </div>
-          <time>{task.start} / {task.end}</time>
-          <div className="task-tags overview-tags">
+          <time data-no-canvas-open>{task.start} / {task.end}</time>
+          <div className="task-tags overview-tags" data-no-canvas-open>
             <span>{task.module}</span><span>{task.owner}</span><span>{task.status}</span>
           </div>
           <div className="card-actions">
-            <button onClick={() => props.onRestore(task)}><ArchiveRestore size={13} />恢复</button>
-            <button onClick={() => props.onPermanentDelete(task)}>彻底删除</button>
+            <button data-no-canvas-open onClick={() => props.onRestore(task)}><ArchiveRestore size={13} />恢复</button>
+            <button data-no-canvas-open onClick={() => props.onPermanentDelete(task)}>彻底删除</button>
           </div>
         </div>
       </article>
@@ -88,22 +97,21 @@ export function TaskCard(props: TaskCardProps) {
         onDrop={() => props.onDrop(task)}
         onMouseEnter={() => setHover(true)}
         onMouseLeave={() => setHover(false)}
-        onContextMenu={(e) => { e.preventDefault(); props.onEdit(task); }}
-        title="右键编辑"
+        onDoubleClick={handleCanvasDoubleClick}
       >
         <div className="priority-strip" />
         <div className="task-content">
           <div className="task-title-row">
             <GripVertical size={12} />
-            <h2>{task.title}</h2>
+            <h2 data-no-canvas-open>{task.title}</h2>
           </div>
-          <time>{task.start} / {task.end}</time>
-          <div className="task-tags">
+          <time data-no-canvas-open>{task.start} / {task.end}</time>
+          <div className="task-tags" data-no-canvas-open>
             <span>{task.module}</span><span>{task.owner}</span><span>{task.status}</span>
           </div>
-          {task.note ? <p>{task.note}</p> : null}
+          {task.note ? <p data-no-canvas-open>{task.note}</p> : null}
           {hover ? (
-            <div className="action-rail">
+            <div className="action-rail" data-no-canvas-open>
               <button onClick={() => props.onEdit(task)} title="编辑"><Edit3 size={12} /></button>
               <button onClick={() => props.onDelete(task)} title="删除"><Trash2 size={12} /></button>
             </div>
@@ -121,10 +129,9 @@ export function TaskCard(props: TaskCardProps) {
       onDragStart={() => props.onDragStart(task.id)}
       onDragOver={(e) => e.preventDefault()}
       onDrop={() => props.onDrop(task)}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-      onContextMenu={(e) => { e.preventDefault(); props.onEdit(task); }}
-      title="右键编辑"
+    onMouseEnter={() => setHover(true)}
+    onMouseLeave={() => setHover(false)}
+      onDoubleClick={handleCanvasDoubleClick}
     >
       <div className="priority-strip" />
       <div className="task-content">
@@ -132,18 +139,16 @@ export function TaskCard(props: TaskCardProps) {
         <header className="card-header">
           <div className="task-title-row">
             <GripVertical size={13} />
-            <h2>{task.title}</h2>
+            <h2 data-no-canvas-open>{task.title}</h2>
           </div>
-          <time>{task.start} / {task.end}</time>
+          <time data-no-canvas-open>{task.start} / {task.end}</time>
         </header>
 
         {/* Meta grid 2×2 */}
-        <div className="card-meta-grid">
+        <div className="card-meta-grid" data-no-canvas-open>
           <Field label="模块">
             <select value={task.module} onChange={(e) => handleFieldChange("module", e.target.value)}>
-              <option value={task.module}>{task.module}</option>
-              {/* The module list is loaded from App, but we can't access it here.
-                  Show current module as sole option; user can type in edit dialog for full list */}
+              {moduleOptions.map((module) => <option key={module} value={module}>{module}</option>)}
             </select>
           </Field>
           <Field label="负责人">
@@ -162,7 +167,7 @@ export function TaskCard(props: TaskCardProps) {
         </div>
 
         {/* Note area */}
-        <div className="card-note">
+        <div className="card-note" data-no-canvas-open>
           <label>便签</label>
           <textarea
             value={noteDraft}
@@ -176,7 +181,7 @@ export function TaskCard(props: TaskCardProps) {
 
         {/* Hover action rail */}
         {hover ? (
-          <div className="action-rail">
+          <div className="action-rail" data-no-canvas-open>
             <button onClick={() => props.onEdit(task)} title="编辑"><Edit3 size={13} /></button>
             <button onClick={() => props.onDelete(task)} title="删除"><Trash2 size={13} /></button>
           </div>

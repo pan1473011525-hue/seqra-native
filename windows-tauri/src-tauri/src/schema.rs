@@ -72,6 +72,7 @@ CREATE TABLE IF NOT EXISTS daily_task_placements (
 
 CREATE TABLE IF NOT EXISTS task_canvas_items (
     id TEXT PRIMARY KEY,
+    owner_task_id TEXT NOT NULL,
     task_id TEXT NOT NULL,
     x REAL NOT NULL,
     y REAL NOT NULL,

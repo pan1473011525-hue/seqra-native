@@ -128,10 +128,11 @@ export const mockPlannerRepository: PlannerRepository = {
   async loadCanvasItems() {
     return [];
   },
-  async addCanvasItem(taskId) {
+  async addCanvasItem(ownerTaskId, taskId) {
     const timestamp = new Date().toISOString();
     return {
-      id: `canvas:${taskId}`,
+      id: `canvas:${ownerTaskId}:${taskId}`,
+      ownerTaskId,
       taskId,
       x: 72,
       y: 72,

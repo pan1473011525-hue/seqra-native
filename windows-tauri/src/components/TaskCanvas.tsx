@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { ChevronLeft, Plus, X } from "lucide-react";
 import type { CanvasItem, PlannerTask } from "../types";
 
 interface TaskCanvasProps {
+  ownerTask: PlannerTask;
   tasks: PlannerTask[];
   items: CanvasItem[];
   onAddTask: (taskId: string) => Promise<void>;
   onUpdateItem: (item: CanvasItem) => Promise<void>;
   onRemoveItem: (id: string) => Promise<void>;
+  onBack: () => void;
 }
 
 type DragState = {
@@ -19,7 +21,7 @@ type DragState = {
   itemY: number;
 };
 
-export function TaskCanvas({ tasks, items, onAddTask, onUpdateItem, onRemoveItem }: TaskCanvasProps) {
+export function TaskCanvas({ ownerTask, tasks, items, onAddTask, onUpdateItem, onRemoveItem, onBack }: TaskCanvasProps) {
   const [addOpen, setAddOpen] = useState(false);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [draftPositions, setDraftPositions] = useState<Record<string, { x: number; y: number }>>({});
@@ -27,14 +29,14 @@ export function TaskCanvas({ tasks, items, onAddTask, onUpdateItem, onRemoveItem
   const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks]);
   const activeItems = useMemo(
     () => items
-      .filter((item) => !item.deletedAt && taskById.has(item.taskId))
+      .filter((item) => item.ownerTaskId === ownerTask.id && !item.deletedAt && taskById.has(item.taskId))
       .sort((a, b) => a.zIndex - b.zIndex || a.createdAt.localeCompare(b.createdAt)),
-    [items, taskById],
+    [items, ownerTask.id, taskById],
   );
   const placedTaskIds = useMemo(() => new Set(activeItems.map((item) => item.taskId)), [activeItems]);
   const availableTasks = useMemo(
-    () => tasks.filter((task) => !task.deletedAt && !placedTaskIds.has(task.id)),
-    [tasks, placedTaskIds],
+    () => tasks.filter((task) => !task.deletedAt && task.id !== ownerTask.id && !placedTaskIds.has(task.id)),
+    [ownerTask.id, tasks, placedTaskIds],
   );
 
   useEffect(() => {
@@ -86,8 +88,10 @@ export function TaskCanvas({ tasks, items, onAddTask, onUpdateItem, onRemoveItem
     <section className="task-canvas" aria-label="任务画布">
       <div className="task-canvas-toolbar">
         <div>
-          <span>画布任务</span>
-          <strong>{activeItems.length}</strong>
+          <button className="task-canvas-back" onClick={onBack}><ChevronLeft size={15} />返回排期</button>
+          <span>当前任务</span>
+          <strong>{ownerTask.title}</strong>
+          <small>{activeItems.length} 项画布任务</small>
         </div>
         <button onClick={() => setAddOpen(true)}><Plus size={15} />添加任务</button>
       </div>
@@ -155,7 +159,7 @@ export function TaskCanvas({ tasks, items, onAddTask, onUpdateItem, onRemoveItem
               <button onClick={() => setAddOpen(false)} aria-label="关闭"><X size={16} /></button>
             </header>
             <div className="canvas-add-list">
-              {availableTasks.length === 0 ? <p className="canvas-add-empty">所有未删除任务都已在画布中。</p> : null}
+              {availableTasks.length === 0 ? <p className="canvas-add-empty">可添加的未删除任务都已在当前任务画布中。</p> : null}
               {availableTasks.map((task) => (
                 <button key={task.id} onClick={() => addTask(task.id)} disabled={pendingId === task.id}>
                   <strong>{task.title}</strong>

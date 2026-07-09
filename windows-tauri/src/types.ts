@@ -36,8 +36,8 @@ export interface PlannerRepository {
   addDailyPlacement(date: string, taskId: string): Promise<DailyTaskPlacement>;
   removeDailyPlacement(date: string, taskId: string): Promise<void>;
   reorderDailyPlacements(date: string, taskIds: string[]): Promise<void>;
-  loadCanvasItems(): Promise<CanvasItem[]>;
-  addCanvasItem(taskId: string): Promise<CanvasItem>;
+  loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]>;
+  addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem>;
   updateCanvasItem(item: CanvasItem): Promise<CanvasItem>;
   removeCanvasItem(id: string): Promise<void>;
 }
@@ -54,6 +54,7 @@ export interface DailyTaskPlacement {
 
 export interface CanvasItem {
   id: string;
+  ownerTaskId: string;
   taskId: string;
   x: number;
   y: number;

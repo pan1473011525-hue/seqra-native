@@ -48,6 +48,7 @@ struct DailyTaskPlacement {
 #[serde(rename_all = "camelCase")]
 struct CanvasItem {
     id: String,
+    owner_task_id: String,
     task_id: String,
     x: f64,
     y: f64,
@@ -98,6 +99,7 @@ impl From<CanvasItemRow> for CanvasItem {
     fn from(row: CanvasItemRow) -> Self {
         CanvasItem {
             id: row.id,
+            owner_task_id: row.owner_task_id,
             task_id: row.task_id,
             x: row.x,
             y: row.y,
@@ -116,6 +118,7 @@ impl From<&CanvasItem> for CanvasItemRow {
     fn from(item: &CanvasItem) -> Self {
         CanvasItemRow {
             id: item.id.clone(),
+            owner_task_id: item.owner_task_id.clone(),
             task_id: item.task_id.clone(),
             x: item.x,
             y: item.y,
@@ -279,13 +282,14 @@ fn reorder_daily_placements(
 }
 
 #[tauri::command]
-fn load_canvas_items(
+fn load_task_canvas_items(
     state: tauri::State<'_, Mutex<AppState>>,
+    owner_task_id: String,
 ) -> Result<Vec<CanvasItem>, String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     let items = state
         .db
-        .load_canvas_items()?
+        .load_canvas_items(&owner_task_id)?
         .into_iter()
         .map(CanvasItem::from)
         .collect();
@@ -293,19 +297,20 @@ fn load_canvas_items(
 }
 
 #[tauri::command]
-fn add_canvas_item(
+fn add_task_canvas_item(
     state: tauri::State<'_, Mutex<AppState>>,
+    owner_task_id: String,
     task_id: String,
 ) -> Result<CanvasItem, String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     state
         .db
-        .add_canvas_item(&task_id)
+        .add_canvas_item(&owner_task_id, &task_id)
         .map(CanvasItem::from)
 }
 
 #[tauri::command]
-fn update_canvas_item(
+fn update_task_canvas_item(
     state: tauri::State<'_, Mutex<AppState>>,
     item: CanvasItem,
 ) -> Result<CanvasItem, String> {
@@ -315,7 +320,7 @@ fn update_canvas_item(
 }
 
 #[tauri::command]
-fn remove_canvas_item(
+fn remove_task_canvas_item(
     state: tauri::State<'_, Mutex<AppState>>,
     id: String,
 ) -> Result<(), String> {
@@ -343,10 +348,10 @@ pub fn run() {
             add_daily_placement,
             remove_daily_placement,
             reorder_daily_placements,
-            load_canvas_items,
-            add_canvas_item,
-            update_canvas_item,
-            remove_canvas_item,
+            load_task_canvas_items,
+            add_task_canvas_item,
+            update_task_canvas_item,
+            remove_task_canvas_item,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])
