@@ -1,0 +1,210 @@
+import { useEffect, useMemo, useState } from "react";
+import { Archive, Database, FolderSync, Info, Monitor, SlidersHorizontal, X } from "lucide-react";
+import type { BackupInfo } from "../types";
+
+type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
+
+const tabs: { value: SettingsTab; icon: typeof Monitor }[] = [
+  { value: "通用", icon: Monitor },
+  { value: "任务", icon: SlidersHorizontal },
+  { value: "数据", icon: Database },
+  { value: "备份", icon: Archive },
+  { value: "同步", icon: FolderSync },
+  { value: "关于", icon: Info },
+];
+
+export function SettingsPanel(props: {
+  onClose: () => void;
+  onExport: () => Promise<void>;
+  onImport: () => Promise<void>;
+  onCreateBackup: () => Promise<BackupInfo | null>;
+  onListBackups: () => Promise<BackupInfo[] | null>;
+  onUnavailable: () => void;
+}) {
+  const [activeTab, setActiveTab] = useState<SettingsTab>("通用");
+  const [backups, setBackups] = useState<BackupInfo[] | null>(null);
+  const [backupLoading, setBackupLoading] = useState(false);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") props.onClose();
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [props]);
+
+  async function refreshBackups() {
+    setBackupLoading(true);
+    const list = await props.onListBackups();
+    if (list) setBackups(list);
+    setBackupLoading(false);
+  }
+
+  async function createBackup() {
+    const info = await props.onCreateBackup();
+    if (!info) return;
+    const list = await props.onListBackups();
+    setBackups(list ?? [info]);
+  }
+
+  const body = useMemo(() => {
+    if (activeTab === "通用") {
+      return (
+        <SettingsSection title="通用">
+          <InfoGrid items={[
+            ["应用名称", "序格"],
+            ["英文名", "Seqra"],
+            ["版本", "1.1.4-dev"],
+            ["当前平台", "Windows"],
+            ["外观模式", "暂未同步"],
+          ]} />
+          <div className="settings-control-group" aria-label="外观模式">
+            {["跟随系统", "浅色", "深色"].map((item) => (
+              <button key={item} aria-disabled="true" onClick={props.onUnavailable}>{item}</button>
+            ))}
+          </div>
+        </SettingsSection>
+      );
+    }
+    if (activeTab === "任务") {
+      return (
+        <SettingsSection title="任务">
+          <InfoGrid items={[
+            ["默认密度", "默认"],
+            ["排序方式", "使用顶部工具栏"],
+            ["任务偏好", "更多任务偏好将在后续版本同步"],
+          ]} />
+        </SettingsSection>
+      );
+    }
+    if (activeTab === "数据") {
+      return (
+        <SettingsSection title="数据">
+          <p className="settings-copy">导入和导出复用应用现有的原生文件对话框逻辑。</p>
+          <div className="settings-actions">
+            <button className="primary" onClick={props.onExport}>导出 JSON</button>
+            <button onClick={props.onImport}>导入 JSON</button>
+          </div>
+        </SettingsSection>
+      );
+    }
+    if (activeTab === "备份") {
+      return (
+        <SettingsSection title="备份">
+          <p className="settings-copy">备份用于本地数据留档。备份恢复将在后续版本同步。</p>
+          <div className="settings-actions">
+            <button className="primary" onClick={createBackup}>创建备份</button>
+            <button onClick={refreshBackups}>{backupLoading ? "读取中..." : "查看备份列表"}</button>
+          </div>
+          <BackupList backups={backups} />
+        </SettingsSection>
+      );
+    }
+    if (activeTab === "同步") {
+      return (
+        <SettingsSection title="同步">
+          <InfoGrid items={[
+            ["LAN 同步", "未启用"],
+            ["配对设备", "未启用"],
+            ["服务器连接", "未启用"],
+          ]} />
+          <p className="settings-copy">LAN 同步将在后续版本同步。</p>
+        </SettingsSection>
+      );
+    }
+    return (
+      <SettingsSection title="关于">
+        <InfoGrid items={[
+          ["产品", "序格 / Seqra"],
+          ["版本", "1.1.4-dev"],
+          ["技术栈", "Tauri 2 + React + SQLite"],
+          ["数据模式", "本地 SQLite"],
+          ["构建类型", "Windows portable exe"],
+          ["产品说明", "本地优先，无账号、无云端依赖"],
+        ]} />
+      </SettingsSection>
+    );
+  }, [activeTab, backupLoading, backups, props]);
+
+  return (
+    <div className="dialog-backdrop settings-backdrop" role="presentation">
+      <section className="settings-panel" role="dialog" aria-modal="true" aria-label="设置">
+        <header className="settings-header">
+          <div>
+            <h2>设置</h2>
+            <p>序格 Windows 客户端</p>
+          </div>
+          <button type="button" aria-label="关闭设置" onClick={props.onClose}><X size={16} /></button>
+        </header>
+        <div className="settings-layout">
+          <nav className="settings-tabs" aria-label="设置分类">
+            {tabs.map(({ value, icon: Icon }) => (
+              <button key={value} className={activeTab === value ? "selected" : ""} onClick={() => setActiveTab(value)}>
+                <Icon size={14} />
+                <span>{value}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="settings-content">{body}</div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function SettingsSection({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="settings-section">
+      <h3>{title}</h3>
+      {children}
+    </section>
+  );
+}
+
+function InfoGrid({ items }: { items: [string, string][] }) {
+  return (
+    <dl className="settings-info-grid">
+      {items.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function BackupList({ backups }: { backups: BackupInfo[] | null }) {
+  if (!backups) {
+    return <p className="settings-empty">点击“查看备份列表”读取本机备份。</p>;
+  }
+  if (backups.length === 0) {
+    return <p className="settings-empty">暂无备份文件。</p>;
+  }
+  return (
+    <ul className="settings-backup-list">
+      {backups.map((backup) => (
+        <li key={backup.path}>
+          <span>
+            <strong>{backup.file_name}</strong>
+            <small>{formatBackupDate(backup.created_at)}</small>
+          </span>
+          <em>{formatFileSize(backup.file_size)}</em>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1048576) return `${(bytes / 1024).toFixed(0)} KB`;
+  return `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+function formatBackupDate(value: string): string {
+  if (!value) return "创建时间未知";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleString("zh-CN", { hour12: false });
+}

@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,28 +10,27 @@ import {
   ChevronRight,
   CirclePlus,
   ClipboardList,
-  FileDown,
-  FileUp,
   LayoutGrid,
   ListTodo,
   Moon,
   Plus,
-  RotateCcw,
   Search,
+  Settings as SettingsIcon,
   Trash2,
   X,
 } from "lucide-react";
 import { plannerRepository } from "./repositories/plannerRepository";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { TaskCard } from "./components/TaskCard";
 import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ViewMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
-const quickViews: { value: QuickView; icon: typeof LayoutGrid; label: string }[] = [
+const quickViews = [
   { value: "当前周期", icon: LayoutGrid, label: "当前周期" },
-  { value: "过往任务", icon: RotateCcw, label: "过往任务" },
+  { value: "未完成", icon: IncompleteIcon, label: "未完成" },
   { value: "已完成", icon: Check, label: "已完成" },
-];
+] satisfies { value: QuickView; icon: (props: { size?: number }) => ReactNode; label: string }[];
 const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
@@ -100,6 +100,7 @@ export function App() {
   // Modals
   const [moduleModal, setModuleModal] = useState<{ kind: "add" } | { kind: "rename"; name: string } | { kind: "delete"; name: string } | null>(null);
   const [moduleMenu, setModuleMenu] = useState<{ name: string; x: number; y: number } | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
 
   useEffect(() => {
@@ -154,21 +155,31 @@ export function App() {
     }
   }
 
-  async function handleCreateBackup() {
+  async function handleCreateBackup(): Promise<BackupInfo | null> {
     try {
       const info = await tauriInvoke<BackupInfo>("create_manual_backup");
       showToast(`备份已创建: ${info.file_name}`, "success");
+      return info;
     } catch (err) {
       showToast(`备份失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      return null;
+    }
+  }
+
+  async function loadBackups(): Promise<BackupInfo[] | null> {
+    try {
+      const list = await tauriInvoke<BackupInfo[]>("list_backups");
+      return list;
+    } catch (err) {
+      showToast(`读取备份列表失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      return null;
     }
   }
 
   async function handleListBackups() {
-    try {
-      const list = await tauriInvoke<BackupInfo[]>("list_backups");
+    const list = await loadBackups();
+    if (list) {
       setBackupList(list);
-    } catch (err) {
-      showToast(`读取备份列表失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
   }
 
@@ -218,7 +229,7 @@ export function App() {
     return data.tasks
       .filter((task) => filterQuickView(task, quickView))
       .filter((task) => selectedModule === "全部" || task.module === selectedModule)
-      .filter((task) => viewMode === "全览" || isTaskInScope(task, selectedDate, viewMode))
+      .filter((task) => quickView !== "当前周期" || viewMode === "全览" || isTaskInScope(task, selectedDate, viewMode))
       .filter((task) => !query || [task.title, task.module, task.owner, task.status, task.note].join(" ").toLowerCase().includes(query))
       .sort((left, right) => left.order - right.order);
   }, [data.tasks, quickView, search, selectedDate, selectedModule, viewMode]);
@@ -401,8 +412,7 @@ export function App() {
           <h2>个人数据</h2>
           <div className="data-actions">
             <button className={quickView === "回收站" ? "selected" : ""} onClick={() => setQuickView("回收站")} title="回收站"><Trash2 size={14} /></button>
-            <button onClick={handleExport} title="导出 JSON"><FileDown size={14} /></button>
-            <button onClick={handleImport} title="导入 JSON"><FileUp size={14} /></button>
+            <button onClick={() => setSettingsOpen(true)} title="设置"><SettingsIcon size={14} /></button>
           </div>
         </section>
       </aside>
@@ -482,6 +492,16 @@ export function App() {
           onDelete={(name) => { setModuleMenu(null); setModuleModal({ kind: "delete", name }); }}
         />
       ) : null}
+      {settingsOpen ? (
+        <SettingsPanel
+          onClose={() => setSettingsOpen(false)}
+          onExport={handleExport}
+          onImport={handleImport}
+          onCreateBackup={handleCreateBackup}
+          onListBackups={loadBackups}
+          onUnavailable={() => showToast("夜间模式将在后续版本同步", "success")}
+        />
+      ) : null}
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
       {toast ? <div className={`toast toast-${toast.kind}`}>{toast.message}</div> : null}
     </main>
@@ -532,6 +552,15 @@ function Brand() {
       <img className="brand-mark" src={brandIconUrl} alt="" aria-hidden="true" />
       <strong>序格</strong>
     </div>
+  );
+}
+
+function IncompleteIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 2" />
+      <path d="M5.2 8h5.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -712,7 +741,7 @@ function filterQuickView(task: PlannerTask, quickView: QuickView) {
   if (quickView === "回收站") return Boolean(task.deletedAt);
   if (task.deletedAt) return false;
   if (quickView === "已完成") return task.status === "已完成";
-  if (quickView === "过往任务") return task.end < todayString() && task.status !== "已完成";
+  if (quickView === "未完成") return task.status !== "已完成";
   return task.status !== "已完成";
 }
 
@@ -759,9 +788,9 @@ function formatPeriod(value: string, mode: ViewMode) {
 }
 
 function getWorkspaceTitle(viewMode: ViewMode, quickView: QuickView) {
-  if (quickView === "过往任务") return "过往任务";
   if (quickView === "已完成") return "已完成";
   if (quickView === "回收站") return "回收站";
+  if (quickView === "未完成") return "未完成";
   if (viewMode === "周") return "本周工作";
   if (viewMode === "月") return "本月工作";
   if (viewMode === "季度") return "本季度工作";

@@ -1,5 +1,5 @@
 export type ViewMode = "周" | "月" | "季度" | "全览";
-export type QuickView = "当前周期" | "过往任务" | "已完成" | "回收站";
+export type QuickView = "当前周期" | "未完成" | "已完成" | "回收站";
 export type TaskPriority = "高" | "中" | "低";
 export type TaskStatus = "待开始" | "规划中" | "推进中" | "已完成";
 export type NoteColor = "paper" | "sage" | "sky" | "lavender" | "peach" | "wheat";
