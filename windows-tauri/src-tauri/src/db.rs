@@ -1,5 +1,5 @@
-use rusqlite::{Connection, OptionalExtension};
-use std::path::PathBuf;
+use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 pub struct Database {
@@ -420,6 +420,49 @@ impl Database {
         })
     }
 
+    pub fn restore_sqlite_backup(&self, backup_path: &str) -> Result<BackupInfo, String> {
+        let source = PathBuf::from(backup_path);
+        self.validate_backup_file(&source)?;
+
+        let pre_restore = self.create_pre_restore_backup()?;
+        let main_path = db_path()?;
+        let wal_path = sibling_with_suffix(&main_path, "-wal");
+        let shm_path = sibling_with_suffix(&main_path, "-shm");
+
+        {
+            let mut conn_guard = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+            conn_guard
+                .execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")
+                .map_err(|e| format!("Checkpoint before restore failed: {}", e))?;
+
+            let placeholder = Connection::open_in_memory()
+                .map_err(|e| format!("Create temporary connection failed: {}", e))?;
+            let old_conn = std::mem::replace(&mut *conn_guard, placeholder);
+            drop(old_conn);
+
+            let replace_result = (|| -> Result<(), String> {
+                let _ = std::fs::remove_file(&wal_path);
+                let _ = std::fs::remove_file(&shm_path);
+                std::fs::copy(&source, &main_path)
+                    .map_err(|e| format!("Copy backup into main database failed: {}", e))?;
+                Ok(())
+            })();
+
+            let reopened = Connection::open(&main_path)
+                .map_err(|e| format!("Reopen SQLite after restore failed: {}", e))?;
+            reopened
+                .execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
+                .map_err(|e| format!("Restore pragmas failed: {}", e))?;
+            *conn_guard = reopened;
+
+            replace_result?;
+        }
+
+        self.create_schema()?;
+        self.validate_main_database()?;
+        Ok(pre_restore)
+    }
+
     pub fn list_backups(&self) -> Result<Vec<BackupInfo>, String> {
         let path = db_path()?;
         let backup_dir = path.parent().unwrap().join("backups");
@@ -437,16 +480,73 @@ impl Database {
                 continue;
             }
             let metadata = entry.metadata().ok();
+            let created_at = metadata
+                .as_ref()
+                .and_then(|m| m.modified().ok())
+                .map(format_system_time)
+                .unwrap_or_default();
             infos.push(BackupInfo {
                 file_name,
                 path: entry.path().to_string_lossy().to_string(),
                 file_size: metadata.as_ref().map(|m| m.len()).unwrap_or(0),
-                created_at: String::new(),
+                created_at,
             });
         }
 
         infos.sort_by(|a, b| b.file_name.cmp(&a.file_name));
         Ok(infos)
+    }
+
+    fn create_pre_restore_backup(&self) -> Result<BackupInfo, String> {
+        let path = db_path()?;
+        let backup_dir = path.parent().unwrap().join("backups");
+        std::fs::create_dir_all(&backup_dir)
+            .map_err(|e| format!("Failed to create backup dir: {}", e))?;
+
+        let now = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+        let backup_path = backup_dir.join(format!("seqra-before-restore-{}.sqlite", now));
+
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        conn.execute("VACUUM INTO ?1", rusqlite::params![backup_path.to_string_lossy().to_string()])
+            .map_err(|e| format!("Pre-restore backup failed: {}", e))?;
+        drop(conn);
+
+        let file_size = std::fs::metadata(&backup_path)
+            .map(|m| m.len())
+            .unwrap_or(0);
+
+        Ok(BackupInfo {
+            file_name: backup_path
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .to_string(),
+            path: backup_path.to_string_lossy().to_string(),
+            file_size,
+            created_at: now,
+        })
+    }
+
+    fn validate_backup_file(&self, path: &Path) -> Result<(), String> {
+        if !path.exists() {
+            return Err("备份文件不存在".into());
+        }
+        if path.extension().and_then(|ext| ext.to_str()) != Some("sqlite") {
+            return Err("备份文件必须是 .sqlite 文件".into());
+        }
+
+        let conn = Connection::open_with_flags(
+            path,
+            OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+        )
+        .map_err(|e| format!("Open backup failed: {}", e))?;
+
+        validate_connection(&conn)
+    }
+
+    fn validate_main_database(&self) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        validate_connection(&conn)
     }
 
     fn prune_backups(&self, keep: usize) -> Result<(), String> {
@@ -459,6 +559,40 @@ impl Database {
         }
         Ok(())
     }
+}
+
+fn validate_connection(conn: &Connection) -> Result<(), String> {
+    let integrity: String = conn
+        .query_row("PRAGMA integrity_check", [], |row| row.get(0))
+        .map_err(|e| format!("Integrity check failed: {}", e))?;
+    if integrity != "ok" {
+        return Err(format!("SQLite integrity check failed: {}", integrity));
+    }
+
+    for table in ["users", "projects", "tasks", "modules", "sync_state"] {
+        let exists: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+                rusqlite::params![table],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Check table '{}': {}", table, e))?;
+        if exists == 0 {
+            return Err(format!("Backup missing required table '{}'", table));
+        }
+    }
+    Ok(())
+}
+
+fn sibling_with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut value = path.as_os_str().to_os_string();
+    value.push(suffix);
+    PathBuf::from(value)
+}
+
+fn format_system_time(value: std::time::SystemTime) -> String {
+    let datetime: chrono::DateTime<chrono::Local> = value.into();
+    datetime.format("%Y-%m-%d %H:%M:%S").to_string()
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

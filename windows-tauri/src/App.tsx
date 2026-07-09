@@ -233,6 +233,19 @@ export function App() {
     }
   }
 
+  async function handleRestoreBackup(backup: BackupInfo): Promise<boolean> {
+    try {
+      await tauriInvoke<BackupInfo>("restore_sqlite_backup", { backupPath: backup.path });
+      const next = await plannerRepository.loadPlannerData();
+      setData(next);
+      showToast("备份恢复成功", "success");
+      return true;
+    } catch (err) {
+      showToast(`备份恢复失败：${err instanceof Error ? err.message : String(err)}`, "error");
+      return false;
+    }
+  }
+
   // ── Module management (modal-based) ──
   async function handleModuleAdd(name: string) {
     const trimmed = name.trim();
@@ -687,6 +700,7 @@ export function App() {
           onImport={handleImport}
           onCreateBackup={handleCreateBackup}
           onListBackups={loadBackups}
+          onRestoreBackup={handleRestoreBackup}
           themeMode={themeMode}
           onThemeModeChange={changeThemeMode}
         />

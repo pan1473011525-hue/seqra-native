@@ -1148,6 +1148,84 @@ body.theme-dark .swatch.note-wheat { --note-bg: oklch(36% 0.062 82); }
   font-weight: 760;
   flex-shrink: 0;
 }
+.settings-backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.settings-backup-actions button {
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--button);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 800;
+}
+.settings-backup-actions button:hover { background: var(--control-hover); }
+.settings-confirm-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: var(--dialog-scrim);
+}
+.settings-confirm {
+  display: grid;
+  gap: 12px;
+  width: min(420px, 100%);
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 24px var(--shadow);
+}
+.settings-confirm h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 17px;
+}
+.settings-confirm p {
+  margin: 0;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 680;
+  line-height: 1.5;
+}
+.settings-confirm strong {
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--field-soft);
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.settings-confirm footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.settings-confirm footer button {
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 7px;
+  background: var(--selection-fill);
+  color: var(--ink);
+  font-weight: 820;
+}
+.settings-confirm footer button.primary { background: var(--blue); color: var(--blue-ink); }
+.settings-confirm footer button.danger { background: var(--danger); color: white; }
+.settings-confirm footer button:disabled,
+.settings-backup-actions button:disabled {
+  cursor: default;
+  opacity: 0.56;
+}
 
 /* Backup list */
 .backup-list-modal { max-height: 60vh; overflow-y: auto; }

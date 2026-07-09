@@ -24,12 +24,15 @@ export function SettingsPanel(props: {
   onImport: () => Promise<void>;
   onCreateBackup: () => Promise<BackupInfo | null>;
   onListBackups: () => Promise<BackupInfo[] | null>;
+  onRestoreBackup: (backup: BackupInfo) => Promise<boolean>;
   themeMode: ThemeMode;
   onThemeModeChange: (mode: ThemeMode) => void;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("通用");
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
   const [backupLoading, setBackupLoading] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<BackupInfo | null>(null);
+  const [restoreLoading, setRestoreLoading] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -51,6 +54,18 @@ export function SettingsPanel(props: {
     if (!info) return;
     const list = await props.onListBackups();
     setBackups(list ?? [info]);
+  }
+
+  async function confirmRestore() {
+    if (!restoreTarget) return;
+    setRestoreLoading(true);
+    const restored = await props.onRestoreBackup(restoreTarget);
+    if (restored) {
+      const list = await props.onListBackups();
+      if (list) setBackups(list);
+      setRestoreTarget(null);
+    }
+    setRestoreLoading(false);
   }
 
   const body = useMemo(() => {
@@ -103,12 +118,12 @@ export function SettingsPanel(props: {
     if (activeTab === "备份") {
       return (
         <SettingsSection title="备份">
-          <p className="settings-copy">备份用于本地数据留档。备份恢复将在后续版本同步。</p>
+          <p className="settings-copy">备份用于本地数据留档。恢复前会自动创建一份保护备份。</p>
           <div className="settings-actions">
             <button className="primary" onClick={createBackup}>创建备份</button>
             <button onClick={refreshBackups}>{backupLoading ? "读取中..." : "查看备份列表"}</button>
           </div>
-          <BackupList backups={backups} />
+          <BackupList backups={backups} onRestore={setRestoreTarget} restoreDisabled={restoreLoading} />
         </SettingsSection>
       );
     }
@@ -136,7 +151,7 @@ export function SettingsPanel(props: {
         ]} />
       </SettingsSection>
     );
-  }, [activeTab, backupLoading, backups, props]);
+  }, [activeTab, backupLoading, backups, props, restoreLoading]);
 
   return (
     <div className="dialog-backdrop settings-backdrop" role="presentation">
@@ -160,6 +175,21 @@ export function SettingsPanel(props: {
           <div className="settings-content">{body}</div>
         </div>
       </section>
+      {restoreTarget ? (
+        <div className="settings-confirm-backdrop" role="presentation">
+          <section className="settings-confirm" role="alertdialog" aria-modal="true" aria-label="恢复备份确认">
+            <h3>恢复备份</h3>
+            <p>恢复备份会用所选备份替换当前数据。恢复前会自动创建一份保护备份。是否继续？</p>
+            <strong>{restoreTarget.file_name}</strong>
+            <footer>
+              <button type="button" onClick={() => setRestoreTarget(null)} disabled={restoreLoading}>取消</button>
+              <button type="button" className="primary danger" onClick={confirmRestore} disabled={restoreLoading}>
+                {restoreLoading ? "恢复中..." : "确认恢复"}
+              </button>
+            </footer>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -186,7 +216,7 @@ function InfoGrid({ items }: { items: [string, string][] }) {
   );
 }
 
-function BackupList({ backups }: { backups: BackupInfo[] | null }) {
+function BackupList({ backups, onRestore, restoreDisabled }: { backups: BackupInfo[] | null; onRestore: (backup: BackupInfo) => void; restoreDisabled: boolean }) {
   if (!backups) {
     return <p className="settings-empty">点击“查看备份列表”读取本机备份。</p>;
   }
@@ -201,7 +231,10 @@ function BackupList({ backups }: { backups: BackupInfo[] | null }) {
             <strong>{backup.file_name}</strong>
             <small>{formatBackupDate(backup.created_at)}</small>
           </span>
-          <em>{formatFileSize(backup.file_size)}</em>
+          <div className="settings-backup-actions">
+            <em>{formatFileSize(backup.file_size)}</em>
+            <button type="button" onClick={() => onRestore(backup)} disabled={restoreDisabled}>恢复</button>
+          </div>
         </li>
       ))}
     </ul>

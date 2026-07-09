@@ -169,6 +169,15 @@ fn list_backups(state: tauri::State<'_, Mutex<AppState>>) -> Result<Vec<BackupIn
 }
 
 #[tauri::command]
+fn restore_sqlite_backup(
+    state: tauri::State<'_, Mutex<AppState>>,
+    backup_path: String,
+) -> Result<BackupInfo, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.restore_sqlite_backup(&backup_path)
+}
+
+#[tauri::command]
 fn load_daily_placements(
     state: tauri::State<'_, Mutex<AppState>>,
     date: String,
@@ -231,6 +240,7 @@ pub fn run() {
             import_planner_json,
             create_manual_backup,
             list_backups,
+            restore_sqlite_backup,
             load_daily_placements,
             add_daily_placement,
             remove_daily_placement,
