@@ -22,7 +22,7 @@ import {
 import { plannerRepository } from "./repositories/plannerRepository";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ViewMode } from "./types";
+import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -34,6 +34,13 @@ const quickViews = [
 const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
+const themeStorageKey = "seqra.themeMode";
+const themeModeLabels: Record<ThemeMode, string> = {
+  system: "跟随系统",
+  light: "浅色模式",
+  dark: "深色模式",
+};
+const themeModeValues: ThemeMode[] = ["system", "light", "dark"];
 
 // ── Sort ──
 type SortField = "default" | "priority" | "endDate" | "startDate" | "status" | "module" | "owner";
@@ -77,6 +84,8 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("周");
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
   const [density, setDensity] = useState<DensityMode>("default");
+  const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
+  const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
   const [selectedModule, setSelectedModule] = useState("全部");
   const [search, setSearch] = useState("");
   const [selectedDate, setSelectedDate] = useState(todayString());
@@ -102,12 +111,45 @@ export function App() {
   const [moduleMenu, setModuleMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
+  const effectiveTheme = themeMode === "system" ? systemTheme : themeMode;
 
   useEffect(() => {
     plannerRepository.loadPlannerData().then(setData).catch((error) => {
       showToast(`数据加载失败: ${error instanceof Error ? error.message : String(error)}`, "error");
     });
   }, [showToast]);
+
+  useEffect(() => {
+    const query = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!query) return;
+    const updateSystemTheme = () => setSystemTheme(query.matches ? "dark" : "light");
+    updateSystemTheme();
+    query.addEventListener?.("change", updateSystemTheme);
+    return () => query.removeEventListener?.("change", updateSystemTheme);
+  }, []);
+
+  useEffect(() => {
+    window.localStorage?.setItem(themeStorageKey, themeMode);
+  }, [themeMode]);
+
+  useEffect(() => {
+    document.body.classList.remove("theme-light", "theme-dark");
+    document.body.classList.add(`theme-${effectiveTheme}`);
+    document.body.dataset.themeMode = themeMode;
+    return () => {
+      document.body.classList.remove("theme-light", "theme-dark");
+      delete document.body.dataset.themeMode;
+    };
+  }, [effectiveTheme, themeMode]);
+
+  const changeThemeMode = useCallback((mode: ThemeMode) => {
+    setThemeMode(mode);
+    showToast(`已切换为${themeModeLabels[mode]}`, "success");
+  }, [showToast]);
+
+  const toggleTheme = useCallback(() => {
+    changeThemeMode(effectiveTheme === "dark" ? "light" : "dark");
+  }, [changeThemeMode, effectiveTheme]);
 
   async function commit(next: PlannerData): Promise<boolean> {
     try {
@@ -436,7 +478,7 @@ export function App() {
               <button className={density === "overview" ? "selected" : ""} onClick={() => setDensity("overview")}>速览</button>
               <button className={density === "default" ? "selected" : ""} onClick={() => setDensity("default")}>默认</button>
             </div>
-            <button className="icon-btn" title="夜间模式（即将推出）" onClick={() => showToast("夜间模式将在后续版本同步", "success")}><Moon size={15} /></button>
+            <button className="icon-btn" title="切换浅色/深色模式" onClick={toggleTheme}><Moon size={15} /></button>
             <label className="date-picker">
               <CalendarDays size={14} />
               <span>
@@ -499,7 +541,8 @@ export function App() {
           onImport={handleImport}
           onCreateBackup={handleCreateBackup}
           onListBackups={loadBackups}
-          onUnavailable={() => showToast("夜间模式将在后续版本同步", "success")}
+          themeMode={themeMode}
+          onThemeModeChange={changeThemeMode}
         />
       ) : null}
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
@@ -736,6 +779,17 @@ function dateToLocalDateString(d: Date): string {
 
 function todayString() { return dateToLocalDateString(new Date()); }
 function unique(values: string[]) { return [...new Set(values.map((v) => v.trim()).filter(Boolean))]; }
+
+function readStoredThemeMode(): ThemeMode {
+  if (typeof window === "undefined") return "system";
+  const value = window.localStorage?.getItem(themeStorageKey);
+  return themeModeValues.includes(value as ThemeMode) ? (value as ThemeMode) : "system";
+}
+
+function getSystemTheme(): "light" | "dark" {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
 
 function filterQuickView(task: PlannerTask, quickView: QuickView) {
   if (quickView === "回收站") return Boolean(task.deletedAt);

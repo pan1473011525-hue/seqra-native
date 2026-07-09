@@ -17,13 +17,64 @@
   --control-fill: oklch(97% 0.006 145 / 0.86);
   --control-hover: oklch(95.5% 0.01 145);
   --selection-fill: oklch(90.5% 0.012 145);
+  --hover-fill: oklch(94% 0.01 145);
+  --field-bg: oklch(100% 0 0 / 0.72);
+  --field-soft: oklch(97.5% 0.005 145);
+  --menu-bg: oklch(99% 0.003 130 / 0.96);
+  --metric-bg: oklch(94.5% 0.01 145);
+  --summary-bg: oklch(93.5% 0.032 255);
+  --empty-bg: oklch(98% 0.006 140);
+  --dialog-scrim: oklch(20% 0.02 240 / 0.28);
+  --shadow: oklch(20% 0.02 240 / 0.14);
+  --danger: oklch(55% 0.19 15);
+  --error-ink: oklch(42% 0.16 20);
+  --toast-success-bg: oklch(92% 0.13 160);
+  --toast-success-ink: oklch(30% 0.08 160);
+  --toast-error-bg: oklch(92% 0.08 15);
+  --toast-error-ink: oklch(35% 0.08 15);
   --radius: 8px;
 }
 
+body.theme-dark {
+  color-scheme: dark;
+  color: var(--ink);
+  background: var(--surface);
+  --blue: oklch(62% 0.155 255);
+  --blue-ink: oklch(98% 0.004 255);
+  --surface: oklch(18.5% 0.018 245);
+  --panel: oklch(22.5% 0.017 238);
+  --line: oklch(35% 0.021 238);
+  --line-soft: oklch(30% 0.018 238);
+  --muted: oklch(72% 0.018 235);
+  --ink: oklch(93% 0.01 235);
+  --button: oklch(25.5% 0.016 238);
+  --control-fill: oklch(28% 0.017 238 / 0.88);
+  --control-hover: oklch(31% 0.019 238);
+  --selection-fill: oklch(29% 0.017 238);
+  --hover-fill: oklch(32% 0.018 238);
+  --field-bg: oklch(24% 0.015 238 / 0.82);
+  --field-soft: oklch(26% 0.016 238);
+  --menu-bg: oklch(24% 0.016 238 / 0.97);
+  --metric-bg: oklch(25.5% 0.016 238);
+  --summary-bg: oklch(28% 0.036 255);
+  --empty-bg: oklch(22.5% 0.016 238);
+  --dialog-scrim: oklch(9% 0.018 245 / 0.58);
+  --shadow: oklch(5% 0.02 245 / 0.42);
+  --danger: oklch(58% 0.16 20);
+  --error-ink: oklch(74% 0.13 25);
+  --toast-success-bg: oklch(30% 0.055 160);
+  --toast-success-ink: oklch(88% 0.05 160);
+  --toast-error-bg: oklch(30% 0.052 20);
+  --toast-error-ink: oklch(88% 0.052 25);
+}
+
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 960px; min-height: 100vh; }
+body { margin: 0; min-width: 960px; min-height: 100vh; background: var(--surface); color: var(--ink); }
 button, input, select, textarea { font: inherit; }
 button { border: 0; cursor: pointer; }
+body.theme-dark input,
+body.theme-dark select,
+body.theme-dark textarea { color-scheme: dark; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 2px solid oklch(72% 0.17 255 / 0.55); outline-offset: 1px;
 }
@@ -128,7 +179,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   background: var(--button); color: var(--muted);
 }
 .search-field input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 13px; }
-.search-field input::placeholder { color: oklch(45% 0.018 145); }
+.search-field input::placeholder { color: var(--muted); opacity: 0.82; }
 
 /* Modules */
 .modules-section { display: grid; gap: 5px; }
@@ -150,7 +201,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   display: inline-flex; align-items: center; justify-content: center;
   min-width: 22px; height: 20px; padding: 0 6px;
   border-radius: 10px;
-  background: oklch(89% 0.015 145);
+  background: var(--selection-fill);
   font-size: 11px; font-weight: 850; flex-shrink: 0;
 }
 .module-row.selected .module-badge { background: oklch(100% 0 0 / 0.25); color: inherit; }
@@ -168,8 +219,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   padding: 5px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  background: oklch(99% 0.003 130 / 0.96);
-  box-shadow: 0 6px 14px oklch(20% 0.018 235 / 0.14);
+  background: var(--menu-bg);
+  box-shadow: 0 6px 14px var(--shadow);
 }
 .module-menu button {
   min-height: 28px;
@@ -181,7 +232,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-weight: 760;
   text-align: left;
 }
-.module-menu button:hover { background: oklch(94% 0.01 145); }
+.module-menu button:hover { background: var(--hover-fill); }
 
 /* Work tools + Personal data */
 .tool-links { display: grid; gap: 4px; }
@@ -194,7 +245,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1px solid var(--line);
   opacity: 0.72;
 }
-.tool-links button:hover { opacity: 1; background: oklch(97% 0.005 140); }
+.tool-links button:hover { opacity: 1; background: var(--control-hover); }
 .data-actions {
   display: flex; gap: 8px;
   opacity: 0.78;
@@ -204,7 +255,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border-radius: 7px; border: 1px solid var(--line);
   background: var(--button); color: var(--muted);
 }
-.data-actions button:hover { color: var(--ink); background: oklch(96% 0.005 140); }
+.data-actions button:hover { color: var(--ink); background: var(--control-hover); }
 .data-actions button.selected { background: var(--blue); color: var(--blue-ink); }
 .personal-data { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--line); }
 
@@ -260,11 +311,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-weight: 850;
   text-align: left;
 }
+.date-picker input::-webkit-calendar-picker-indicator { opacity: 0.82; }
+body.theme-dark .date-picker input::-webkit-calendar-picker-indicator { filter: invert(1); opacity: 0.78; }
 .icon-btn {
   display: grid; width: 44px; height: 44px; place-items: center;
   border-radius: 9px; border: 1px solid var(--line); background: var(--button); color: var(--muted);
 }
-.icon-btn:hover { color: var(--ink); }
+.icon-btn:hover { color: var(--ink); background: var(--control-hover); }
 
 /* Sort controls */
 .sort-control { position: relative; display: flex; gap: 8px; }
@@ -284,19 +337,21 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   box-shadow: 0 3px 8px oklch(55% 0.18 255 / 0.18);
 }
 .sort-dir-btn:hover { background: oklch(52% 0.19 255); }
+body.theme-dark .sort-trigger:hover,
+body.theme-dark .sort-dir-btn:hover { background: oklch(57% 0.15 255); }
 .sort-backdrop { position: fixed; inset: 0; z-index: 30; }
 .sort-dropdown {
   position: absolute; top: 100%; left: 0; margin-top: 4px; z-index: 31;
   display: grid; gap: 2px; min-width: 120px; padding: 4px;
   border: 1px solid var(--line); border-radius: var(--radius);
-  background: var(--surface); box-shadow: 0 4px 14px oklch(20% 0.02 240 / 0.12);
+  background: var(--surface); box-shadow: 0 4px 14px var(--shadow);
 }
 .sort-dropdown button {
   min-height: 30px; padding: 0 10px; border-radius: 6px;
   background: transparent; color: var(--ink);
   font-size: 12px; font-weight: 750; text-align: left;
 }
-.sort-dropdown button:hover { background: oklch(94% 0.01 140); }
+.sort-dropdown button:hover { background: var(--hover-fill); }
 .sort-dropdown button.selected { background: var(--blue); color: var(--blue-ink); }
 
 /* Summary bar */
@@ -307,13 +362,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   border: 1px solid var(--line); border-radius: 12px;
   background: var(--button);
 }
-.metric, .summary-copy { border-radius: var(--radius); background: oklch(94.5% 0.01 145); }
+.metric, .summary-copy { border-radius: var(--radius); background: var(--metric-bg); }
 .metric { padding: 11px 16px; }
 .metric span { display: block; color: var(--muted); font-size: 11px; font-weight: 820; }
 .metric strong { display: block; margin-top: 3px; font-size: 28px; font-weight: 900; }
 .summary-copy {
   display: flex; align-items: center; gap: 14px; padding: 10px 16px;
-  background: oklch(93.5% 0.032 255);
+  background: var(--summary-bg);
 }
 .summary-copy span {
   display: grid; width: 36px; min-width: 36px; height: 42px; place-items: center;
@@ -342,6 +397,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .task-card.note-lavender { --note-bg: oklch(96.8% 0.02 305); --note-line: oklch(85.5% 0.033 305); --tag-bg: oklch(94.6% 0.016 305 / 0.76); }
 .task-card.note-peach { --note-bg: oklch(96.6% 0.027 38); --note-line: oklch(84.5% 0.043 38); --tag-bg: oklch(94.8% 0.02 38 / 0.76); }
 .task-card.note-wheat { --note-bg: oklch(97% 0.035 88); --note-line: oklch(84.5% 0.05 88); --tag-bg: oklch(94.5% 0.028 88 / 0.76); }
+body.theme-dark .task-card.note-paper { --note-bg: oklch(25% 0.012 235); --note-line: oklch(39% 0.018 235); --tag-bg: oklch(30% 0.014 235 / 0.84); }
+body.theme-dark .task-card.note-sage { --note-bg: oklch(27% 0.035 154); --note-line: oklch(43% 0.052 154); --tag-bg: oklch(31% 0.035 154 / 0.84); }
+body.theme-dark .task-card.note-sky { --note-bg: oklch(27% 0.039 225); --note-line: oklch(43% 0.052 225); --tag-bg: oklch(31% 0.038 225 / 0.84); }
+body.theme-dark .task-card.note-lavender { --note-bg: oklch(27% 0.039 300); --note-line: oklch(43% 0.05 300); --tag-bg: oklch(31% 0.036 300 / 0.84); }
+body.theme-dark .task-card.note-peach { --note-bg: oklch(27% 0.038 35); --note-line: oklch(43% 0.052 35); --tag-bg: oklch(31% 0.036 35 / 0.84); }
+body.theme-dark .task-card.note-wheat { --note-bg: oklch(28% 0.04 82); --note-line: oklch(44% 0.055 82); --tag-bg: oklch(32% 0.04 82 / 0.84); }
 .priority-strip { position: absolute; inset: 0 auto 0 0; width: 7px; background: var(--priority); opacity: 0.92; }
 .task-content { display: grid; gap: 9px; padding: 13px 13px 12px 18px; }
 .task-title-row { display: grid; grid-template-columns: 16px minmax(0, 1fr); align-items: start; gap: 3px; }
@@ -364,7 +425,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .task-card p {
   min-height: 38px; margin: 0; padding: 8px 10px;
   border: 1px solid var(--note-line); border-radius: 6px;
-  background: oklch(100% 0 0 / 0.48); color: var(--ink);
+  background: var(--field-bg); color: var(--ink);
   font-size: 12px; font-weight: 690; line-height: 1.42;
 }
 .card-actions { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -394,7 +455,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .card-field-value input {
   width: 100%; min-height: 34px; padding: 0 9px;
   border: 1px solid var(--note-line); border-radius: 7px;
-  background: oklch(100% 0 0 / 0.46); color: var(--ink);
+  background: var(--field-bg); color: var(--ink);
   font-size: 12px; font-weight: 760;
 }
 
@@ -405,7 +466,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .card-note textarea {
   width: 100%; min-height: 66px; padding: 8px 9px;
   border: 1px solid var(--note-line); border-radius: 7px;
-  background: oklch(100% 0 0 / 0.48); color: var(--ink);
+  background: var(--field-bg); color: var(--ink);
   font-size: 12px; font-weight: 690; line-height: 1.42;
   resize: vertical;
 }
@@ -419,7 +480,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .task-card:hover .action-rail { opacity: 1; }
 .action-rail button {
   display: grid; width: 24px; height: 24px; place-items: center;
-  border-radius: 6px; background: oklch(100% 0 0 / 0.72);
+  border-radius: 6px; background: var(--field-bg);
   color: var(--muted); border: 1px solid var(--line);
 }
 .action-rail button:hover { color: var(--ink); background: var(--button); }
@@ -428,7 +489,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .empty-state {
   display: grid; min-height: 160px; place-items: center; align-content: center;
   gap: 6px; border: 1px dashed var(--line); border-radius: var(--radius);
-  background: oklch(98% 0.006 140); color: var(--muted); padding: 28px; text-align: center;
+  background: var(--empty-bg); color: var(--muted); padding: 28px; text-align: center;
 }
 .empty-state strong { color: var(--ink); font-size: 15px; }
 .empty-state p { margin: 0; font-size: 13px; }
@@ -441,7 +502,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .dialog-backdrop {
   position: fixed; inset: 0; z-index: 40;
   display: grid; place-items: center; padding: 24px;
-  background: oklch(20% 0.02 240 / 0.28);
+  background: var(--dialog-scrim);
 }
 .task-dialog {
   display: grid; gap: 14px; width: min(680px, 100%); padding: 18px;
@@ -451,13 +512,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .task-dialog h2 { margin: 0; font-size: 18px; }
 .task-dialog header button, .task-dialog footer button {
   min-height: 32px; padding: 0 12px; border-radius: 7px;
-  background: oklch(92% 0.01 140); color: var(--ink); font-weight: 820;
+  background: var(--selection-fill); color: var(--ink); font-weight: 820;
 }
 .task-dialog label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 850; }
-.form-error { margin: -8px 0 0; color: oklch(42% 0.16 20); font-size: 12px; font-weight: 780; }
+.form-error { margin: -8px 0 0; color: var(--error-ink); font-size: 12px; font-weight: 780; }
 .task-dialog input, .task-dialog select, .task-dialog textarea {
   width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 7px;
-  background: white; color: var(--ink); padding: 0 10px; font-size: 13px;
+  background: var(--field-bg); color: var(--ink); padding: 0 10px; font-size: 13px;
 }
 .task-dialog textarea { min-height: 80px; padding-top: 8px; resize: vertical; }
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -470,6 +531,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .swatch.note-lavender { --note-bg: oklch(96% 0.024 300); }
 .swatch.note-peach { --note-bg: oklch(96% 0.034 42); }
 .swatch.note-wheat { --note-bg: oklch(97% 0.045 88); }
+body.theme-dark .swatch.note-paper { --note-bg: oklch(29% 0.014 235); }
+body.theme-dark .swatch.note-sage { --note-bg: oklch(35% 0.055 154); }
+body.theme-dark .swatch.note-sky { --note-bg: oklch(35% 0.058 225); }
+body.theme-dark .swatch.note-lavender { --note-bg: oklch(35% 0.056 300); }
+body.theme-dark .swatch.note-peach { --note-bg: oklch(35% 0.058 35); }
+body.theme-dark .swatch.note-wheat { --note-bg: oklch(36% 0.062 82); }
 
 /* Floating add */
 .floating-add {
@@ -487,12 +554,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .modal-box h2 { margin: 0; font-size: 18px; }
 .modal-box header button, .modal-box footer button {
   min-height: 32px; padding: 0 12px; border-radius: 7px;
-  background: oklch(92% 0.01 140); color: var(--ink); font-weight: 820;
+  background: var(--selection-fill); color: var(--ink); font-weight: 820;
 }
 .modal-box footer button.primary { background: var(--blue); color: white; }
-.modal-box footer button.danger { background: oklch(55% 0.19 15); color: white; }
+.modal-box footer button.danger { background: var(--danger); color: white; }
 .modal-box label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; font-weight: 850; }
-.modal-box input { width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--ink); padding: 0 10px; font-size: 13px; }
+.modal-box input { width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 7px; background: var(--field-bg); color: var(--ink); padding: 0 10px; font-size: 13px; }
 .modal-body { margin: 0; color: var(--ink); font-size: 14px; line-height: 1.5; }
 
 /* Settings */
@@ -514,7 +581,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   gap: 16px;
   padding: 16px 18px;
   border-bottom: 1px solid var(--line);
-  background: oklch(97% 0.006 145);
+  background: var(--field-soft);
 }
 .settings-header h2 { margin: 0; font-size: 18px; font-weight: 880; }
 .settings-header p { margin: 3px 0 0; color: var(--muted); font-size: 12px; font-weight: 720; }
@@ -528,7 +595,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: var(--muted);
   border: 1px solid var(--line);
 }
-.settings-header button:hover { color: var(--ink); background: oklch(95% 0.008 145); }
+.settings-header button:hover { color: var(--ink); background: var(--control-hover); }
 .settings-layout {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
@@ -556,7 +623,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-weight: 760;
   text-align: left;
 }
-.settings-tabs button:hover { background: oklch(92% 0.012 145); }
+.settings-tabs button:hover { background: var(--hover-fill); }
 .settings-tabs button.selected {
   background: var(--blue);
   color: var(--blue-ink);
@@ -598,7 +665,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   padding: 8px 10px;
   border: 1px solid var(--line-soft);
   border-radius: 8px;
-  background: oklch(97.5% 0.005 145);
+  background: var(--field-soft);
 }
 .settings-info-grid dt {
   color: var(--muted);
@@ -629,9 +696,12 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   font-size: 13px;
   font-weight: 780;
 }
-.settings-control-group button[aria-disabled="true"] {
-  color: var(--muted);
-  background: oklch(95.5% 0.006 145);
+.settings-control-group button:hover,
+.settings-actions button:hover { background: var(--control-hover); }
+.settings-control-group button.selected {
+  border-color: oklch(72% 0.12 255);
+  background: var(--blue);
+  color: var(--blue-ink);
 }
 .settings-actions button.primary {
   border-color: oklch(72% 0.12 255);
@@ -653,7 +723,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   padding: 9px 10px;
   border: 1px solid var(--line-soft);
   border-radius: 8px;
-  background: oklch(97.5% 0.005 145);
+  background: var(--field-soft);
 }
 .settings-backup-list span {
   display: grid;
@@ -687,7 +757,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .backup-list li {
   display: flex; justify-content: space-between; align-items: center;
   padding: 8px 10px; border-radius: 7px;
-  background: oklch(97% 0.008 140); font-size: 12px;
+  background: var(--field-soft); font-size: 12px;
 }
 .backup-list li strong { font-weight: 820; word-break: break-all; }
 .backup-list li span { color: var(--muted); flex-shrink: 0; margin-left: 10px; }
@@ -696,11 +766,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .toast {
   position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 100;
   padding: 10px 20px; border-radius: 8px; font-size: 13px; font-weight: 820;
-  box-shadow: 0 3px 14px oklch(20% 0.02 240 / 0.14);
+  box-shadow: 0 3px 14px var(--shadow);
   animation: toast-in 220ms ease;
 }
-.toast-success { background: oklch(92% 0.13 160); color: oklch(30% 0.08 160); }
-.toast-error { background: oklch(92% 0.08 15); color: oklch(35% 0.08 15); }
+.toast-success { background: var(--toast-success-bg); color: var(--toast-success-ink); }
+.toast-error { background: var(--toast-error-bg); color: var(--toast-error-ink); }
 @keyframes toast-in { from { opacity: 0; transform: translateX(-50%) translateY(10px); } to { opacity: 1; transform: translateX(-50%) translateY(0); } }
 
 /* ══════════════════════ Responsive ══════════════════════ */

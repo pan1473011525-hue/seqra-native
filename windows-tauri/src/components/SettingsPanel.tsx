@@ -1,8 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Database, FolderSync, Info, Monitor, SlidersHorizontal, X } from "lucide-react";
-import type { BackupInfo } from "../types";
+import type { BackupInfo, ThemeMode } from "../types";
 
 type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
+const themeOptions: { value: ThemeMode; label: string }[] = [
+  { value: "system", label: "跟随系统" },
+  { value: "light", label: "浅色" },
+  { value: "dark", label: "深色" },
+];
 
 const tabs: { value: SettingsTab; icon: typeof Monitor }[] = [
   { value: "通用", icon: Monitor },
@@ -19,7 +24,8 @@ export function SettingsPanel(props: {
   onImport: () => Promise<void>;
   onCreateBackup: () => Promise<BackupInfo | null>;
   onListBackups: () => Promise<BackupInfo[] | null>;
-  onUnavailable: () => void;
+  themeMode: ThemeMode;
+  onThemeModeChange: (mode: ThemeMode) => void;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("通用");
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
@@ -56,11 +62,17 @@ export function SettingsPanel(props: {
             ["英文名", "Seqra"],
             ["版本", "1.1.4-dev"],
             ["当前平台", "Windows"],
-            ["外观模式", "暂未同步"],
+            ["外观模式", themeOptions.find((item) => item.value === props.themeMode)?.label ?? "跟随系统"],
           ]} />
           <div className="settings-control-group" aria-label="外观模式">
-            {["跟随系统", "浅色", "深色"].map((item) => (
-              <button key={item} aria-disabled="true" onClick={props.onUnavailable}>{item}</button>
+            {themeOptions.map((item) => (
+              <button
+                key={item.value}
+                className={props.themeMode === item.value ? "selected" : ""}
+                onClick={() => props.onThemeModeChange(item.value)}
+              >
+                {item.label}
+              </button>
             ))}
           </div>
         </SettingsSection>
