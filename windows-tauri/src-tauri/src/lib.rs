@@ -5,7 +5,7 @@ use std::sync::Mutex;
 mod db;
 mod schema;
 
-use db::{BackupInfo, DailyPlacementRow, Database, TaskRow};
+use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, TaskRow};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -44,6 +44,23 @@ struct DailyTaskPlacement {
     deleted_at: Option<String>,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct CanvasItem {
+    id: String,
+    task_id: String,
+    x: f64,
+    y: f64,
+    width: f64,
+    height: f64,
+    rotation: f64,
+    z_index: i64,
+    created_at: String,
+    updated_at: String,
+    #[serde(default)]
+    deleted_at: Option<String>,
+}
+
 impl From<TaskRow> for PlannerTask {
     fn from(row: TaskRow) -> Self {
         PlannerTask {
@@ -73,6 +90,42 @@ impl From<DailyPlacementRow> for DailyTaskPlacement {
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
+        }
+    }
+}
+
+impl From<CanvasItemRow> for CanvasItem {
+    fn from(row: CanvasItemRow) -> Self {
+        CanvasItem {
+            id: row.id,
+            task_id: row.task_id,
+            x: row.x,
+            y: row.y,
+            width: row.width,
+            height: row.height,
+            rotation: row.rotation,
+            z_index: row.z_index,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            deleted_at: row.deleted_at,
+        }
+    }
+}
+
+impl From<&CanvasItem> for CanvasItemRow {
+    fn from(item: &CanvasItem) -> Self {
+        CanvasItemRow {
+            id: item.id.clone(),
+            task_id: item.task_id.clone(),
+            x: item.x,
+            y: item.y,
+            width: item.width,
+            height: item.height,
+            rotation: item.rotation,
+            z_index: item.z_index,
+            created_at: item.created_at.clone(),
+            updated_at: item.updated_at.clone(),
+            deleted_at: item.deleted_at.clone(),
         }
     }
 }
@@ -225,6 +278,51 @@ fn reorder_daily_placements(
     state.db.reorder_daily_placements(&date, &ordered_task_ids)
 }
 
+#[tauri::command]
+fn load_canvas_items(
+    state: tauri::State<'_, Mutex<AppState>>,
+) -> Result<Vec<CanvasItem>, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let items = state
+        .db
+        .load_canvas_items()?
+        .into_iter()
+        .map(CanvasItem::from)
+        .collect();
+    Ok(items)
+}
+
+#[tauri::command]
+fn add_canvas_item(
+    state: tauri::State<'_, Mutex<AppState>>,
+    task_id: String,
+) -> Result<CanvasItem, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state
+        .db
+        .add_canvas_item(&task_id)
+        .map(CanvasItem::from)
+}
+
+#[tauri::command]
+fn update_canvas_item(
+    state: tauri::State<'_, Mutex<AppState>>,
+    item: CanvasItem,
+) -> Result<CanvasItem, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let row = CanvasItemRow::from(&item);
+    state.db.update_canvas_item(&row).map(CanvasItem::from)
+}
+
+#[tauri::command]
+fn remove_canvas_item(
+    state: tauri::State<'_, Mutex<AppState>>,
+    id: String,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.remove_canvas_item(&id)
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
 
@@ -245,6 +343,10 @@ pub fn run() {
             add_daily_placement,
             remove_daily_placement,
             reorder_daily_placements,
+            load_canvas_items,
+            add_canvas_item,
+            update_canvas_item,
+            remove_canvas_item,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])

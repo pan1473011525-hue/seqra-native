@@ -386,6 +386,157 @@ impl Database {
         .map_err(|e| format!("Find daily placement: {}", e))
     }
 
+    // ── Task canvas ────────────────────────────────────────
+
+    pub fn load_canvas_items(&self) -> Result<Vec<CanvasItemRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, task_id, x, y, width, height, rotation, z_index,
+                        created_at, updated_at, deleted_at
+                 FROM task_canvas_items
+                 WHERE deleted_at IS NULL
+                 ORDER BY z_index ASC, created_at ASC",
+            )
+            .map_err(|e| format!("Prepare load_canvas_items: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| Self::canvas_item_from_row(row))
+            .map_err(|e| format!("Query canvas items: {}", e))?;
+
+        let mut items = Vec::new();
+        for row in rows {
+            items.push(row.map_err(|e| format!("Canvas row error: {}", e))?);
+        }
+        Ok(items)
+    }
+
+    pub fn add_canvas_item(&self, task_id: &str) -> Result<CanvasItemRow, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        if let Some(existing) = Self::find_active_canvas_item(&conn, task_id)? {
+            return Ok(existing);
+        }
+
+        let active_count: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM task_canvas_items WHERE deleted_at IS NULL",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Read canvas count: {}", e))?;
+        let max_z: i64 = conn
+            .query_row(
+                "SELECT COALESCE(MAX(z_index), 0) FROM task_canvas_items WHERE deleted_at IS NULL",
+                [],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Read canvas z-index: {}", e))?;
+
+        let id = uuid::Uuid::new_v4().to_string();
+        let stagger = ((active_count % 8) as f64) * 28.0;
+        conn.execute(
+            "INSERT INTO task_canvas_items
+             (id, task_id, x, y, width, height, rotation, z_index, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, 250, 148, 0, ?5, ?6, ?6)",
+            rusqlite::params![id, task_id, 72.0 + stagger, 72.0 + stagger, max_z + 10, now],
+        )
+        .map_err(|e| format!("Insert canvas item: {}", e))?;
+
+        Self::find_canvas_item_by_id(&conn, &id)?
+            .ok_or_else(|| "Inserted canvas item not found".to_string())
+    }
+
+    pub fn update_canvas_item(&self, item: &CanvasItemRow) -> Result<CanvasItemRow, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        conn.execute(
+            "UPDATE task_canvas_items
+             SET x = ?1, y = ?2, width = ?3, height = ?4,
+                 rotation = ?5, z_index = ?6, updated_at = ?7
+             WHERE id = ?8 AND deleted_at IS NULL",
+            rusqlite::params![
+                item.x,
+                item.y,
+                item.width,
+                item.height,
+                item.rotation,
+                item.z_index,
+                now,
+                item.id
+            ],
+        )
+        .map_err(|e| format!("Update canvas item '{}': {}", item.id, e))?;
+
+        Self::find_canvas_item_by_id(&conn, &item.id)?
+            .ok_or_else(|| "Updated canvas item not found".to_string())
+    }
+
+    pub fn remove_canvas_item(&self, id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        conn.execute(
+            "UPDATE task_canvas_items
+             SET deleted_at = ?1, updated_at = ?1
+             WHERE id = ?2 AND deleted_at IS NULL",
+            rusqlite::params![now, id],
+        )
+        .map_err(|e| format!("Remove canvas item '{}': {}", id, e))?;
+        Ok(())
+    }
+
+    fn find_active_canvas_item(
+        conn: &Connection,
+        task_id: &str,
+    ) -> Result<Option<CanvasItemRow>, String> {
+        conn.query_row(
+            "SELECT id, task_id, x, y, width, height, rotation, z_index,
+                    created_at, updated_at, deleted_at
+             FROM task_canvas_items
+             WHERE task_id = ?1 AND deleted_at IS NULL
+             ORDER BY updated_at DESC
+             LIMIT 1",
+            rusqlite::params![task_id],
+            |row| Self::canvas_item_from_row(row),
+        )
+        .optional()
+        .map_err(|e| format!("Find active canvas item: {}", e))
+    }
+
+    fn find_canvas_item_by_id(
+        conn: &Connection,
+        id: &str,
+    ) -> Result<Option<CanvasItemRow>, String> {
+        conn.query_row(
+            "SELECT id, task_id, x, y, width, height, rotation, z_index,
+                    created_at, updated_at, deleted_at
+             FROM task_canvas_items
+             WHERE id = ?1 AND deleted_at IS NULL
+             LIMIT 1",
+            rusqlite::params![id],
+            |row| Self::canvas_item_from_row(row),
+        )
+        .optional()
+        .map_err(|e| format!("Find canvas item: {}", e))
+    }
+
+    fn canvas_item_from_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<CanvasItemRow> {
+        Ok(CanvasItemRow {
+            id: row.get(0)?,
+            task_id: row.get(1)?,
+            x: row.get(2)?,
+            y: row.get(3)?,
+            width: row.get(4)?,
+            height: row.get(5)?,
+            rotation: row.get(6)?,
+            z_index: row.get(7)?,
+            created_at: row.get(8)?,
+            updated_at: row.get(9)?,
+            deleted_at: row.get(10)?,
+        })
+    }
+
     // ── Backup ──────────────────────────────────────────────
 
     pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
@@ -609,6 +760,21 @@ pub struct DailyPlacementRow {
     pub task_id: String,
     pub date: String,
     pub sort_order: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct CanvasItemRow {
+    pub id: String,
+    pub task_id: String,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub rotation: f64,
+    pub z_index: i64,
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,

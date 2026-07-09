@@ -23,8 +23,9 @@ import { plannerRepository } from "./repositories/plannerRepository";
 import { DailyBoard } from "./components/DailyBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
+import { TaskCanvas } from "./components/TaskCanvas";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DailyTaskPlacement, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, CanvasItem, DailyTaskPlacement, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -89,6 +90,7 @@ export function App() {
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
   const [dailyPlacements, setDailyPlacements] = useState<DailyTaskPlacement[]>([]);
+  const [canvasItems, setCanvasItems] = useState<CanvasItem[]>([]);
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
@@ -297,11 +299,25 @@ export function App() {
     }
   }, [showToast, today]);
 
+  const loadCanvasItems = useCallback(async () => {
+    try {
+      setCanvasItems(await plannerRepository.loadCanvasItems());
+    } catch (err) {
+      showToast(`读取任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }, [showToast]);
+
   useEffect(() => {
     if (workspaceMode === "daily") {
       void loadDailyPlacements();
     }
   }, [loadDailyPlacements, workspaceMode]);
+
+  useEffect(() => {
+    if (workspaceMode === "canvas") {
+      void loadCanvasItems();
+    }
+  }, [loadCanvasItems, workspaceMode]);
 
   useEffect(() => {
     if (dailyMigrationRan.current || data.tasks.length === 0) return;
@@ -364,7 +380,7 @@ export function App() {
 
   const activeCount = visibleTasks.filter((task) => task.status === "推进中").length;
   const doneCount = visibleTasks.filter((task) => task.status === "已完成").length;
-  const workspaceTitle = workspaceMode === "daily" ? "今日任务" : workspaceMode === "summary" ? "任务总结" : getWorkspaceTitle(viewMode, quickView);
+  const workspaceTitle = workspaceMode === "daily" ? "今日任务" : workspaceMode === "summary" ? "任务总结" : workspaceMode === "canvas" ? "任务画布" : getWorkspaceTitle(viewMode, quickView);
   const showWeekStrip = workspaceMode === "planner" && viewMode === "周" && quickView === "当前周期";
 
   async function saveTask(task: PlannerTask) {
@@ -471,6 +487,36 @@ export function App() {
     }
   }
 
+  async function addCanvasTask(taskId: string) {
+    try {
+      await plannerRepository.addCanvasItem(taskId);
+      await loadCanvasItems();
+      showToast("已添加到任务画布", "success");
+    } catch (err) {
+      showToast(`添加到任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function updateCanvasItem(item: CanvasItem) {
+    try {
+      const updated = await plannerRepository.updateCanvasItem(item);
+      setCanvasItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing));
+    } catch (err) {
+      showToast(`保存画布位置失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      await loadCanvasItems();
+    }
+  }
+
+  async function removeCanvasItem(id: string) {
+    try {
+      await plannerRepository.removeCanvasItem(id);
+      setCanvasItems((current) => current.filter((item) => item.id !== id));
+      showToast("已从任务画布移除", "success");
+    } catch (err) {
+      showToast(`移出任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
   async function migrateLegacyDailySelections() {
     const legacy = readLegacyDailySelections();
     const entries = Object.entries(legacy).filter(([, ids]) => ids.length > 0);
@@ -545,6 +591,9 @@ export function App() {
               </button>
               <button className={workspaceMode === "summary" ? "selected" : ""} onClick={() => setWorkspaceMode("summary")} title="任务总结">
                 <ClipboardList size={15} />任务总结
+              </button>
+              <button className={workspaceMode === "canvas" ? "selected" : ""} onClick={() => setWorkspaceMode("canvas")} title="任务画布">
+                <CanvasIcon size={15} />任务画布
               </button>
             </div>
           </section>
@@ -666,6 +715,14 @@ export function App() {
             onDragStart={() => undefined}
             onDrop={() => undefined}
           />
+        ) : workspaceMode === "canvas" ? (
+          <TaskCanvas
+            tasks={data.tasks.filter((task) => !task.deletedAt)}
+            items={canvasItems}
+            onAddTask={addCanvasTask}
+            onUpdateItem={updateCanvasItem}
+            onRemoveItem={removeCanvasItem}
+          />
         ) : (
           <SummaryBoard
             tasks={summaryTasks}
@@ -763,6 +820,15 @@ function IncompleteIcon({ size = 16 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
       <circle cx="8" cy="8" r="5.4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeDasharray="2 2" />
       <path d="M5.2 8h5.6" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function CanvasIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+      <rect x="2.5" y="3" width="11" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+      <path d="M5.2 6.1h5.6M5.2 9h3.8" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
     </svg>
   );
 }

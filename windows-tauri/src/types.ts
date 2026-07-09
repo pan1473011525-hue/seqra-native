@@ -5,7 +5,7 @@ export type TaskStatus = "待开始" | "规划中" | "推进中" | "已完成";
 export type NoteColor = "paper" | "sage" | "sky" | "lavender" | "peach" | "wheat";
 export type DensityMode = "overview" | "default";
 export type ThemeMode = "system" | "light" | "dark";
-export type WorkspaceMode = "planner" | "daily" | "summary";
+export type WorkspaceMode = "planner" | "daily" | "summary" | "canvas";
 
 export type DailyBoardSelections = Record<string, string[]>;
 
@@ -36,6 +36,10 @@ export interface PlannerRepository {
   addDailyPlacement(date: string, taskId: string): Promise<DailyTaskPlacement>;
   removeDailyPlacement(date: string, taskId: string): Promise<void>;
   reorderDailyPlacements(date: string, taskIds: string[]): Promise<void>;
+  loadCanvasItems(): Promise<CanvasItem[]>;
+  addCanvasItem(taskId: string): Promise<CanvasItem>;
+  updateCanvasItem(item: CanvasItem): Promise<CanvasItem>;
+  removeCanvasItem(id: string): Promise<void>;
 }
 
 export interface DailyTaskPlacement {
@@ -43,6 +47,20 @@ export interface DailyTaskPlacement {
   taskId: string;
   date: string;
   sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface CanvasItem {
+  id: string;
+  taskId: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  zIndex: number;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;

@@ -70,6 +70,20 @@ CREATE TABLE IF NOT EXISTS daily_task_placements (
     deleted_at TEXT
 );
 
+CREATE TABLE IF NOT EXISTS task_canvas_items (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL,
+    width REAL NOT NULL,
+    height REAL NOT NULL,
+    rotation REAL NOT NULL DEFAULT 0,
+    z_index INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
 CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
@@ -83,4 +97,7 @@ CREATE INDEX IF NOT EXISTS idx_daily_task_placements_active ON daily_task_placem
 CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_task_placements_unique_active
     ON daily_task_placements(date, task_id)
     WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task_id ON task_canvas_items(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_canvas_items_deleted_at ON task_canvas_items(deleted_at);
+CREATE INDEX IF NOT EXISTS idx_task_canvas_items_z_index ON task_canvas_items(z_index);
 "#;

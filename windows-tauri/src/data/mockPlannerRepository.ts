@@ -125,4 +125,29 @@ export const mockPlannerRepository: PlannerRepository = {
   async reorderDailyPlacements() {
     // Mock seed repository is read-only.
   },
+  async loadCanvasItems() {
+    return [];
+  },
+  async addCanvasItem(taskId) {
+    const timestamp = new Date().toISOString();
+    return {
+      id: `canvas:${taskId}`,
+      taskId,
+      x: 72,
+      y: 72,
+      width: 250,
+      height: 148,
+      rotation: 0,
+      zIndex: 10,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      deletedAt: null,
+    };
+  },
+  async updateCanvasItem(item) {
+    return item;
+  },
+  async removeCanvasItem() {
+    // Mock seed repository is read-only.
+  },
 };
