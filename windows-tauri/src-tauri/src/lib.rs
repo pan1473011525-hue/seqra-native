@@ -5,7 +5,7 @@ use std::sync::Mutex;
 mod db;
 mod schema;
 
-use db::{Database, TaskRow, BackupInfo};
+use db::{BackupInfo, DailyPlacementRow, Database, TaskRow};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -31,6 +31,19 @@ struct PlannerData {
     modules: Vec<String>,
 }
 
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct DailyTaskPlacement {
+    id: String,
+    task_id: String,
+    date: String,
+    sort_order: i64,
+    created_at: String,
+    updated_at: String,
+    #[serde(default)]
+    deleted_at: Option<String>,
+}
+
 impl From<TaskRow> for PlannerTask {
     fn from(row: TaskRow) -> Self {
         PlannerTask {
@@ -45,6 +58,20 @@ impl From<TaskRow> for PlannerTask {
             status: row.status,
             note_color: row.note_color,
             note: row.note,
+            deleted_at: row.deleted_at,
+        }
+    }
+}
+
+impl From<DailyPlacementRow> for DailyTaskPlacement {
+    fn from(row: DailyPlacementRow) -> Self {
+        DailyTaskPlacement {
+            id: row.id,
+            task_id: row.task_id,
+            date: row.date,
+            sort_order: row.sort_order,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
             deleted_at: row.deleted_at,
         }
     }
@@ -141,6 +168,54 @@ fn list_backups(state: tauri::State<'_, Mutex<AppState>>) -> Result<Vec<BackupIn
     state.db.list_backups()
 }
 
+#[tauri::command]
+fn load_daily_placements(
+    state: tauri::State<'_, Mutex<AppState>>,
+    date: String,
+) -> Result<Vec<DailyTaskPlacement>, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let placements = state
+        .db
+        .load_daily_placements(&date)?
+        .into_iter()
+        .map(DailyTaskPlacement::from)
+        .collect();
+    Ok(placements)
+}
+
+#[tauri::command]
+fn add_daily_placement(
+    state: tauri::State<'_, Mutex<AppState>>,
+    date: String,
+    task_id: String,
+) -> Result<DailyTaskPlacement, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state
+        .db
+        .add_daily_placement(&date, &task_id)
+        .map(DailyTaskPlacement::from)
+}
+
+#[tauri::command]
+fn remove_daily_placement(
+    state: tauri::State<'_, Mutex<AppState>>,
+    date: String,
+    task_id: String,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.remove_daily_placement(&date, &task_id)
+}
+
+#[tauri::command]
+fn reorder_daily_placements(
+    state: tauri::State<'_, Mutex<AppState>>,
+    date: String,
+    ordered_task_ids: Vec<String>,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state.db.reorder_daily_placements(&date, &ordered_task_ids)
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
 
@@ -156,6 +231,10 @@ pub fn run() {
             import_planner_json,
             create_manual_backup,
             list_backups,
+            load_daily_placements,
+            add_daily_placement,
+            remove_daily_placement,
+            reorder_daily_placements,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])

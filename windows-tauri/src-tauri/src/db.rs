@@ -1,4 +1,4 @@
-use rusqlite::{Connection};
+use rusqlite::{Connection, OptionalExtension};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -235,6 +235,157 @@ impl Database {
         Ok(())
     }
 
+    // ── Daily board placements ──────────────────────────────
+
+    pub fn load_daily_placements(&self, date: &str) -> Result<Vec<DailyPlacementRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, task_id, date, sort_order, created_at, updated_at, deleted_at
+                 FROM daily_task_placements
+                 WHERE date = ?1 AND deleted_at IS NULL
+                 ORDER BY sort_order ASC, created_at ASC",
+            )
+            .map_err(|e| format!("Prepare load_daily_placements: {}", e))?;
+
+        let rows = stmt
+            .query_map(rusqlite::params![date], |row| {
+                Ok(DailyPlacementRow {
+                    id: row.get(0)?,
+                    task_id: row.get(1)?,
+                    date: row.get(2)?,
+                    sort_order: row.get(3)?,
+                    created_at: row.get(4)?,
+                    updated_at: row.get(5)?,
+                    deleted_at: row.get(6)?,
+                })
+            })
+            .map_err(|e| format!("Query daily placements: {}", e))?;
+
+        let mut placements = Vec::new();
+        for row in rows {
+            placements.push(row.map_err(|e| format!("Row error: {}", e))?);
+        }
+        Ok(placements)
+    }
+
+    pub fn add_daily_placement(&self, date: &str, task_id: &str) -> Result<DailyPlacementRow, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        if let Some(existing) = Self::find_active_daily_placement(&conn, date, task_id)? {
+            return Ok(existing);
+        }
+
+        let max_order: i64 = conn
+            .query_row(
+                "SELECT COALESCE(MAX(sort_order), 0)
+                 FROM daily_task_placements
+                 WHERE date = ?1 AND deleted_at IS NULL",
+                rusqlite::params![date],
+                |row| row.get(0),
+            )
+            .map_err(|e| format!("Read daily max order: {}", e))?;
+
+        if let Some(deleted) = Self::find_deleted_daily_placement(&conn, date, task_id)? {
+            conn.execute(
+                "UPDATE daily_task_placements
+                 SET deleted_at = NULL, sort_order = ?1, updated_at = ?2
+                 WHERE id = ?3",
+                rusqlite::params![max_order + 10, now, deleted.id],
+            )
+            .map_err(|e| format!("Restore daily placement: {}", e))?;
+            return Self::find_active_daily_placement(&conn, date, task_id)?
+                .ok_or_else(|| "Restored daily placement not found".to_string());
+        }
+
+        let id = uuid::Uuid::new_v4().to_string();
+        conn.execute(
+            "INSERT INTO daily_task_placements
+             (id, task_id, date, sort_order, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            rusqlite::params![id, task_id, date, max_order + 10, now],
+        )
+        .map_err(|e| format!("Insert daily placement: {}", e))?;
+
+        Self::find_active_daily_placement(&conn, date, task_id)?
+            .ok_or_else(|| "Inserted daily placement not found".to_string())
+    }
+
+    pub fn remove_daily_placement(&self, date: &str, task_id: &str) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        conn.execute(
+            "UPDATE daily_task_placements
+             SET deleted_at = ?1, updated_at = ?1
+             WHERE date = ?2 AND task_id = ?3 AND deleted_at IS NULL",
+            rusqlite::params![now, date, task_id],
+        )
+        .map_err(|e| format!("Remove daily placement: {}", e))?;
+        Ok(())
+    }
+
+    pub fn reorder_daily_placements(&self, date: &str, task_ids: &[String]) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        for (index, task_id) in task_ids.iter().enumerate() {
+            conn.execute(
+                "UPDATE daily_task_placements
+                 SET sort_order = ?1, updated_at = ?2
+                 WHERE date = ?3 AND task_id = ?4 AND deleted_at IS NULL",
+                rusqlite::params![(index as i64 + 1) * 10, now, date, task_id],
+            )
+            .map_err(|e| format!("Reorder daily placement '{}': {}", task_id, e))?;
+        }
+        Ok(())
+    }
+
+    fn find_active_daily_placement(
+        conn: &Connection,
+        date: &str,
+        task_id: &str,
+    ) -> Result<Option<DailyPlacementRow>, String> {
+        Self::find_daily_placement(conn, date, task_id, true)
+    }
+
+    fn find_deleted_daily_placement(
+        conn: &Connection,
+        date: &str,
+        task_id: &str,
+    ) -> Result<Option<DailyPlacementRow>, String> {
+        Self::find_daily_placement(conn, date, task_id, false)
+    }
+
+    fn find_daily_placement(
+        conn: &Connection,
+        date: &str,
+        task_id: &str,
+        active: bool,
+    ) -> Result<Option<DailyPlacementRow>, String> {
+        let deleted_clause = if active { "deleted_at IS NULL" } else { "deleted_at IS NOT NULL" };
+        let sql = format!(
+            "SELECT id, task_id, date, sort_order, created_at, updated_at, deleted_at
+             FROM daily_task_placements
+             WHERE date = ?1 AND task_id = ?2 AND {}
+             ORDER BY updated_at DESC
+             LIMIT 1",
+            deleted_clause
+        );
+        conn.query_row(&sql, rusqlite::params![date, task_id], |row| {
+            Ok(DailyPlacementRow {
+                id: row.get(0)?,
+                task_id: row.get(1)?,
+                date: row.get(2)?,
+                sort_order: row.get(3)?,
+                created_at: row.get(4)?,
+                updated_at: row.get(5)?,
+                deleted_at: row.get(6)?,
+            })
+        })
+        .optional()
+        .map_err(|e| format!("Find daily placement: {}", e))
+    }
+
     // ── Backup ──────────────────────────────────────────────
 
     pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
@@ -316,6 +467,17 @@ pub struct BackupInfo {
     pub path: String,
     pub file_size: u64,
     pub created_at: String,
+}
+
+#[derive(Debug, Clone)]
+pub struct DailyPlacementRow {
+    pub id: String,
+    pub task_id: String,
+    pub date: String,
+    pub sort_order: i64,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

@@ -60,6 +60,16 @@ CREATE TABLE IF NOT EXISTS sync_state (
     updated_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS daily_task_placements (
+    id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL,
+    date TEXT NOT NULL,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    deleted_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
 CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
 CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
@@ -67,4 +77,10 @@ CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
 CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(sort_order);
 CREATE INDEX IF NOT EXISTS idx_tasks_sync_status ON tasks(sync_status);
 CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
+CREATE INDEX IF NOT EXISTS idx_daily_task_placements_date ON daily_task_placements(date);
+CREATE INDEX IF NOT EXISTS idx_daily_task_placements_task_id ON daily_task_placements(task_id);
+CREATE INDEX IF NOT EXISTS idx_daily_task_placements_active ON daily_task_placements(date, deleted_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_task_placements_unique_active
+    ON daily_task_placements(date, task_id)
+    WHERE deleted_at IS NULL;
 "#;

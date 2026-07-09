@@ -104,4 +104,25 @@ export const mockPlannerRepository: PlannerRepository = {
   async savePlannerData() {
     // Mock seed repository is read-only; the local repository owns persistence.
   },
+  async loadDailyPlacements() {
+    return [];
+  },
+  async addDailyPlacement(date, taskId) {
+    const timestamp = new Date().toISOString();
+    return {
+      id: `${date}:${taskId}`,
+      taskId,
+      date,
+      sortOrder: 10,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      deletedAt: null,
+    };
+  },
+  async removeDailyPlacement() {
+    // Mock seed repository is read-only.
+  },
+  async reorderDailyPlacements() {
+    // Mock seed repository is read-only.
+  },
 };

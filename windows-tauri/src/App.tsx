@@ -24,7 +24,7 @@ import { DailyBoard } from "./components/DailyBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DailyBoardSelections, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, DailyTaskPlacement, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -37,7 +37,8 @@ const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const noteColors: NoteColor[] = ["paper", "sage", "sky", "lavender", "peach", "wheat"];
 const themeStorageKey = "seqra.themeMode";
-const dailyBoardStorageKey = "seqra.dailyBoard.taskIdsByDate";
+const legacyDailyBoardStorageKey = "seqra.dailyBoard.taskIdsByDate";
+const migratedDailyBoardStorageKey = "seqra.dailyBoard.taskIdsByDate.migrated";
 const themeModeLabels: Record<ThemeMode, string> = {
   system: "跟随系统",
   light: "浅色模式",
@@ -87,7 +88,7 @@ export function App() {
   const [viewMode, setViewMode] = useState<ViewMode>("周");
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
-  const [dailySelections, setDailySelections] = useState<DailyBoardSelections>(() => readDailySelections());
+  const [dailyPlacements, setDailyPlacements] = useState<DailyTaskPlacement[]>([]);
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
@@ -105,6 +106,7 @@ export function App() {
   // Toast
   const [toast, setToast] = useState<{ message: string; kind: "success" | "error" } | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dailyMigrationRan = useRef(false);
   const showToast = useCallback((message: string, kind: "success" | "error" = "success") => {
     setToast({ message, kind });
     if (toastTimer.current) clearTimeout(toastTimer.current);
@@ -137,10 +139,6 @@ export function App() {
   useEffect(() => {
     window.localStorage?.setItem(themeStorageKey, themeMode);
   }, [themeMode]);
-
-  useEffect(() => {
-    window.localStorage?.setItem(dailyBoardStorageKey, JSON.stringify(dailySelections));
-  }, [dailySelections]);
 
   useEffect(() => {
     document.body.classList.remove("theme-light", "theme-dark");
@@ -278,6 +276,26 @@ export function App() {
   const weekDays = useMemo(() => makeWeekDays(selectedDate), [selectedDate]);
   const openPlanner = useCallback(() => setWorkspaceMode("planner"), []);
 
+  const loadDailyPlacements = useCallback(async () => {
+    try {
+      setDailyPlacements(await plannerRepository.loadDailyPlacements(today));
+    } catch (err) {
+      showToast(`读取今日任务失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }, [showToast, today]);
+
+  useEffect(() => {
+    if (workspaceMode === "daily") {
+      void loadDailyPlacements();
+    }
+  }, [loadDailyPlacements, workspaceMode]);
+
+  useEffect(() => {
+    if (dailyMigrationRan.current || data.tasks.length === 0) return;
+    dailyMigrationRan.current = true;
+    void migrateLegacyDailySelections();
+  }, [data.tasks.length]);
+
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
     return data.tasks
@@ -307,7 +325,7 @@ export function App() {
   const displayTasks = sortedTasks;
 
   const dailyTasks = useMemo(() => {
-    const selectedIds = dailySelections[today] ?? [];
+    const selectedIds = dailyPlacements.map((placement) => placement.taskId);
     return data.tasks
       .filter((task) => selectedIds.includes(task.id))
       .filter((task) => !task.deletedAt)
@@ -316,7 +334,7 @@ export function App() {
         const rightDone = right.status === "已完成" ? 1 : 0;
         return leftDone - rightDone || selectedIds.indexOf(left.id) - selectedIds.indexOf(right.id);
       });
-  }, [dailySelections, data.tasks, today]);
+  }, [dailyPlacements, data.tasks]);
 
   const dailyCandidateTasks = useMemo(() => {
     return data.tasks
@@ -343,7 +361,7 @@ export function App() {
     const nextModules = unique([...data.modules, normalized.module]);
     if (!await commit({ tasks: nextTasks, modules: nextModules })) return;
     if (!exists && workspaceMode === "daily") {
-      addDailyTaskId(today, normalized.id);
+      await addDailyTaskId(today, normalized.id);
     }
     showToast(exists ? "任务已更新" : "已添加任务", "success");
     setEditingTask(null);
@@ -420,20 +438,49 @@ export function App() {
     setEditingTask(emptyTask(data.modules, workspaceMode === "daily" ? today : selectedDate));
   }
 
-  function addDailyTaskId(date: string, taskId: string) {
-    setDailySelections((current) => {
-      const ids = current[date] ?? [];
-      if (ids.includes(taskId)) return current;
-      return { ...current, [date]: [...ids, taskId] };
-    });
+  async function addDailyTaskId(date: string, taskId: string) {
+    try {
+      await plannerRepository.addDailyPlacement(date, taskId);
+      if (date === today) await loadDailyPlacements();
+      showToast("已添加到今日任务", "success");
+    } catch (err) {
+      showToast(`添加今日任务失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
   }
 
-  function removeDailyTaskId(date: string, taskId: string) {
-    setDailySelections((current) => {
-      const ids = current[date] ?? [];
-      return { ...current, [date]: ids.filter((id) => id !== taskId) };
-    });
-    showToast("已从今日任务移除", "success");
+  async function removeDailyTaskId(date: string, taskId: string) {
+    try {
+      await plannerRepository.removeDailyPlacement(date, taskId);
+      if (date === today) await loadDailyPlacements();
+      showToast("已从今日任务移除", "success");
+    } catch (err) {
+      showToast(`移除今日任务失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function migrateLegacyDailySelections() {
+    const legacy = readLegacyDailySelections();
+    const entries = Object.entries(legacy).filter(([, ids]) => ids.length > 0);
+    if (entries.length === 0) return;
+
+    try {
+      const knownTaskIds = new Set(data.tasks.map((task) => task.id));
+      for (const [date, ids] of entries) {
+        const existing = await plannerRepository.loadDailyPlacements(date);
+        if (existing.length > 0) continue;
+        for (const taskId of ids) {
+          if (knownTaskIds.has(taskId)) {
+            await plannerRepository.addDailyPlacement(date, taskId);
+          }
+        }
+      }
+      window.localStorage?.setItem(migratedDailyBoardStorageKey, JSON.stringify(legacy));
+      window.localStorage?.removeItem(legacyDailyBoardStorageKey);
+      if (workspaceMode === "daily") await loadDailyPlacements();
+    } catch (err) {
+      console.warn("[DailyBoard] legacy localStorage migration failed:", err);
+      showToast("旧今日任务迁移失败，不影响主应用启动", "error");
+    }
   }
 
   return (
@@ -594,7 +641,7 @@ export function App() {
           <DailyBoard
             tasks={dailyTasks}
             availableTasks={dailyCandidateTasks}
-            addedTaskIds={dailySelections[today] ?? []}
+            addedTaskIds={dailyPlacements.map((placement) => placement.taskId)}
             density={density}
             today={today}
             onAdd={startNewTask}
@@ -884,9 +931,9 @@ function readStoredThemeMode(): ThemeMode {
   return themeModeValues.includes(value as ThemeMode) ? (value as ThemeMode) : "system";
 }
 
-function readDailySelections(): DailyBoardSelections {
+function readLegacyDailySelections(): Record<string, string[]> {
   if (typeof window === "undefined") return {};
-  const raw = window.localStorage?.getItem(dailyBoardStorageKey);
+  const raw = window.localStorage?.getItem(legacyDailyBoardStorageKey);
   if (!raw) return {};
   try {
     const parsed = JSON.parse(raw) as unknown;

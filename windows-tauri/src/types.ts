@@ -32,6 +32,20 @@ export interface PlannerData {
 export interface PlannerRepository {
   loadPlannerData(): Promise<PlannerData>;
   savePlannerData(data: PlannerData): Promise<void>;
+  loadDailyPlacements(date: string): Promise<DailyTaskPlacement[]>;
+  addDailyPlacement(date: string, taskId: string): Promise<DailyTaskPlacement>;
+  removeDailyPlacement(date: string, taskId: string): Promise<void>;
+  reorderDailyPlacements(date: string, taskIds: string[]): Promise<void>;
+}
+
+export interface DailyTaskPlacement {
+  id: string;
+  taskId: string;
+  date: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
 }
 
 export interface BackupInfo {
