@@ -1,4 +1,4 @@
-import { ClipboardCopy } from "lucide-react";
+import { ClipboardCopy, Table2 } from "lucide-react";
 import type { PlannerTask, TaskStatus, ViewMode } from "../types";
 
 const statusOrder: TaskStatus[] = ["已完成", "推进中", "规划中", "待开始"];
@@ -9,7 +9,8 @@ interface SummaryBoardProps {
   periodLabel: string;
   periodRange: string;
   today: string;
-  onCopy: (text: string) => void;
+  onCopySummary: (text: string) => void;
+  onCopyTable: (text: string) => void;
 }
 
 export function SummaryBoard(props: SummaryBoardProps) {
@@ -25,6 +26,7 @@ export function SummaryBoard(props: SummaryBoardProps) {
     .sort((left, right) => left.end.localeCompare(right.end) || left.order - right.order)
     .slice(0, 5);
   const reportText = buildReportText(props.tasks, props.viewMode, props.periodRange, rate);
+  const tableText = buildTableText(props.tasks);
 
   return (
     <section className="summary-board" aria-label="任务总结">
@@ -34,9 +36,14 @@ export function SummaryBoard(props: SummaryBoardProps) {
           <h2>任务总结</h2>
           <p>基于当前周期任务生成统计，不调用 AI，也不上传数据。</p>
         </div>
-        <button className="board-primary-action" onClick={() => props.onCopy(reportText)} disabled={total === 0}>
-          <ClipboardCopy size={14} />复制总结
-        </button>
+        <div className="board-actions">
+          <button className="board-primary-action" onClick={() => props.onCopySummary(reportText)} disabled={total === 0}>
+            <ClipboardCopy size={14} />复制总结
+          </button>
+          <button className="board-secondary-action" onClick={() => props.onCopyTable(tableText)} disabled={total === 0}>
+            <Table2 size={14} />复制表格
+          </button>
+        </div>
       </header>
 
       <div className="summary-stat-grid" aria-label="周期统计">
@@ -145,6 +152,21 @@ function buildReportText(tasks: PlannerTask[], viewMode: ViewMode, periodRange: 
   }
 
   return lines.join("\n");
+}
+
+function buildTableText(tasks: PlannerTask[]) {
+  return [
+    "任务名称\t模块\t负责人\t状态\t开始日期\t截止日期\t便签",
+    ...tasks.map((task) => [
+      sanitize(task.title),
+      sanitize(task.module),
+      sanitize(task.owner),
+      task.status,
+      formatMonthDay(task.start),
+      formatMonthDay(task.end),
+      sanitize(task.note),
+    ].join("\t")),
+  ].join("\n");
 }
 
 function reportTitle(viewMode: ViewMode, periodRange: string) {

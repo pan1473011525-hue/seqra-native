@@ -425,12 +425,12 @@ export function App() {
     setDraggingTaskID(null);
   }
 
-  async function copySummaryText(text: string) {
+  async function copyToClipboard(text: string, successMessage: string, errorMessage: string) {
     try {
       await navigator.clipboard.writeText(text);
-      showToast("已复制任务总结", "success");
+      showToast(successMessage, "success");
     } catch (err) {
-      showToast(`复制失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(`${errorMessage}: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
   }
 
@@ -660,7 +660,8 @@ export function App() {
             periodLabel={formatPeriod(selectedDate, viewMode)}
             periodRange={formatReportPeriod(selectedDate, viewMode)}
             today={today}
-            onCopy={copySummaryText}
+            onCopySummary={(text) => copyToClipboard(text, "已复制任务总结", "复制任务总结失败")}
+            onCopyTable={(text) => copyToClipboard(text, "已复制任务表格", "复制任务表格失败")}
           />
         )}
 
