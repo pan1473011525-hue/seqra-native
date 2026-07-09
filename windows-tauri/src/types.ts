@@ -5,6 +5,7 @@ export type TaskStatus = "待开始" | "规划中" | "推进中" | "已完成";
 export type NoteColor = "paper" | "sage" | "sky" | "lavender" | "peach" | "wheat";
 export type DensityMode = "overview" | "default";
 export type ThemeMode = "system" | "light" | "dark";
+export type WorkspaceMode = "planner" | "daily" | "summary";
 
 export interface PlannerTask {
   id: string;

@@ -20,9 +20,11 @@ import {
   X,
 } from "lucide-react";
 import { plannerRepository } from "./repositories/plannerRepository";
+import { DailyBoard } from "./components/DailyBoard";
 import { SettingsPanel } from "./components/SettingsPanel";
+import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode } from "./types";
+import type { BackupInfo, DensityMode, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -83,6 +85,7 @@ export function App() {
   const [data, setData] = useState<PlannerData>({ tasks: [], modules: [] });
   const [viewMode, setViewMode] = useState<ViewMode>("周");
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
   const [systemTheme, setSystemTheme] = useState<"light" | "dark">(() => getSystemTheme());
@@ -112,6 +115,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
   const effectiveTheme = themeMode === "system" ? systemTheme : themeMode;
+  const today = todayString();
 
   useEffect(() => {
     plannerRepository.loadPlannerData().then(setData).catch((error) => {
@@ -266,6 +270,8 @@ export function App() {
   }
 
   const weekDays = useMemo(() => makeWeekDays(selectedDate), [selectedDate]);
+  const openPlanner = useCallback(() => setWorkspaceMode("planner"), []);
+
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
     return data.tasks
@@ -294,10 +300,27 @@ export function App() {
 
   const displayTasks = sortedTasks;
 
+  const dailyTasks = useMemo(() => {
+    return data.tasks
+      .filter((task) => !task.deletedAt && task.start <= today && task.end >= today)
+      .sort((left, right) => {
+        const leftDone = left.status === "已完成" ? 1 : 0;
+        const rightDone = right.status === "已完成" ? 1 : 0;
+        return leftDone - rightDone || left.order - right.order;
+      });
+  }, [data.tasks, today]);
+
+  const summaryTasks = useMemo(() => {
+    return data.tasks
+      .filter((task) => !task.deletedAt)
+      .filter((task) => taskOverlapsPeriod(task, selectedDate, viewMode))
+      .sort((left, right) => left.order - right.order);
+  }, [data.tasks, selectedDate, viewMode]);
+
   const activeCount = visibleTasks.filter((task) => task.status === "推进中").length;
   const doneCount = visibleTasks.filter((task) => task.status === "已完成").length;
-  const workspaceTitle = getWorkspaceTitle(viewMode, quickView);
-  const showWeekStrip = viewMode === "周" && quickView === "当前周期";
+  const workspaceTitle = workspaceMode === "daily" ? "今日任务" : workspaceMode === "summary" ? "任务总结" : getWorkspaceTitle(viewMode, quickView);
+  const showWeekStrip = workspaceMode === "planner" && viewMode === "周" && quickView === "当前周期";
 
   async function saveTask(task: PlannerTask) {
     const normalized = { ...task, end: task.end < task.start ? task.start : task.end };
@@ -367,6 +390,19 @@ export function App() {
     setDraggingTaskID(null);
   }
 
+  async function copySummaryText(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast("已复制任务总结", "success");
+    } catch (err) {
+      showToast(`复制失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  function startNewTask() {
+    setEditingTask(emptyTask(data.modules, workspaceMode === "daily" ? today : selectedDate));
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar" aria-label="序格导航">
@@ -379,7 +415,7 @@ export function App() {
             <h2>周期视图</h2>
             <div className="segmented" role="group" aria-label="周期视图">
               {viewModes.map((mode) => (
-                <button key={mode} className={viewMode === mode ? "selected" : ""} onClick={() => setViewMode(mode)}>{mode}</button>
+                <button key={mode} className={viewMode === mode && workspaceMode === "planner" ? "selected" : ""} onClick={() => { openPlanner(); setViewMode(mode); }}>{mode}</button>
               ))}
             </div>
           </section>
@@ -400,7 +436,7 @@ export function App() {
             <h2>快速查看</h2>
             <div className="quick-actions">
               {quickViews.map(({ value, icon: Icon, label }) => (
-                <button key={value} title={label} aria-label={label} className={quickView === value ? "selected" : ""} onClick={() => setQuickView(value)}>
+                <button key={value} title={label} aria-label={label} className={quickView === value && workspaceMode === "planner" ? "selected" : ""} onClick={() => { openPlanner(); setQuickView(value); }}>
                   <Icon size={16} />
                 </button>
               ))}
@@ -411,10 +447,10 @@ export function App() {
           <section className="side-section">
             <h2>工作辅助</h2>
             <div className="tool-links">
-              <button onClick={() => showToast("今日任务功能将在后续版本同步", "success")} title="今日任务（即将推出）">
+              <button className={workspaceMode === "daily" ? "selected" : ""} onClick={() => setWorkspaceMode("daily")} title="今日任务">
                 <ListTodo size={15} />今日任务
               </button>
-              <button onClick={() => showToast("任务总结功能将在后续版本同步", "success")} title="任务总结（即将推出）">
+              <button className={workspaceMode === "summary" ? "selected" : ""} onClick={() => setWorkspaceMode("summary")} title="任务总结">
                 <ClipboardList size={15} />任务总结
               </button>
             </div>
@@ -435,14 +471,14 @@ export function App() {
               <h2>模块</h2>
               <button className="icon-button" title="新增模块" aria-label="新增模块" onClick={() => setModuleModal({ kind: "add" })}><Plus size={15} /></button>
             </div>
-            <ModuleButton name="全部" count={data.tasks.filter((task) => !task.deletedAt).length} selected={selectedModule === "全部"} onClick={setSelectedModule} />
+            <ModuleButton name="全部" count={data.tasks.filter((task) => !task.deletedAt).length} selected={selectedModule === "全部" && workspaceMode === "planner"} onClick={(name) => { openPlanner(); setSelectedModule(name); }} />
             {data.modules.map((module) => (
               <ModuleButton
                 key={module}
                 name={module}
                 count={data.tasks.filter((task) => task.module === module && !task.deletedAt).length}
-                selected={selectedModule === module}
-                onClick={setSelectedModule}
+                selected={selectedModule === module && workspaceMode === "planner"}
+                onClick={(name) => { openPlanner(); setSelectedModule(name); }}
                 onMenu={(name, x, y) => setModuleMenu({ name, x, y })}
               />
             ))}
@@ -453,7 +489,7 @@ export function App() {
         <section className="side-section personal-data">
           <h2>个人数据</h2>
           <div className="data-actions">
-            <button className={quickView === "回收站" ? "selected" : ""} onClick={() => setQuickView("回收站")} title="回收站"><Trash2 size={14} /></button>
+            <button className={quickView === "回收站" && workspaceMode === "planner" ? "selected" : ""} onClick={() => { openPlanner(); setQuickView("回收站"); }} title="回收站"><Trash2 size={14} /></button>
             <button onClick={() => setSettingsOpen(true)} title="设置"><SettingsIcon size={14} /></button>
           </div>
         </section>
@@ -489,37 +525,62 @@ export function App() {
           </div>
         </header>
 
-        <section className="summary-bar" aria-label="周期总结">
-          <CompactMetric label="周期工作" value={displayTasks.length} />
-          <CompactMetric label="推进中" value={activeCount} />
-          <CompactMetric label="已完成" value={doneCount} />
-          <div className="summary-copy">
-            <span>总结</span>
-            <p>{viewMode}排期共 {displayTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
-          </div>
-        </section>
+        {workspaceMode === "planner" ? (
+          <>
+            <section className="summary-bar" aria-label="周期总结">
+              <CompactMetric label="周期工作" value={displayTasks.length} />
+              <CompactMetric label="推进中" value={activeCount} />
+              <CompactMetric label="已完成" value={doneCount} />
+              <div className="summary-copy">
+                <span>总结</span>
+                <p>{viewMode}排期共 {displayTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
+              </div>
+            </section>
 
-        <section className={`task-grid ${density}`} aria-label="任务列表">
-          {displayTasks.length === 0 ? <EmptyState onAdd={() => setEditingTask(emptyTask(data.modules, selectedDate))} hasTasks={data.tasks.length > 0} /> : null}
-          {displayTasks.map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              density={density}
-              quickView={quickView}
-              onEdit={setEditingTask}
-              onUpdate={updateTask}
-              onDelete={softDeleteTask}
-              onRestore={restoreTask}
-              onPermanentDelete={permanentlyDeleteTask}
-              onMove={moveTask}
-              onDragStart={setDraggingTaskID}
-              onDrop={dropOnTask}
-            />
-          ))}
-        </section>
+            <section className={`task-grid ${density}`} aria-label="任务列表">
+              {displayTasks.length === 0 ? <EmptyState onAdd={startNewTask} hasTasks={data.tasks.length > 0} /> : null}
+              {displayTasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  density={density}
+                  quickView={quickView}
+                  onEdit={setEditingTask}
+                  onUpdate={updateTask}
+                  onDelete={softDeleteTask}
+                  onRestore={restoreTask}
+                  onPermanentDelete={permanentlyDeleteTask}
+                  onMove={moveTask}
+                  onDragStart={setDraggingTaskID}
+                  onDrop={dropOnTask}
+                />
+              ))}
+            </section>
+          </>
+        ) : workspaceMode === "daily" ? (
+          <DailyBoard
+            tasks={dailyTasks}
+            density={density}
+            today={today}
+            totalTasks={data.tasks.filter((task) => !task.deletedAt).length}
+            onAdd={startNewTask}
+            onEdit={setEditingTask}
+            onUpdate={updateTask}
+            onDelete={softDeleteTask}
+            onDragStart={() => undefined}
+            onDrop={() => undefined}
+          />
+        ) : (
+          <SummaryBoard
+            tasks={summaryTasks}
+            viewMode={viewMode}
+            periodLabel={formatPeriod(selectedDate, viewMode)}
+            today={today}
+            onCopy={copySummaryText}
+          />
+        )}
 
-        <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={() => setEditingTask(emptyTask(data.modules, selectedDate))}>
+        <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={startNewTask}>
           <CirclePlus size={22} />
         </button>
       </section>
@@ -808,6 +869,29 @@ function isTaskInScope(task: PlannerTask, selectedDate: string, mode: ViewMode) 
   if (mode === "月") return start.getFullYear() === selected.getFullYear() && start.getMonth() === selected.getMonth();
   const q = Math.floor(selected.getMonth() / 3);
   return start.getFullYear() === selected.getFullYear() && Math.floor(start.getMonth() / 3) === q;
+}
+
+function taskOverlapsPeriod(task: PlannerTask, selectedDate: string, mode: ViewMode) {
+  if (mode === "全览") return true;
+  const [start, end] = periodDateRange(selectedDate, mode);
+  return task.start <= end && task.end >= start;
+}
+
+function periodDateRange(value: string, mode: Exclude<ViewMode, "全览">): [string, string] {
+  const d = new Date(`${value}T12:00:00`);
+  if (mode === "周") {
+    const [start, end] = weekRange(d);
+    return [dateToLocalDateString(start), dateToLocalDateString(end)];
+  }
+  if (mode === "月") {
+    const start = new Date(d.getFullYear(), d.getMonth(), 1, 12);
+    const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 12);
+    return [dateToLocalDateString(start), dateToLocalDateString(end)];
+  }
+  const quarterStartMonth = Math.floor(d.getMonth() / 3) * 3;
+  const start = new Date(d.getFullYear(), quarterStartMonth, 1, 12);
+  const end = new Date(d.getFullYear(), quarterStartMonth + 3, 0, 12);
+  return [dateToLocalDateString(start), dateToLocalDateString(end)];
 }
 
 function makeWeekDays(selectedDate: string) {
