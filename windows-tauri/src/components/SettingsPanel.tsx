@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Archive, Database, FolderSync, Info, Monitor, SlidersHorizontal, X } from "lucide-react";
+import { Archive, ChevronLeft, Database, FolderSync, Info, Monitor, SlidersHorizontal } from "lucide-react";
 import type { BackupInfo, LanSyncConfig, LanSyncHealth, SyncOverview, TaskSyncConflict, ThemeMode } from "../types";
 
 type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
@@ -225,11 +225,11 @@ export function SettingsPanel(props: {
     <div className="dialog-backdrop settings-backdrop" role="presentation">
       <section className="settings-panel" role="dialog" aria-modal="true" aria-label="设置">
         <header className="settings-header">
+          <button type="button" className="subpage-back" aria-label="返回排期" onClick={props.onClose}><ChevronLeft size={16} />返回</button>
           <div>
             <h2>设置</h2>
             <p>序格 Windows 客户端</p>
           </div>
-          <button type="button" aria-label="关闭设置" onClick={props.onClose}><X size={16} /></button>
         </header>
         <div className="settings-layout">
           <nav className="settings-tabs" aria-label="设置分类">

@@ -232,9 +232,9 @@ export function TaskCanvas({ ownerTask, items, onAddText, onAddImage, onImportIm
     <section className="task-canvas" aria-label="任务画布">
       <div className="task-canvas-toolbar">
         <div className="task-canvas-title-group">
-          <button className="task-canvas-back" onClick={onBack}><ChevronLeft size={15} />返回排期</button>
-          <span>任务画布</span>
-          <strong>{ownerTask.title}</strong>
+          <button className="task-canvas-back subpage-back" onClick={onBack}><ChevronLeft size={16} />返回</button>
+          <h1>任务画布</h1>
+          <span className="task-canvas-task-name">{ownerTask.title}</span>
           <small>{activeItems.length} 项画布内容</small>
         </div>
         <div className="task-canvas-actions">

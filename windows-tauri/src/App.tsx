@@ -431,6 +431,7 @@ export function App() {
         ? `任务画布${canvasOwnerTask ? ` · ${canvasOwnerTask.title}` : ""}`
         : getWorkspaceTitle(viewMode, quickView);
   const showWeekStrip = workspaceMode === "planner" && viewMode === "周" && quickView === "当前周期";
+  const isTrashPage = workspaceMode === "planner" && quickView === "回收站";
 
   useEffect(() => {
     if (workspaceMode === "canvas" && canvasOwnerTaskId && !canvasOwnerTask) {
@@ -897,7 +898,7 @@ export function App() {
       </aside>
 
       <section className="workspace">
-        <header className="workspace-header">
+        {workspaceMode === "planner" && !isTrashPage ? <header className="workspace-header">
           <h1>{workspaceTitle}</h1>
           {showWeekStrip ? (
             <nav className="week-strip" aria-label="周日期">
@@ -924,11 +925,14 @@ export function App() {
               </span>
             </label>
           </div>
-        </header>
+        </header> : null}
+        {isTrashPage ? <WorkspaceSubpageHeader title="回收站" onBack={() => setQuickView("当前周期")} /> : null}
 
         {workspaceMode === "planner" ? (
           <>
-            <section className="summary-bar" aria-label="周期总结">
+            {isTrashPage ? <section className="trash-page-intro" aria-label="回收站说明">
+              <p>误删的任务会保留在这里，可恢复或彻底删除。</p>
+            </section> : <section className="summary-bar" aria-label="周期总结">
               <CompactMetric label="周期工作" value={displayTasks.length} />
               <CompactMetric label="推进中" value={activeCount} />
               <CompactMetric label="已完成" value={doneCount} />
@@ -936,7 +940,7 @@ export function App() {
                 <span>总结</span>
                 <p>{viewMode}排期共 {displayTasks.length} 项任务{selectedModule !== "全部" ? `，${selectedModule}` : ""}。推进中 {activeCount}，已完成 {doneCount}。</p>
               </div>
-            </section>
+            </section>}
 
             <section className={`task-grid ${density}`} aria-label="任务列表">
               {displayTasks.length === 0 ? <EmptyState onAdd={startNewTask} hasTasks={data.tasks.length > 0} /> : null}
@@ -977,6 +981,7 @@ export function App() {
             onDrop={() => undefined}
             modules={usableModules}
             onOpenCanvas={openTaskCanvas}
+            onBack={openPlanner}
           />
         ) : workspaceMode === "canvas" ? (
           canvasOwnerTask ? (
@@ -1000,12 +1005,13 @@ export function App() {
             today={today}
             onCopySummary={(text) => copyToClipboard(text, "已复制任务总结", "复制任务总结失败")}
             onCopyTable={(text) => copyToClipboard(text, "已复制任务表格", "复制任务表格失败")}
+            onBack={openPlanner}
           />
         )}
 
-        <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={startNewTask}>
+        {workspaceMode !== "canvas" && !isTrashPage ? <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={startNewTask}>
           <CirclePlus size={22} />
-        </button>
+        </button> : null}
       </section>
 
       {editingTask ? <TaskDialog task={editingTask} modules={usableModules} onCancel={() => setEditingTask(null)} onSave={saveTask} /> : null}
@@ -1075,6 +1081,15 @@ function SortDropdown(props: {
         </>
       ) : null}
     </div>
+  );
+}
+
+function WorkspaceSubpageHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  return (
+    <header className="workspace-subpage-header">
+      <button type="button" className="subpage-back" onClick={onBack}><ChevronLeft size={16} />返回</button>
+      <h1>{title}</h1>
+    </header>
   );
 }
 

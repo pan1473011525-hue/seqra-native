@@ -1,4 +1,4 @@
-import { CalendarDays, Plus, Search, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, Plus, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { TaskCard } from "./TaskCard";
 import type { DensityMode, PlannerTask } from "../types";
@@ -19,6 +19,7 @@ interface DailyBoardProps {
   onDrop: (task: PlannerTask) => void;
   modules: string[];
   onOpenCanvas: (task: PlannerTask) => void;
+  onBack: () => void;
 }
 
 export function DailyBoard(props: DailyBoardProps) {
@@ -29,10 +30,13 @@ export function DailyBoard(props: DailyBoardProps) {
   return (
     <section className="daily-board" aria-label="今日任务">
       <header className="board-header">
-        <div>
-          <span className="board-kicker"><CalendarDays size={14} />{props.today}</span>
-          <h2>今日任务</h2>
-          <p>手动从未完成任务中添加，形成今天的临时看板。</p>
+        <div className="board-heading">
+          <button type="button" className="subpage-back" onClick={props.onBack}><ChevronLeft size={16} />返回</button>
+          <div>
+            <span className="board-kicker"><CalendarDays size={14} />{props.today}</span>
+            <h1>今日任务</h1>
+            <p>手动从未完成任务中添加，形成今天的临时看板。</p>
+          </div>
         </div>
         <div className="board-actions">
           <button className="board-secondary-action" onClick={() => setAddingOpen(true)}><Plus size={14} />添加任务</button>

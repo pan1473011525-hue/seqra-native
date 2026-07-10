@@ -1,4 +1,4 @@
-import { ClipboardCopy, Table2 } from "lucide-react";
+import { ChevronLeft, ClipboardCopy, Table2 } from "lucide-react";
 import type { PlannerTask, TaskStatus, ViewMode } from "../types";
 
 const statusOrder: TaskStatus[] = ["已完成", "推进中", "规划中", "待开始"];
@@ -11,6 +11,7 @@ interface SummaryBoardProps {
   today: string;
   onCopySummary: (text: string) => void;
   onCopyTable: (text: string) => void;
+  onBack: () => void;
 }
 
 export function SummaryBoard(props: SummaryBoardProps) {
@@ -31,10 +32,13 @@ export function SummaryBoard(props: SummaryBoardProps) {
   return (
     <section className="summary-board" aria-label="任务总结">
       <header className="board-header">
-        <div>
-          <span className="board-kicker">本地统计 · {props.periodLabel}</span>
-          <h2>任务总结</h2>
-          <p>基于当前周期任务生成统计，不调用 AI，也不上传数据。</p>
+        <div className="board-heading">
+          <button type="button" className="subpage-back" onClick={props.onBack}><ChevronLeft size={16} />返回</button>
+          <div>
+            <span className="board-kicker">本地统计 · {props.periodLabel}</span>
+            <h1>任务总结</h1>
+            <p>基于当前周期任务生成统计，不调用 AI，也不上传数据。</p>
+          </div>
         </div>
         <div className="board-actions">
           <button className="board-primary-action" onClick={() => props.onCopySummary(reportText)} disabled={total === 0}>
