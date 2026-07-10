@@ -1,4 +1,4 @@
-import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerTask, TaskPriority, TaskStatus } from "../types";
+import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, TaskPriority, TaskStatus } from "../types";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -47,7 +47,10 @@ interface ServerTaskDTO {
 interface ServerModuleDTO {
   id?: string;
   name: string;
-  sort_order?: number;
+  sort_order?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
 }
 
 interface ServerDailyPlacementDTO {
@@ -60,9 +63,16 @@ interface ServerDailyPlacementDTO {
   deleted_at?: string | null;
 }
 
+interface SyncPushItemDTO {
+  id?: string | null;
+  status?: string | null;
+  version?: number | null;
+  task?: ServerTaskDTO | null;
+}
+
 interface SyncPushResponse {
-  accepted?: unknown[];
-  rejected?: unknown[];
+  accepted?: SyncPushItemDTO[];
+  rejected?: SyncPushItemDTO[];
 }
 
 export const lanSyncService = {
@@ -106,12 +116,15 @@ export const lanSyncService = {
     const dailyPlacements = response.daily_task_placements
       ? response.daily_task_placements.map(toDailyTaskPlacement)
       : undefined;
-    const remoteModules = (response.modules ?? [])
-      .map((item) => item.name)
-      .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
+    const moduleRecords = (response.modules ?? [])
+      .map(toPlannerModule)
+      .filter((module): module is PlannerModule => module !== null);
+    const remoteModules = moduleRecords
+      .filter((module) => !module.deletedAt)
+      .map((module) => module.name);
     const modules = unique([...remoteModules, ...tasks.map((task) => task.module), ...fallbackModules]);
     return {
-      data: { tasks, modules },
+      data: { tasks, modules, moduleRecords },
       taskCount: tasks.filter((task) => !task.deletedAt).length,
       moduleCount: modules.length,
       dailyPlacements,
@@ -134,9 +147,14 @@ export const lanSyncService = {
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "推送响应结构不匹配");
     }
+    const acceptedItems = Array.isArray(response.data.accepted) ? response.data.accepted : [];
+    const rejectedItems = Array.isArray(response.data.rejected) ? response.data.rejected : [];
     return {
-      accepted: Array.isArray(response.data.accepted) ? response.data.accepted.length : 0,
-      rejected: Array.isArray(response.data.rejected) ? response.data.rejected.length : 0,
+      accepted: acceptedItems.length,
+      rejected: rejectedItems.length,
+      acceptedTasks: acceptedItems
+        .map(toAcceptedPlannerTask)
+        .filter((task): task is PlannerTask => task !== null),
     };
   },
 
@@ -229,6 +247,11 @@ function toPlannerTask(task: ServerTaskDTO): PlannerTask {
   };
 }
 
+function toAcceptedPlannerTask(item: SyncPushItemDTO): PlannerTask | null {
+  if (!item.task) return null;
+  return { ...toPlannerTask(item.task), syncStatus: "synced" };
+}
+
 function toServerTask(task: PlannerTask): ServerTaskDTO {
   return {
     id: task.id,
@@ -250,6 +273,19 @@ function toServerTask(task: PlannerTask): ServerTaskDTO {
     last_modified_by: task.lastModifiedBy ?? "local_user",
     sync_status: task.syncStatus ?? "synced",
     sort_order: task.order,
+  };
+}
+
+function toPlannerModule(module: ServerModuleDTO): PlannerModule | null {
+  const name = module.name?.trim();
+  if (!name) return null;
+  return {
+    id: module.id?.trim() || `module:${name}`,
+    name,
+    sortOrder: typeof module.sort_order === "number" ? module.sort_order : 0,
+    createdAt: module.created_at ?? null,
+    updatedAt: module.updated_at ?? null,
+    deletedAt: module.deleted_at ?? null,
   };
 }
 

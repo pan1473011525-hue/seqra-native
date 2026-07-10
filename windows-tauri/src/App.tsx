@@ -657,6 +657,11 @@ export function App() {
     try {
       const saved = lanSyncService.saveConfig(config);
       const result = await lanSyncService.pushPlannerData(saved, data);
+      if (result.acceptedTasks.length > 0) {
+        const next = mergeAcceptedSyncTasks(data, result.acceptedTasks);
+        await plannerRepository.savePlannerData(next);
+        setData(next);
+      }
       const message = `推送完成：成功 ${result.accepted}，冲突/失败 ${result.rejected}`;
       showToast(message, result.rejected > 0 ? "error" : "success");
       return message;
@@ -1207,6 +1212,16 @@ function taskOverlapsPeriod(task: PlannerTask, selectedDate: string, mode: ViewM
   if (mode === "全览") return true;
   const [start, end] = periodDateRange(selectedDate, mode);
   return task.start <= end && task.end >= start;
+}
+
+function mergeAcceptedSyncTasks(data: PlannerData, acceptedTasks: PlannerTask[]): PlannerData {
+  const acceptedById = new Map(acceptedTasks.map((task) => [task.id, task]));
+  const nextTasks = data.tasks.map((task) => acceptedById.get(task.id) ?? task);
+  const knownIds = new Set(nextTasks.map((task) => task.id));
+  for (const task of acceptedTasks) {
+    if (!knownIds.has(task.id)) nextTasks.push(task);
+  }
+  return { ...data, tasks: nextTasks };
 }
 
 function periodDateRange(value: string, mode: Exclude<ViewMode, "全览">): [string, string] {

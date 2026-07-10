@@ -1,4 +1,5 @@
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -335,6 +336,35 @@ impl Database {
         Ok(modules)
     }
 
+    pub fn load_module_records(&self) -> Result<Vec<ModuleRow>, String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, name, sort_order, created_at, updated_at, deleted_at
+                 FROM modules WHERE deleted_at IS NULL ORDER BY sort_order ASC",
+            )
+            .map_err(|e| format!("Prepare load_module_records: {}", e))?;
+
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ModuleRow {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    sort_order: row.get(2)?,
+                    created_at: row.get(3)?,
+                    updated_at: row.get(4)?,
+                    deleted_at: row.get(5)?,
+                })
+            })
+            .map_err(|e| format!("Query module records: {}", e))?;
+
+        let mut modules = Vec::new();
+        for row in rows {
+            modules.push(row.map_err(|e| format!("Row error: {}", e))?);
+        }
+        Ok(modules)
+    }
+
     pub fn save_modules(&self, module_names: &[String]) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
         let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
@@ -382,6 +412,47 @@ impl Database {
                 rusqlite::params![module_id, name, (i as f64 + 1.0) * 10.0, now],
             )
             .map_err(|e| format!("Upsert module '{}': {}", name, e))?;
+        }
+
+        Ok(())
+    }
+
+    pub fn save_module_records(
+        &self,
+        module_records: &[ModuleRow],
+        module_names: &[String],
+    ) -> Result<(), String> {
+        self.save_modules(module_names)?;
+        if module_records.is_empty() {
+            return Ok(());
+        }
+
+        let active_names: HashSet<&str> = module_names.iter().map(String::as_str).collect();
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+
+        for module in module_records.iter().filter(|module| active_names.contains(module.name.as_str())) {
+            let created_at = module.created_at.clone().unwrap_or_else(|| now.clone());
+            let updated_at = module.updated_at.clone().unwrap_or_else(|| created_at.clone());
+            conn.execute(
+                "INSERT INTO modules (id, name, sort_order, created_at, updated_at, deleted_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT(name) DO UPDATE SET
+                     id = excluded.id,
+                     sort_order = excluded.sort_order,
+                     created_at = excluded.created_at,
+                     updated_at = excluded.updated_at,
+                     deleted_at = excluded.deleted_at",
+                rusqlite::params![
+                    module.id,
+                    module.name,
+                    module.sort_order,
+                    created_at,
+                    updated_at,
+                    module.deleted_at,
+                ],
+            )
+            .map_err(|e| format!("Upsert module record '{}': {}", module.name, e))?;
         }
 
         Ok(())
@@ -1064,6 +1135,16 @@ pub struct DailyPlacementRow {
     pub sort_order: i64,
     pub created_at: String,
     pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone)]
+pub struct ModuleRow {
+    pub id: String,
+    pub name: String,
+    pub sort_order: f64,
+    pub created_at: Option<String>,
+    pub updated_at: Option<String>,
     pub deleted_at: Option<String>,
 }
 

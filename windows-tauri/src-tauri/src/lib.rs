@@ -5,7 +5,7 @@ use std::sync::Mutex;
 mod db;
 mod schema;
 
-use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, TaskRow};
+use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, ModuleRow, TaskRow};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -36,9 +36,26 @@ struct PlannerTask {
 }
 
 #[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
 struct PlannerData {
     tasks: Vec<PlannerTask>,
     modules: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    module_records: Vec<PlannerModule>,
+}
+
+#[derive(Serialize, Deserialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct PlannerModule {
+    id: String,
+    name: String,
+    sort_order: f64,
+    #[serde(default)]
+    created_at: Option<String>,
+    #[serde(default)]
+    updated_at: Option<String>,
+    #[serde(default)]
+    deleted_at: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -117,6 +134,32 @@ impl From<DailyPlacementRow> for DailyTaskPlacement {
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
+        }
+    }
+}
+
+impl From<ModuleRow> for PlannerModule {
+    fn from(row: ModuleRow) -> Self {
+        PlannerModule {
+            id: row.id,
+            name: row.name,
+            sort_order: row.sort_order,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            deleted_at: row.deleted_at,
+        }
+    }
+}
+
+impl From<&PlannerModule> for ModuleRow {
+    fn from(module: &PlannerModule) -> Self {
+        ModuleRow {
+            id: module.id.clone(),
+            name: module.name.clone(),
+            sort_order: module.sort_order,
+            created_at: module.created_at.clone(),
+            updated_at: module.updated_at.clone(),
+            deleted_at: module.deleted_at.clone(),
         }
     }
 }
@@ -227,7 +270,13 @@ fn load_planner_data(state: tauri::State<'_, Mutex<AppState>>) -> Result<Planner
         .map(PlannerTask::from)
         .collect();
     let modules = state.db.load_modules()?;
-    Ok(PlannerData { tasks, modules })
+    let module_records = state
+        .db
+        .load_module_records()?
+        .into_iter()
+        .map(PlannerModule::from)
+        .collect();
+    Ok(PlannerData { tasks, modules, module_records })
 }
 
 #[tauri::command]
@@ -237,8 +286,9 @@ fn save_planner_data(
 ) -> Result<(), String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    let module_rows: Vec<ModuleRow> = data.module_records.iter().map(ModuleRow::from).collect();
     state.db.save_tasks(&rows)?;
-    state.db.save_modules(&data.modules)?;
+    state.db.save_module_records(&module_rows, &data.modules)?;
     Ok(())
 }
 
@@ -252,7 +302,7 @@ fn export_planner_json(state: tauri::State<'_, Mutex<AppState>>) -> Result<Strin
         .map(PlannerTask::from)
         .collect();
     let modules = state.db.load_modules()?;
-    let data = PlannerData { tasks, modules };
+    let data = PlannerData { tasks, modules, module_records: Vec::new() };
     serde_json::to_string_pretty(&data).map_err(|e| format!("Serialization failed: {}", e))
 }
 
@@ -268,8 +318,9 @@ fn import_planner_json(
     }
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    let module_rows: Vec<ModuleRow> = data.module_records.iter().map(ModuleRow::from).collect();
     state.db.save_tasks(&rows)?;
-    state.db.save_modules(&data.modules)?;
+    state.db.save_module_records(&module_rows, &data.modules)?;
     Ok(())
 }
 
@@ -500,7 +551,7 @@ fn export_planner_json_to_file(
         .map(PlannerTask::from)
         .collect();
     let modules = state.db.load_modules()?;
-    let data = PlannerData { tasks, modules };
+    let data = PlannerData { tasks, modules, module_records: Vec::new() };
     let json = serde_json::to_string_pretty(&data)
         .map_err(|e| format!("Serialization failed: {}", e))?;
     fs::write(&path, json).map_err(|e| format!("Failed to write file: {}", e))?;
@@ -521,7 +572,8 @@ fn import_planner_json_from_file(
     }
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     let rows: Vec<TaskRow> = data.tasks.iter().map(TaskRow::from).collect();
+    let module_rows: Vec<ModuleRow> = data.module_records.iter().map(ModuleRow::from).collect();
     state.db.save_tasks(&rows)?;
-    state.db.save_modules(&data.modules)?;
+    state.db.save_module_records(&module_rows, &data.modules)?;
     Ok(())
 }

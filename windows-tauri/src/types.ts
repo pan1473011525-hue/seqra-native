@@ -32,9 +32,19 @@ export interface PlannerTask {
   lastModifiedBy?: string | null;
 }
 
+export interface PlannerModule {
+  id: string;
+  name: string;
+  sortOrder: number;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  deletedAt?: string | null;
+}
+
 export interface PlannerData {
   tasks: PlannerTask[];
   modules: string[];
+  moduleRecords?: PlannerModule[];
 }
 
 export interface PlannerRepository {
@@ -120,4 +130,5 @@ export interface LanSyncPullResult {
 export interface LanSyncPushResult {
   accepted: number;
   rejected: number;
+  acceptedTasks: PlannerTask[];
 }
