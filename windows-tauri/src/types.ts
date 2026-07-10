@@ -8,7 +8,14 @@ export type ThemeMode = "system" | "light" | "dark";
 export type WorkspaceMode = "planner" | "daily" | "summary" | "canvas";
 export type CanvasItemType = "text" | "image";
 export type CanvasTextAlignment = "left" | "center" | "right";
-export type TaskSyncStatus = "synced" | "pending_create" | "pending_update" | "pending_delete" | "conflict";
+export type TaskSyncStatus =
+  | "synced"
+  | "pending_create"
+  | "pending_update"
+  | "pending_delete"
+  | "syncing"
+  | "failed"
+  | "conflict";
 
 export type DailyBoardSelections = Record<string, string[]>;
 
@@ -28,7 +35,7 @@ export interface PlannerTask {
   createdAt?: string | null;
   updatedAt?: string | null;
   version?: number | null;
-  syncStatus?: TaskSyncStatus | string | null;
+  syncStatus?: TaskSyncStatus | null;
   lastModifiedBy?: string | null;
 }
 
@@ -131,4 +138,5 @@ export interface LanSyncPushResult {
   accepted: number;
   rejected: number;
   acceptedTasks: PlannerTask[];
+  rejectedTaskIds: string[];
 }

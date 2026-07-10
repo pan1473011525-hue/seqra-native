@@ -67,6 +67,9 @@ interface SyncPushItemDTO {
   id?: string | null;
   status?: string | null;
   version?: number | null;
+  reason?: string | null;
+  clientVersion?: number | null;
+  serverVersion?: number | null;
   task?: ServerTaskDTO | null;
 }
 
@@ -141,7 +144,9 @@ export const lanSyncService = {
         platform: "windows",
         deviceId: "windows-tauri",
         userId: "local_user",
-        tasks: data.tasks.map(toServerTask),
+        // Only locally pending work is eligible for this client push. Sending already
+        // synced tasks would make the server advance versions without a user change.
+        tasks: data.tasks.filter((task) => task.syncStatus === "syncing").map(toServerTask),
       }),
     });
     if (!response.ok || !response.data) {
@@ -155,6 +160,9 @@ export const lanSyncService = {
       acceptedTasks: acceptedItems
         .map(toAcceptedPlannerTask)
         .filter((task): task is PlannerTask => task !== null),
+      rejectedTaskIds: rejectedItems
+        .map((item) => item.id)
+        .filter((id): id is string => typeof id === "string" && id.length > 0),
     };
   },
 
@@ -242,7 +250,8 @@ function toPlannerTask(task: ServerTaskDTO): PlannerTask {
     createdAt: task.created_at ?? null,
     updatedAt: task.updated_at ?? null,
     version: typeof task.version === "number" ? task.version : null,
-    syncStatus: task.sync_status ?? null,
+    // Accepted server records are authoritative and already persisted as synced.
+    syncStatus: "synced",
     lastModifiedBy: task.last_modified_by ?? null,
   };
 }

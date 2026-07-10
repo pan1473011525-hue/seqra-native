@@ -75,6 +75,11 @@ const emptyTask = (modules: string[], selectedDate: string): PlannerTask => ({
   noteColor: "paper",
   note: "",
   deletedAt: null,
+  createdAt: null,
+  updatedAt: null,
+  version: null,
+  syncStatus: null,
+  lastModifiedBy: null,
 });
 
 async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -280,7 +285,7 @@ export function App() {
     }
     if (!await commit({
       modules: data.modules.map((m) => (m === oldName ? trimmed : m)),
-      tasks: data.tasks.map((t) => (t.module === oldName ? { ...t, module: trimmed } : t)),
+      tasks: data.tasks.map((t) => (t.module === oldName ? markTaskForLocalChange({ ...t, module: trimmed }, "update") : t)),
     })) return;
     if (selectedModule === oldName) setSelectedModule(trimmed);
     showToast(`已重命名为 "${trimmed}"`, "success");
@@ -291,7 +296,7 @@ export function App() {
     const modules = unique(data.modules.filter((m) => m !== name).concat("其他"));
     if (!await commit({
       modules,
-      tasks: data.tasks.map((t) => (t.module === name ? { ...t, module: "其他" } : t)),
+      tasks: data.tasks.map((t) => (t.module === name ? markTaskForLocalChange({ ...t, module: "其他" }, "update") : t)),
     })) return;
     if (selectedModule === name) setSelectedModule("全部");
     showToast(`已删除模块 "${name}"，任务移至"其他"`, "success");
@@ -423,7 +428,9 @@ export function App() {
   async function saveTask(task: PlannerTask) {
     const normalized = { ...task, end: task.end < task.start ? task.start : task.end };
     const exists = data.tasks.some((item) => item.id === normalized.id);
-    const nextTasks = exists ? data.tasks.map((item) => (item.id === normalized.id ? normalized : item)) : [...data.tasks, normalized];
+    const nextTasks = exists
+      ? data.tasks.map((item) => (item.id === normalized.id ? markTaskForLocalChange(normalized, "update") : item))
+      : [...data.tasks, markTaskForLocalChange(normalized, "create")];
     const nextModules = unique([...usableModules, normalized.module]);
     if (!await commit({ tasks: nextTasks, modules: nextModules })) return;
     if (!exists && workspaceMode === "daily") {
@@ -435,17 +442,17 @@ export function App() {
 
   // onUpdate: save a single task's field change (used by TaskCard inline edits)
   async function updateTask(task: PlannerTask) {
-    const nextTasks = data.tasks.map((item) => (item.id === task.id ? task : item));
+    const nextTasks = data.tasks.map((item) => (item.id === task.id ? markTaskForLocalChange(task, "update") : item));
     await commit({ ...data, tasks: nextTasks });
   }
 
   async function softDeleteTask(task: PlannerTask) {
-    if (!await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? { ...item, deletedAt: new Date().toISOString() } : item)) })) return;
+    if (!await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? markTaskForLocalChange({ ...item, deletedAt: new Date().toISOString() }, "delete") : item)) })) return;
     showToast("任务已移入回收站", "success");
   }
 
   async function restoreTask(task: PlannerTask) {
-    if (!await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? { ...item, deletedAt: null } : item)) })) return;
+    if (!await commit({ ...data, tasks: data.tasks.map((item) => (item.id === task.id ? markTaskForLocalChange({ ...item, deletedAt: null }, "update") : item)) })) return;
     showToast("任务已恢复", "success");
   }
 
@@ -465,8 +472,8 @@ export function App() {
     await commit({
       ...data,
       tasks: data.tasks.map((item) => {
-        if (item.id === task.id) return { ...item, order: target.order };
-        if (item.id === target.id) return { ...item, order: task.order };
+        if (item.id === task.id) return markTaskForLocalChange({ ...item, order: target.order }, "update");
+        if (item.id === target.id) return markTaskForLocalChange({ ...item, order: task.order }, "update");
         return item;
       }),
     });
@@ -484,9 +491,11 @@ export function App() {
     await commit({
       ...data,
       tasks: data.tasks.map((item) => {
-        if (item.id === dragging.id) return { ...item, order: target.order - 0.5 };
+        if (item.id === dragging.id) return markTaskForLocalChange({ ...item, order: target.order - 0.5 }, "update");
         return item;
-      }).sort((left, right) => left.order - right.order).map((item, index) => ({ ...item, order: (index + 1) * 10 })),
+      }).sort((left, right) => left.order - right.order).map((item, index) => (
+        item.order === (index + 1) * 10 ? item : markTaskForLocalChange({ ...item, order: (index + 1) * 10 }, "update")
+      )),
     });
     setDraggingTaskID(null);
   }
@@ -639,8 +648,9 @@ export function App() {
       if (result.dailyPlacements) {
         await plannerRepository.replaceDailyPlacementsFromSync(result.dailyPlacements);
       }
-      await plannerRepository.savePlannerData(result.data);
-      setData(result.data);
+      const merged = mergePulledPlannerData(data, result.data);
+      await plannerRepository.savePlannerData(merged);
+      setData(merged);
       if (result.dailyPlacements) await loadDailyPlacements();
       const dailyText = typeof result.dailyPlacementCount === "number" ? `、今日任务 ${result.dailyPlacementCount} 项` : "";
       const message = `已拉取 ${result.taskCount} 项任务、${result.moduleCount} 个模块${dailyText}`;
@@ -654,18 +664,35 @@ export function App() {
   }
 
   async function pushLanSync(config: LanSyncConfig): Promise<string | null> {
+    const pendingIds = data.tasks
+      .filter(isPushableTask)
+      .map((task) => task.id);
+    if (pendingIds.length === 0) {
+      const message = "没有待同步的任务";
+      showToast(message, "success");
+      return message;
+    }
+
+    const syncing = markTasksSyncing(data, pendingIds);
     try {
       const saved = lanSyncService.saveConfig(config);
-      const result = await lanSyncService.pushPlannerData(saved, data);
-      if (result.acceptedTasks.length > 0) {
-        const next = mergeAcceptedSyncTasks(data, result.acceptedTasks);
-        await plannerRepository.savePlannerData(next);
-        setData(next);
-      }
+      if (!await commit(syncing)) return null;
+      const result = await lanSyncService.pushPlannerData(saved, syncing);
+      const accepted = mergeAcceptedSyncTasks(syncing, result.acceptedTasks);
+      const next = markTasksSyncFailed(accepted, result.rejectedTaskIds);
+      await plannerRepository.savePlannerData(next);
+      setData(next);
       const message = `推送完成：成功 ${result.accepted}，冲突/失败 ${result.rejected}`;
       showToast(message, result.rejected > 0 ? "error" : "success");
       return message;
     } catch (err) {
+      const failed = markTasksSyncFailed(syncing, pendingIds);
+      try {
+        await plannerRepository.savePlannerData(failed);
+        setData(failed);
+      } catch (saveError) {
+        console.error("[LAN Sync] failed to persist retry state:", saveError);
+      }
       const message = `LAN 推送失败: ${err instanceof Error ? err.message : String(err)}`;
       showToast(message, "error");
       return null;
@@ -1222,6 +1249,91 @@ function mergeAcceptedSyncTasks(data: PlannerData, acceptedTasks: PlannerTask[])
     if (!knownIds.has(task.id)) nextTasks.push(task);
   }
   return { ...data, tasks: nextTasks };
+}
+
+type LocalTaskChange = "create" | "update" | "delete";
+
+function markTaskForLocalChange(task: PlannerTask, change: LocalTaskChange): PlannerTask {
+  const now = new Date().toISOString();
+  const isNew = change === "create" || !task.createdAt;
+  const syncStatus = change === "delete"
+    ? "pending_delete"
+    : (isNew || task.syncStatus === "pending_create" ? "pending_create" : "pending_update");
+
+  return {
+    ...task,
+    createdAt: task.createdAt ?? now,
+    updatedAt: now,
+    version: isNew ? Math.max(task.version ?? 1, 1) : Math.max(task.version ?? 1, 1) + 1,
+    syncStatus,
+    lastModifiedBy: "local_user",
+  };
+}
+
+function isPushableTask(task: PlannerTask): boolean {
+  return task.syncStatus === "pending_create"
+    || task.syncStatus === "pending_update"
+    || task.syncStatus === "pending_delete"
+    || task.syncStatus === "syncing"
+    || task.syncStatus === "failed";
+}
+
+function isLocalUnsynced(task: PlannerTask): boolean {
+  return task.syncStatus !== "synced" && task.syncStatus !== null && task.syncStatus !== undefined;
+}
+
+function markTasksSyncing(data: PlannerData, taskIds: string[]): PlannerData {
+  const ids = new Set(taskIds);
+  return {
+    ...data,
+    tasks: data.tasks.map((task) => ids.has(task.id) ? { ...task, syncStatus: "syncing" } : task),
+  };
+}
+
+function markTasksSyncFailed(data: PlannerData, taskIds: string[]): PlannerData {
+  const ids = new Set(taskIds);
+  return {
+    ...data,
+    tasks: data.tasks.map((task) => ids.has(task.id) && task.syncStatus === "syncing"
+      ? { ...task, syncStatus: "failed" }
+      : task),
+  };
+}
+
+function mergePulledPlannerData(local: PlannerData, remote: PlannerData): PlannerData {
+  const remoteById = new Map(remote.tasks.map((task) => [task.id, { ...task, syncStatus: "synced" as const }]));
+  const mergedTasks: PlannerTask[] = [];
+
+  for (const localTask of local.tasks) {
+    const remoteTask = remoteById.get(localTask.id);
+    if (!remoteTask) {
+      // A full pull should include tombstones. Keeping an unknown local task is
+      // safer than silently dropping data when a server is behind or reset.
+      mergedTasks.push(localTask);
+      continue;
+    }
+    remoteById.delete(localTask.id);
+
+    if (isLocalUnsynced(localTask)) {
+      const localVersion = localTask.version ?? 1;
+      const remoteVersion = remoteTask.version ?? 1;
+      if (localVersion > remoteVersion) {
+        mergedTasks.push({ ...localTask, syncStatus: "conflict" });
+        continue;
+      }
+      if (localVersion >= remoteVersion) {
+        // Keep local pending work until push resolves it. A pull must never
+        // quietly discard an offline edit with an equal server version.
+        mergedTasks.push(localTask);
+        continue;
+      }
+    }
+
+    mergedTasks.push(remoteTask);
+  }
+
+  for (const task of remoteById.values()) mergedTasks.push(task);
+  return { ...remote, tasks: mergedTasks };
 }
 
 function periodDateRange(value: string, mode: Exclude<ViewMode, "全览">): [string, string] {
