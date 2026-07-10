@@ -23,7 +23,8 @@ struct Candidate {
 
 pub fn discover_local_network(port: Option<u16>) -> Result<LocalNetworkInfo, String> {
     let port = port.unwrap_or(DEFAULT_SERVER_PORT);
-    let output = Command::new("ipconfig")
+    let output = Command::new("cmd")
+        .args(["/C", "chcp 65001 > nul && ipconfig"])
         .output()
         .map_err(|_| "无法获取局域网地址，请检查网络连接".to_string())?;
     if !output.status.success() {

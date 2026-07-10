@@ -369,12 +369,14 @@ export function App() {
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return data.tasks
+    const result = data.tasks
       .filter((task) => filterQuickView(task, quickView))
       .filter((task) => selectedModule === "全部" || task.module === selectedModule)
       .filter((task) => quickView !== "当前周期" || viewMode === "全览" || isTaskInScope(task, selectedDate, viewMode))
       .filter((task) => !query || [task.title, task.module, task.owner, task.status, task.note].join(" ").toLowerCase().includes(query))
       .sort((left, right) => left.order - right.order);
+    console.log("[VIEW COUNT CHECK] quickView:", quickView, "visibleTasks:", result.length, "activeTasks:", activeTasks.length);
+    return result;
   }, [data.tasks, quickView, search, selectedDate, selectedModule, viewMode]);
 
   const sortedTasks = useMemo(() => {
@@ -675,7 +677,10 @@ export function App() {
   async function pullLanSync(config: LanSyncConfig): Promise<string | null> {
     try {
       const saved = lanSyncService.saveConfig(config);
+      const url = `http://${saved.host}:${saved.port}/api/v1/tasks`;
+      console.log("[SYNC PULL] url:", url);
       const result = await lanSyncService.pullPlannerData(saved);
+      console.log("[SYNC PULL] tasks:", result.taskCount, "modules:", result.moduleCount);
       if (result.dailyPlacements) {
         await plannerRepository.replaceDailyPlacementsFromSync(result.dailyPlacements);
       }
@@ -1318,9 +1323,10 @@ function getSystemTheme(): "light" | "dark" {
 function filterQuickView(task: PlannerTask, quickView: QuickView) {
   if (quickView === "回收站") return Boolean(task.deletedAt);
   if (task.deletedAt) return false;
+  if (quickView === "当前周期") return true;
   if (quickView === "已完成") return task.status === "已完成";
   if (quickView === "未完成") return task.status !== "已完成";
-  return task.status !== "已完成";
+  return true;
 }
 
 function isTaskInScope(task: PlannerTask, selectedDate: string, mode: ViewMode) {

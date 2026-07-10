@@ -1,12 +1,15 @@
 const path = require("node:path");
+const os = require("node:os");
 
 const PORT = parseInt(process.env.PORT || "3100", 10);
 const HOST = "0.0.0.0";
 
-const DATA_DIR = path.resolve(
-  process.env.HOME || "~",
-  "Library/Application Support/Seqra"
-);
+const DATA_DIR = (() => {
+  if (process.platform === "win32") {
+    return path.resolve(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "Seqra");
+  }
+  return path.resolve(process.env.HOME || os.homedir(), "Library", "Application Support", "Seqra");
+})();
 const DB_PATH = path.join(DATA_DIR, "seqra.sqlite");
 
 const SERVICE_NAME = "seqra-lan-server";
