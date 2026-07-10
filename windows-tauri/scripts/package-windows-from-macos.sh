@@ -4,7 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APP="$ROOT/windows-tauri"
 PACKAGE_DIR="$ROOT/安装包"
-VERSION="$(node -p "require('$APP/package.json').version")"
+MAC_PROJECT="$ROOT/native-mac/Seqra.xcodeproj/project.pbxproj"
+MAC_VERSION="$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);/\1/p' "$MAC_PROJECT" | head -n 1)"
+PACKAGE_VERSION="$(node -p "require('$APP/package.json').version")"
+VERSION="${MAC_VERSION}-dev"
 TARGET="x86_64-pc-windows-msvc"
 LOCAL_HOMEBREW="/Users/monarch/.homebrew"
 LOCAL_LLVM="/Users/monarch/.local/toolchains/LLVM-22.1.6-macOS-ARM64"
@@ -14,8 +17,18 @@ export NSISDIR="${NSISDIR:-$LOCAL_HOMEBREW/share/nsis}"
 export CARGO_HTTP_MULTIPLEXING="${CARGO_HTTP_MULTIPLEXING:-false}"
 export CARGO_HTTP_TIMEOUT="${CARGO_HTTP_TIMEOUT:-120}"
 
+if [[ -z "$MAC_VERSION" ]]; then
+  echo "Could not read MARKETING_VERSION from $MAC_PROJECT" >&2
+  exit 1
+fi
+
+if [[ "$PACKAGE_VERSION" != "$VERSION" ]]; then
+  echo "Windows package version ($PACKAGE_VERSION) must match Mac MARKETING_VERSION ($MAC_VERSION) with -dev suffix ($VERSION)." >&2
+  exit 1
+fi
+
 missing=()
-for tool in cargo rustup cargo-xwin llvm-rc lld; do
+for tool in cargo rustup cargo-xwin llvm-rc lld makensis; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     missing+=("$tool")
   fi
@@ -42,8 +55,9 @@ cd "$APP"
 npm install
 rustup target add "$TARGET"
 
-# Tauri production build (cross-compile via cargo-xwin, skip NSIS/MSI — makensis broken on macOS 26)
-npm run tauri:build -- --runner cargo-xwin --target "$TARGET" --no-bundle
+# Tauri production build: the configured NSIS target creates the installer;
+# the same build also yields the portable release executable.
+npm run tauri:build -- --runner cargo-xwin --target "$TARGET"
 
 # Tauri places the production exe at the target root
 TAURI_EXE="$APP/src-tauri/target/$TARGET/release/seqra-windows-tauri.exe"
@@ -54,19 +68,19 @@ if [[ ! -f "$TAURI_EXE" ]]; then
 fi
 
 mkdir -p "$PACKAGE_DIR"
-cp -f "$TAURI_EXE" "$PACKAGE_DIR/Seqra-$VERSION-windows-x86_64.exe"
-echo "Copied $PACKAGE_DIR/Seqra-$VERSION-windows-x86_64.exe"
+PORTABLE="$PACKAGE_DIR/Seqra-$VERSION-windows-portable.exe"
+cp -f "$TAURI_EXE" "$PORTABLE"
+echo "Copied portable: $PORTABLE"
 
-# Also try NSIS if makensis is available (optional, non-fatal)
-if command -v makensis >/dev/null 2>&1; then
-  NSIS_DIR="$APP/src-tauri/target/$TARGET/release/bundle/nsis"
-  shopt -s nullglob
-  nsis_artifacts=("$NSIS_DIR"/*.exe)
-  if (( ${#nsis_artifacts[@]} > 0 )); then
-    for artifact in "${nsis_artifacts[@]}"; do
-      cp -f "$artifact" "$PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
-      echo "Copied installer: $PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
-    done
-  fi
-  shopt -u nullglob
+NSIS_DIR="$APP/src-tauri/target/$TARGET/release/bundle/nsis"
+shopt -s nullglob
+nsis_artifacts=("$NSIS_DIR"/*.exe)
+shopt -u nullglob
+if (( ${#nsis_artifacts[@]} == 0 )); then
+  echo "Tauri build completed, but no NSIS installer was found under $NSIS_DIR" >&2
+  exit 1
 fi
+
+INSTALLER="$PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
+cp -f "${nsis_artifacts[0]}" "$INSTALLER"
+echo "Copied installer: $INSTALLER"

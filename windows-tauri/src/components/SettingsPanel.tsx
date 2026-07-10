@@ -121,7 +121,7 @@ export function SettingsPanel(props: {
           <InfoGrid items={[
             ["应用名称", "序格"],
             ["英文名", "Seqra"],
-            ["版本", "1.1.4-dev"],
+            ["版本", "1.5.1-dev"],
             ["当前平台", "Windows"],
             ["外观模式", themeOptions.find((item) => item.value === props.themeMode)?.label ?? "跟随系统"],
           ]} />
@@ -210,12 +210,12 @@ export function SettingsPanel(props: {
     return (
       <SettingsSection title="关于">
         <InfoGrid items={[
-          ["产品", "序格 / Seqra"],
-          ["版本", "1.1.4-dev"],
-          ["技术栈", "Tauri 2 + React + SQLite"],
-          ["数据模式", "本地 SQLite"],
-          ["构建类型", "Windows portable exe"],
-          ["产品说明", "本地优先，无账号、无云端依赖"],
+            ["Seqra", "序格"],
+            ["Version", "1.5.1-dev"],
+            ["Platform", "Windows"],
+            ["Build", "Tauri"],
+            ["数据模式", "本地 SQLite"],
+            ["产品说明", "本地优先，无账号、无云端依赖"],
         ]} />
       </SettingsSection>
     );
