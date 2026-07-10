@@ -831,6 +831,8 @@ impl Database {
             .map_err(|e| format!("Backup failed: {}", e))?;
         drop(conn);
 
+        validate_backup_extended_tables(&backup_path)?;
+
         self.prune_backups(14)?;
 
         let file_size = std::fs::metadata(&backup_path)
@@ -975,7 +977,7 @@ impl Database {
 
     fn validate_main_database(&self) -> Result<(), String> {
         let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
-        validate_connection(&conn)
+        validate_extended_connection(&conn)
     }
 
     fn prune_backups(&self, keep: usize) -> Result<(), String> {
@@ -999,16 +1001,38 @@ fn validate_connection(conn: &Connection) -> Result<(), String> {
     }
 
     for table in ["users", "projects", "tasks", "modules", "sync_state"] {
-        let exists: i64 = conn
-            .query_row(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                rusqlite::params![table],
-                |row| row.get(0),
-            )
-            .map_err(|e| format!("Check table '{}': {}", table, e))?;
-        if exists == 0 {
-            return Err(format!("Backup missing required table '{}'", table));
-        }
+        require_table(conn, table)?;
+    }
+    Ok(())
+}
+
+fn validate_extended_connection(conn: &Connection) -> Result<(), String> {
+    validate_connection(conn)?;
+    for table in ["daily_task_placements", "task_canvas_items"] {
+        require_table(conn, table)?;
+    }
+    Ok(())
+}
+
+fn validate_backup_extended_tables(path: &Path) -> Result<(), String> {
+    let conn = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI,
+    )
+    .map_err(|e| format!("Open new backup for extended validation failed: {}", e))?;
+    validate_extended_connection(&conn)
+}
+
+fn require_table(conn: &Connection, table: &str) -> Result<(), String> {
+    let exists: i64 = conn
+        .query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
+            rusqlite::params![table],
+            |row| row.get(0),
+        )
+        .map_err(|e| format!("Check table '{}': {}", table, e))?;
+    if exists == 0 {
+        return Err(format!("Backup missing required table '{}'", table));
     }
     Ok(())
 }

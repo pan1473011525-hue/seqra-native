@@ -144,7 +144,7 @@ export function SettingsPanel(props: {
     if (activeTab === "数据") {
       return (
         <SettingsSection title="数据">
-          <p className="settings-copy">导入和导出复用应用现有的原生文件对话框逻辑。</p>
+          <p className="settings-copy">JSON 导入/导出仅包含任务和模块，适合轻量迁移；不包含今日任务、任务画布、同步状态和画布图片素材。完整备份请使用 SQLite 备份。</p>
           <div className="settings-actions">
             <button className="primary" onClick={props.onExport}>导出 JSON</button>
             <button onClick={props.onImport}>导入 JSON</button>
@@ -155,7 +155,7 @@ export function SettingsPanel(props: {
     if (activeTab === "备份") {
       return (
         <SettingsSection title="备份">
-          <p className="settings-copy">备份用于本地数据留档。恢复前会自动创建一份保护备份。</p>
+          <p className="settings-copy">SQLite 备份会保存完整本地数据库，包括任务、模块、今日任务、任务画布和同步状态。画布图片素材按当前本地路径引用保存，请确保图片素材目录未被删除。恢复前会自动创建一份保护备份。</p>
           <div className="settings-actions">
             <button className="primary" onClick={createBackup}>创建备份</button>
             <button onClick={refreshBackups}>{backupLoading ? "读取中..." : "查看备份列表"}</button>
