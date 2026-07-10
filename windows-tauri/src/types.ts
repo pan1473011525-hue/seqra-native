@@ -116,6 +116,14 @@ export interface LanSyncConfig {
   port: string;
 }
 
+export interface LocalNetworkInfo {
+  interfaceName: string;
+  interfaceType: "wifi" | "ethernet";
+  address: string;
+  port: number;
+  resolvedServerUrl: string;
+}
+
 export interface LanSyncHealth {
   ok: boolean;
   service?: string;

@@ -3,6 +3,7 @@ use std::fs;
 use std::sync::Mutex;
 
 mod db;
+mod local_network;
 mod schema;
 
 use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, ModuleRow, TaskRow};
@@ -501,6 +502,11 @@ fn import_canvas_image(source_path: String) -> Result<String, String> {
     Ok(target.to_string_lossy().to_string())
 }
 
+#[tauri::command]
+fn discover_local_network(port: Option<u16>) -> Result<local_network::LocalNetworkInfo, String> {
+    local_network::discover_local_network(port)
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
 
@@ -529,6 +535,7 @@ pub fn run() {
             update_task_canvas_item,
             remove_task_canvas_item,
             import_canvas_image,
+            discover_local_network,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])
