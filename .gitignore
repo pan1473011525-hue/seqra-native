@@ -4,6 +4,9 @@ release/
 node_modules/
 windows-tauri/dist/
 windows-tauri/src-tauri/target/
+windows-tauri/src-tauri/resources/lan-server/*
+!windows-tauri/src-tauri/resources/lan-server/.gitkeep
+windows-tauri/.cache/
 native/build/
 native-mac/build/
 ios/build/

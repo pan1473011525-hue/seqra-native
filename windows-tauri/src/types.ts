@@ -124,6 +124,19 @@ export interface LocalNetworkInfo {
   resolvedServerUrl: string;
 }
 
+export interface LocalLanServerStatus {
+  running: boolean;
+  port: number;
+  message: string;
+}
+
+export interface LanPairingInfo {
+  pairingCode: string;
+  serverUrl: string;
+  qrPayload: string;
+  expiresAt: string;
+}
+
 export interface LanSyncHealth {
   ok: boolean;
   service?: string;

@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::process::{Child, Command};
 use std::sync::Mutex;
+use tauri::Manager;
 
 mod db;
 mod local_network;
@@ -261,6 +263,18 @@ struct AppState {
     db: Database,
 }
 
+struct LanServerState {
+    child: Mutex<Option<Child>>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LanServerStatus {
+    running: bool,
+    port: u16,
+    message: String,
+}
+
 #[tauri::command]
 fn load_planner_data(state: tauri::State<'_, Mutex<AppState>>) -> Result<PlannerData, String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
@@ -507,14 +521,79 @@ fn discover_local_network(port: Option<u16>) -> Result<local_network::LocalNetwo
     local_network::discover_local_network(port)
 }
 
+fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
+    let root = app.path().resource_dir().map_err(|_| "未找到应用资源目录" )?
+        .join("resources")
+        .join("lan-server");
+    let node = root.join("node").join("node.exe");
+    let server = root.join("server");
+    if !node.is_file() || !server.join("src").join("index.js").is_file() {
+        return Err("局域网服务资源不完整，请重新安装 Seqra".into());
+    }
+    Ok((node, server))
+}
+
+fn server_status(state: &LanServerState) -> Result<LanServerStatus, String> {
+    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
+    let running = match child.as_mut() {
+        Some(process) => process.try_wait().map_err(|e| format!("读取 LAN 服务状态失败: {}", e))?.is_none(),
+        None => false,
+    };
+    if !running {
+        *child = None;
+    }
+    Ok(LanServerStatus {
+        running,
+        port: 3100,
+        message: if running { "局域网同步服务运行中".into() } else { "局域网同步服务未启动".into() },
+    })
+}
+
+#[tauri::command]
+fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
+    if server_status(&state)?.running {
+        return server_status(&state);
+    }
+    let (node, server) = lan_server_paths(&app)?;
+    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
+    let child = Command::new(node)
+        .arg("src/index.js")
+        .current_dir(server)
+        .env("PORT", "3100")
+        .env("HOST", "0.0.0.0")
+        .env("HOME", home)
+        .spawn()
+        .map_err(|_| "无法启动同步服务，请确认应用资源完整且端口 3100 未被占用".to_string())?;
+    let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
+    *guard = Some(child);
+    Ok(LanServerStatus { running: true, port: 3100, message: "局域网同步服务正在启动".into() })
+}
+
+#[tauri::command]
+fn stop_lan_server(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
+    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
+    if let Some(mut process) = child.take() {
+        process.kill().map_err(|_| "无法停止同步服务".to_string())?;
+        let _ = process.wait();
+    }
+    Ok(LanServerStatus { running: false, port: 3100, message: "局域网同步服务已停止".into() })
+}
+
+#[tauri::command]
+fn lan_server_status(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
+    server_status(&state)
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
 
     let app_state = Mutex::new(AppState { db });
+    let lan_server_state = LanServerState { child: Mutex::new(None) };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
+        .manage(lan_server_state)
         .invoke_handler(tauri::generate_handler![
             load_planner_data,
             save_planner_data,
@@ -536,6 +615,9 @@ pub fn run() {
             remove_task_canvas_item,
             import_canvas_image,
             discover_local_network,
+            start_lan_server,
+            stop_lan_server,
+            lan_server_status,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])

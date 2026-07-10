@@ -1506,6 +1506,27 @@ body.theme-dark .swatch.note-wheat { --note-bg: oklch(36% 0.062 82); }
   font-size: 13px;
   font-weight: 760;
 }
+.settings-lan-card {
+  display: grid;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: var(--field-soft);
+}
+.settings-lan-card > strong { color: var(--ink); font-size: 13px; font-weight: 820; }
+.settings-lan-card small { color: var(--muted); font-size: 12px; font-weight: 680; overflow-wrap: anywhere; }
+.settings-lan-card-title { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.settings-lan-status-dot { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--line); }
+.settings-lan-status-dot.running { background: oklch(62% 0.14 150); box-shadow: 0 0 0 3px oklch(62% 0.14 150 / 0.16); }
+.settings-actions button svg { vertical-align: -2px; margin-right: 4px; }
+.settings-pairing { display: flex; align-items: center; gap: 14px; }
+.settings-pairing canvas { flex: 0 0 auto; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.settings-pairing > div { display: grid; gap: 5px; }
+.settings-pairing strong { color: var(--ink); font-size: 24px; letter-spacing: 2px; }
+.settings-pairing small { color: var(--muted); font-size: 12px; }
+.settings-lan-advanced { display: grid; gap: 10px; color: var(--muted); font-size: 13px; font-weight: 760; }
+.settings-lan-advanced summary { cursor: pointer; }
 .settings-sync-conflicts {
   display: grid;
   gap: 8px;

@@ -1,4 +1,4 @@
-import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, SyncRejectedTask, TaskPriority, TaskStatus } from "../types";
+import type { DailyTaskPlacement, LanPairingInfo, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, SyncRejectedTask, TaskPriority, TaskStatus } from "../types";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -76,6 +76,13 @@ interface SyncPushItemDTO {
 interface SyncPushResponse {
   accepted?: SyncPushItemDTO[];
   rejected?: SyncPushItemDTO[];
+}
+
+interface PairingResponse {
+  pairingCode?: string;
+  serverURL?: string;
+  qrPayload?: string;
+  expiresAt?: string;
 }
 
 export const lanSyncService = {
@@ -189,6 +196,25 @@ export const lanSyncService = {
     }
     return toDailyTaskPlacement(response.data);
   },
+
+  async generatePairing(serverUrl: string): Promise<LanPairingInfo> {
+    const baseUrl = normalizeServerUrl(serverUrl);
+    const response = await requestJson<ApiResponse<PairingResponse>>(`${baseUrl}/api/v1/pairing/generate`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ serverURL: baseUrl }),
+    });
+    const data = response.data;
+    if (!response.ok || !data?.pairingCode || !data.qrPayload || !data.expiresAt) {
+      throw new Error(response.error?.message ?? "生成配对码失败");
+    }
+    return {
+      pairingCode: data.pairingCode,
+      serverUrl: data.serverURL ?? baseUrl,
+      qrPayload: data.qrPayload,
+      expiresAt: data.expiresAt,
+    };
+  },
 };
 
 function normalizeConfig(config: LanSyncConfig): LanSyncConfig {
@@ -213,6 +239,15 @@ function buildBaseUrl(config: LanSyncConfig): string {
   }
 }
 
+function normalizeServerUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    return url.origin;
+  } catch {
+    throw new Error("服务器地址无效");
+  }
+}
+
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 7000);
@@ -225,6 +260,14 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
       throw new Error(message);
     }
     return body;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error("连接超时，请检查服务器状态");
+    }
+    if (error instanceof TypeError) {
+      throw new Error("无法连接服务器，请检查地址和局域网连接");
+    }
+    throw error;
   } finally {
     window.clearTimeout(timer);
   }

@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Archive, ChevronLeft, Database, FolderSync, Info, Monitor, SlidersHorizontal } from "lucide-react";
-import type { BackupInfo, LanSyncConfig, LanSyncHealth, SyncOverview, TaskSyncConflict, ThemeMode } from "../types";
+import { Archive, ChevronLeft, Database, FolderSync, Info, Monitor, RefreshCw, Server, SlidersHorizontal, Wifi } from "lucide-react";
+import { QRCodeCanvas } from "qrcode.react";
+import { localLanServerService, localNetworkService } from "../services/localNetworkService";
+import { lanSyncService } from "../services/lanSyncService";
+import type { BackupInfo, LanPairingInfo, LanSyncConfig, LanSyncHealth, LocalLanServerStatus, LocalNetworkInfo, SyncOverview, TaskSyncConflict, ThemeMode } from "../types";
 
 type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
 const themeOptions: { value: ThemeMode; label: string }[] = [
@@ -45,6 +48,10 @@ export function SettingsPanel(props: {
   const [lanHealth, setLanHealth] = useState<LanSyncHealth | null>(null);
   const [lanStatus, setLanStatus] = useState("尚未测试连接");
   const [lanLoading, setLanLoading] = useState<"test" | "pull" | "push" | "resolve" | null>(null);
+  const [localNetwork, setLocalNetwork] = useState<LocalNetworkInfo | null>(null);
+  const [localServer, setLocalServer] = useState<LocalLanServerStatus | null>(null);
+  const [pairing, setPairing] = useState<LanPairingInfo | null>(null);
+  const [lanServiceLoading, setLanServiceLoading] = useState<"start" | "stop" | "refresh" | "pair" | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -53,6 +60,11 @@ export function SettingsPanel(props: {
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [props]);
+
+  useEffect(() => {
+    if (activeTab !== "同步") return;
+    void refreshLocalNetwork();
+  }, [activeTab]);
 
   async function refreshBackups() {
     setBackupLoading(true);
@@ -112,6 +124,100 @@ export function SettingsPanel(props: {
     setLanLoading("resolve");
     await props.onResolveSyncConflict(conflict, choice);
     setLanLoading(null);
+  }
+
+  function configFromNetwork(network: LocalNetworkInfo): LanSyncConfig {
+    return { host: network.address, port: String(network.port) };
+  }
+
+  async function refreshLocalNetwork() {
+    setLanServiceLoading("refresh");
+    try {
+      const [network, status] = await Promise.all([
+        localNetworkService.discover(),
+        localLanServerService.status(),
+      ]);
+      setLocalNetwork(network);
+      setLocalServer(status);
+      if (status.running) {
+        const config = props.onSaveLanSyncConfig(configFromNetwork(network));
+        setLanConfig(config);
+        setLanStatus(status.message);
+      }
+    } catch (error) {
+      setLanStatus(error instanceof Error ? error.message : "无法获取局域网地址，请检查网络连接");
+      setLocalServer(null);
+    } finally {
+      setLanServiceLoading(null);
+    }
+  }
+
+  async function startLocalServer() {
+    setLanServiceLoading("start");
+    try {
+      const network = await localNetworkService.discover();
+      setLocalNetwork(network);
+      const config = props.onSaveLanSyncConfig(configFromNetwork(network));
+      setLanConfig(config);
+      await localLanServerService.start();
+      const health = await waitForLocalHealth(config);
+      setLanHealth(health);
+      setLocalServer({ running: true, port: network.port, message: "局域网同步服务运行中" });
+      setLanStatus(`同步服务运行中：${network.resolvedServerUrl}`);
+    } catch (error) {
+      setLocalServer({ running: false, port: 3100, message: "局域网同步服务未启动" });
+      setLanStatus(error instanceof Error ? error.message : "无法启动同步服务，请检查网络连接和端口 3100");
+    } finally {
+      setLanServiceLoading(null);
+    }
+  }
+
+  async function stopLocalServer() {
+    setLanServiceLoading("stop");
+    try {
+      const status = await localLanServerService.stop();
+      setLocalServer(status);
+      setPairing(null);
+      setLanHealth(null);
+      setLanStatus(status.message);
+    } catch (error) {
+      setLanStatus(error instanceof Error ? error.message : "无法停止同步服务");
+    } finally {
+      setLanServiceLoading(null);
+    }
+  }
+
+  async function generatePairing() {
+    if (!localNetwork) {
+      await refreshLocalNetwork();
+      return;
+    }
+    setLanServiceLoading("pair");
+    try {
+      if (!localServer?.running) await startLocalServer();
+      const current = await localLanServerService.status();
+      if (!current.running) throw new Error("同步服务未运行，无法生成配对码");
+      const pairingInfo = await lanSyncService.generatePairing(localNetwork.resolvedServerUrl);
+      setPairing(pairingInfo);
+      setLanStatus("配对码已生成，请用 iPhone 扫描二维码");
+    } catch (error) {
+      setLanStatus(error instanceof Error ? error.message : "生成配对码失败");
+    } finally {
+      setLanServiceLoading(null);
+    }
+  }
+
+  async function waitForLocalHealth(config: LanSyncConfig): Promise<LanSyncHealth> {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      try {
+        return await lanSyncService.checkHealth(config);
+      } catch (error) {
+        lastError = error;
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("服务接口不可用");
   }
 
   const body = useMemo(() => {
@@ -177,7 +283,7 @@ export function SettingsPanel(props: {
       return (
         <SettingsSection title="同步">
           <InfoGrid items={[
-            ["LAN 同步", "手动同步"],
+            ["LAN 同步", "手机同步"],
             ["服务器连接", lanStatus],
             ["服务版本", lanHealth?.version ?? "未连接"],
             ["最后同步", formatSyncTime(props.syncOverview.lastSyncTime)],
@@ -186,22 +292,31 @@ export function SettingsPanel(props: {
             ["待同步", `${props.syncOverview.pendingCount} 项`],
             ["失败 / 冲突", `${props.syncOverview.failedCount} / ${props.syncOverview.conflictCount}`],
           ]} />
-          <div className="settings-lan-form">
-            <label>
-              <span>服务器地址</span>
-              <input value={lanConfig.host} onChange={(event) => setLanConfig({ ...lanConfig, host: event.target.value })} placeholder="例如 10.100.11.86" />
-            </label>
-            <label>
-              <span>端口</span>
-              <input value={lanConfig.port} onChange={(event) => setLanConfig({ ...lanConfig, port: event.target.value })} placeholder="3100" />
-            </label>
-          </div>
+          <section className="settings-lan-card" aria-label="本机网络">
+            <div className="settings-lan-card-title"><Wifi size={15} /><strong>本机网络</strong></div>
+            <strong>{localNetwork?.address ?? "正在获取局域网地址…"}</strong>
+            <small>{localNetwork ? `${localNetwork.interfaceType === "wifi" ? "Wi-Fi" : "以太网"} · ${localNetwork.resolvedServerUrl}` : "你的 iPhone 也需要连接同一 Wi-Fi"}</small>
+          </section>
+          <section className="settings-lan-card" aria-label="服务器连接">
+            <div className="settings-lan-card-title"><Server size={15} /><strong>服务器连接</strong><span className={`settings-lan-status-dot ${localServer?.running ? "running" : ""}`} /></div>
+            <strong>{localServer?.running ? "局域网同步服务运行中" : "局域网同步服务未启动"}</strong>
+            <small>端口：{localNetwork?.port ?? 3100}</small>
+            <div className="settings-actions">
+              <button className="primary" onClick={startLocalServer} disabled={lanServiceLoading !== null || localServer?.running}>{lanServiceLoading === "start" ? "启动中..." : "启动服务"}</button>
+              <button onClick={stopLocalServer} disabled={lanServiceLoading !== null || !localServer?.running}>{lanServiceLoading === "stop" ? "停止中..." : "停止服务"}</button>
+              <button onClick={refreshLocalNetwork} disabled={lanServiceLoading !== null}><RefreshCw size={14} />刷新服务</button>
+            </div>
+          </section>
+          <section className="settings-lan-card" aria-label="配对码">
+            <div className="settings-lan-card-title"><strong>配对码</strong></div>
+            {pairing ? <div className="settings-pairing"><QRCodeCanvas value={pairing.qrPayload} size={132} level="Q" includeMargin /><div><strong>{pairing.pairingCode}</strong><small>有效至 {formatSyncTime(pairing.expiresAt)}</small></div></div> : <small>生成配对码后，用 iPhone 扫描二维码即可自动连接。</small>}
+            <div className="settings-actions"><button className="primary" onClick={generatePairing} disabled={lanServiceLoading !== null}>{lanServiceLoading === "pair" ? "生成中..." : "生成配对码"}</button></div>
+          </section>
           <div className="settings-actions">
-            <button onClick={saveLanConfig}>保存地址</button>
-            <button className="primary" onClick={testLanConnection} disabled={lanLoading !== null}>{lanLoading === "test" ? "测试中..." : "测试连接"}</button>
+            <button className="primary" onClick={pushLanTasks} disabled={lanLoading !== null}>{lanLoading === "push" ? "同步中..." : "立即同步"}</button>
             <button onClick={pullLanTasks} disabled={lanLoading !== null}>{lanLoading === "pull" ? "拉取中..." : "拉取任务"}</button>
-            <button onClick={pushLanTasks} disabled={lanLoading !== null}>{lanLoading === "push" ? "同步中..." : "重新同步"}</button>
           </div>
+          <details className="settings-lan-advanced"><summary>高级设置</summary><div className="settings-lan-form"><label><span>服务器地址</span><input value={lanConfig.host} onChange={(event) => setLanConfig({ ...lanConfig, host: event.target.value })} placeholder="例如 192.168.3.174" /></label><label><span>端口</span><input value={lanConfig.port} onChange={(event) => setLanConfig({ ...lanConfig, port: event.target.value })} placeholder="3100" /></label></div><div className="settings-actions"><button onClick={saveLanConfig}>保存地址</button><button onClick={testLanConnection} disabled={lanLoading !== null}>{lanLoading === "test" ? "测试中..." : "测试连接"}</button></div></details>
           <SyncConflictList conflicts={props.syncConflicts} loading={lanLoading === "resolve"} onResolve={resolveConflict} />
           <p className="settings-copy">当前为手动 LAN 同步基础版，不做后台自动同步，不启用账号或云端依赖。</p>
         </SettingsSection>
@@ -219,7 +334,7 @@ export function SettingsPanel(props: {
         ]} />
       </SettingsSection>
     );
-  }, [activeTab, backupLoading, backups, lanConfig, lanHealth, lanLoading, lanStatus, props, restoreLoading]);
+  }, [activeTab, backupLoading, backups, lanConfig, lanHealth, lanLoading, lanServiceLoading, lanStatus, localNetwork, localServer, pairing, props, restoreLoading]);
 
   return (
     <div className="dialog-backdrop settings-backdrop" role="presentation">

@@ -53,6 +53,7 @@ fi
 
 cd "$APP"
 npm install
+"$APP/scripts/prepare-lan-server-runtime.sh"
 rustup target add "$TARGET"
 
 # Tauri production build: the configured NSIS target creates the installer;
