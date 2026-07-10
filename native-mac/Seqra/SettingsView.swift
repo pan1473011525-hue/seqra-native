@@ -1,5 +1,28 @@
 import SwiftUI
 import AppKit
+import CoreWLAN
+
+private struct LocalLanAddress: Equatable {
+    enum Priority: Int, Comparable {
+        case wifi = 0
+        case ethernet = 1
+
+        static func < (lhs: Self, rhs: Self) -> Bool {
+            lhs.rawValue < rhs.rawValue
+        }
+
+        var logLabel: String {
+            switch self {
+            case .wifi: return "wifi"
+            case .ethernet: return "ethernet"
+            }
+        }
+    }
+
+    let interfaceName: String
+    let address: String
+    let priority: Priority
+}
 
 struct SettingsView: View {
     @AppStorage(AppSettings.Keys.launchAtLogin) private var launchAtLogin = false
@@ -18,7 +41,6 @@ struct SettingsView: View {
 
     @State private var launchAtLoginMessage = AppSettings.launchAtLoginStatusText
     @State private var backupMessage = ""
-    @State private var syncServerURL = ""
     @State private var syncServerStatus = ""
     @State private var syncServerStatusColor: Color = SeqraTheme.secondaryText
     @State private var isCheckingSyncServer = false
@@ -30,7 +52,7 @@ struct SettingsView: View {
     @State private var pairedDevices: [ServerDeviceDTO] = []
     @State private var syncMessage = ""
     @State private var isSyncing = false
-    @State private var detectedIPs: [String] = []
+    @State private var localLanAddress: LocalLanAddress?
     @State private var detectedWiFiSSID: String?
     @State private var isDetectingNetwork = false
     @State private var isServerRunning = false
@@ -198,10 +220,10 @@ struct SettingsView: View {
                             ProgressView().scaleEffect(0.6)
                         } else {
                             HStack(spacing: 6) {
-                                Image(systemName: detectedIPs.isEmpty ? "wifi.slash" : "wifi")
+                                Image(systemName: localLanAddress == nil ? "wifi.slash" : "wifi")
                                     .font(.caption)
-                                    .foregroundStyle(detectedIPs.isEmpty ? .red : .green)
-                                Text(detectedIPs.first ?? "未检测到")
+                                    .foregroundStyle(localLanAddress == nil ? .red : .green)
+                                Text(localLanAddress?.address ?? "未检测到")
                                     .font(.caption.monospaced())
                                     .foregroundStyle(PlannerGlass.text)
                             }
@@ -248,7 +270,7 @@ struct SettingsView: View {
                             Label("刷新服务", systemImage: "arrow.clockwise")
                         }
                         .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isStartingServer || isStoppingServer || detectedIPs.isEmpty)
+                        .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
                         .fixedSize()
 
                         if isStoppingServer {
@@ -269,7 +291,7 @@ struct SettingsView: View {
                                 .font(.caption)
                         }
                         .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isStartingServer || detectedIPs.isEmpty)
+                        .disabled(isStartingServer || localLanAddress == nil)
                         .fixedSize()
                     }
 
@@ -318,7 +340,7 @@ struct SettingsView: View {
                             Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
                         }
                         .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isSyncing || isStartingServer || detectedIPs.isEmpty)
+                        .disabled(isSyncing || isStartingServer || localLanAddress == nil)
                         .fixedSize()
 
                         if isSyncing || isStartingServer {
@@ -425,22 +447,22 @@ struct SettingsView: View {
     // MARK: - Sync computed
 
     private var networkDetail: String {
-        if detectedIPs.isEmpty {
-            return "未检测到本机 IP，请确认已连接 Wi-Fi。"
+        guard let localLanAddress else {
+            return "无法获取局域网地址，请检查网络连接。"
         }
         let ssidPart = detectedWiFiSSID.map { "「\($0)」" } ?? "当前网络"
-        return "\(ssidPart) — 你的 iPhone 也需要连接同一 Wi-Fi。"
+        return "\(ssidPart) · \(localLanAddress.interfaceName) — 你的 iPhone 也需要连接同一 Wi-Fi。"
     }
 
     private var syncServerDetail: String {
         if isServerRunning {
-            return "局域网同步服务运行中，端口 3100。"
+            return "局域网同步服务运行中：\(resolvedServerURL)"
         }
         if !syncServerStatus.isEmpty {
             return syncServerStatus
         }
-        if detectedIPs.isEmpty {
-            return "请先确保本机已连接 Wi-Fi。"
+        if localLanAddress == nil {
+            return "无法获取局域网地址，请检查网络连接。"
         }
         return "点击「生成配对码」将自动启动同步服务。"
     }
@@ -459,13 +481,8 @@ struct SettingsView: View {
     }
 
     private var resolvedServerURL: String {
-        if !syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        if let ip = detectedIPs.first {
-            return "http://\(ip):3100"
-        }
-        return ""
+        guard let localLanAddress else { return "" }
+        return "http://\(localLanAddress.address):3100"
     }
 
     // MARK: - QR Popover
@@ -613,24 +630,26 @@ struct SettingsView: View {
     private func detectNetwork() {
         isDetectingNetwork = true
         DispatchQueue.global(qos: .userInitiated).async {
-            let ips = Self.fetchLocalIPv4Addresses()
-            let ssid = Self.fetchWiFiSSID()
-            let suggested = ips.first.map { "http://\($0):3100" }
+            let address = Self.fetchLocalLanAddress()
+            let ssid = address?.priority == .wifi
+                ? Self.fetchWiFiSSID(interfaceName: address?.interfaceName)
+                : nil
             DispatchQueue.main.async {
-                self.detectedIPs = ips
+                self.localLanAddress = address
                 self.detectedWiFiSSID = ssid
                 self.isDetectingNetwork = false
-                if self.syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let suggested {
-                    self.syncServerURL = suggested
-                }
             }
         }
     }
 
-    nonisolated static func fetchWiFiSSID() -> String? {
+    nonisolated static func fetchWiFiSSID(interfaceName: String?) -> String? {
+        guard let interfaceName, !interfaceName.isEmpty else { return nil }
+        if let interface = CWWiFiClient.shared().interface(), interface.interfaceName == interfaceName {
+            return interface.ssid()
+        }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/sbin/networksetup")
-        task.arguments = ["-getairportnetwork", "en0"]
+        task.arguments = ["-getairportnetwork", interfaceName]
         let pipe = Pipe()
         task.standardOutput = pipe
         task.standardError = Pipe()
@@ -647,29 +666,119 @@ struct SettingsView: View {
         }
     }
 
-    nonisolated static func fetchLocalIPv4Addresses() -> [String] {
-        var addresses: [String] = []
+    nonisolated private static func fetchLocalLanAddress() -> LocalLanAddress? {
+        let hardware = networkHardwareInterfaces()
+        var candidates: [LocalLanAddress] = []
+        var logs: [String] = ["[SeqraLAN] Detected interfaces:"]
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else { return [] }
+        guard getifaddrs(&ifaddr) == 0, let first = ifaddr else {
+            NSLog("[SeqraLAN] Detected interfaces: unavailable")
+            return nil
+        }
         defer { freeifaddrs(ifaddr) }
 
         var current: UnsafeMutablePointer<ifaddrs>? = first
         while let ptr = current {
             let interface = ptr.pointee
             let name = String(cString: interface.ifa_name)
-            if name == "en0" || name == "en1" {
-                let family = interface.ifa_addr.pointee.sa_family
-                if family == UInt8(AF_INET) {
-                    var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    getnameinfo(interface.ifa_addr, socklen_t(interface.ifa_addr.pointee.sa_len),
-                                &hostname, socklen_t(hostname.count), nil, 0, NI_NUMERICHOST)
-                    let ip = String(cString: hostname)
-                    if ip != "127.0.0.1" { addresses.append(ip) }
+            guard let socketAddress = interface.ifa_addr,
+                  socketAddress.pointee.sa_family == UInt8(AF_INET) else {
+                current = interface.ifa_next
+                continue
+            }
+
+            var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
+            getnameinfo(socketAddress, socklen_t(socketAddress.pointee.sa_len),
+                        &hostname, socklen_t(hostname.count), nil, 0, NI_NUMERICHOST)
+            let address = String(cString: hostname)
+            let flags = interface.ifa_flags
+
+            if isIgnoredInterface(name) {
+                logs.append("\(name): \(address) ignored: virtual/vpn/loopback")
+            } else if (flags & UInt32(IFF_UP)) == 0 || (flags & UInt32(IFF_RUNNING)) == 0 {
+                logs.append("\(name): \(address) ignored: inactive")
+            } else if !isPrivateLanIPv4(address) {
+                logs.append("\(name): \(address) ignored: not-private-lan")
+            } else {
+                let priority: LocalLanAddress.Priority
+                if hardware.wifi.contains(name) {
+                    priority = .wifi
+                } else if hardware.ethernet.contains(name) {
+                    priority = .ethernet
+                } else if name.hasPrefix("en") {
+                    priority = .ethernet
+                } else {
+                    logs.append("\(name): \(address) ignored: not-wifi-or-ethernet")
+                    current = interface.ifa_next
+                    continue
                 }
+                candidates.append(LocalLanAddress(interfaceName: name, address: address, priority: priority))
+                logs.append("\(name): \(address) priority: \(priority.logLabel)")
             }
             current = interface.ifa_next
         }
-        return addresses
+
+        let selected = candidates.sorted { left, right in
+            if left.priority != right.priority {
+                return left.priority < right.priority
+            }
+            if left.interfaceName != right.interfaceName {
+                return left.interfaceName < right.interfaceName
+            }
+            return left.address < right.address
+        }.first
+        logs.append(selected.map { "Selected: \($0.interfaceName) \($0.address) priority: \($0.priority.logLabel)" } ?? "Selected: none")
+        NSLog("\(logs.joined(separator: "\n"))")
+        return selected
+    }
+
+    nonisolated private static func networkHardwareInterfaces() -> (wifi: Set<String>, ethernet: Set<String>) {
+        let result = runProcess(executable: "/usr/sbin/networksetup", arguments: ["-listallhardwareports"])
+        var wifi = Set<String>()
+        var ethernet = Set<String>()
+        if let interfaceName = CWWiFiClient.shared().interface()?.interfaceName {
+            wifi.insert(interfaceName)
+        }
+        guard result.status == 0 else { return (wifi, ethernet) }
+        var hardwarePort = ""
+        for rawLine in result.output.components(separatedBy: .newlines) {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            if line.hasPrefix("Hardware Port:") {
+                hardwarePort = line.replacingOccurrences(of: "Hardware Port:", with: "").trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("Device:") {
+                let interfaceName = line.replacingOccurrences(of: "Device:", with: "").trimmingCharacters(in: .whitespaces)
+                let port = hardwarePort.lowercased()
+                if port.contains("wi-fi") || port.contains("wifi") {
+                    wifi.insert(interfaceName)
+                } else if port.contains("ethernet") {
+                    ethernet.insert(interfaceName)
+                }
+            }
+        }
+        return (wifi, ethernet)
+    }
+
+    nonisolated private static func isIgnoredInterface(_ name: String) -> Bool {
+        let lower = name.lowercased()
+        return lower == "lo0"
+            || lower.hasPrefix("utun")
+            || lower.hasPrefix("ppp")
+            || lower.hasPrefix("ipsec")
+            || lower.hasPrefix("tap")
+            || lower.hasPrefix("tun")
+            || lower.hasPrefix("bridge")
+            || lower.contains("docker")
+            || lower.contains("vbox")
+            || lower.contains("vmnet")
+            || lower.contains("vmware")
+    }
+
+    nonisolated private static func isPrivateLanIPv4(_ address: String) -> Bool {
+        let parts = address.split(separator: ".").compactMap { Int($0) }
+        guard parts.count == 4, parts.allSatisfy({ (0...255).contains($0) }) else { return false }
+        if parts[0] == 127 || (parts[0] == 169 && parts[1] == 254) { return false }
+        if parts[0] == 10 || (parts[0] == 192 && parts[1] == 168) { return true }
+        return parts[0] == 172 && (16...31).contains(parts[1])
     }
 
     private func startServer() {
@@ -701,7 +810,7 @@ struct SettingsView: View {
                     self.isStartingServer = false
                     if task.isRunning {
                         self.isServerRunning = true
-                        self.syncServerStatus = "服务已启动，端口 3100。"
+                        self.syncServerStatus = "服务已启动：\(self.resolvedServerURL)"
                         self.syncServerStatusColor = .green
                         self.syncMessage = "同步服务已运行：\(self.resolvedServerURL)/health"
                     } else {
@@ -813,9 +922,6 @@ struct SettingsView: View {
 
     private func ensureServerURL() -> String {
         let url = resolvedServerURL
-        if syncServerURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            syncServerURL = url
-        }
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         return url
