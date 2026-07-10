@@ -181,6 +181,11 @@ function toPlannerTask(task: ServerTaskDTO): PlannerTask {
     noteColor: asNoteColor(task.note_color ?? task.noteColor),
     note: task.description ?? "",
     deletedAt: task.deleted_at ?? task.deletedAt ?? null,
+    createdAt: task.created_at ?? null,
+    updatedAt: task.updated_at ?? null,
+    version: typeof task.version === "number" ? task.version : null,
+    syncStatus: task.sync_status ?? null,
+    lastModifiedBy: task.last_modified_by ?? null,
   };
 }
 
@@ -198,7 +203,12 @@ function toServerTask(task: PlannerTask): ServerTaskDTO {
     project_id: null,
     start_date: task.start,
     due_date: task.end,
+    created_at: task.createdAt ?? null,
+    updated_at: task.updatedAt ?? null,
     deleted_at: task.deletedAt ?? null,
+    version: typeof task.version === "number" ? task.version : undefined,
+    last_modified_by: task.lastModifiedBy ?? "local_user",
+    sync_status: task.syncStatus ?? "synced",
     sort_order: task.order,
   };
 }

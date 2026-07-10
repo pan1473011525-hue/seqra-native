@@ -23,6 +23,16 @@ struct PlannerTask {
     note: String,
     #[serde(default)]
     deleted_at: Option<String>,
+    #[serde(default)]
+    created_at: Option<String>,
+    #[serde(default)]
+    updated_at: Option<String>,
+    #[serde(default)]
+    version: Option<i64>,
+    #[serde(default)]
+    sync_status: Option<String>,
+    #[serde(default)]
+    last_modified_by: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -88,6 +98,11 @@ impl From<TaskRow> for PlannerTask {
             note_color: row.note_color,
             note: row.note,
             deleted_at: row.deleted_at,
+            created_at: row.created_at,
+            updated_at: row.updated_at,
+            version: row.version,
+            sync_status: row.sync_status,
+            last_modified_by: row.last_modified_by,
         }
     }
 }
@@ -175,6 +190,11 @@ impl From<&PlannerTask> for TaskRow {
             end: task.end.clone(),
             order: task.order,
             deleted_at: task.deleted_at.clone(),
+            created_at: task.created_at.clone(),
+            updated_at: task.updated_at.clone(),
+            version: task.version,
+            sync_status: task.sync_status.clone(),
+            last_modified_by: task.last_modified_by.clone(),
         }
     }
 }

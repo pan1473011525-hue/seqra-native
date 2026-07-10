@@ -131,7 +131,7 @@ impl Database {
             .prepare(
                 "SELECT id, title, description, module, status, priority, note_color,
                         owner_name, start_date, due_date, sort_order, deleted_at,
-                        created_at, updated_at
+                        created_at, updated_at, version, last_modified_by, sync_status
                  FROM tasks ORDER BY sort_order ASC, created_at ASC",
             )
             .map_err(|e| format!("Prepare load_tasks: {}", e))?;
@@ -151,6 +151,11 @@ impl Database {
                     end: row.get(9)?,
                     order: row.get(10)?,
                     deleted_at: row.get(11)?,
+                    created_at: Some(row.get(12)?),
+                    updated_at: Some(row.get(13)?),
+                    version: Some(row.get(14)?),
+                    last_modified_by: Some(row.get(15)?),
+                    sync_status: Some(row.get(16)?),
                 })
             })
             .map_err(|e| format!("Query tasks: {}", e))?;
@@ -167,11 +172,62 @@ impl Database {
         let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
 
         for task in tasks {
+            let existing = Self::load_task_by_id(&conn, &task.id)?;
+            let changed = existing
+                .as_ref()
+                .map(|row| Self::task_business_changed(row, task))
+                .unwrap_or(false);
+            let incoming_updated_at = task.updated_at.clone();
+            let existing_updated_at = existing.as_ref().and_then(|row| row.updated_at.clone());
+            let has_explicit_remote_metadata =
+                incoming_updated_at.is_some() && incoming_updated_at != existing_updated_at;
+
+            let created_at = task
+                .created_at
+                .clone()
+                .or_else(|| existing.as_ref().and_then(|row| row.created_at.clone()))
+                .unwrap_or_else(|| now.clone());
+            let updated_at = if changed && !has_explicit_remote_metadata {
+                now.clone()
+            } else {
+                task.updated_at
+                    .clone()
+                    .or_else(|| existing.as_ref().and_then(|row| row.updated_at.clone()))
+                    .unwrap_or_else(|| now.clone())
+            };
+            let version = if changed && !has_explicit_remote_metadata {
+                existing
+                    .as_ref()
+                    .and_then(|row| row.version)
+                    .unwrap_or(1)
+                    .saturating_add(1)
+            } else {
+                task.version
+                    .or_else(|| existing.as_ref().and_then(|row| row.version))
+                    .unwrap_or(1)
+            };
+            let last_modified_by = if changed && !has_explicit_remote_metadata {
+                task.last_modified_by
+                    .clone()
+                    .or_else(|| existing.as_ref().and_then(|row| row.last_modified_by.clone()))
+                    .unwrap_or_else(|| "local_user".into())
+            } else {
+                task.last_modified_by
+                    .clone()
+                    .or_else(|| existing.as_ref().and_then(|row| row.last_modified_by.clone()))
+                    .unwrap_or_else(|| "local_user".into())
+            };
+            let sync_status = task
+                .sync_status
+                .clone()
+                .or_else(|| existing.as_ref().and_then(|row| row.sync_status.clone()))
+                .unwrap_or_else(|| "synced".into());
+
             conn.execute(
                 "INSERT INTO tasks (id, title, description, module, status, priority, note_color,
                                    owner_name, start_date, due_date, sort_order, deleted_at,
-                                   created_at, updated_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?13)
+                                   created_at, updated_at, version, last_modified_by, sync_status)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17)
                  ON CONFLICT(id) DO UPDATE SET
                      title = excluded.title,
                      description = excluded.description,
@@ -184,7 +240,10 @@ impl Database {
                      due_date = excluded.due_date,
                      sort_order = excluded.sort_order,
                      deleted_at = excluded.deleted_at,
-                     updated_at = excluded.updated_at",
+                     updated_at = excluded.updated_at,
+                     version = excluded.version,
+                     last_modified_by = excluded.last_modified_by,
+                     sync_status = excluded.sync_status",
                 rusqlite::params![
                     task.id,
                     task.title,
@@ -198,12 +257,63 @@ impl Database {
                     task.end,
                     task.order,
                     task.deleted_at,
-                    now,
+                    created_at,
+                    updated_at,
+                    version,
+                    last_modified_by,
+                    sync_status,
                 ],
             )
             .map_err(|e| format!("Save task '{}': {}", task.id, e))?;
         }
         Ok(())
+    }
+
+    fn load_task_by_id(conn: &Connection, id: &str) -> Result<Option<TaskRow>, String> {
+        conn.query_row(
+            "SELECT id, title, description, module, status, priority, note_color,
+                    owner_name, start_date, due_date, sort_order, deleted_at,
+                    created_at, updated_at, version, last_modified_by, sync_status
+             FROM tasks WHERE id = ?1",
+            rusqlite::params![id],
+            |row| {
+                Ok(TaskRow {
+                    id: row.get(0)?,
+                    title: row.get(1)?,
+                    note: row.get::<_, String>(2).unwrap_or_default(),
+                    module: row.get(3)?,
+                    status: row.get(4)?,
+                    priority: row.get(5)?,
+                    note_color: row.get(6)?,
+                    owner: row.get::<_, String>(7).unwrap_or_else(|_| "我".into()),
+                    start: row.get(8)?,
+                    end: row.get(9)?,
+                    order: row.get(10)?,
+                    deleted_at: row.get(11)?,
+                    created_at: Some(row.get(12)?),
+                    updated_at: Some(row.get(13)?),
+                    version: Some(row.get(14)?),
+                    last_modified_by: Some(row.get(15)?),
+                    sync_status: Some(row.get(16)?),
+                })
+            },
+        )
+        .optional()
+        .map_err(|e| format!("Load existing task '{}': {}", id, e))
+    }
+
+    fn task_business_changed(existing: &TaskRow, next: &TaskRow) -> bool {
+        existing.title != next.title
+            || existing.note != next.note
+            || existing.module != next.module
+            || existing.status != next.status
+            || existing.priority != next.priority
+            || existing.note_color != next.note_color
+            || existing.owner != next.owner
+            || existing.start != next.start
+            || existing.end != next.end
+            || existing.order != next.order
+            || existing.deleted_at != next.deleted_at
     }
 
     pub fn load_modules(&self) -> Result<Vec<String>, String> {
@@ -891,6 +1001,16 @@ pub struct TaskRow {
     pub order: f64,
     #[serde(default)]
     pub deleted_at: Option<String>,
+    #[serde(default)]
+    pub created_at: Option<String>,
+    #[serde(default)]
+    pub updated_at: Option<String>,
+    #[serde(default)]
+    pub version: Option<i64>,
+    #[serde(default)]
+    pub last_modified_by: Option<String>,
+    #[serde(default)]
+    pub sync_status: Option<String>,
 }
 
 fn db_path() -> Result<PathBuf, String> {
