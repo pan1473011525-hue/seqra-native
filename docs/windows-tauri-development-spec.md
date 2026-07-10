@@ -385,3 +385,94 @@ Windows Canvas 必须保持 Mac 语义：它是任务关联的**本地创作画�
 10. **速览卡片**：三个核心信息块必须横向三等分铺满一行，不允许右侧明显留白；默认全尺寸卡片仍保持 2×2 meta grid。
 11. **新增任务**：新增任务默认继承当前 `selectedDate`，避免保存后因为日期不在当前筛选范围内而看起来像保存失败；保存失败必须 toast 明确提示。
 12. **浏览器默认右键菜单**：Tauri 正式界面内不应暴露浏览器默认右键菜单；自定义右键区域使用项目内 popover；非自定义右键区域应 `preventDefault` 或无反应。
+
+---
+
+## 15. App Shell 固定布局与滚动区域规范
+
+> 来源：Windows 实机滚动行为修复（commit `6a0fafd`）  
+> 适用范围：Windows Tauri 端，跨平台 UI 基础约束
+
+### 15.1 Shell 层级规则
+
+Seqra Windows 端采用固定 App Shell 结构，整个视口禁止页面级滚动：
+
+```
+┌──────────────────────────────────────┐
+│ .app-shell (grid, 100vh, hidden)     │
+│ ┌───────────┬──────────────────────┐ │
+│ │ .sidebar  │ .workspace (flex-col) │ │
+│ │ (100vh)   │ ┌──────────────────┐ │ │
+│ │           │ │ workspace-header │ │ │
+│ │ brand     │ │ (固定顶部)        │ │ │
+│ │ views     │ ├──────────────────┤ │ │
+│ │ quick     │ │ workspace-content│ │ │
+│ │ search    │ │ (flex:1, scroll) │ │ │
+│ │ ┌───────┐ │ │                  │ │ │
+│ │ │modules│ │ │  task cards      │ │ │
+│ │ │scroll │ │ │  daily board     │ │ │
+│ │ └───────┘ │ │  summary         │ │ │
+│ │           │ │  canvas          │ │ │
+│ │ personal  │ │                  │ │ │
+│ │ (底部固定)│ └──────────────────┘ │ │
+│ └───────────┴──────────────────────┘ │
+└──────────────────────────────────────┘
+```
+
+### 15.2 固定区域（禁止滚动）
+
+| 区域 | CSS 关键属性 |
+|---|---|
+| `html` / `body` | `height: 100vh; overflow: hidden` |
+| `.app-shell` | `height: 100vh; overflow: hidden; display: grid` |
+| `.sidebar` | `height: 100vh; overflow: hidden; display: flex; flex-direction: column` |
+| `.workspace-header` | `flex-shrink: 0`（位于 workspace 顶部，不随内容滚动） |
+| `.workspace-subpage-header` | 同理 `flex-shrink: 0` |
+
+### 15.3 可滚动区域
+
+| 区域 | CSS 关键属性 | 说明 |
+|---|---|---|
+| `.workspace-content` | `flex: 1 1 auto; overflow-y: auto; min-height: 0` | 主内容区：任务卡片、今日任务、任务总结、Canvas |
+| `.modules-section` | `flex: 1 1 auto; overflow-y: auto; min-height: 0` | 左侧栏模块列表，超出高度时内部滚动 |
+| `.task-grid` | 无额外 overflow，由父级 `.workspace-content` 提供滚动 | — |
+| `.daily-board` / `.summary-board` | 同上 | — |
+| `.task-canvas-body` | `overflow: auto` | Canvas 画布区域独立滚动 |
+
+### 15.4 Sidebar 内部布局
+
+Sidebar 为 flex column 布局，内部分为三个区域：
+
+| 区域 | 包含内容 | CSS |
+|---|---|---|
+| `.sidebar-main`（上部） | 品牌区、周期视图、日历周期、快速查看、工作辅助、搜索、模块 | `flex: 1 1 auto; overflow: hidden` |
+| `.modules-section`（中部可滚动） | 模块列表（全部 + 各模块按钮） | `flex: 1 1 auto; overflow-y: auto` — 唯一可滚动的侧栏区域 |
+| `.personal-data`（底部固定） | 回收站、设置 | `flex: 0 0 auto; margin-top: auto; border-top: 1px solid var(--line)` |
+
+### 15.5 Workspace 内部布局
+
+Workspace 为 flex column 布局：
+
+| 层级 | 元素 | CSS |
+|---|---|---|
+| 1. 固定头部 | `.workspace-header` / `.workspace-subpage-header` | `flex-shrink: 0` |
+| 2. 滚动内容 | `.workspace-content` | `flex: 1 1 auto; overflow-y: auto` |
+
+### 15.6 禁止事项
+
+- 禁止在 `body`、`html`、`.app-shell` 上设置 `overflow: auto` 或省略 `overflow: hidden`
+- 禁止在 `.sidebar` 整体上设置 `overflow-y: auto`（整个侧栏不应滚动）
+- 禁止给 `.sidebar-main` 设置 `overflow: auto` 或 `overflow-y: auto`
+- 禁止模块列表区域不设 `overflow-y: auto` 导致超长时挤走底部个人数据区
+- 禁止 workspace 内容区无独立滚动容器，导致页面级滚动条出现
+
+### 15.7 验证标准
+
+1. 窗口最大化时，滚动任务列表：左侧栏不动、顶栏不动
+2. 缩小窗口高度：模块区域出现内部滚动条，个人数据区保持在底部可见
+3. 增加大量模块：只有模块列表区域滚动，品牌区/搜索/个人数据区不受影响
+4. 进入今日任务/任务总结/Canvas：标题栏固定，内容区域独立滚动
+
+---
+
+## 16. 变更记录
