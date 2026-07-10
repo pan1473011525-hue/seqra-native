@@ -72,14 +72,22 @@ CREATE TABLE IF NOT EXISTS daily_task_placements (
 
 CREATE TABLE IF NOT EXISTS task_canvas_items (
     id TEXT PRIMARY KEY,
-    owner_task_id TEXT NOT NULL,
     task_id TEXT NOT NULL,
+    item_type TEXT NOT NULL,
+    text_content TEXT,
+    image_path TEXT,
     x REAL NOT NULL,
     y REAL NOT NULL,
     width REAL NOT NULL,
     height REAL NOT NULL,
-    rotation REAL NOT NULL DEFAULT 0,
     z_index INTEGER NOT NULL DEFAULT 0,
+    rotation REAL NOT NULL DEFAULT 0,
+    text_font_size REAL NOT NULL DEFAULT 17,
+    text_color TEXT NOT NULL DEFAULT '#1F1F1F',
+    text_bold INTEGER NOT NULL DEFAULT 0,
+    text_italic INTEGER NOT NULL DEFAULT 0,
+    text_alignment TEXT NOT NULL DEFAULT 'left',
+    group_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     deleted_at TEXT
@@ -98,7 +106,5 @@ CREATE INDEX IF NOT EXISTS idx_daily_task_placements_active ON daily_task_placem
 CREATE UNIQUE INDEX IF NOT EXISTS idx_daily_task_placements_unique_active
     ON daily_task_placements(date, task_id)
     WHERE deleted_at IS NULL;
-CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task_id ON task_canvas_items(task_id);
-CREATE INDEX IF NOT EXISTS idx_task_canvas_items_deleted_at ON task_canvas_items(deleted_at);
-CREATE INDEX IF NOT EXISTS idx_task_canvas_items_z_index ON task_canvas_items(z_index);
+CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
 "#;

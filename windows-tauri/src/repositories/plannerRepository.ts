@@ -1,5 +1,5 @@
 import { mockPlannerRepository } from "../data/mockPlannerRepository";
-import type { CanvasItem, DailyTaskPlacement, PlannerData, PlannerRepository } from "../types";
+import type { DailyTaskPlacement, PlannerData, PlannerRepository, TaskCanvasItem } from "../types";
 
 const storageKey = "xiaoma-planner.windows.local-data.v1";
 const dailyBoardFallbackKey = "seqra.dailyBoard.taskIdsByDate";
@@ -86,43 +86,55 @@ class TauriPlannerRepository implements PlannerRepository {
     await localStorageFallback.reorderDailyPlacements(date, taskIds);
   }
 
-  async loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]> {
+  async loadTaskCanvasItems(taskId: string): Promise<TaskCanvasItem[]> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem[]>("load_task_canvas_items", { ownerTaskId });
+        return await invoke<TaskCanvasItem[]>("load_task_canvas_items", { taskId });
       } catch (err) {
         console.error("[TauriRepo] load canvas items failed, falling back to localStorage:", err);
       }
     }
-    return localStorageFallback.loadCanvasItems(ownerTaskId);
+    return localStorageFallback.loadTaskCanvasItems(taskId);
   }
 
-  async addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem> {
+  async addTaskCanvasTextItem(taskId: string, textContent: string, x: number, y: number): Promise<TaskCanvasItem> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem>("add_task_canvas_item", { ownerTaskId, taskId });
+        return await invoke<TaskCanvasItem>("add_task_canvas_text_item", { taskId, textContent, x, y });
       } catch (err) {
-        console.error("[TauriRepo] add canvas item failed, falling back to localStorage:", err);
+        console.error("[TauriRepo] add text canvas item failed, falling back to localStorage:", err);
       }
     }
-    return localStorageFallback.addCanvasItem(ownerTaskId, taskId);
+    return localStorageFallback.addTaskCanvasTextItem(taskId, textContent, x, y);
   }
 
-  async updateCanvasItem(item: CanvasItem): Promise<CanvasItem> {
+  async addTaskCanvasImageItem(taskId: string, imagePath: string, x: number, y: number): Promise<TaskCanvasItem> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
-        return await invoke<CanvasItem>("update_task_canvas_item", { item });
+        return await invoke<TaskCanvasItem>("add_task_canvas_image_item", { taskId, imagePath, x, y });
+      } catch (err) {
+        console.error("[TauriRepo] add image canvas item failed, falling back to localStorage:", err);
+      }
+    }
+    return localStorageFallback.addTaskCanvasImageItem(taskId, imagePath, x, y);
+  }
+
+  async updateTaskCanvasItem(item: TaskCanvasItem): Promise<TaskCanvasItem> {
+    if (this.isTauri) {
+      try {
+        const { invoke } = await import("@tauri-apps/api/core");
+        return await invoke<TaskCanvasItem>("update_task_canvas_item", { item });
       } catch (err) {
         console.error("[TauriRepo] update canvas item failed, falling back to localStorage:", err);
       }
     }
-    return localStorageFallback.updateCanvasItem(item);
+    return localStorageFallback.updateTaskCanvasItem(item);
   }
 
-  async removeCanvasItem(id: string): Promise<void> {
+  async deleteTaskCanvasItem(id: string): Promise<void> {
     if (this.isTauri) {
       try {
         const { invoke } = await import("@tauri-apps/api/core");
@@ -132,7 +144,15 @@ class TauriPlannerRepository implements PlannerRepository {
         console.error("[TauriRepo] remove canvas item failed, falling back to localStorage:", err);
       }
     }
-    await localStorageFallback.removeCanvasItem(id);
+    await localStorageFallback.deleteTaskCanvasItem(id);
+  }
+
+  async importCanvasImage(sourcePath: string): Promise<string> {
+    if (this.isTauri) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      return await invoke<string>("import_canvas_image", { sourcePath });
+    }
+    return sourcePath;
   }
 }
 
@@ -187,29 +207,33 @@ class LocalPlannerRepository implements PlannerRepository {
     this.writeDailyIds(byDate);
   }
 
-  async loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]> {
-    return this.readCanvasItems().filter((item) => item.ownerTaskId === ownerTaskId && !item.deletedAt);
+  async loadTaskCanvasItems(taskId: string): Promise<TaskCanvasItem[]> {
+    return this.readCanvasItems().filter((item) => item.taskId === taskId && !item.deletedAt);
   }
 
-  async addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem> {
-    const items = this.readCanvasItems();
-    const existing = items.find((item) => item.ownerTaskId === ownerTaskId && item.taskId === taskId && !item.deletedAt);
-    if (existing) return existing;
+  async addTaskCanvasTextItem(taskId: string, textContent: string, x: number, y: number): Promise<TaskCanvasItem> {
     const timestamp = new Date().toISOString();
-    const activeItems = items.filter((item) => item.ownerTaskId === ownerTaskId && !item.deletedAt);
-    const activeCount = activeItems.length;
+    const items = this.readCanvasItems();
+    const activeItems = items.filter((item) => item.taskId === taskId && !item.deletedAt);
     const maxZ = Math.max(0, ...activeItems.map((item) => item.zIndex));
-    const stagger = (activeCount % 8) * 28;
-    const item: CanvasItem = {
+    const item: TaskCanvasItem = {
       id: crypto.randomUUID(),
-      ownerTaskId,
       taskId,
-      x: 72 + stagger,
-      y: 72 + stagger,
-      width: 250,
-      height: 148,
-      rotation: 0,
+      itemType: "text",
+      textContent,
+      imagePath: null,
+      x,
+      y,
+      width: 260,
+      height: 120,
       zIndex: maxZ + 10,
+      rotation: 0,
+      textFontSize: 17,
+      textColor: "#1F1F1F",
+      textBold: false,
+      textItalic: false,
+      textAlignment: "left",
+      groupId: null,
       createdAt: timestamp,
       updatedAt: timestamp,
       deletedAt: null,
@@ -218,7 +242,38 @@ class LocalPlannerRepository implements PlannerRepository {
     return item;
   }
 
-  async updateCanvasItem(item: CanvasItem): Promise<CanvasItem> {
+  async addTaskCanvasImageItem(taskId: string, imagePath: string, x: number, y: number): Promise<TaskCanvasItem> {
+    const timestamp = new Date().toISOString();
+    const items = this.readCanvasItems();
+    const activeItems = items.filter((item) => item.taskId === taskId && !item.deletedAt);
+    const maxZ = Math.max(0, ...activeItems.map((item) => item.zIndex));
+    const item: TaskCanvasItem = {
+      id: crypto.randomUUID(),
+      taskId,
+      itemType: "image",
+      textContent: null,
+      imagePath,
+      x,
+      y,
+      width: 280,
+      height: 180,
+      zIndex: maxZ + 10,
+      rotation: 0,
+      textFontSize: 17,
+      textColor: "#1F1F1F",
+      textBold: false,
+      textItalic: false,
+      textAlignment: "left",
+      groupId: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      deletedAt: null,
+    };
+    this.writeCanvasItems([...items, item]);
+    return item;
+  }
+
+  async updateTaskCanvasItem(item: TaskCanvasItem): Promise<TaskCanvasItem> {
     const timestamp = new Date().toISOString();
     const nextItem = { ...item, updatedAt: timestamp };
     const next = this.readCanvasItems().map((existing) => existing.id === item.id ? nextItem : existing);
@@ -226,10 +281,14 @@ class LocalPlannerRepository implements PlannerRepository {
     return nextItem;
   }
 
-  async removeCanvasItem(id: string): Promise<void> {
+  async deleteTaskCanvasItem(id: string): Promise<void> {
     const timestamp = new Date().toISOString();
     const next = this.readCanvasItems().map((item) => item.id === id ? { ...item, updatedAt: timestamp, deletedAt: timestamp } : item);
     this.writeCanvasItems(next);
+  }
+
+  async importCanvasImage(sourcePath: string): Promise<string> {
+    return sourcePath;
   }
 
   private readDailyIds(): Record<string, string[]> {
@@ -264,37 +323,39 @@ class LocalPlannerRepository implements PlannerRepository {
     };
   }
 
-  private readCanvasItems(): CanvasItem[] {
+  private readCanvasItems(): TaskCanvasItem[] {
     const saved = window.localStorage.getItem(canvasFallbackKey);
     if (!saved) return [];
     try {
       const parsed = JSON.parse(saved) as unknown;
-      return Array.isArray(parsed) ? parsed.filter(isCanvasItem).map((item) => ({
-        ...item,
-        ownerTaskId: item.ownerTaskId || item.taskId,
-      })) : [];
+      return Array.isArray(parsed) ? parsed.filter(isCanvasItem) : [];
     } catch {
       return [];
     }
   }
 
-  private writeCanvasItems(items: CanvasItem[]): void {
+  private writeCanvasItems(items: TaskCanvasItem[]): void {
     window.localStorage.setItem(canvasFallbackKey, JSON.stringify(items));
   }
 }
 
-function isCanvasItem(value: unknown): value is CanvasItem {
+function isCanvasItem(value: unknown): value is TaskCanvasItem {
   if (!value || typeof value !== "object") return false;
   const item = value as Record<string, unknown>;
   return typeof item.id === "string"
-    && (typeof item.ownerTaskId === "string" || typeof item.taskId === "string")
     && typeof item.taskId === "string"
+    && (item.itemType === "text" || item.itemType === "image")
     && typeof item.x === "number"
     && typeof item.y === "number"
     && typeof item.width === "number"
     && typeof item.height === "number"
-    && typeof item.rotation === "number"
     && typeof item.zIndex === "number"
+    && typeof item.rotation === "number"
+    && typeof item.textFontSize === "number"
+    && typeof item.textColor === "string"
+    && typeof item.textBold === "boolean"
+    && typeof item.textItalic === "boolean"
+    && (item.textAlignment === "left" || item.textAlignment === "center" || item.textAlignment === "right")
     && typeof item.createdAt === "string"
     && typeof item.updatedAt === "string";
 }

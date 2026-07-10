@@ -48,14 +48,25 @@ struct DailyTaskPlacement {
 #[serde(rename_all = "camelCase")]
 struct CanvasItem {
     id: String,
-    owner_task_id: String,
     task_id: String,
+    item_type: String,
+    #[serde(default)]
+    text_content: Option<String>,
+    #[serde(default)]
+    image_path: Option<String>,
     x: f64,
     y: f64,
     width: f64,
     height: f64,
-    rotation: f64,
     z_index: i64,
+    rotation: f64,
+    text_font_size: f64,
+    text_color: String,
+    text_bold: bool,
+    text_italic: bool,
+    text_alignment: String,
+    #[serde(default)]
+    group_id: Option<String>,
     created_at: String,
     updated_at: String,
     #[serde(default)]
@@ -99,14 +110,22 @@ impl From<CanvasItemRow> for CanvasItem {
     fn from(row: CanvasItemRow) -> Self {
         CanvasItem {
             id: row.id,
-            owner_task_id: row.owner_task_id,
             task_id: row.task_id,
+            item_type: row.item_type,
+            text_content: row.text_content,
+            image_path: row.image_path,
             x: row.x,
             y: row.y,
             width: row.width,
             height: row.height,
-            rotation: row.rotation,
             z_index: row.z_index,
+            rotation: row.rotation,
+            text_font_size: row.text_font_size,
+            text_color: row.text_color,
+            text_bold: row.text_bold,
+            text_italic: row.text_italic,
+            text_alignment: row.text_alignment,
+            group_id: row.group_id,
             created_at: row.created_at,
             updated_at: row.updated_at,
             deleted_at: row.deleted_at,
@@ -118,14 +137,22 @@ impl From<&CanvasItem> for CanvasItemRow {
     fn from(item: &CanvasItem) -> Self {
         CanvasItemRow {
             id: item.id.clone(),
-            owner_task_id: item.owner_task_id.clone(),
             task_id: item.task_id.clone(),
+            item_type: item.item_type.clone(),
+            text_content: item.text_content.clone(),
+            image_path: item.image_path.clone(),
             x: item.x,
             y: item.y,
             width: item.width,
             height: item.height,
-            rotation: item.rotation,
             z_index: item.z_index,
+            rotation: item.rotation,
+            text_font_size: item.text_font_size,
+            text_color: item.text_color.clone(),
+            text_bold: item.text_bold,
+            text_italic: item.text_italic,
+            text_alignment: item.text_alignment.clone(),
+            group_id: item.group_id.clone(),
             created_at: item.created_at.clone(),
             updated_at: item.updated_at.clone(),
             deleted_at: item.deleted_at.clone(),
@@ -284,12 +311,12 @@ fn reorder_daily_placements(
 #[tauri::command]
 fn load_task_canvas_items(
     state: tauri::State<'_, Mutex<AppState>>,
-    owner_task_id: String,
+    task_id: String,
 ) -> Result<Vec<CanvasItem>, String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     let items = state
         .db
-        .load_canvas_items(&owner_task_id)?
+        .load_canvas_items(&task_id)?
         .into_iter()
         .map(CanvasItem::from)
         .collect();
@@ -297,15 +324,32 @@ fn load_task_canvas_items(
 }
 
 #[tauri::command]
-fn add_task_canvas_item(
+fn add_task_canvas_text_item(
     state: tauri::State<'_, Mutex<AppState>>,
-    owner_task_id: String,
     task_id: String,
+    text_content: String,
+    x: f64,
+    y: f64,
 ) -> Result<CanvasItem, String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     state
         .db
-        .add_canvas_item(&owner_task_id, &task_id)
+        .add_canvas_text_item(&task_id, &text_content, x, y)
+        .map(CanvasItem::from)
+}
+
+#[tauri::command]
+fn add_task_canvas_image_item(
+    state: tauri::State<'_, Mutex<AppState>>,
+    task_id: String,
+    image_path: String,
+    x: f64,
+    y: f64,
+) -> Result<CanvasItem, String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    state
+        .db
+        .add_canvas_image_item(&task_id, &image_path, x, y)
         .map(CanvasItem::from)
 }
 
@@ -326,6 +370,30 @@ fn remove_task_canvas_item(
 ) -> Result<(), String> {
     let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
     state.db.remove_canvas_item(&id)
+}
+
+#[tauri::command]
+fn import_canvas_image(source_path: String) -> Result<String, String> {
+    let source = std::path::PathBuf::from(&source_path);
+    if !source.is_file() {
+        return Err("图片文件不存在".into());
+    }
+
+    let ext = source
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("png")
+        .to_lowercase();
+    if !["png", "jpg", "jpeg", "webp"].contains(&ext.as_str()) {
+        return Err("仅支持 png / jpg / jpeg / webp 图片".into());
+    }
+
+    let target_dir = db::canvas_assets_dir()?;
+    fs::create_dir_all(&target_dir)
+        .map_err(|e| format!("创建画布图片目录失败: {}", e))?;
+    let target = target_dir.join(format!("{}.{}", uuid::Uuid::new_v4(), ext));
+    fs::copy(&source, &target).map_err(|e| format!("复制画布图片失败: {}", e))?;
+    Ok(target.to_string_lossy().to_string())
 }
 
 pub fn run() {
@@ -349,9 +417,11 @@ pub fn run() {
             remove_daily_placement,
             reorder_daily_placements,
             load_task_canvas_items,
-            add_task_canvas_item,
+            add_task_canvas_text_item,
+            add_task_canvas_image_item,
             update_task_canvas_item,
             remove_task_canvas_item,
+            import_canvas_image,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])

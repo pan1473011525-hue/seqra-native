@@ -26,7 +26,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCanvas } from "./components/TaskCanvas";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, CanvasItem, DailyTaskPlacement, DensityMode, LanSyncConfig, LanSyncHealth, NoteColor, PlannerData, PlannerTask, QuickView, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, DailyTaskPlacement, DensityMode, LanSyncConfig, LanSyncHealth, NoteColor, PlannerData, PlannerTask, QuickView, TaskCanvasItem, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -91,7 +91,7 @@ export function App() {
   const [quickView, setQuickView] = useState<QuickView>("当前周期");
   const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode>("planner");
   const [dailyPlacements, setDailyPlacements] = useState<DailyTaskPlacement[]>([]);
-  const [canvasItems, setCanvasItems] = useState<CanvasItem[]>([]);
+  const [canvasItems, setCanvasItems] = useState<TaskCanvasItem[]>([]);
   const [canvasOwnerTaskId, setCanvasOwnerTaskId] = useState<string | null>(null);
   const [density, setDensity] = useState<DensityMode>("default");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readStoredThemeMode());
@@ -315,7 +315,7 @@ export function App() {
   const loadCanvasItems = useCallback(async () => {
     try {
       if (!canvasOwnerTaskId) return;
-      setCanvasItems(await plannerRepository.loadCanvasItems(canvasOwnerTaskId));
+      setCanvasItems(await plannerRepository.loadTaskCanvasItems(canvasOwnerTaskId));
     } catch (err) {
       showToast(`读取任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -524,28 +524,14 @@ export function App() {
     }
   }
 
-  async function addCanvasTask(taskId: string) {
-    if (!canvasOwnerTaskId) {
-      showToast("请先从任务卡片进入画布", "error");
-      return;
-    }
-    try {
-      await plannerRepository.addCanvasItem(canvasOwnerTaskId, taskId);
-      await loadCanvasItems();
-      showToast("已添加到任务画布", "success");
-    } catch (err) {
-      showToast(`添加到任务画布失败: ${err instanceof Error ? err.message : String(err)}`, "error");
-    }
-  }
-
   function openTaskCanvas(task: PlannerTask) {
     setCanvasOwnerTaskId(task.id);
     setWorkspaceMode("canvas");
   }
 
-  async function updateCanvasItem(item: CanvasItem) {
+  async function updateCanvasItem(item: TaskCanvasItem) {
     try {
-      const updated = await plannerRepository.updateCanvasItem(item);
+      const updated = await plannerRepository.updateTaskCanvasItem(item);
       setCanvasItems((current) => current.map((existing) => existing.id === updated.id ? updated : existing));
     } catch (err) {
       showToast(`保存画布位置失败: ${err instanceof Error ? err.message : String(err)}`, "error");
@@ -555,7 +541,7 @@ export function App() {
 
   async function removeCanvasItem(id: string) {
     try {
-      await plannerRepository.removeCanvasItem(id);
+      await plannerRepository.deleteTaskCanvasItem(id);
       setCanvasItems((current) => current.filter((item) => item.id !== id));
       showToast("已从任务画布移除", "success");
     } catch (err) {
@@ -814,9 +800,7 @@ export function App() {
           canvasOwnerTask ? (
             <TaskCanvas
               ownerTask={canvasOwnerTask}
-              tasks={activeTasks}
               items={canvasItems}
-              onAddTask={addCanvasTask}
               onUpdateItem={updateCanvasItem}
               onRemoveItem={removeCanvasItem}
               onBack={openPlanner}

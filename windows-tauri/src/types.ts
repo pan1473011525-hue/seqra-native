@@ -6,6 +6,8 @@ export type NoteColor = "paper" | "sage" | "sky" | "lavender" | "peach" | "wheat
 export type DensityMode = "overview" | "default";
 export type ThemeMode = "system" | "light" | "dark";
 export type WorkspaceMode = "planner" | "daily" | "summary" | "canvas";
+export type CanvasItemType = "text" | "image";
+export type CanvasTextAlignment = "left" | "center" | "right";
 
 export type DailyBoardSelections = Record<string, string[]>;
 
@@ -36,10 +38,12 @@ export interface PlannerRepository {
   addDailyPlacement(date: string, taskId: string): Promise<DailyTaskPlacement>;
   removeDailyPlacement(date: string, taskId: string): Promise<void>;
   reorderDailyPlacements(date: string, taskIds: string[]): Promise<void>;
-  loadCanvasItems(ownerTaskId: string): Promise<CanvasItem[]>;
-  addCanvasItem(ownerTaskId: string, taskId: string): Promise<CanvasItem>;
-  updateCanvasItem(item: CanvasItem): Promise<CanvasItem>;
-  removeCanvasItem(id: string): Promise<void>;
+  loadTaskCanvasItems(taskId: string): Promise<TaskCanvasItem[]>;
+  addTaskCanvasTextItem(taskId: string, textContent: string, x: number, y: number): Promise<TaskCanvasItem>;
+  addTaskCanvasImageItem(taskId: string, imagePath: string, x: number, y: number): Promise<TaskCanvasItem>;
+  updateTaskCanvasItem(item: TaskCanvasItem): Promise<TaskCanvasItem>;
+  deleteTaskCanvasItem(id: string): Promise<void>;
+  importCanvasImage(sourcePath: string): Promise<string>;
 }
 
 export interface DailyTaskPlacement {
@@ -52,16 +56,24 @@ export interface DailyTaskPlacement {
   deletedAt?: string | null;
 }
 
-export interface CanvasItem {
+export interface TaskCanvasItem {
   id: string;
-  ownerTaskId: string;
   taskId: string;
+  itemType: CanvasItemType;
+  textContent?: string | null;
+  imagePath?: string | null;
   x: number;
   y: number;
   width: number;
   height: number;
-  rotation: number;
   zIndex: number;
+  rotation: number;
+  textFontSize: number;
+  textColor: string;
+  textBold: boolean;
+  textItalic: boolean;
+  textAlignment: CanvasTextAlignment;
+  groupId?: string | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;

@@ -125,30 +125,66 @@ export const mockPlannerRepository: PlannerRepository = {
   async reorderDailyPlacements() {
     // Mock seed repository is read-only.
   },
-  async loadCanvasItems() {
+  async loadTaskCanvasItems() {
     return [];
   },
-  async addCanvasItem(ownerTaskId, taskId) {
+  async addTaskCanvasTextItem(taskId, textContent, x, y) {
     const timestamp = new Date().toISOString();
     return {
-      id: `canvas:${ownerTaskId}:${taskId}`,
-      ownerTaskId,
+      id: `canvas:text:${taskId}`,
       taskId,
-      x: 72,
-      y: 72,
-      width: 250,
-      height: 148,
-      rotation: 0,
+      itemType: "text",
+      textContent,
+      imagePath: null,
+      x,
+      y,
+      width: 260,
+      height: 120,
       zIndex: 10,
+      rotation: 0,
+      textFontSize: 17,
+      textColor: "#1F1F1F",
+      textBold: false,
+      textItalic: false,
+      textAlignment: "left",
+      groupId: null,
       createdAt: timestamp,
       updatedAt: timestamp,
       deletedAt: null,
     };
   },
-  async updateCanvasItem(item) {
+  async addTaskCanvasImageItem(taskId, imagePath, x, y) {
+    const timestamp = new Date().toISOString();
+    return {
+      id: `canvas:image:${taskId}`,
+      taskId,
+      itemType: "image",
+      textContent: null,
+      imagePath,
+      x,
+      y,
+      width: 280,
+      height: 180,
+      zIndex: 10,
+      rotation: 0,
+      textFontSize: 17,
+      textColor: "#1F1F1F",
+      textBold: false,
+      textItalic: false,
+      textAlignment: "left",
+      groupId: null,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+      deletedAt: null,
+    };
+  },
+  async updateTaskCanvasItem(item) {
     return item;
   },
-  async removeCanvasItem() {
+  async deleteTaskCanvasItem() {
     // Mock seed repository is read-only.
+  },
+  async importCanvasImage(sourcePath) {
+    return sourcePath;
   },
 };
