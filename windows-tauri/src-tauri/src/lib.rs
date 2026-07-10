@@ -121,6 +121,20 @@ impl From<DailyPlacementRow> for DailyTaskPlacement {
     }
 }
 
+impl From<&DailyTaskPlacement> for DailyPlacementRow {
+    fn from(placement: &DailyTaskPlacement) -> Self {
+        DailyPlacementRow {
+            id: placement.id.clone(),
+            task_id: placement.task_id.clone(),
+            date: placement.date.clone(),
+            sort_order: placement.sort_order,
+            created_at: placement.created_at.clone(),
+            updated_at: placement.updated_at.clone(),
+            deleted_at: placement.deleted_at.clone(),
+        }
+    }
+}
+
 impl From<CanvasItemRow> for CanvasItem {
     fn from(row: CanvasItemRow) -> Self {
         CanvasItem {
@@ -329,6 +343,26 @@ fn reorder_daily_placements(
 }
 
 #[tauri::command]
+fn replace_daily_placements_from_sync(
+    state: tauri::State<'_, Mutex<AppState>>,
+    placements: Vec<DailyTaskPlacement>,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let rows: Vec<DailyPlacementRow> = placements.iter().map(DailyPlacementRow::from).collect();
+    state.db.replace_daily_placements_from_sync(&rows)
+}
+
+#[tauri::command]
+fn upsert_daily_placements(
+    state: tauri::State<'_, Mutex<AppState>>,
+    placements: Vec<DailyTaskPlacement>,
+) -> Result<(), String> {
+    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
+    let rows: Vec<DailyPlacementRow> = placements.iter().map(DailyPlacementRow::from).collect();
+    state.db.upsert_daily_placements(&rows)
+}
+
+#[tauri::command]
 fn load_task_canvas_items(
     state: tauri::State<'_, Mutex<AppState>>,
     task_id: String,
@@ -436,6 +470,8 @@ pub fn run() {
             add_daily_placement,
             remove_daily_placement,
             reorder_daily_placements,
+            replace_daily_placements_from_sync,
+            upsert_daily_placements,
             load_task_canvas_items,
             add_task_canvas_text_item,
             add_task_canvas_image_item,

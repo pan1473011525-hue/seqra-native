@@ -507,8 +507,19 @@ export function App() {
   async function addDailyTaskId(date: string, taskId: string) {
     try {
       await plannerRepository.addDailyPlacement(date, taskId);
+      const syncConfig = lanSyncService.readConfig();
+      if (syncConfig.host.trim()) {
+        try {
+          const remotePlacement = await lanSyncService.addDailyPlacement(syncConfig, date, taskId);
+          await plannerRepository.upsertDailyPlacements([remotePlacement]);
+        } catch (syncErr) {
+          showToast(`已添加到今日任务，LAN 同步失败: ${syncErr instanceof Error ? syncErr.message : String(syncErr)}`, "error");
+          if (date === today) await loadDailyPlacements();
+          return;
+        }
+      }
       if (date === today) await loadDailyPlacements();
-      showToast("已添加到今日任务", "success");
+      showToast(syncConfig.host.trim() ? "已添加到今日任务并同步 LAN" : "已添加到今日任务", "success");
     } catch (err) {
       showToast(`添加今日任务失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -516,9 +527,22 @@ export function App() {
 
   async function removeDailyTaskId(date: string, taskId: string) {
     try {
+      const existingPlacement = (await plannerRepository.loadDailyPlacements(date))
+        .find((placement) => placement.taskId === taskId && !placement.deletedAt);
       await plannerRepository.removeDailyPlacement(date, taskId);
+      const syncConfig = lanSyncService.readConfig();
+      if (syncConfig.host.trim() && existingPlacement) {
+        try {
+          const remotePlacement = await lanSyncService.removeDailyPlacement(syncConfig, existingPlacement.id);
+          await plannerRepository.upsertDailyPlacements([remotePlacement]);
+        } catch (syncErr) {
+          showToast(`已从今日任务移除，LAN 同步失败: ${syncErr instanceof Error ? syncErr.message : String(syncErr)}`, "error");
+          if (date === today) await loadDailyPlacements();
+          return;
+        }
+      }
       if (date === today) await loadDailyPlacements();
-      showToast("已从今日任务移除", "success");
+      showToast(syncConfig.host.trim() ? "已从今日任务移除并同步 LAN" : "已从今日任务移除", "success");
     } catch (err) {
       showToast(`移除今日任务失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     }
@@ -612,9 +636,14 @@ export function App() {
     try {
       const saved = lanSyncService.saveConfig(config);
       const result = await lanSyncService.pullPlannerData(saved);
+      if (result.dailyPlacements) {
+        await plannerRepository.replaceDailyPlacementsFromSync(result.dailyPlacements);
+      }
       await plannerRepository.savePlannerData(result.data);
       setData(result.data);
-      const message = `已拉取 ${result.taskCount} 项任务、${result.moduleCount} 个模块`;
+      if (result.dailyPlacements) await loadDailyPlacements();
+      const dailyText = typeof result.dailyPlacementCount === "number" ? `、今日任务 ${result.dailyPlacementCount} 项` : "";
+      const message = `已拉取 ${result.taskCount} 项任务、${result.moduleCount} 个模块${dailyText}`;
       showToast(message, "success");
       return message;
     } catch (err) {

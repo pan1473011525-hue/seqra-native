@@ -1,4 +1,4 @@
-import type { LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerTask, TaskPriority, TaskStatus } from "../types";
+import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerTask, TaskPriority, TaskStatus } from "../types";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -12,6 +12,7 @@ interface ApiResponse<T> {
   data?: T;
   count?: number;
   modules?: ServerModuleDTO[];
+  daily_task_placements?: ServerDailyPlacementDTO[];
   error?: { code?: string; message?: string };
 }
 
@@ -47,6 +48,16 @@ interface ServerModuleDTO {
   id?: string;
   name: string;
   sort_order?: number;
+}
+
+interface ServerDailyPlacementDTO {
+  id: string;
+  date: string;
+  task_id: string;
+  sort_order?: number | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  deleted_at?: string | null;
 }
 
 interface SyncPushResponse {
@@ -92,6 +103,9 @@ export const lanSyncService = {
       throw new Error(response.error?.message ?? "任务响应结构不匹配");
     }
     const tasks = response.data.map(toPlannerTask);
+    const dailyPlacements = response.daily_task_placements
+      ? response.daily_task_placements.map(toDailyTaskPlacement)
+      : undefined;
     const remoteModules = (response.modules ?? [])
       .map((item) => item.name)
       .filter((name): name is string => typeof name === "string" && name.trim().length > 0);
@@ -100,6 +114,8 @@ export const lanSyncService = {
       data: { tasks, modules },
       taskCount: tasks.filter((task) => !task.deletedAt).length,
       moduleCount: modules.length,
+      dailyPlacements,
+      dailyPlacementCount: dailyPlacements?.filter((placement) => !placement.deletedAt).length,
     };
   },
 
@@ -122,6 +138,30 @@ export const lanSyncService = {
       accepted: Array.isArray(response.data.accepted) ? response.data.accepted.length : 0,
       rejected: Array.isArray(response.data.rejected) ? response.data.rejected.length : 0,
     };
+  },
+
+  async addDailyPlacement(config: LanSyncConfig, date: string, taskId: string): Promise<DailyTaskPlacement> {
+    const baseUrl = buildBaseUrl(config);
+    const response = await requestJson<ApiResponse<ServerDailyPlacementDTO>>(`${baseUrl}/api/v1/daily-task-placements`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date, task_id: taskId }),
+    });
+    if (!response.ok || !response.data) {
+      throw new Error(response.error?.message ?? "今日任务同步响应结构不匹配");
+    }
+    return toDailyTaskPlacement(response.data);
+  },
+
+  async removeDailyPlacement(config: LanSyncConfig, placementId: string): Promise<DailyTaskPlacement> {
+    const baseUrl = buildBaseUrl(config);
+    const response = await requestJson<ApiResponse<ServerDailyPlacementDTO>>(`${baseUrl}/api/v1/daily-task-placements/${encodeURIComponent(placementId)}`, {
+      method: "DELETE",
+    });
+    if (!response.ok || !response.data) {
+      throw new Error(response.error?.message ?? "今日任务移除同步响应结构不匹配");
+    }
+    return toDailyTaskPlacement(response.data);
   },
 };
 
@@ -210,6 +250,18 @@ function toServerTask(task: PlannerTask): ServerTaskDTO {
     last_modified_by: task.lastModifiedBy ?? "local_user",
     sync_status: task.syncStatus ?? "synced",
     sort_order: task.order,
+  };
+}
+
+function toDailyTaskPlacement(placement: ServerDailyPlacementDTO): DailyTaskPlacement {
+  return {
+    id: placement.id,
+    date: placement.date,
+    taskId: placement.task_id,
+    sortOrder: typeof placement.sort_order === "number" ? placement.sort_order : 0,
+    createdAt: placement.created_at ?? new Date().toISOString(),
+    updatedAt: placement.updated_at ?? placement.created_at ?? new Date().toISOString(),
+    deletedAt: placement.deleted_at ?? null,
   };
 }
 

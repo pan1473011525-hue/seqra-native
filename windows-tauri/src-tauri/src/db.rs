@@ -492,6 +492,89 @@ impl Database {
         Ok(())
     }
 
+    pub fn replace_daily_placements_from_sync(&self, placements: &[DailyPlacementRow]) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        let active_ids: Vec<String> = placements
+            .iter()
+            .filter(|placement| placement.deleted_at.is_none())
+            .map(|placement| placement.id.clone())
+            .collect();
+
+        if active_ids.is_empty() {
+            conn.execute(
+                "UPDATE daily_task_placements
+                 SET deleted_at = ?1, updated_at = ?1
+                 WHERE deleted_at IS NULL",
+                rusqlite::params![now],
+            )
+            .map_err(|e| format!("Soft-delete local daily placements from sync: {}", e))?;
+        } else {
+            let placeholders = active_ids.iter().map(|_| "?").collect::<Vec<_>>().join(",");
+            let sql = format!(
+                "UPDATE daily_task_placements
+                 SET deleted_at = ?1, updated_at = ?1
+                 WHERE deleted_at IS NULL AND id NOT IN ({})",
+                placeholders
+            );
+            let mut params: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
+            params.push(Box::new(now));
+            for id in active_ids {
+                params.push(Box::new(id));
+            }
+            let param_refs: Vec<&dyn rusqlite::types::ToSql> = params.iter().map(|param| param.as_ref()).collect();
+            conn.execute(&sql, param_refs.as_slice())
+                .map_err(|e| format!("Replace local daily placements from sync: {}", e))?;
+        }
+
+        Self::upsert_daily_placement_rows(&conn, placements)
+    }
+
+    pub fn upsert_daily_placements(&self, placements: &[DailyPlacementRow]) -> Result<(), String> {
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        Self::upsert_daily_placement_rows(&conn, placements)
+    }
+
+    fn upsert_daily_placement_rows(conn: &Connection, placements: &[DailyPlacementRow]) -> Result<(), String> {
+        let now = chrono::Local::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string();
+        for placement in placements {
+            if placement.deleted_at.is_none() {
+                conn.execute(
+                    "UPDATE daily_task_placements
+                     SET deleted_at = ?1, updated_at = ?1
+                     WHERE date = ?2 AND task_id = ?3 AND id != ?4 AND deleted_at IS NULL",
+                    rusqlite::params![now, placement.date, placement.task_id, placement.id],
+                )
+                .map_err(|e| format!("Soft-delete duplicate daily placement '{}': {}", placement.id, e))?;
+            }
+
+            conn.execute(
+                "INSERT INTO daily_task_placements
+                 (id, task_id, date, sort_order, created_at, updated_at, deleted_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                 ON CONFLICT(id) DO UPDATE SET
+                     task_id = excluded.task_id,
+                     date = excluded.date,
+                     sort_order = excluded.sort_order,
+                     created_at = excluded.created_at,
+                     updated_at = excluded.updated_at,
+                     deleted_at = excluded.deleted_at",
+                rusqlite::params![
+                    placement.id,
+                    placement.task_id,
+                    placement.date,
+                    placement.sort_order,
+                    placement.created_at,
+                    placement.updated_at,
+                    placement.deleted_at,
+                ],
+            )
+            .map_err(|e| format!("Upsert daily placement '{}': {}", placement.id, e))?;
+        }
+
+        Ok(())
+    }
+
     fn find_active_daily_placement(
         conn: &Connection,
         date: &str,

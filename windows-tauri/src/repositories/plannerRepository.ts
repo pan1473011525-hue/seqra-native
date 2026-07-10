@@ -86,6 +86,24 @@ class TauriPlannerRepository implements PlannerRepository {
     await localStorageFallback.reorderDailyPlacements(date, taskIds);
   }
 
+  async replaceDailyPlacementsFromSync(placements: DailyTaskPlacement[]): Promise<void> {
+    if (this.isTauri) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("replace_daily_placements_from_sync", { placements });
+      return;
+    }
+    await localStorageFallback.replaceDailyPlacementsFromSync(placements);
+  }
+
+  async upsertDailyPlacements(placements: DailyTaskPlacement[]): Promise<void> {
+    if (this.isTauri) {
+      const { invoke } = await import("@tauri-apps/api/core");
+      await invoke("upsert_daily_placements", { placements });
+      return;
+    }
+    await localStorageFallback.upsertDailyPlacements(placements);
+  }
+
   async loadTaskCanvasItems(taskId: string): Promise<TaskCanvasItem[]> {
     if (this.isTauri) {
       try {
@@ -204,6 +222,28 @@ class LocalPlannerRepository implements PlannerRepository {
   async reorderDailyPlacements(date: string, taskIds: string[]): Promise<void> {
     const byDate = this.readDailyIds();
     byDate[date] = taskIds;
+    this.writeDailyIds(byDate);
+  }
+
+  async replaceDailyPlacementsFromSync(placements: DailyTaskPlacement[]): Promise<void> {
+    const active = placements.filter((placement) => !placement.deletedAt);
+    const byDate: Record<string, string[]> = {};
+    for (const placement of active.sort((a, b) => a.date.localeCompare(b.date) || a.sortOrder - b.sortOrder)) {
+      byDate[placement.date] = [...(byDate[placement.date] ?? []), placement.taskId];
+    }
+    this.writeDailyIds(byDate);
+  }
+
+  async upsertDailyPlacements(placements: DailyTaskPlacement[]): Promise<void> {
+    const byDate = this.readDailyIds();
+    for (const placement of placements) {
+      const ids = byDate[placement.date] ?? [];
+      if (placement.deletedAt) {
+        byDate[placement.date] = ids.filter((id) => id !== placement.taskId);
+      } else if (!ids.includes(placement.taskId)) {
+        byDate[placement.date] = [...ids, placement.taskId];
+      }
+    }
     this.writeDailyIds(byDate);
   }
 

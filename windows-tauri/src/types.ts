@@ -44,6 +44,8 @@ export interface PlannerRepository {
   addDailyPlacement(date: string, taskId: string): Promise<DailyTaskPlacement>;
   removeDailyPlacement(date: string, taskId: string): Promise<void>;
   reorderDailyPlacements(date: string, taskIds: string[]): Promise<void>;
+  replaceDailyPlacementsFromSync(placements: DailyTaskPlacement[]): Promise<void>;
+  upsertDailyPlacements(placements: DailyTaskPlacement[]): Promise<void>;
   loadTaskCanvasItems(taskId: string): Promise<TaskCanvasItem[]>;
   addTaskCanvasTextItem(taskId: string, textContent: string, x: number, y: number): Promise<TaskCanvasItem>;
   addTaskCanvasImageItem(taskId: string, imagePath: string, x: number, y: number): Promise<TaskCanvasItem>;
@@ -111,6 +113,8 @@ export interface LanSyncPullResult {
   data: PlannerData;
   taskCount: number;
   moduleCount: number;
+  dailyPlacements?: DailyTaskPlacement[];
+  dailyPlacementCount?: number;
 }
 
 export interface LanSyncPushResult {

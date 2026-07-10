@@ -125,6 +125,12 @@ export const mockPlannerRepository: PlannerRepository = {
   async reorderDailyPlacements() {
     // Mock seed repository is read-only.
   },
+  async replaceDailyPlacementsFromSync() {
+    // Mock seed repository is read-only.
+  },
+  async upsertDailyPlacements() {
+    // Mock seed repository is read-only.
+  },
   async loadTaskCanvasItems() {
     return [];
   },
