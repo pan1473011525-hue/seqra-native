@@ -593,9 +593,26 @@ export function App() {
         return;
       }
       const sourcePath = typeof filePath === "string" ? filePath : (filePath as { path: string }).path;
+      await addCanvasImageFromPath(sourcePath);
+    } catch (err) {
+      showToast(`添加图片失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function addCanvasImageFromPath(sourcePath: string, x?: number, y?: number) {
+    if (!canvasOwnerTaskId) {
+      showToast("请先从任务卡片进入画布", "error");
+      return;
+    }
+    try {
       const copiedPath = await plannerRepository.importCanvasImage(sourcePath);
       const offset = (canvasItems.filter((item) => !item.deletedAt).length % 8) * 18;
-      const item = await plannerRepository.addTaskCanvasImageItem(canvasOwnerTaskId, copiedPath, 180 + offset, 140 + offset);
+      const item = await plannerRepository.addTaskCanvasImageItem(
+        canvasOwnerTaskId,
+        copiedPath,
+        x ?? 180 + offset,
+        y ?? 140 + offset,
+      );
       setCanvasItems((current) => [...current, item]);
       showToast("已添加图片", "success");
     } catch (err) {
@@ -905,6 +922,7 @@ export function App() {
               items={canvasItems}
               onAddText={addCanvasText}
               onAddImage={addCanvasImage}
+              onImportImage={addCanvasImageFromPath}
               onUpdateItem={updateCanvasItem}
               onRemoveItem={removeCanvasItem}
               onBack={openPlanner}
