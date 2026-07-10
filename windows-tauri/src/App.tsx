@@ -667,7 +667,7 @@ export function App() {
       showToast("LAN 服务器连接成功", "success");
       return health;
     } catch (err) {
-      showToast(`LAN 连接失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+      showToast(describeLanConnectionError(err), "error");
       return null;
     }
   }
@@ -1471,6 +1471,24 @@ function mergePulledPlannerData(local: PlannerData, remote: PlannerData): { data
 function syncBaseVersion(task: PlannerTask): number {
   const version = Math.max(task.version ?? 1, 1);
   return task.syncStatus === "pending_create" ? version : Math.max(version - 1, 1);
+}
+
+function describeLanConnectionError(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  const name = error instanceof Error ? error.name : "";
+  if (name === "AbortError" || /timed?\s*out|timeout|abort/i.test(message)) {
+    return "连接超时，请检查服务器状态";
+  }
+  if (/HTTP\s+404|接口不可用|响应结构|JSON/i.test(message)) {
+    return "服务器接口不可用";
+  }
+  if (/服务器地址无效|请先输入服务器地址/i.test(message)) {
+    return message;
+  }
+  if (/Failed to fetch|NetworkError|Load failed|network request failed|ECONNREFUSED|ENOTFOUND/i.test(message)) {
+    return "无法连接服务器，请检查地址和局域网连接";
+  }
+  return "无法连接服务器，请检查地址和局域网连接";
 }
 
 function mergeSyncConflicts(current: TaskSyncConflict[], fresh: TaskSyncConflict[], data: PlannerData): TaskSyncConflict[] {

@@ -200,12 +200,17 @@ function normalizeConfig(config: LanSyncConfig): LanSyncConfig {
 function buildBaseUrl(config: LanSyncConfig): string {
   const normalized = normalizeConfig(config);
   if (!normalized.host) throw new Error("请先输入服务器地址");
-  if (/^https?:\/\//i.test(normalized.host)) {
-    const url = new URL(normalized.host);
-    if (!url.port && normalized.port) url.port = normalized.port;
-    return url.toString().replace(/\/+$/, "");
+  const candidate = /^https?:\/\//i.test(normalized.host)
+    ? normalized.host
+    : `http://${normalized.host}`;
+  try {
+    const url = new URL(candidate);
+    if (!url.port) url.port = normalized.port;
+    // Server addresses are origins; discard a pasted path and avoid duplicated ports.
+    return url.origin;
+  } catch {
+    throw new Error("服务器地址无效");
   }
-  return `http://${normalized.host}:${normalized.port}`;
 }
 
 async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
