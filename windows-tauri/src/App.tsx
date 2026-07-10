@@ -26,7 +26,7 @@ import { SettingsPanel } from "./components/SettingsPanel";
 import { SummaryBoard } from "./components/SummaryBoard";
 import { TaskCanvas } from "./components/TaskCanvas";
 import { TaskCard } from "./components/TaskCard";
-import type { BackupInfo, DailyTaskPlacement, DensityMode, LanSyncConfig, LanSyncHealth, NoteColor, PlannerData, PlannerTask, QuickView, TaskCanvasItem, TaskPriority, TaskStatus, ThemeMode, ViewMode, WorkspaceMode } from "./types";
+import type { BackupInfo, DailyTaskPlacement, DensityMode, LanSyncConfig, LanSyncHealth, NoteColor, PlannerData, PlannerTask, QuickView, SyncOverview, SyncRejectedTask, TaskCanvasItem, TaskPriority, TaskStatus, TaskSyncConflict, ThemeMode, ViewMode, WorkspaceMode } from "./types";
 
 const brandIconUrl = new URL("./assets/seqra-icon.png", import.meta.url).href;
 const viewModes: ViewMode[] = ["周", "月", "季度", "全览"];
@@ -127,8 +127,21 @@ export function App() {
   const [moduleMenu, setModuleMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [backupList, setBackupList] = useState<BackupInfo[] | null>(null);
+  const [syncActivity, setSyncActivity] = useState({
+    lastSyncTime: null as string | null,
+    lastSyncResult: null as string | null,
+    lastSyncCount: 0,
+  });
+  const [syncConflicts, setSyncConflicts] = useState<TaskSyncConflict[]>([]);
   const effectiveTheme = themeMode === "system" ? systemTheme : themeMode;
   const today = todayString();
+
+  const syncOverview = useMemo<SyncOverview>(() => {
+    const pendingCount = data.tasks.filter((task) => isPendingSync(task.syncStatus)).length;
+    const failedCount = data.tasks.filter((task) => task.syncStatus === "failed").length;
+    const conflictCount = data.tasks.filter((task) => task.syncStatus === "conflict").length;
+    return { ...syncActivity, pendingCount, failedCount, conflictCount };
+  }, [data.tasks, syncActivity]);
 
   useEffect(() => {
     plannerRepository.loadPlannerData().then(setData).catch((error) => {
@@ -666,15 +679,18 @@ export function App() {
         await plannerRepository.replaceDailyPlacementsFromSync(result.dailyPlacements);
       }
       const merged = mergePulledPlannerData(data, result.data);
-      await plannerRepository.savePlannerData(merged);
-      setData(merged);
+      await plannerRepository.savePlannerData(merged.data);
+      setData(merged.data);
+      setSyncConflicts(merged.conflicts);
       if (result.dailyPlacements) await loadDailyPlacements();
       const dailyText = typeof result.dailyPlacementCount === "number" ? `、今日任务 ${result.dailyPlacementCount} 项` : "";
       const message = `已拉取 ${result.taskCount} 项任务、${result.moduleCount} 个模块${dailyText}`;
+      setSyncActivity({ lastSyncTime: new Date().toISOString(), lastSyncResult: "拉取完成", lastSyncCount: result.taskCount });
       showToast(message, "success");
       return message;
     } catch (err) {
       const message = `LAN 拉取失败: ${err instanceof Error ? err.message : String(err)}`;
+      setSyncActivity({ lastSyncTime: new Date().toISOString(), lastSyncResult: "拉取失败", lastSyncCount: 0 });
       showToast(message, "error");
       return null;
     }
@@ -686,6 +702,7 @@ export function App() {
       .map((task) => task.id);
     if (pendingIds.length === 0) {
       const message = "没有待同步的任务";
+      setSyncActivity({ lastSyncTime: new Date().toISOString(), lastSyncResult: message, lastSyncCount: 0 });
       showToast(message, "success");
       return message;
     }
@@ -696,10 +713,13 @@ export function App() {
       if (!await commit(syncing)) return null;
       const result = await lanSyncService.pushPlannerData(saved, syncing);
       const accepted = mergeAcceptedSyncTasks(syncing, result.acceptedTasks);
-      const next = markTasksSyncFailed(accepted, result.rejectedTaskIds);
+      const next = markRejectedSyncTasks(accepted, result.rejectedTasks);
       await plannerRepository.savePlannerData(next);
       setData(next);
+      const conflicts = await loadRejectedConflictSnapshots(saved, next, result.rejectedTasks);
+      setSyncConflicts((current) => mergeSyncConflicts(current, conflicts, next));
       const message = `推送完成：成功 ${result.accepted}，冲突/失败 ${result.rejected}`;
+      setSyncActivity({ lastSyncTime: new Date().toISOString(), lastSyncResult: result.rejected > 0 ? "推送完成，存在冲突或失败" : "推送完成", lastSyncCount: result.accepted });
       showToast(message, result.rejected > 0 ? "error" : "success");
       return message;
     } catch (err) {
@@ -710,10 +730,53 @@ export function App() {
       } catch (saveError) {
         console.error("[LAN Sync] failed to persist retry state:", saveError);
       }
-      const message = `LAN 推送失败: ${err instanceof Error ? err.message : String(err)}`;
+      setSyncActivity({ lastSyncTime: new Date().toISOString(), lastSyncResult: "推送失败", lastSyncCount: 0 });
+      const message = `网络不可用，已保存本地修改: ${err instanceof Error ? err.message : String(err)}`;
       showToast(message, "error");
       return null;
     }
+  }
+
+  async function loadRejectedConflictSnapshots(config: LanSyncConfig, next: PlannerData, rejected: SyncRejectedTask[]): Promise<TaskSyncConflict[]> {
+    const conflicts = rejected.filter((item) => item.reason === "version_conflict");
+    if (conflicts.length === 0) return [];
+
+    let serverById = new Map<string, PlannerTask>();
+    try {
+      const remote = await lanSyncService.pullPlannerData(config);
+      serverById = new Map(remote.data.tasks.map((task) => [task.id, task]));
+    } catch (err) {
+      showToast("已发现冲突，但暂时无法读取服务器版本", "error");
+    }
+
+    const localById = new Map(next.tasks.map((task) => [task.id, task]));
+    return conflicts.flatMap((item) => {
+      const localTask = localById.get(item.id);
+      if (!localTask) return [];
+      return [{ id: item.id, localTask, serverTask: serverById.get(item.id) ?? null, serverVersion: item.serverVersion }];
+    });
+  }
+
+  async function resolveSyncConflict(conflict: TaskSyncConflict, choice: "local" | "server"): Promise<void> {
+    if (choice === "server" && !conflict.serverTask) {
+      showToast("请先拉取服务器版本后再选择", "error");
+      return;
+    }
+
+    const nextTasks = data.tasks.map((task) => {
+      if (task.id !== conflict.id) return task;
+      if (choice === "server" && conflict.serverTask) return { ...conflict.serverTask, syncStatus: "synced" as const };
+      const serverVersion = conflict.serverTask?.version ?? conflict.serverVersion ?? task.version ?? 1;
+      return {
+        ...task,
+        // The server accepts the current server version and advances it on success.
+        version: Math.max(serverVersion + 1, 1),
+        syncStatus: task.deletedAt ? "pending_delete" as const : "pending_update" as const,
+      };
+    });
+    if (!await commit({ ...data, tasks: nextTasks })) return;
+    setSyncConflicts((current) => current.filter((item) => item.id !== conflict.id));
+    showToast(choice === "server" ? "已使用服务器版本" : "已保留本地版本，可重新同步", "success");
   }
 
   async function migrateLegacyDailySelections() {
@@ -970,6 +1033,9 @@ export function App() {
           onTestLanSync={testLanSync}
           onPullLanSync={pullLanSync}
           onPushLanSync={pushLanSync}
+          syncOverview={syncOverview}
+          syncConflicts={syncConflicts}
+          onResolveSyncConflict={resolveSyncConflict}
         />
       ) : null}
       {backupList !== null ? <BackupListModal backups={backupList} onClose={() => setBackupList(null)} /> : null}
@@ -1274,15 +1340,23 @@ type LocalTaskChange = "create" | "update" | "delete";
 function markTaskForLocalChange(task: PlannerTask, change: LocalTaskChange): PlannerTask {
   const now = new Date().toISOString();
   const isNew = change === "create" || !task.createdAt;
-  const syncStatus = change === "delete"
+  const syncStatus = task.syncStatus === "conflict"
+    ? "conflict"
+    : change === "delete"
     ? "pending_delete"
     : (isNew || task.syncStatus === "pending_create" ? "pending_create" : "pending_update");
+  const currentVersion = Math.max(task.version ?? 1, 1);
+  const version = isNew
+    ? currentVersion
+    : (task.syncStatus === "synced" || task.syncStatus === null || task.syncStatus === undefined
+      ? currentVersion + 1
+      : currentVersion);
 
   return {
     ...task,
     createdAt: task.createdAt ?? now,
     updatedAt: now,
-    version: isNew ? Math.max(task.version ?? 1, 1) : Math.max(task.version ?? 1, 1) + 1,
+    version,
     syncStatus,
     lastModifiedBy: "local_user",
   };
@@ -1294,6 +1368,13 @@ function isPushableTask(task: PlannerTask): boolean {
     || task.syncStatus === "pending_delete"
     || task.syncStatus === "syncing"
     || task.syncStatus === "failed";
+}
+
+function isPendingSync(status: PlannerTask["syncStatus"]): boolean {
+  return status === "pending_create"
+    || status === "pending_update"
+    || status === "pending_delete"
+    || status === "syncing";
 }
 
 function isLocalUnsynced(task: PlannerTask): boolean {
@@ -1318,9 +1399,22 @@ function markTasksSyncFailed(data: PlannerData, taskIds: string[]): PlannerData 
   };
 }
 
-function mergePulledPlannerData(local: PlannerData, remote: PlannerData): PlannerData {
+function markRejectedSyncTasks(data: PlannerData, rejected: SyncRejectedTask[]): PlannerData {
+  const rejections = new Map(rejected.map((item) => [item.id, item]));
+  return {
+    ...data,
+    tasks: data.tasks.map((task) => {
+      const rejection = rejections.get(task.id);
+      if (!rejection || task.syncStatus !== "syncing") return task;
+      return { ...task, syncStatus: rejection.reason === "version_conflict" ? "conflict" : "failed" };
+    }),
+  };
+}
+
+function mergePulledPlannerData(local: PlannerData, remote: PlannerData): { data: PlannerData; conflicts: TaskSyncConflict[] } {
   const remoteById = new Map(remote.tasks.map((task) => [task.id, { ...task, syncStatus: "synced" as const }]));
   const mergedTasks: PlannerTask[] = [];
+  const conflicts: TaskSyncConflict[] = [];
 
   for (const localTask of local.tasks) {
     const remoteTask = remoteById.get(localTask.id);
@@ -1332,26 +1426,48 @@ function mergePulledPlannerData(local: PlannerData, remote: PlannerData): Planne
     }
     remoteById.delete(localTask.id);
 
+    if (localTask.syncStatus === "conflict") {
+      mergedTasks.push(localTask);
+      conflicts.push({ id: localTask.id, localTask, serverTask: remoteTask, serverVersion: remoteTask.version ?? null });
+      continue;
+    }
+
     if (isLocalUnsynced(localTask)) {
-      const localVersion = localTask.version ?? 1;
+      const localVersion = syncBaseVersion(localTask);
       const remoteVersion = remoteTask.version ?? 1;
-      if (localVersion > remoteVersion) {
+      if (localVersion !== remoteVersion) {
         mergedTasks.push({ ...localTask, syncStatus: "conflict" });
+        conflicts.push({ id: localTask.id, localTask, serverTask: remoteTask, serverVersion: remoteVersion });
         continue;
       }
-      if (localVersion >= remoteVersion) {
-        // Keep local pending work until push resolves it. A pull must never
-        // quietly discard an offline edit with an equal server version.
-        mergedTasks.push(localTask);
-        continue;
-      }
+      // Keep local pending work until push resolves it. A pull must never
+      // quietly discard an offline edit with the same base server version.
+      mergedTasks.push(localTask);
+      continue;
     }
 
     mergedTasks.push(remoteTask);
   }
 
   for (const task of remoteById.values()) mergedTasks.push(task);
-  return { ...remote, tasks: mergedTasks };
+  return { data: { ...remote, tasks: mergedTasks }, conflicts };
+}
+
+function syncBaseVersion(task: PlannerTask): number {
+  const version = Math.max(task.version ?? 1, 1);
+  return task.syncStatus === "pending_create" ? version : Math.max(version - 1, 1);
+}
+
+function mergeSyncConflicts(current: TaskSyncConflict[], fresh: TaskSyncConflict[], data: PlannerData): TaskSyncConflict[] {
+  const freshById = new Map(fresh.map((item) => [item.id, item]));
+  const taskById = new Map(data.tasks.map((task) => [task.id, task]));
+  for (const item of current) {
+    const task = taskById.get(item.id);
+    if (task?.syncStatus === "conflict" && !freshById.has(item.id)) {
+      freshById.set(item.id, { ...item, localTask: task });
+    }
+  }
+  return Array.from(freshById.values());
 }
 
 function periodDateRange(value: string, mode: Exclude<ViewMode, "全览">): [string, string] {

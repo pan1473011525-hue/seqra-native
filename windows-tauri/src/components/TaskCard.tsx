@@ -1,6 +1,6 @@
 import { useState, useCallback } from "react";
-import type { DensityMode, NoteColor, PlannerTask, QuickView, TaskPriority, TaskStatus } from "../types";
-import { ArchiveRestore, Edit3, GripVertical, Trash2 } from "lucide-react";
+import type { DensityMode, NoteColor, PlannerTask, QuickView, TaskPriority, TaskStatus, TaskSyncStatus } from "../types";
+import { ArchiveRestore, CheckCircle2, CloudUpload, Edit3, GripVertical, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 
 const priorities: TaskPriority[] = ["高", "中", "低"];
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
@@ -104,6 +104,7 @@ export function TaskCard(props: TaskCardProps) {
           <div className="task-title-row">
             <GripVertical size={12} />
             <h2 data-no-canvas-open>{task.title}</h2>
+            <TaskSyncIndicator status={task.syncStatus} />
           </div>
           <time data-no-canvas-open>{task.start} / {task.end}</time>
           <div className="task-tags" data-no-canvas-open>
@@ -140,6 +141,7 @@ export function TaskCard(props: TaskCardProps) {
           <div className="task-title-row">
             <GripVertical size={13} />
             <h2 data-no-canvas-open>{task.title}</h2>
+            <TaskSyncIndicator status={task.syncStatus} />
           </div>
           <time data-no-canvas-open>{task.start} / {task.end}</time>
         </header>
@@ -198,5 +200,25 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
       <span className="card-field-label">{label}</span>
       <div className="card-field-value">{children}</div>
     </div>
+  );
+}
+
+function TaskSyncIndicator({ status }: { status?: TaskSyncStatus | null }) {
+  const resolved = status ?? "synced";
+  const detail: Record<TaskSyncStatus, { label: string; icon: typeof CheckCircle2 }> = {
+    synced: { label: "已同步", icon: CheckCircle2 },
+    pending_create: { label: "待同步：新建任务", icon: CloudUpload },
+    pending_update: { label: "待同步：本地修改", icon: CloudUpload },
+    pending_delete: { label: "待同步：删除任务", icon: CloudUpload },
+    syncing: { label: "同步中", icon: RefreshCw },
+    failed: { label: "同步失败，已保留本地修改", icon: TriangleAlert },
+    conflict: { label: "发现数据冲突", icon: TriangleAlert },
+  };
+  const current = detail[resolved];
+  const Icon = current.icon;
+  return (
+    <span className={`task-sync-indicator ${resolved}`} title={current.label} aria-label={current.label} data-no-canvas-open>
+      <Icon size={13} />
+    </span>
   );
 }

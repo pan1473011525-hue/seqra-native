@@ -138,5 +138,28 @@ export interface LanSyncPushResult {
   accepted: number;
   rejected: number;
   acceptedTasks: PlannerTask[];
-  rejectedTaskIds: string[];
+  rejectedTasks: SyncRejectedTask[];
+}
+
+export interface SyncRejectedTask {
+  id: string;
+  reason: string;
+  clientVersion?: number | null;
+  serverVersion?: number | null;
+}
+
+export interface TaskSyncConflict {
+  id: string;
+  localTask: PlannerTask;
+  serverTask: PlannerTask | null;
+  serverVersion?: number | null;
+}
+
+export interface SyncOverview {
+  lastSyncTime: string | null;
+  lastSyncResult: string | null;
+  lastSyncCount: number;
+  pendingCount: number;
+  failedCount: number;
+  conflictCount: number;
 }

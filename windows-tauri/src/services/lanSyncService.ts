@@ -1,4 +1,4 @@
-import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, TaskPriority, TaskStatus } from "../types";
+import type { DailyTaskPlacement, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, SyncRejectedTask, TaskPriority, TaskStatus } from "../types";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -160,9 +160,9 @@ export const lanSyncService = {
       acceptedTasks: acceptedItems
         .map(toAcceptedPlannerTask)
         .filter((task): task is PlannerTask => task !== null),
-      rejectedTaskIds: rejectedItems
-        .map((item) => item.id)
-        .filter((id): id is string => typeof id === "string" && id.length > 0),
+      rejectedTasks: rejectedItems
+        .map(toSyncRejectedTask)
+        .filter((item): item is SyncRejectedTask => item !== null),
     };
   },
 
@@ -261,7 +261,20 @@ function toAcceptedPlannerTask(item: SyncPushItemDTO): PlannerTask | null {
   return { ...toPlannerTask(item.task), syncStatus: "synced" };
 }
 
+function toSyncRejectedTask(item: SyncPushItemDTO): SyncRejectedTask | null {
+  if (typeof item.id !== "string" || item.id.length === 0) return null;
+  return {
+    id: item.id,
+    reason: typeof item.reason === "string" && item.reason ? item.reason : "同步被服务器拒绝",
+    clientVersion: typeof item.clientVersion === "number" ? item.clientVersion : null,
+    serverVersion: typeof item.serverVersion === "number" ? item.serverVersion : null,
+  };
+}
+
 function toServerTask(task: PlannerTask): ServerTaskDTO {
+  const version = task.syncStatus === "pending_create"
+    ? (typeof task.version === "number" ? task.version : undefined)
+    : Math.max((task.version ?? 1) - 1, 1);
   return {
     id: task.id,
     title: task.title,
@@ -278,7 +291,7 @@ function toServerTask(task: PlannerTask): ServerTaskDTO {
     created_at: task.createdAt ?? null,
     updated_at: task.updatedAt ?? null,
     deleted_at: task.deletedAt ?? null,
-    version: typeof task.version === "number" ? task.version : undefined,
+    version,
     last_modified_by: task.lastModifiedBy ?? "local_user",
     sync_status: task.syncStatus ?? "synced",
     sort_order: task.order,

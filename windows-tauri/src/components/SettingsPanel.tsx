@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Database, FolderSync, Info, Monitor, SlidersHorizontal, X } from "lucide-react";
-import type { BackupInfo, LanSyncConfig, LanSyncHealth, ThemeMode } from "../types";
+import type { BackupInfo, LanSyncConfig, LanSyncHealth, SyncOverview, TaskSyncConflict, ThemeMode } from "../types";
 
 type SettingsTab = "通用" | "任务" | "数据" | "备份" | "同步" | "关于";
 const themeOptions: { value: ThemeMode; label: string }[] = [
@@ -32,6 +32,9 @@ export function SettingsPanel(props: {
   onTestLanSync: (config: LanSyncConfig) => Promise<LanSyncHealth | null>;
   onPullLanSync: (config: LanSyncConfig) => Promise<string | null>;
   onPushLanSync: (config: LanSyncConfig) => Promise<string | null>;
+  syncOverview: SyncOverview;
+  syncConflicts: TaskSyncConflict[];
+  onResolveSyncConflict: (conflict: TaskSyncConflict, choice: "local" | "server") => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState<SettingsTab>("通用");
   const [backups, setBackups] = useState<BackupInfo[] | null>(null);
@@ -41,7 +44,7 @@ export function SettingsPanel(props: {
   const [lanConfig, setLanConfig] = useState<LanSyncConfig>(props.initialLanSyncConfig);
   const [lanHealth, setLanHealth] = useState<LanSyncHealth | null>(null);
   const [lanStatus, setLanStatus] = useState("尚未测试连接");
-  const [lanLoading, setLanLoading] = useState<"test" | "pull" | "push" | null>(null);
+  const [lanLoading, setLanLoading] = useState<"test" | "pull" | "push" | "resolve" | null>(null);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -102,6 +105,12 @@ export function SettingsPanel(props: {
     setLanLoading("push");
     const message = await props.onPushLanSync(lanConfig);
     if (message) setLanStatus(message);
+    setLanLoading(null);
+  }
+
+  async function resolveConflict(conflict: TaskSyncConflict, choice: "local" | "server") {
+    setLanLoading("resolve");
+    await props.onResolveSyncConflict(conflict, choice);
     setLanLoading(null);
   }
 
@@ -171,7 +180,11 @@ export function SettingsPanel(props: {
             ["LAN 同步", "手动同步"],
             ["服务器连接", lanStatus],
             ["服务版本", lanHealth?.version ?? "未连接"],
-            ["服务 ID", lanHealth?.serverId ?? "未连接"],
+            ["最后同步", formatSyncTime(props.syncOverview.lastSyncTime)],
+            ["同步结果", props.syncOverview.lastSyncResult ?? "尚未进行"],
+            ["本次处理", props.syncOverview.lastSyncTime ? `${props.syncOverview.lastSyncCount} 项` : "—"],
+            ["待同步", `${props.syncOverview.pendingCount} 项`],
+            ["失败 / 冲突", `${props.syncOverview.failedCount} / ${props.syncOverview.conflictCount}`],
           ]} />
           <div className="settings-lan-form">
             <label>
@@ -187,8 +200,9 @@ export function SettingsPanel(props: {
             <button onClick={saveLanConfig}>保存地址</button>
             <button className="primary" onClick={testLanConnection} disabled={lanLoading !== null}>{lanLoading === "test" ? "测试中..." : "测试连接"}</button>
             <button onClick={pullLanTasks} disabled={lanLoading !== null}>{lanLoading === "pull" ? "拉取中..." : "拉取任务"}</button>
-            <button onClick={pushLanTasks} disabled={lanLoading !== null}>{lanLoading === "push" ? "推送中..." : "推送任务"}</button>
+            <button onClick={pushLanTasks} disabled={lanLoading !== null}>{lanLoading === "push" ? "同步中..." : "重新同步"}</button>
           </div>
+          <SyncConflictList conflicts={props.syncConflicts} loading={lanLoading === "resolve"} onResolve={resolveConflict} />
           <p className="settings-copy">当前为手动 LAN 同步基础版，不做后台自动同步，不启用账号或云端依赖。</p>
         </SettingsSection>
       );
@@ -268,6 +282,45 @@ function InfoGrid({ items }: { items: [string, string][] }) {
       ))}
     </dl>
   );
+}
+
+function SyncConflictList({ conflicts, loading, onResolve }: {
+  conflicts: TaskSyncConflict[];
+  loading: boolean;
+  onResolve: (conflict: TaskSyncConflict, choice: "local" | "server") => void;
+}) {
+  if (conflicts.length === 0) return null;
+  return (
+    <section className="settings-sync-conflicts" aria-label="同步冲突">
+      <div>
+        <strong>发现数据冲突</strong>
+        <span>本地版本不会被自动覆盖。</span>
+      </div>
+      <ul>
+        {conflicts.map((conflict) => (
+          <li key={conflict.id}>
+            <div className="settings-sync-conflict-title">
+              <strong>{conflict.localTask.title || "未命名任务"}</strong>
+              <small>本地 v{conflict.localTask.version ?? "-"} / 服务器 v{conflict.serverTask?.version ?? conflict.serverVersion ?? "-"}</small>
+            </div>
+            <div className="settings-sync-conflict-actions">
+              <button type="button" onClick={() => onResolve(conflict, "local")} disabled={loading}>保留本地</button>
+              <button type="button" onClick={() => onResolve(conflict, "server")} disabled={loading || !conflict.serverTask} title={conflict.serverTask ? "使用服务器版本" : "请先拉取服务器版本"}>使用服务器版本</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function formatSyncTime(value: string | null): string {
+  if (!value) return "尚未进行";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  const datePart = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const timePart = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+  return `${datePart} ${timePart}`;
 }
 
 function BackupList({ backups, onRestore, restoreDisabled }: { backups: BackupInfo[] | null; onRestore: (backup: BackupInfo) => void; restoreDisabled: boolean }) {
