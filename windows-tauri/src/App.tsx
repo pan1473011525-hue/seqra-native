@@ -529,6 +529,47 @@ export function App() {
     setWorkspaceMode("canvas");
   }
 
+  async function addCanvasText() {
+    if (!canvasOwnerTaskId) {
+      showToast("请先从任务卡片进入画布", "error");
+      return;
+    }
+    try {
+      const offset = (canvasItems.filter((item) => !item.deletedAt).length % 8) * 18;
+      const item = await plannerRepository.addTaskCanvasTextItem(canvasOwnerTaskId, "双击编辑文字", 160 + offset, 120 + offset);
+      setCanvasItems((current) => [...current, item]);
+      showToast("已添加文字", "success");
+    } catch (err) {
+      showToast(`添加文字失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
+  async function addCanvasImage() {
+    if (!canvasOwnerTaskId) {
+      showToast("请先从任务卡片进入画布", "error");
+      return;
+    }
+    try {
+      const { open } = await import("@tauri-apps/plugin-dialog");
+      const filePath = await open({
+        filters: [{ name: "图片", extensions: ["png", "jpg", "jpeg", "webp"] }],
+        multiple: false,
+      });
+      if (!filePath) {
+        showToast("已取消添加图片", "success");
+        return;
+      }
+      const sourcePath = typeof filePath === "string" ? filePath : (filePath as { path: string }).path;
+      const copiedPath = await plannerRepository.importCanvasImage(sourcePath);
+      const offset = (canvasItems.filter((item) => !item.deletedAt).length % 8) * 18;
+      const item = await plannerRepository.addTaskCanvasImageItem(canvasOwnerTaskId, copiedPath, 180 + offset, 140 + offset);
+      setCanvasItems((current) => [...current, item]);
+      showToast("已添加图片", "success");
+    } catch (err) {
+      showToast(`添加图片失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    }
+  }
+
   async function updateCanvasItem(item: TaskCanvasItem) {
     try {
       const updated = await plannerRepository.updateTaskCanvasItem(item);
@@ -801,6 +842,8 @@ export function App() {
             <TaskCanvas
               ownerTask={canvasOwnerTask}
               items={canvasItems}
+              onAddText={addCanvasText}
+              onAddImage={addCanvasImage}
               onUpdateItem={updateCanvasItem}
               onRemoveItem={removeCanvasItem}
               onBack={openPlanner}
