@@ -933,6 +933,7 @@ export function App() {
         </header> : null}
         {isTrashPage ? <WorkspaceSubpageHeader title="回收站" onBack={() => setQuickView("当前周期")} /> : null}
 
+        <div className="workspace-content">
         {workspaceMode === "planner" ? (
           <>
             {isTrashPage ? <section className="trash-page-intro" aria-label="回收站说明">
@@ -1014,6 +1015,7 @@ export function App() {
           />
         )}
 
+        </div>
         {workspaceMode !== "canvas" && !isTrashPage ? <button className="floating-add" title="新增任务" aria-label="新增任务" onClick={startNewTask}>
           <CirclePlus size={22} />
         </button> : null}
