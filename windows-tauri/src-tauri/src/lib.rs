@@ -522,15 +522,29 @@ fn discover_local_network(port: Option<u16>) -> Result<local_network::LocalNetwo
 }
 
 fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
-    let root = app.path().resource_dir().map_err(|_| "未找到应用资源目录" )?
+    let resource_dir = app.path().resource_dir().map_err(|_| "未找到应用资源目录")?;
+    let production_root = resource_dir.join("lan-server");
+    let development_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
         .join("lan-server");
-    let node = root.join("node").join("node.exe");
-    let server = root.join("server");
-    if !node.is_file() || !server.join("src").join("index.js").is_file() {
-        return Err("局域网服务资源不完整，请重新安装 Seqra".into());
+    let candidates = [production_root, development_root];
+
+    for root in candidates {
+        let node = root.join("node").join("node.exe");
+        let server = root.join("server");
+        let entry = server.join("src").join("index.js");
+        eprintln!("[SeqraLAN] LAN server path: {}", root.display());
+        eprintln!("[SeqraLAN] node.exe: {} exists={}", node.display(), node.is_file());
+        eprintln!("[SeqraLAN] server entry: {} exists={}", entry.display(), entry.is_file());
+        if node.is_file() && entry.is_file() {
+            return Ok((node, server));
+        }
     }
-    Ok((node, server))
+
+    Err(format!(
+        "LAN server resources missing: {}",
+        resource_dir.join("lan-server").display()
+    ))
 }
 
 fn server_status(state: &LanServerState) -> Result<LanServerStatus, String> {
