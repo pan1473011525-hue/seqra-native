@@ -281,6 +281,14 @@ TaskCard **固定结构**（Mac 对齐）：
 - 主界面个人数据区只放回收站、设置；导入/导出在设置页"数据"，备份相关在设置页"备份"
 - `sync_state`、`projects`、`users` 表 schema 已就绪但前端完全未使用
 
+## 10.1 Canvas 数据约束
+
+Windows Canvas 必须保持 Mac 语义：它是任务关联的**本地创作画布**，用于图片、文字、灵感草稿和临时排版；不是协作数据，也不是跨设备工作数据。
+
+- 允许：SQLite 本地保存、`canvas-assets/` 本地素材管理、本地 SQLite Backup 恢复。
+- 禁止：将 Canvas item 上传 Server、增加 Canvas Sync API、将 Canvas assets 加入 LAN payload、将 Canvas 加入 legacy JSON 导入导出或多端冲突解决。
+- 备份用于恢复同一设备；Canvas 图片以本地路径引用，恢复时须保留相应素材目录。
+
 ---
 
 ## 11. Windows 开发禁止事项
@@ -313,6 +321,7 @@ TaskCard **固定结构**（Mac 对齐）：
 26. 禁止在月/季度/全览/过往/已完成/回收站显示周日期条
 27. 禁止在 Tauri 正式界面暴露浏览器默认右键菜单
 28. 禁止使用 CSS 文字图标或旧版图标冒充正式 App 图标
+29. 禁止将 Canvas item 或 Canvas assets 加入 Server/LAN payload，或以“跨端对齐”为由设计 Canvas Sync
 
 ---
 
@@ -346,13 +355,17 @@ TaskCard **固定结构**（Mac 对齐）：
 
 ## 13. 下一阶段建议
 
-| 推荐顺序 | 下一轮任务 | 原因 | 涉及文件 | 风险 | 验收标准 |
-|---|---|---|---|---|---|
-| **1（最优先）** | 设置页框架细化 | 承接导入/导出/备份/备份列表/关于等低频能力，避免主界面回退 | App.tsx, SettingsPanel.tsx, styles.css | 中：新增视图 | 设置视图可用；主界面个人数据仍只保留回收站/设置 |
-| **2** | 主界面实机细节回归 | 防止已确认 shell 行为被旧文档拉回 | App.tsx, TaskCard.tsx, styles.css | 低：小步 UI 回归 | 快速查看、个人数据、模块右键、标题、周日期条、默认密度均符合第 14 章 |
-| **3** | 备份入口迁移到设置页 | 数据能力已有，但不应占据主界面 | App.tsx, styles.css | 中：需设计设置页承接 | 创建备份/备份列表只能在设置页出现 |
-| **4** | 深色模式基础 | 视觉对齐的重要一步 | styles.css, App.tsx | 中：需测所有组件 | 跟随系统/浅色/深色三档 |
-| **5** | 今日任务（每日看板） | Mac 1.5.x 核心功能 | 新建 DailyBoard.tsx, Rust 扩展 | 高：需 Rust + 前端 | 日期切换 + 任务添加/移除 |
+### 已完成
+
+- Task 数据同步、Module metadata、Daily Board placement 与 Task SyncStatus 生命周期已进入 Windows 工作数据协议。
+- Canvas 已按 Mac 语义回正为本地文字/图片创作画布。
+
+| 推荐顺序 | 下一轮任务 | 边界 | 验收标准 |
+|---|---|---|---|
+| **1** | Canvas 本地能力完善 | 只改本地 SQLite/UI/素材管理；不接 Server、LAN、JSON | 图片拖入/缩放、文字编辑、对齐、分组、撤销恢复可用 |
+| **2** | JSON v2（如需要） | 不修改 legacy `tasks + modules` | 完整迁移范围和冲突策略独立设计 |
+| **3** | 同步冲突 UI | 仅 Task/Module/Daily Board 工作数据 | `conflict` / `failed` 可见且可处理 |
+| **4** | Windows 体验细节优化 | 保持第 14 章主界面规则 | 不回退已实机确认 shell 结构 |
 
 ---
 

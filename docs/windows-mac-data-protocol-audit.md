@@ -10,15 +10,42 @@
 
 ## 0. 结论摘要
 
-Windows 当前已把主要功能语义拉回 Mac/iOS 标准：任务、今日任务 placement、任务画布 text/image、SQLite 备份边界、legacy JSON 边界、LAN task metadata 和 daily placement 已基本对齐。
+Windows 当前已把主要工作数据语义拉回 Mac/iOS 标准：任务、模块 metadata、今日任务 placement、任务同步 metadata 和 SyncStatus 生命周期均走统一 Server 协议。
 
-但“表面功能一致”仍不等于“协议完全一致”。当前最大剩余风险集中在三处：
+Canvas 不属于跨设备工作数据。它是设备级个人创作空间，**不接 Server、不接 LAN、不接 legacy JSON，也不参与冲突解决**。因此“Canvas 尚无 LAN payload”不是缺陷、更不是 P0；这是产品的数据边界。
 
-1. **Canvas 尚无 LAN / Server payload**：Mac 和 Windows 都有 `task_canvas_items` 本地表，但 server schema/API 当前没有 `task_canvas_items`，因此 Mac → Server → Windows 或 Windows → Server → Mac 不能同步画布。这是 Canvas 跨端数据互通的 P0。
-2. **Windows Module 运行时仍是 `string[]`**：SQLite 有 `modules.id/sort_order/created_at/updated_at/deleted_at`，server 也返回 module DTO，但 Windows TS/Rust 对 UI 暴露为模块名数组，会丢 module id/order/tombstone metadata。这是 P1。
-3. **Windows task sync metadata 已透传但状态流转仍偏弱**：Windows push 带 `version/updatedAt/lastModifiedBy/deletedAt`，但本地编辑未使用 `pending_update` 状态流，push accepted 后也未把 server accepted version 回写本地。这是 P1。
+建议：后续优先完善 Windows 本地 Canvas 能力、同步冲突 UI 和 JSON v2（如确有完整迁移需求），不要设计 Canvas Sync。
 
-建议：在继续做新功能前，先补 Canvas sync 协议设计与实现；其次补 Windows module DTO；然后补 Windows push accepted result 回写和 pending 状态流。
+## 0.1 数据生命周期分类
+
+### A. 跨设备同步数据
+
+通过 `Mac / iOS → Server → Windows` 统一协议流转，不存在 Mac 与 Windows 的直接同步。
+
+| 数据 | 进入 Server 的内容 |
+|-|-|
+| Task | `id`、标题、状态、开始/结束日期、模块、负责人、优先级、便签、排序及 `version/updatedAt/lastModifiedBy/deletedAt/syncStatus` |
+| Module | `id`、名称、`sortOrder`、`createdAt`、`updatedAt`、`deletedAt` |
+| Daily Board | `daily_task_placements`：`id/taskId/date/sortOrder/createdAt/updatedAt/deletedAt` |
+
+### B. 本地设备数据
+
+| 数据 | 边界 |
+|-|-|
+| Task Canvas | 本地创作画布，用于图片记录、灵感整理、草稿、文字笔记和临时排版；与 Task 弱关联，每台设备独立存在。`task_canvas_items` 与 `canvas-assets/` 不上传、不拉取、不参与冲突解决。 |
+| 本地设置 | 主题、窗口状态、快捷键、用户偏好等设备级状态，不进入 Server。 |
+
+### C. 本地备份数据
+
+SQLite Backup 用于恢复同一设备的本地数据，不是跨设备同步。备份覆盖数据库中的 `tasks`、`modules`、`daily_task_placements`、`task_canvas_items`、`sync_state` 与本地设置引用；Canvas 图片以 `canvas-assets/` 本地路径引用，恢复时必须保留对应本地素材目录。
+
+## 0.2 Sync Boundary Rule
+
+> Server Sync 只负责工作数据，不负责个人创作数据。
+
+允许：`Mac 创建任务 → Server → Windows 获取任务`。
+
+禁止：`Mac Canvas → Server → Windows Canvas`，以及将 Canvas item 或 Canvas asset 加入 LAN payload。
 
 ## 1. 当前 Git 状态
 
@@ -50,8 +77,8 @@ status: ?? reasonix.toml
 | dueDate | Mac `end: Date`，SQLite/API `due_date` 为 `yyyy-MM-dd` | TS `end: string`，格式 `yyyy-MM-dd` | `due_date` | ✅ 存储/协议一致 |
 | createdAt | Mac `Date` / SQLite `created_at TEXT` ISO | TS optional `createdAt` / Rust optional / SQLite `created_at` | `created_at` ISO | ✅ 已透传；新增任务默认由 DB/server 补 |
 | updatedAt | Mac `Date` / SQLite `updated_at TEXT` ISO | TS optional `updatedAt` / Rust optional / SQLite `updated_at` | `updated_at` ISO | ✅ 已透传；Windows 本地编辑会刷新 DB `updated_at` |
-| version | Mac `Int` / SQLite `version INTEGER` | TS optional `version` / Rust optional / SQLite `version` | `version INTEGER` | ⚠️ 透传已补；push accepted 后未回写本地版本 |
-| syncStatus | Mac `SyncStatus`：`synced/pending_create/pending_update/pending_delete/conflict` | TS union + string；SQLite `sync_status` | `sync_status` | ⚠️ 字段存在；Windows 本地流转弱，主要依赖 push-all |
+| version | Mac `Int` / SQLite `version INTEGER` | TS optional `version` / Rust optional / SQLite `version` | `version INTEGER` | ✅ accepted result 已回写本地版本 |
+| syncStatus | Mac `SyncStatus`：`synced/pending_create/pending_update/pending_delete/conflict` | TS union（另含本地 `syncing/failed`）；SQLite `sync_status` | `sync_status` | ✅ 本地 pending、push、accepted/rejected、pull 合并均已覆盖 |
 | lastModifiedBy | Mac `String`，默认 `local_user` | TS optional / Rust optional / SQLite `last_modified_by` | `last_modified_by` | ✅ 已透传；Windows 固定 `local_user` |
 | deletedAt | Mac `Date?` / SQLite `deleted_at` tombstone | TS `deletedAt?: string|null` / SQLite `deleted_at` | `deleted_at` | ✅ soft delete 一致 |
 
@@ -98,11 +125,11 @@ status: ?? reasonix.toml
 | 项 | 状态 |
 |-|-|
 | 任务关联 module name | ✅ 三端一致 |
-| module id/order/tombstone metadata | ⚠️ Windows UI/repository 对外丢失 |
+| module id/order/tombstone metadata | ✅ Windows `PlannerModule` DTO 与 SQLite repository 已保留 |
 | 左侧模块统计 | ✅ Windows 为 UI 计算，按未删除 tasks 统计，不影响协议 |
-| module LAN 完整同步 | ⚠️ pull 只保留 name；push 不发送 module DTO |
+| module LAN metadata | ✅ Server DTO 可被 Windows 保留；UI 仍消费 name 列表 |
 
-风险等级：**P1**。当前不一定导致任务数据丢失，因为 task 持有 module name；但会丢 module 表 metadata，且 server/iOS 已经保留更多信息。
+风险等级：**低**。任务仍以 module name 关联，Module DTO 用于保留顺序、时间戳和 tombstone metadata。
 
 ## 4. Daily Board 审计
 
@@ -223,10 +250,10 @@ deletedAt
 |-|-|
 | SQLite backup | ✅ 整库包含 `task_canvas_items` |
 | Legacy JSON | ✅ 不包含 Canvas，符合边界 |
-| LAN Server | ❌ server schema/API 当前无 `task_canvas_items` |
-| Mac ↔ Windows Canvas sync | ❌ 不能通过现有 LAN 完成 |
+| LAN Server | 🚫 不进入 Server，属明确产品边界 |
+| Mac ↔ Windows Canvas sync | 🚫 不设计、不实现 |
 
-风险等级：**P0**。本地模型已回正，但跨端 Canvas 数据协议尚不存在。
+风险等级：**P2（本地能力）**。本地模型已回正；后续只完善创作体验，不增加跨端协议。
 
 ## 6. JSON Import / Export 审计
 
@@ -319,7 +346,7 @@ deletedAt
 - `daily_task_placements`（GET 附带 active placements）
 - task sync metadata：`version/updated_at/last_modified_by/deleted_at/sync_status`
 
-不支持：
+明确不支持（产品边界）：
 - `task_canvas_items`
 - canvas image assets
 - module mutation push
@@ -330,34 +357,34 @@ deletedAt
 |-|-|
 | tasks | ✅ server GET → Windows `toPlannerTask` |
 | task metadata | ✅ Windows 已解析 `created_at/updated_at/version/sync_status/last_modified_by` |
-| modules | ⚠️ Windows 只保留 name，不保留 id/sort_order/deleted_at |
+| modules | ✅ Windows 保留 `PlannerModule` metadata，UI 同时保留 name 列表 |
 | daily placements | ✅ Windows pull 落库 |
-| canvas | ❌ server 无 payload |
+| canvas | 🚫 不参与 Server Sync |
 
 ### 8.3 Windows → Server → Mac
 
 | 数据 | 当前状态 |
 |-|-|
 | tasks | ✅ Windows push `/api/v1/sync/push` |
-| task metadata | ⚠️ push 带 version，但 accepted version 未回写本地 |
+| task metadata | ✅ push accepted 后回写 `version/updatedAt/lastModifiedBy/syncStatus` |
 | task delete tombstone | ✅ `deleted_at` 发送 |
 | daily add/remove | ✅ Windows 调 POST/DELETE placement endpoint |
 | daily reorder | ⚠️ Server 支持，Windows UI 暂未明显暴露 |
 | modules | ❌ Windows 不 push module DTO |
-| canvas | ❌ server 无 payload |
+| canvas | 🚫 不参与 Server Sync |
 
 ### 8.4 关键字段
 
 | 字段 | Pull | Push | 风险 |
 |-|-|-|-|
-| version | ✅ | ✅ | P1：accepted 后未回写 |
-| updatedAt / updated_at | ✅ | ✅ | P1：local pending 状态弱 |
+| version | ✅ | ✅ | 低：accepted result 已回写 |
+| updatedAt / updated_at | ✅ | ✅ | 低：本地 pending 与 pull 合并已覆盖 |
 | lastModifiedBy | ✅ | ✅ | 低 |
 | deletedAt / deleted_at | ✅ | ✅ | 低 |
 
 ### 8.5 结论
 
-LAN tasks + daily placements 已可用，但还不是“全业务协议”。Canvas sync 是 P0；modules metadata 和 push result 回写是 P1。
+LAN 只同步 Task、Module 和 Daily Board placement；Canvas 明确不属于 LAN 协议。Windows 已完成 module metadata 与 task accepted-result/SyncStatus 生命周期对齐。
 
 ## 9. 设置 / UI 状态数据审计
 
@@ -366,7 +393,7 @@ LAN tasks + daily placements 已可用，但还不是“全业务协议”。Can
 | 任务 | SQLite `tasks` | Mac SQLite / iOS SwiftData + cache | 低 |
 | 模块 | SQLite 表存在；TS 暴露 string[] | Mac SQLite + string UI；iOS SharedModuleStore DTO | P1 metadata loss |
 | 今日任务 | SQLite `daily_task_placements` | Mac SQLite / iOS JSON placement store | 低 |
-| Canvas | SQLite `task_canvas_items` + app data `canvas-assets` | Mac SQLite + App Support `canvas-assets` | P0 for LAN sync only |
+| Canvas | SQLite `task_canvas_items` + app data `canvas-assets` | Mac SQLite + App Support `canvas-assets` | P2，本地能力完善 |
 | theme | `localStorage seqra.themeMode` | Mac/iOS 平台设置不同 | P2 |
 | LAN config | `localStorage seqra.lanSync.config` | iOS UserDefaults serverURL；Mac settings/service | P2；未加 token |
 | settings panel UI state | React memory | 平台差异可接受 | 低 |
@@ -376,19 +403,14 @@ LAN tasks + daily placements 已可用，但还不是“全业务协议”。Can
 
 ## 10. P0 必须修复
 
-| 问题 | 影响 | 建议修复 |
-|-|-|-|
-| LAN / Server 不支持 `task_canvas_items` 和 canvas assets | Mac/Windows Canvas 本地模型虽一致，但无法跨端同步；用户会以为 LAN 已覆盖全部业务数据，实际 Canvas 丢失 | 设计 `task_canvas_items` server schema/API；增加 canvas item pull/push；明确图片 asset 同步策略 |
+当前没有 Canvas 相关 P0。Canvas 不同步是明确边界，不应被登记为协议缺口。
 
 ## 11. P1 应该修复
 
 | 问题 | 影响 | 建议修复 |
 |-|-|-|
-| Windows module 运行时只保留 string[] | LAN pull 丢 module id/sort_order/deleted_at；后续模块排序/删除跨端会漂移 | 新增 Windows `PlannerModule` DTO；repository 保留 metadata；UI 可继续消费 name |
-| Windows push accepted result 不回写 task version | 下一次 push 可能因本地 version 旧而冲突，用户看到“刚同步完又冲突” | `lanSyncService.pushPlannerData` 返回 accepted task；App/repository 合并 accepted metadata |
-| Windows syncStatus 流转弱 | 当前 push-all 尚能工作；后续 pending-only 或冲突 UI 会不可靠 | 本地 create/update/delete stamp `pending_*`，push accepted 后置 `synced` |
 | Server GET 只返回 active `daily_task_placements` | Windows replace 可对齐 active 集合，但无法显式接收 daily placement tombstone 历史 | 若未来需要完整冲突/恢复，增加 includeDeleted daily placements 或 changes endpoint |
-| SQLite backup 不包含 canvas image binary，只保存路径 | 换机或移动 app data 时，Canvas 图片可能缺失 | 后续备份 v2 需要把 `canvas-assets/` 纳入包或做 asset manifest |
+| SQLite 备份只保存 Canvas 图片路径引用 | 本机恢复需保留 `canvas-assets/` 目录 | 完善本地备份素材管理；不改为跨设备传输 |
 
 ## 12. P2 后续优化
 
@@ -408,44 +430,26 @@ LAN tasks + daily placements 已可用，但还不是“全业务协议”。Can
 | Module | 70% | task 关联一致，但 module metadata 未完整暴露/同步 |
 | Daily Board | 90% | placement 语义一致；reorder sync 随 UI 待补 |
 | Task Canvas 本地 | 90% | schema/语义已回正；group UI 等高级能力未全量实现 |
-| Task Canvas LAN | 0% | server 无 canvas payload |
+| Task Canvas 跨设备同步 | 不适用 | 产品明确不设计 Canvas Sync |
 | JSON legacy | 95% | 边界一致，文案已清晰 |
 | SQLite Backup | 90% | Windows 已校验扩展表；图片 asset 仍是路径引用 |
 | LAN task sync | 80% | metadata 已透传；accepted 回写和 pending 状态流仍需补 |
 | Settings/UI state | 85% | 本地 UI 状态可接受，LAN config/security 后续增强 |
 
-综合估计：**约 82%**。如果只看本地功能可用性，Windows 已接近 Mac；如果看全业务跨端协议，主要缺口是 Canvas sync、module metadata、sync result 回写。
+综合估计：工作数据协议已可作为三端统一基础；Canvas 以本地能力完整度单独评估，不进入跨端一致率。
 
 ## 14. 下一阶段建议修复顺序
 
-### 1. Canvas LAN 协议设计与实现
+### 已完成的工作数据协议
 
-- 目标：让 `task_canvas_items` 能 Mac/Windows 互通。
-- 修改范围：server schema/API、Mac sync、Windows LAN service/repository；iOS 可暂不接 Canvas。
-- 必须先决定图片 asset 策略：只同步 metadata、局域网上传文件、还是备份包式复制。
-- 风险：P0。
+- Task 数据同步与 metadata 透传。
+- Module metadata DTO 对齐。
+- `daily_task_placements` 同步。
+- Task SyncStatus 生命周期：pending → syncing → synced / failed，pull 保留本地未同步变更。
 
-### 2. Windows task push accepted 回写
+### 下一阶段
 
-- 目标：push 成功后把 server 返回的 `version/updated_at/sync_status` 写回 Windows SQLite。
-- 修改范围：`lanSyncService.ts`、`plannerRepository.ts`、Rust save path 或 dedicated metadata merge。
-- 风险：P1。
-
-### 3. Windows syncStatus 状态流转
-
-- 目标：create/update/delete 明确标记 `pending_*`，push accepted 后 `synced`。
-- 修改范围：App save/delete/restore、Rust save metadata、LAN push result merge。
-- 风险：P1。
-
-### 4. Module metadata DTO
-
-- 目标：Windows 保留 `modules.id/sort_order/created_at/updated_at/deleted_at`，UI 继续用 name。
-- 修改范围：TS types、Rust DTO、repository、LAN pull/push 策略。
-- 风险：P1。
-
-### 5. Backup asset story
-
-- 目标：完整备份不只保存 SQLite，还能恢复 canvas image assets。
-- 修改范围：备份格式或 asset manifest；需要单独设计，不要塞进 legacy JSON。
-- 风险：P1。
-
+1. **Canvas 本地能力完善（P2）**：图片拖入/缩放、文字编辑、对齐、分组、撤销恢复、本地素材管理；不涉及 Server、LAN、JSON 或多端冲突。
+2. **JSON v2（如需要）**：仅在产品需要完整迁移时设计，不破坏 legacy `tasks + modules`。
+3. **同步冲突 UI**：展示并处理 Task/Module/Daily Board 的 `conflict` / `failed` 状态。
+4. **Windows 体验细节优化**：继续遵守已实机确认的主界面结构。

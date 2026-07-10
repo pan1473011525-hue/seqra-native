@@ -3,11 +3,11 @@
 ## 0. 审计结论摘要
 
 - Windows 不建议继续叠加新功能，建议先回正 Mac/iOS 标准偏差。
-- 最大 P0 风险是 Canvas / 任务画布：Mac 是每个任务独立的图片 + 文字随想速记/创意画布，Windows 当前仍是把其他任务卡片放入画布，功能语义和 schema 均不一致。
-- 第二类 P0/P1 风险集中在跨端数据：Windows TS/Rust 对外模型丢失 `createdAt/updatedAt/version/syncStatus/lastModifiedBy`，LAN sync push 只同步 tasks，pull 忽略 server 已返回的 `daily_task_placements`，Canvas 当前没有 Mac 等价 payload。
+- Canvas 已按 Mac 语义回正为每个任务独立的图片 + 文字随想速记/创意画布；它是设备级个人工作空间，不参与 Server/LAN/JSON 同步。
+- 跨端工作数据通过 `Mac / iOS → Server → Windows` 统一协议流转。Task metadata、Module metadata、Daily Board placement 与 Task SyncStatus 生命周期已纳入 Windows 对齐范围。
 - JSON 导入导出在 Mac 与 Windows 当前均是 legacy `tasks + modules`，因此作为“旧 JSON 迁移”一致；但它不是完整业务备份，不能承诺包含 daily placements / Canvas。
 - SQLite 备份恢复方向基本一致，因备份整库，天然覆盖 daily placements 和 Canvas 表；但 Mac/Windows 恢复校验必需表都未显式要求 `daily_task_placements` / `task_canvas_items`。
-- 下一轮优先修复方向：先重做 Windows Canvas schema + UI + repository/command，再补 LAN daily placements 落库与 TS/Rust 字段透传。
+- 下一轮优先方向：完善 Canvas 本地创作能力、按需设计 JSON v2、补同步冲突 UI 与 Windows 体验细节；不设计 Canvas Sync。
 
 ## 1. 当前 Git 状态
 
@@ -26,10 +26,10 @@
 | 模块系统 | modules 表 + task.module 字符串；删除模块需替换或移至其他 | 基本一致，右键 popover 已对齐 | 基本一致 | P2 | 保持数量统计排除软删除 |
 | 今日任务 | 默认空白，手动从未完成任务添加，SQLite `daily_task_placements` | 已实现 SQLite placements | 基本一致 | P1 | LAN pull/push 对齐 daily placement |
 | 任务总结 | 周/月/季度/年度，复制文本和表格 | Windows 周/月/季度/全览，复制文本/表格已对齐主要格式 | 小差异 | P2 | 是否需要年度模式需人工确认 |
-| Canvas | 任务独立文字/图片画布，拖动/缩放/旋转/复制/分组/样式 | 任务独立，但 item 是任务卡片引用 | 不一致 | P0 | 按 Mac 重做 |
+| Canvas | 任务独立文字/图片画布，设备级个人创作空间 | 已按 text/image 本地画布回正 | 基本一致 | P2 | 完善本地编辑、素材与撤销能力；禁止 Sync |
 | JSON 导入导出 | Legacy JSON 仅 tasks/modules | Windows 也仅 tasks/modules | 作为 legacy 一致 | P1 | 文档明确不含 daily/canvas；后续如做完整迁移需新格式 |
 | SQLite 备份恢复 | 整库备份/恢复，恢复前保护备份 | Windows 已有整库备份/恢复 | 基本一致 | P1 | 校验表建议追加 daily/canvas |
-| LAN 同步 | server tasks-first，iOS已解析 modules/daily placements 并支持 daily mutation | Windows tasks push；pull modules；忽略 daily placements | 不完整 | P0/P1 | 补 daily placement payload；Canvas 需等服务端协议 |
+| LAN 同步 | Server 同步 tasks/modules/daily placements；不含 Canvas | Windows 已同步工作数据 | 基本一致 | P1 | 后续补冲突 UI，不增加 Canvas payload |
 | 设置页 | Mac 独立 Settings，含外观/任务/数据/备份/同步/关于 | Windows modal/sheet，功能基本落位 | 可接受差异 | P2 | 桌面独立窗口可后续评估 |
 | 回收站 | 快速查看含 trash，主界面保留软删除/恢复/永久删除 | Windows 入口在个人数据，功能可用 | 入口差异已用户确认 | P2 | 不回退 |
 
@@ -140,15 +140,15 @@
 ### 6.3 差异
 
 - Mac 删除模块在被任务使用时有替换确认；Windows 固定迁移到“其他”。这是 P2/P1 交互差异，数据不丢但选择少。
-- Windows `PlannerData.modules` 是字符串数组，不含 module id/sort_order/updated_at/deleted_at，LAN pull 可解析 server modules 但本地保存只保留 name 列表。
+- Windows `PlannerData` 同时保留供 UI 使用的模块名称列表与 `PlannerModule` metadata DTO，包含 id/sortOrder/createdAt/updatedAt/deletedAt。
 
 ### 6.4 数据结构影响
 
-- 若要完整同步 modules，需要 Windows TS 增加 Module DTO 或 repository 层保留 metadata；当前业务 UI 可继续用字符串列表。
+- Windows 已以 `PlannerModule` DTO 保留 metadata；业务 UI 仍可消费字符串名称列表。
 
 ### 6.5 Windows 修复要求
 
-- 短期保持字符串模块即可；LAN/JSON 若宣称完整跨端，需要新增 module metadata payload。
+- 保持 UI 模块名称列表与 metadata DTO 并存；legacy JSON 仍维持 `tasks + modules` 边界。
 
 ## 7. 今日任务 / 每日看板
 
@@ -169,7 +169,7 @@
 ### 7.3 差异
 
 - P1：Windows 本地 daily board 已基本对齐。
-- P0/P1：Windows LAN pull 忽略服务端 `/api/v1/tasks?includeDeleted=1` 返回的 `daily_task_placements`；push 不发送 daily placement mutation。iOS 已支持 add/remove/reorder mutations。
+- Windows 已拉取并落库 `daily_task_placements`，并接入 add/remove mutation；DailyBoard reorder UI 仍可按需要补齐。
 
 ### 7.4 数据结构影响
 
@@ -278,7 +278,7 @@
 - 文字保存在 `text_content`，样式保存在 text fields。
 - 位置、尺寸、层级、旋转直接保存在 SQLite item 行。
 - Canvas 随 SQLite 整库备份进入备份；legacy JSON 导出未包含 Canvas。
-- 当前 server/LAN sync 未找到 Canvas endpoint 或 payload；需要人工确认未来协议。
+- Canvas 不进入 server/LAN payload。这是产品数据边界，不需要、也不应设计 Canvas endpoint。
 
 ### 9.6 Windows 当前实现
 
@@ -287,16 +287,15 @@
 - Windows `task_canvas_items` schema 有 `owner_task_id` 和 `task_id`，没有 `item_type/text_content/image_path/text_* / group_id`。
 - UI 渲染的是 `.canvas-task-card`，展示任务标题、模块、负责人、状态、日期、便签。
 
-### 9.7 差异与风险
+### 9.7 历史差异与已完成整改
 
-- P0：功能方向错误。Mac Canvas 是图片/文字创意画布；Windows 是任务卡片布局板。
-- P0：数据结构无法表达 Mac Canvas 数据。Windows schema 无法存 text/image、图片路径、文字样式、group。
-- P0：跨端迁移会丢数据。Mac Canvas 行无法导入 Windows 当前 schema；Windows Canvas 行对 Mac 没有语义。
-- P1：上一轮加的 `owner_task_id` 只修正“每任务独立”，没有修正 item 类型。
+- 以下 P0 是本审计初版发现的历史问题，现已完成整改：Windows 已从任务卡片布局板重做为 text/image 创作画布，schema 已能表达 Mac 的文字、图片、样式和 group 字段。
+- Canvas 不以跨端迁移为目标，因此不再把“Mac Canvas 行能否导入 Windows”或“Canvas LAN payload”列为协议风险。
+- 剩余风险为 P2 本地体验：分组、复制粘贴、缩放、旋转和文字样式 UI 尚未完整对齐。
 
 ### 9.8 Windows 是否需要重做
 
-结论：需要按 Mac 重做，不是轻微修正。
+结论：已按 Mac 语义重做；后续只做本地能力完善，不设计 Canvas Sync。
 
 ### 9.9 Windows 重做建议
 
@@ -311,7 +310,7 @@
 - TS：`CanvasItem` 增加 `itemType,textContent,imagePath,textFontSize,textColor,textBold,textItalic,textAlignment,groupId`，去掉 task-card 引用语义。
 - UI：重写 `TaskCanvas.tsx` 为文字/图片画布；保留从任务卡双击进入。
 - 文件：新增/复用 Tauri dialog 选择图片；图片 copy 到 app data `canvas-assets`，SQLite 只存路径。
-- JSON/LAN：先不宣称支持 Canvas 同步；等 server payload 设计后再接。
+- JSON/LAN：明确不支持 Canvas 同步；Canvas 仅随本机 SQLite 备份及本地素材目录恢复。
 
 ## 10. JSON 导入导出
 
@@ -370,21 +369,19 @@
 
 ### 12.2 Windows 当前实现
 
-- `lanSyncService.pullPlannerData()` 拉 tasks，解析 modules，但忽略 `daily_task_placements`。
-- `pushPlannerData()` 只向 `/api/v1/sync/push` 发送 tasks。
-- `toServerTask()` 没有发送 `version/updated_at/created_at/sync_status/last_modified_by`。
+- `lanSyncService.pullPlannerData()` 拉取 tasks/modules/daily placements，并将工作数据合并到本地 SQLite。
+- `pushPlannerData()` 只发送处于本地待同步状态的 tasks，accepted result 回写 metadata。
+- `toServerTask()` 发送 `version/updated_at/created_at/sync_status/last_modified_by` 等工作数据 metadata。
 
 ### 12.3 差异
 
-- P0/P1：Windows 与 iOS 在 daily placement 同步上不一致。Windows 从 server 拉取后不会还原今日任务。
-- P1：Windows push 没有携带 version，冲突保护弱。
-- P0：Canvas 无 LAN sync 协议，且 Windows Canvas 当前模型错误，不能接协议。
+- Canvas 不在 LAN 协议中，不应作为差异或缺口。
+- 剩余工作是同步冲突 UI 与失败重试体验，而不是扩展同步实体。
 
 ### 12.4 Windows 修复要求
 
-- 先补 `daily_task_placements` pull 落库，随后补 add/remove/reorder mutation。
-- 补 task metadata DTO，push 携带 version/last_modified_by 等字段。
-- Canvas sync 必须等 Mac Canvas schema 被 Windows 对齐后，再设计 server endpoint。
+- 保持 Task、Module、Daily Board 作为唯一 LAN 工作数据实体。
+- 为 `conflict` / `failed` 提供可见、可恢复的 UI；不要增加 Canvas endpoint 或 payload。
 
 ## 13. 设置页
 
@@ -401,11 +398,11 @@
 ### 13.3 差异
 
 - P2：Windows 不是独立设置窗口。
-- P1：同步设置存在但 sync payload 不完整，容易让用户误以为所有业务数据都同步。
+- 同步设置应明确当前范围为 Task、Module、Daily Board；Canvas 和本地设置不属于同步数据。
 
 ### 13.4 Windows 修复要求
 
-- 在补齐 sync 前，设置页同步文案应明确“当前同步范围”。
+- 设置页同步文案持续明确“当前同步范围”，不得暗示 Canvas 或本地设置会跨设备同步。
 - 不要把导入/导出/备份入口放回主界面底栏。
 
 ## 14. 回收站
@@ -467,16 +464,16 @@
 ### 16.2 Windows 当前实现
 
 - App 全局 `contextmenu` preventDefault；模块行自定义右键 popover。
-- Canvas 当前任务卡片版只支持拖动和移除，缺 Mac Canvas 快捷键/右键/复制/分组/样式。
+- Canvas 已是本地 text/image 画布；高级快捷键、复制、分组和样式面板仍可按本地体验补齐。
 
 ### 16.3 差异
 
-- P0/P1：Canvas 交互能力随模型错误一起缺失。
+- P2：Canvas 高级交互尚未完全对齐 Mac，但不影响工作数据同步边界。
 - 主界面右键菜单屏蔽已对齐 Tauri 桌面要求。
 
 ### 16.4 Windows 修复要求
 
-- 重做 Canvas 时同步实现最小快捷键：Delete、Ctrl/Cmd+C、Ctrl/Cmd+V，右键菜单，后续再补 group。
+- 本地 Canvas 可逐步补 Delete、Ctrl/Cmd+C、Ctrl/Cmd+V、右键菜单与 group；不得因此增加 Server/LAN/JSON 同步。
 
 ## 17. 数据结构对齐表
 
@@ -550,10 +547,10 @@
 |---|---|---|---|---|---|
 | tasks pull | `/api/v1/tasks?includeDeleted=1` | 解析 | 解析 | ✅ | 保持 |
 | modules pull | response.modules | 解析 SharedModuleStore | 解析为 names | ⚠️ | 保留 sort/id metadata |
-| daily pull | response.daily_task_placements | 解析 DailyPlacementStore | 忽略 | ❌ | 落库 |
-| tasks push | `/api/v1/sync/push` tasks | 支持 version/conflict | tasks-only, 缺 version | ⚠️ | 补 metadata |
-| daily mutations | REST add/delete/reorder | 支持 pending mutations | 未实现 | ❌ | 补 |
-| canvas sync | 未找到 | 未找到 | 未实现且模型错 | ❌ | 先重做本地，再设计协议 |
+| daily pull | response.daily_task_placements | 解析 DailyPlacementStore | 解析并落库 | ✅ | 保持 |
+| tasks push | `/api/v1/sync/push` tasks | 支持 version/conflict | pending-only，回写 accepted metadata | ✅ | 保持 |
+| daily mutations | REST add/delete/reorder | 支持 pending mutations | add/remove 已接入 | 基本一致 | UI reorder 后再接 |
+| canvas sync | 不适用 | 不适用 | 不适用 | ✅ | 产品边界：不设计、不实现 |
 
 ### 17.6 JSON payload
 
@@ -570,11 +567,8 @@
 
 | 风险 | 等级 | 说明 | 修复方向 |
 |---|---|---|---|
-| Windows Canvas 是任务卡片画布，不是 Mac 图片/文字画布 | P0 | 功能方向错误，跨端数据不可互通 | 重做 schema/Rust/TS/UI |
-| Windows Canvas schema 无法表达 Mac Canvas item | P0 | Mac text/image 数据导入即丢 | 按 Mac `task_canvas_items` 字段迁移 |
-| Windows LAN pull 忽略 daily placements | P0/P1 | iOS/Mac 今日任务同步到 server 后 Windows 看不到 | pull 后落库 |
-| Windows LAN push 不含 daily mutations | P1 | Windows 今日任务改动不同步到 iOS | 增加 add/remove/reorder mutation |
-| Windows task DTO 丢 version/updatedAt/syncStatus | P1 | 冲突处理和同步元信息可能丢 | DTO/mapper 补字段 |
+| DailyBoard reorder UI 尚未暴露 | P2 | Server 已支持排序，Windows 后续可接 UI | 增加本地排序交互后调用现有 mutation |
+| 同步冲突处理暂无 UI | P1 | `conflict` / `failed` 已可持久化但用户不可处理 | 增加冲突与重试界面 |
 | JSON 被误当完整备份 | P1 | daily/canvas 不包含 | 文案说明或新版本化格式 |
 | 备份恢复校验不检查 daily/canvas 表 | P1 | 旧库可能通过校验但缺核心表 | Canvas 重做后补校验 |
 | Summary 年度/全览差异 | P2 | 功能可用但不完全一致 | 人工确认 |
@@ -582,12 +576,10 @@
 
 ## 19. Windows 修复优先级
 
-1. P0：Canvas 按 Mac 重做。
-2. P0/P1：LAN pull 落库 daily placements，push daily mutations。
-3. P1：补齐 PlannerTask metadata 的 TS/Rust/Sync DTO。
-4. P1：备份恢复校验补 daily/canvas 表。
-5. P1：JSON 文案说明，或设计完整导入导出 v2。
-6. P2：Summary 年度模式、Settings 独立窗口、模块删除替换流程等交互细节。
+1. P2：完善 Canvas 本地能力，不增加 Server/LAN/JSON 同步。
+2. P1：如产品需要，设计 JSON v2；保留 legacy `tasks + modules`。
+3. P1：同步冲突 UI 与失败重试体验。
+4. P2：Summary、Settings 与模块等体验细节。
 
 ## 20. 下一轮 Windows 修复计划
 
