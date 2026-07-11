@@ -24,7 +24,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
-import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 
@@ -34,14 +34,15 @@ fun SeqraTaskCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
 ) {
+    val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
     Card(
         modifier = modifier.fillMaxWidth(),
         onClick = onClick ?: {},
         enabled = onClick != null,
         shape = RoundedCornerShape(SeqraRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        colors = CardDefaults.cardColors(containerColor = colorPreset.background),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)),
+        border = BorderStroke(1.dp, colorPreset.border),
     ) {
         Column(
             modifier = Modifier.padding(SeqraSpacing.md),
@@ -61,7 +62,7 @@ fun SeqraTaskCard(
                 StatusPill(task.status)
             }
             Text(
-                text = "${task.module} · ${task.priority?.label ?: "无优先级"}",
+                text = "${task.module} · ${task.priority?.label ?: "无优先级"} · ${colorPreset.displayName}",
                 color = MaterialTheme.colorScheme.secondary,
                 style = MaterialTheme.typography.bodyMedium,
             )
@@ -74,7 +75,7 @@ fun SeqraTaskCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(SeqraRadius.md))
-                        .background(SeqraColors.noteTint.copy(alpha = 0.72f))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.58f))
                         .padding(horizontal = SeqraSpacing.sm, vertical = SeqraSpacing.xs),
                     horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
                     verticalAlignment = Alignment.Top,
@@ -82,7 +83,7 @@ fun SeqraTaskCard(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.StickyNote2,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
+                        tint = colorPreset.accent,
                     )
                     Text(
                         text = task.note.orEmpty(),

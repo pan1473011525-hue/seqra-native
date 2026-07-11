@@ -41,6 +41,7 @@ import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.components.StatusPill
+import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -86,6 +87,7 @@ fun TaskDetailScreen(
         var selectedStatus by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.status) }
         var note by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.note.orEmpty()) }
         var savedHint by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(false) }
+        val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
 
         Column(
             modifier = Modifier
@@ -106,7 +108,7 @@ fun TaskDetailScreen(
                             .width(6.dp)
                             .height(72.dp)
                             .clip(RoundedCornerShape(SeqraRadius.sm))
-                            .background(MaterialTheme.colorScheme.primary),
+                            .background(colorPreset.accent),
                     )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                         Text(task.title, style = MaterialTheme.typography.titleLarge)
@@ -137,6 +139,10 @@ fun TaskDetailScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     DetailMetric("优先级", task.priority?.label ?: "无优先级", modifier = Modifier.weight(1f))
                     DetailMetric("进度", task.status.label, modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    DetailMetric("卡片颜色", colorPreset.displayName, modifier = Modifier.weight(1f))
+                    Spacer(Modifier.weight(1f))
                 }
             }
 

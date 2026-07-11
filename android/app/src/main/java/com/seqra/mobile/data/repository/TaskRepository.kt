@@ -1,8 +1,8 @@
 package com.seqra.mobile.data.repository
 
 import com.seqra.mobile.data.local.SettingsDataStore
-import com.seqra.mobile.data.model.MockTasks
 import com.seqra.mobile.data.model.SeqraDateFormats
+import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
@@ -24,6 +24,8 @@ class TaskRepository(
 ) {
     private val _tasks = MutableStateFlow<List<SeqraTask>>(emptyList())
     val tasks: StateFlow<List<SeqraTask>> = _tasks.asStateFlow()
+    private val _modules = MutableStateFlow<List<SeqraModule>>(emptyList())
+    val modules: StateFlow<List<SeqraModule>> = _modules.asStateFlow()
     private var hasPulledRemoteTasks = false
 
     suspend fun restoreCachedTasks() {
@@ -33,12 +35,13 @@ class TaskRepository(
             _tasks.value = cachedTasks
             hasPulledRemoteTasks = true
         } else {
-            _tasks.value = MockTasks.tasks
+            _tasks.value = emptyList()
         }
     }
 
     suspend fun pullTasks(serverUrl: String): List<SeqraTask> {
-        val remoteTasks = apiClient.fetchTasks(serverUrl).map {
+        val result = apiClient.fetchTasks(serverUrl)
+        val remoteTasks = result.tasks.map {
             it.copy(
                 syncStatus = TaskSyncStatus.SYNCED,
                 lastSyncedAt = SeqraDateFormats.timestamp.format(Instant.now()),
@@ -46,6 +49,7 @@ class TaskRepository(
         }
         hasPulledRemoteTasks = true
         _tasks.value = remoteTasks
+        _modules.value = result.modules
         saveSnapshot(remoteTasks, serverUrl)
         return remoteTasks
     }
@@ -80,11 +84,11 @@ class TaskRepository(
         }
     }
 
-    fun createAndroidDraft(): SeqraTask {
+    fun createAndroidDraft(moduleName: String): SeqraTask {
         val now = SeqraDateFormats.timestamp.format(Instant.now())
         return SeqraTask(
             title = "Android 同步测试 ${LocalDate.now()}",
-            module = "手机端",
+            module = moduleName,
             owner = "我",
             startDate = SeqraDateFormats.day.format(LocalDate.now()),
             dueDate = SeqraDateFormats.day.format(LocalDate.now().plusDays(1)),
@@ -99,8 +103,9 @@ class TaskRepository(
         )
     }
 
-    suspend fun addAndroidDraft(): SeqraTask {
-        val task = createAndroidDraft()
+    suspend fun addAndroidDraft(): SeqraTask? {
+        val moduleName = _modules.value.firstOrNull()?.name ?: return null
+        val task = createAndroidDraft(moduleName)
         _tasks.value = listOf(task) + _tasks.value
         saveSnapshot(_tasks.value, currentServerUrl())
         return task

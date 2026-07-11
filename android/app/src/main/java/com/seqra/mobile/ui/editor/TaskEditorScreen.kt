@@ -1,18 +1,25 @@
 package com.seqra.mobile.ui.editor
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraDateFormats
+import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.Instant
 import java.time.LocalDate
@@ -23,23 +30,35 @@ import java.util.UUID
 @Composable
 fun TaskEditorScreen(
     existingTask: SeqraTask?,
+    modules: List<SeqraModule>,
     onSave: (SeqraTask) -> Unit,
     onBack: () -> Unit,
 ) {
     val isEditing = existingTask != null
+    val moduleNames = remember(modules) {
+        modules.sortedWith(compareBy<SeqraModule> { it.sortOrder }.thenBy { it.name }).map { it.name }
+    }
 
     var title by remember { mutableStateOf(existingTask?.title ?: "") }
-    var module by remember { mutableStateOf(existingTask?.module ?: "手机端") }
+    var module by remember(existingTask?.id, moduleNames) {
+        mutableStateOf(
+            existingTask?.module?.takeIf { it.isNotBlank() }
+                ?: moduleNames.firstOrNull()
+                ?: "",
+        )
+    }
     var owner by remember { mutableStateOf(existingTask?.owner ?: "我") }
     var startDate by remember { mutableStateOf(existingTask?.startDate ?: SeqraDateFormats.day.format(LocalDate.now())) }
     var dueDate by remember { mutableStateOf(existingTask?.dueDate ?: SeqraDateFormats.day.format(LocalDate.now().plusDays(1))) }
     var status by remember { mutableStateOf(existingTask?.status ?: TaskStatus.TODO) }
     var priority by remember { mutableStateOf(existingTask?.priority ?: TaskPriority.MEDIUM) }
     var note by remember { mutableStateOf(existingTask?.note ?: "") }
-    var noteColor by remember { mutableStateOf(existingTask?.noteColor ?: "paper") }
+    var noteColor by remember { mutableStateOf(ColorPresetMapper.canonicalKey(existingTask?.noteColor)) }
 
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
+    var showModulePicker by remember { mutableStateOf(false) }
+    val canSave = title.isNotBlank() && module.isNotBlank()
 
     Scaffold(
         topBar = {
@@ -49,11 +68,11 @@ fun TaskEditorScreen(
                 actions = {
                     TextButton(
                         onClick = {
-                            if (title.isNotBlank()) {
+                            if (canSave) {
                                 onSave(buildTask(existingTask, title, module, owner, startDate, dueDate, status, priority, note, noteColor))
                             }
                         },
-                        enabled = title.isNotBlank(),
+                        enabled = canSave,
                     ) {
                         Text("保存")
                     }
@@ -76,13 +95,41 @@ fun TaskEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                OutlinedTextField(
-                    value = module,
-                    onValueChange = { module = it },
-                    label = { Text("模块分类") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
+                ExposedDropdownMenuBox(
+                    expanded = showModulePicker,
+                    onExpandedChange = {
+                        if (moduleNames.isNotEmpty()) showModulePicker = !showModulePicker
+                    },
+                ) {
+                    OutlinedTextField(
+                        value = module.ifBlank { "暂无模块" },
+                        onValueChange = {},
+                        readOnly = true,
+                        enabled = moduleNames.isNotEmpty(),
+                        label = { Text("模块分类") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showModulePicker)
+                        },
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    ExposedDropdownMenu(
+                        expanded = showModulePicker,
+                        onDismissRequest = { showModulePicker = false },
+                    ) {
+                        moduleNames.forEach { option ->
+                            DropdownMenuItem(
+                                text = { Text(option) },
+                                onClick = {
+                                    module = option
+                                    showModulePicker = false
+                                },
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = owner,
                     onValueChange = { owner = it },
@@ -122,14 +169,39 @@ fun TaskEditorScreen(
                     }
                 }
                 Text("卡片颜色", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    val colors = listOf("paper", "red", "orange", "yellow", "green", "blue", "purple")
-                    colors.forEach { c ->
-                        FilterChip(
-                            selected = noteColor == c,
-                            onClick = { noteColor = c },
-                            label = { Text(c) },
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    ColorPresetMapper.presets.chunked(3).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            row.forEach { preset ->
+                                FilterChip(
+                                    modifier = Modifier.weight(1f),
+                                    selected = noteColor == preset.key,
+                                    onClick = { noteColor = preset.key },
+                                    label = {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xxs),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Box(
+                                                Modifier
+                                                    .size(8.dp)
+                                                    .clip(CircleShape)
+                                                    .background(preset.accent),
+                                            )
+                                            Text(preset.displayName)
+                                        }
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = preset.background,
+                                        selectedLabelColor = preset.accent,
+                                    ),
+                                    border = BorderStroke(1.dp, if (noteColor == preset.key) preset.border else MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
+                                )
+                            }
+                            repeat(3 - row.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
                     }
                 }
             }
@@ -247,7 +319,7 @@ private fun buildTask(
         status = status,
         priority = priority,
         note = note.ifBlank { null },
-        noteColor = noteColor,
+        noteColor = ColorPresetMapper.canonicalKey(noteColor),
         updatedAt = now,
     )
 }

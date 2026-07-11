@@ -165,6 +165,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.TASK_NEW) {
                         TaskEditorScreen(
                             existingTask = null,
+                            modules = state.modules,
                             onSave = { task ->
                                 onCreateTask(task)
                                 navController.popBackStack()
@@ -180,6 +181,7 @@ fun SeqraNavHost(
                         val task = state.tasks.firstOrNull { it.id == taskId }
                         TaskEditorScreen(
                             existingTask = task,
+                            modules = state.modules,
                             onSave = { updated ->
                                 onUpdateTask(updated)
                                 navController.popBackStack()

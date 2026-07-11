@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seqra.mobile.data.local.PairingInfo
 import com.seqra.mobile.data.local.SettingsDataStore
+import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
@@ -34,6 +35,7 @@ data class SyncUiState(
     val pairing: PairingInfo = PairingInfo(),
     val serverInput: String = "",
     val tasks: List<SeqraTask> = emptyList(),
+    val modules: List<SeqraModule> = emptyList(),
     val isWorking: Boolean = false,
     val lastStatus: String = "尚未同步",
     val lastError: String? = null,
@@ -68,12 +70,14 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         pairingRepository.pairingInfo,
         localState,
         taskRepository.tasks,
-    ) { pairing, state, tasks ->
+        taskRepository.modules,
+    ) { pairing, state, tasks, modules ->
         state.copy(
             pairing = pairing,
             serverInput = state.serverInput.ifBlank { pairing.serverUrl },
             connectionStatus = if (!pairing.serverUrl.isBlank()) state.connectionStatus else ConnectionStatus.UNPAIRED,
             tasks = tasks,
+            modules = modules,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
@@ -174,12 +178,20 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addDraftTask() {
         viewModelScope.launch {
-            taskRepository.addAndroidDraft()
-            localState.value = localState.value.copy(
-                lastStatus = "已创建 1 条手机端待推送任务",
-                lastError = null,
-                feedbackMessage = "已新增一条手机端任务",
-            )
+            val task = taskRepository.addAndroidDraft()
+            if (task == null) {
+                localState.value = localState.value.copy(
+                    lastStatus = "暂无模块",
+                    lastError = "暂无模块，请先从电脑拉取模块数据",
+                    feedbackMessage = "暂无模块，请先从电脑拉取模块数据",
+                )
+            } else {
+                localState.value = localState.value.copy(
+                    lastStatus = "已创建 1 条待推送任务",
+                    lastError = null,
+                    feedbackMessage = "已新增一条任务",
+                )
+            }
         }
     }
 

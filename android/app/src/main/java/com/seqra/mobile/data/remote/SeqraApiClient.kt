@@ -1,6 +1,7 @@
 package com.seqra.mobile.data.remote
 
 import com.seqra.mobile.data.model.SeqraDateFormats
+import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
@@ -42,6 +43,11 @@ data class PushResult(
     val rejected: List<PushItemResult>,
 )
 
+data class TaskPullResult(
+    val tasks: List<SeqraTask>,
+    val modules: List<SeqraModule>,
+)
+
 class SeqraApiClient {
     private val client = OkHttpClient.Builder()
         .connectTimeout(8, TimeUnit.SECONDS)
@@ -58,12 +64,14 @@ class SeqraApiClient {
         )
     }
 
-    suspend fun fetchTasks(serverUrl: String): List<SeqraTask> {
+    suspend fun fetchTasks(serverUrl: String): TaskPullResult {
         val body = getJson("$serverUrl/api/v1/tasks?includeDeleted=1")
         val data = body.optJSONArray("data") ?: JSONArray()
-        return (0 until data.length()).mapNotNull { index ->
+        val tasks = (0 until data.length()).mapNotNull { index ->
             data.optJSONObject(index)?.toSeqraTask()
         }
+        val modules = body.optJSONArray("modules").toSeqraModules()
+        return TaskPullResult(tasks = tasks, modules = modules)
     }
 
     suspend fun pushTasks(serverUrl: String, deviceId: String, tasks: List<SeqraTask>): PushResult {
@@ -139,6 +147,24 @@ private fun JSONArray?.toPushItems(): List<PushItemResult> {
     }
 }
 
+private fun JSONArray?.toSeqraModules(): List<SeqraModule> {
+    if (this == null) return emptyList()
+    return (0 until length()).mapNotNull { index ->
+        optJSONObject(index)?.let { json ->
+            val name = json.optString("name").trim()
+            if (name.isBlank()) {
+                null
+            } else {
+                SeqraModule(
+                    id = json.optString("id"),
+                    name = name,
+                    sortOrder = json.optDouble("sort_order", 0.0),
+                )
+            }
+        }
+    }
+}
+
 private fun JSONObject.optionalInt(name: String): Int? =
     if (has(name) && !isNull(name)) optInt(name) else null
 
@@ -185,6 +211,7 @@ private fun SeqraTask.toPushJson(): JSONObject {
         .put("module", module)
         .put("status", status.raw)
         .put("priority", priority?.raw ?: TaskPriority.MEDIUM.raw)
+        .put("note_color", noteColor)
         .put("owner_id", "local_user")
         .put("owner_name", owner)
         .put("start_date", startDate ?: SeqraDateFormats.day.format(java.time.LocalDate.now()))

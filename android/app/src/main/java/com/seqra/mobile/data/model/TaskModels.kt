@@ -62,6 +62,12 @@ data class SeqraTask(
     val lastSyncedAt: String? = null,
 )
 
+data class SeqraModule(
+    val id: String,
+    val name: String,
+    val sortOrder: Double = 0.0,
+)
+
 val TaskStatus.defaultProgress: Int
     get() = when (this) {
         TaskStatus.TODO -> 0
@@ -94,66 +100,4 @@ object SeqraDateFormats {
             .recoverCatching { LocalDate.parse(value.take(10), day).atStartOfDay().toInstant(ZoneOffset.UTC) }
             .getOrDefault(Instant.now())
     }
-}
-
-object MockTasks {
-    val tasks = listOf(
-        SeqraTask(
-            title = "梳理 Android 同步入口",
-            module = "移动端",
-            owner = "我",
-            startDate = "2026-06-29",
-            dueDate = "2026-07-03",
-            status = TaskStatus.IN_PROGRESS,
-            priority = TaskPriority.HIGH,
-            progress = 60,
-            note = "先把设置页入口、状态反馈和任务列表壳子跑顺。",
-            syncStatus = TaskSyncStatus.SYNCED,
-            lastModifiedBy = "desktop",
-            lastSyncedAt = "2026-07-03T02:10:00Z",
-        ),
-        SeqraTask(
-            title = "补齐配对电脑流程草图",
-            module = "同步",
-            owner = "产品",
-            startDate = "2026-07-01",
-            dueDate = "2026-07-04",
-            status = TaskStatus.PLANNING,
-            priority = TaskPriority.MEDIUM,
-            progress = 25,
-            note = "扫码和自动发现后续再接，当前保留可编辑电脑地址。",
-            syncStatus = TaskSyncStatus.SYNCED,
-            lastModifiedBy = "desktop",
-            lastSyncedAt = "2026-07-03T02:10:00Z",
-        ),
-        SeqraTask(
-            title = "确认 Android 端视觉基线",
-            module = "视觉",
-            owner = "设计",
-            startDate = "2026-07-02",
-            dueDate = "2026-07-05",
-            status = TaskStatus.TODO,
-            priority = TaskPriority.MEDIUM,
-            progress = 0,
-            note = "浅色优先，大圆角卡片，后续再精修 flatglass。",
-            syncStatus = TaskSyncStatus.SYNCED,
-            lastModifiedBy = "desktop",
-            lastSyncedAt = "2026-07-03T02:10:00Z",
-        ),
-        SeqraTask(
-            title = "整理回收站展示字段",
-            module = "数据",
-            owner = "我",
-            startDate = "2026-07-03",
-            dueDate = "2026-07-08",
-            status = TaskStatus.DONE,
-            priority = TaskPriority.LOW,
-            progress = 100,
-            note = "本轮只显示数量，详情页后续补。",
-            deletedAt = null,
-            syncStatus = TaskSyncStatus.SYNCED,
-            lastModifiedBy = "desktop",
-            lastSyncedAt = "2026-07-03T02:10:00Z",
-        ),
-    )
 }

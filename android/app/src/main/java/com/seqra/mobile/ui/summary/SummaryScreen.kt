@@ -17,6 +17,7 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.temporal.WeekFields
@@ -127,10 +128,11 @@ fun SummaryScreen(
                             }
                         }
                         items(items, key = { it.id }) { task ->
+                            val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
                             SeqraPanel {
                                 Text(task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${task.module} · ${task.dueDate ?: "未定"}",
+                                    "${task.module} · ${task.dueDate ?: "未定"} · ${colorPreset.displayName}",
                                     color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
