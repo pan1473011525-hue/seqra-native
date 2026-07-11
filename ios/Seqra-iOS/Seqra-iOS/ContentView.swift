@@ -778,6 +778,7 @@ private struct BoardScreen: View {
     let onOpen: (TaskItem) -> Void
     let onEdit: (TaskItem) -> Void
     let onDelete: (TaskItem) -> Void
+    @State private var openSwipeId: String?
     @State private var showSearchPrompt = false
     @State private var completionFilter: BoardCompletionFilter = .unfinished
 
@@ -806,29 +807,16 @@ private struct BoardScreen: View {
                                 .listRowSeparator(.hidden)
                         } else {
                             ForEach(visibleTasks) { task in
-                                Button {
-                                    SeqraHaptics.selection()
-                                    onOpen(task)
-                                } label: {
+                                SwipeActionRow(
+                                    id: task.id.uuidString,
+                                    actionTitle: "删除",
+                                    actionSystemImage: "trash",
+                                    openSwipeId: $openSwipeId,
+                                    onAction: { onDelete(task) },
+                                    onTapContent: { SeqraHaptics.selection(); onOpen(task) }
+                                ) {
                                     TaskCard(task: task, density: .board)
                                 }
-                                .buttonStyle(TaskCardButtonStyle())
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        Button(role: .destructive) {
-                                            SeqraHaptics.warning()
-                                            onDelete(task)
-                                        } label: {
-                                            Label("删除", systemImage: "trash")
-                                        }
-                                        .tint(.red)
-                                        Button {
-                                            SeqraHaptics.light()
-                                            onEdit(task)
-                                        } label: {
-                                            Label("编辑", systemImage: "square.and.pencil")
-                                        }
-                                        .tint(.blue)
-                                    }
                                     .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
                                     .listRowBackground(Color.clear)
                                     .listRowSeparator(.hidden)
@@ -927,6 +915,7 @@ private struct TodoScreen: View {
     let onOpen: (TaskItem) -> Void
     let onEdit: (TaskItem) -> Void
     let onDelete: (TaskItem) -> Void
+    @State private var openSwipeId: String?
     @State private var statusFilter: TodoFilter = .all
     @State private var searchText = ""
     @State private var sortMode: SortMode = .deadline
@@ -961,29 +950,16 @@ private struct TodoScreen: View {
                     ForEach(DeadlineGroup.groups(for: filteredTasks)) { group in
                         Section {
                             ForEach(group.tasks) { task in
-                                Button {
-                                    SeqraHaptics.selection()
-                                    onOpen(task)
-                                } label: {
+                                SwipeActionRow(
+                                    id: task.id.uuidString,
+                                    actionTitle: "删除",
+                                    actionSystemImage: "trash",
+                                    openSwipeId: $openSwipeId,
+                                    onAction: { onDelete(task) },
+                                    onTapContent: { SeqraHaptics.selection(); onOpen(task) }
+                                ) {
                                     TaskCard(task: task, density: .todo)
                                 }
-                                .buttonStyle(TaskCardButtonStyle())
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                        Button(role: .destructive) {
-                                            SeqraHaptics.warning()
-                                            onDelete(task)
-                                        } label: {
-                                            Label("删除", systemImage: "trash")
-                                        }
-                                        .tint(.red)
-                                        Button {
-                                            SeqraHaptics.light()
-                                            onEdit(task)
-                                        } label: {
-                                            Label("编辑", systemImage: "square.and.pencil")
-                                        }
-                                        .tint(.blue)
-                                    }
                                     .listRowInsets(EdgeInsets(top: 5, leading: 20, bottom: 5, trailing: 20))
                                     .listRowBackground(Color.clear)
                                     .listRowSeparator(.hidden)
