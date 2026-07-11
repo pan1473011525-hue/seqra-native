@@ -41,10 +41,8 @@ fun SyncScreen(
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
             SeqraPanel {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text("连接状态", style = MaterialTheme.typography.titleMedium)
                     Text(
                         state.connectionStatus.label,
                         style = MaterialTheme.typography.titleLarge,
@@ -76,6 +74,7 @@ fun SyncScreen(
 
             SeqraPanel {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    Text("同步信息", style = MaterialTheme.typography.titleMedium)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

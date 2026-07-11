@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -30,8 +31,14 @@ import java.time.LocalDate
 
 private enum class TodoFilter(val label: String) {
     All("全部"),
-    Active("未完成"),
-    Done("已完成"),
+    Planning("规划中"),
+    Active("推进中"),
+}
+
+private enum class TodoSortMode(val label: String) {
+    Deadline("按截止日期"),
+    Priority("按优先级"),
+    Status("按进度"),
 }
 
 @Composable
@@ -41,25 +48,23 @@ fun TodoScreen(
 ) {
     var filter by rememberSaveable { mutableStateOf(TodoFilter.All) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    var selectedModule by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val modules = tasks.map { it.module }.distinct().sorted()
+    var showSearchDialog by rememberSaveable { mutableStateOf(false) }
+    var sortMode by rememberSaveable { mutableStateOf(TodoSortMode.Deadline) }
 
     val filtered = tasks
         .filter {
             val matchesFilter = when (filter) {
                 TodoFilter.All -> true
-                TodoFilter.Active -> it.status != TaskStatus.DONE
-                TodoFilter.Done -> it.status == TaskStatus.DONE
+                TodoFilter.Planning -> it.status == TaskStatus.TODO || it.status == TaskStatus.PLANNING
+                TodoFilter.Active -> it.status == TaskStatus.IN_PROGRESS
             }
             val matchesSearch = searchQuery.isBlank() ||
                 it.title.contains(searchQuery, ignoreCase = true) ||
                 it.module.contains(searchQuery, ignoreCase = true) ||
-                (it.note?.contains(searchQuery, ignoreCase = true) == true)
-            val matchesModule = selectedModule == null || it.module == selectedModule
-            matchesFilter && matchesSearch && matchesModule
+                it.owner.contains(searchQuery, ignoreCase = true)
+            matchesFilter && matchesSearch
         }
-        .sortedBy { it.dueLocalDate() }
+        .sortedWith(sortMode.comparator())
 
     val groups = groupedTodos(filtered)
 
@@ -73,16 +78,26 @@ fun TodoScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
-                Text("待办", style = MaterialTheme.typography.titleLarge)
-
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("搜索标题、模块、备注") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                )
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("待办", style = MaterialTheme.typography.titleLarge)
+                        Text(
+                            "按 deadline 自动分组，先处理最紧的任务",
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    IconButton(onClick = { showSearchDialog = true }) {
+                        Icon(Icons.Filled.Search, contentDescription = "搜索待办")
+                    }
+                    IconButton(onClick = { sortMode = sortMode.next() }) {
+                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "切换排序")
+                    }
+                }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TodoFilter.entries.forEach { item ->
@@ -93,24 +108,7 @@ fun TodoScreen(
                         )
                     }
                 }
-
-                if (modules.isNotEmpty()) {
-                    Text("模块", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
-                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                        FilterChip(
-                            selected = selectedModule == null,
-                            onClick = { selectedModule = null },
-                            label = { Text("全部", fontWeight = FontWeight.SemiBold) },
-                        )
-                        modules.forEach { m ->
-                            FilterChip(
-                                selected = selectedModule == m,
-                                onClick = { selectedModule = if (selectedModule == m) null else m },
-                                label = { Text("$m (${tasks.count { it.module == m && it.deletedAt == null }})") },
-                            )
-                        }
-                    }
-                }
+                Text(sortMode.label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
             }
         },
     ) { padding ->
@@ -149,6 +147,44 @@ fun TodoScreen(
                 }
             }
         }
+    }
+
+    if (showSearchDialog) {
+        AlertDialog(
+            onDismissRequest = { showSearchDialog = false },
+            title = { Text("搜索待办") },
+            text = {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    label = { Text("任务、模块、负责人") },
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { searchQuery = "" }) {
+                    Text("清除")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showSearchDialog = false }) {
+                    Text("完成")
+                }
+            },
+        )
+    }
+}
+
+private fun TodoSortMode.next(): TodoSortMode {
+    val all = TodoSortMode.entries
+    return all[(all.indexOf(this) + 1) % all.size]
+}
+
+private fun TodoSortMode.comparator(): Comparator<SeqraTask> {
+    return when (this) {
+        TodoSortMode.Deadline -> compareBy<SeqraTask> { it.dueLocalDate() }.thenBy { it.title }
+        TodoSortMode.Priority -> compareByDescending<SeqraTask> { it.priority?.ordinal ?: -1 }.thenBy { it.dueLocalDate() }
+        TodoSortMode.Status -> compareBy<SeqraTask> { it.status.ordinal }.thenBy { it.dueLocalDate() }
     }
 }
 

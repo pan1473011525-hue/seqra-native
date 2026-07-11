@@ -10,17 +10,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -61,9 +62,6 @@ fun TaskDetailScreen(
                     IconButton(onClick = onEdit) {
                         Icon(Icons.Filled.Edit, contentDescription = "编辑")
                     }
-                    IconButton(onClick = onDelete) {
-                        Icon(Icons.Filled.Delete, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
-                    }
                 },
             )
         },
@@ -103,6 +101,13 @@ fun TaskDetailScreen(
                     horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
                     verticalAlignment = Alignment.Top,
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .width(6.dp)
+                            .height(72.dp)
+                            .clip(RoundedCornerShape(SeqraRadius.sm))
+                            .background(MaterialTheme.colorScheme.primary),
+                    )
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                         Text(task.title, style = MaterialTheme.typography.titleLarge)
                         Text("${task.module} · ${task.owner}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
@@ -125,25 +130,43 @@ fun TaskDetailScreen(
 
             SeqraPanel {
                 Text("完整信息", style = MaterialTheme.typography.titleMedium)
-                DetailRow("模块分类", task.module)
-                DetailRow("负责人", task.owner)
-                DetailRow("开始日期", task.startDate ?: "未定")
-                DetailRow("截止日期", task.dueDate ?: "未定")
-                DetailRow("状态", task.status.label)
-                DetailRow("优先级", task.priority?.label ?: "无优先级")
-                DetailRow("进度表达", task.status.label)
-                DetailRow("便签", task.note?.ifBlank { null } ?: "无")
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    DetailMetric("开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
+                    DetailMetric("截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    DetailMetric("优先级", task.priority?.label ?: "无优先级", modifier = Modifier.weight(1f))
+                    DetailMetric("进度", task.status.label, modifier = Modifier.weight(1f))
+                }
             }
 
             SeqraPanel {
-                Text("快速编辑", style = MaterialTheme.typography.titleMedium)
-                Text("状态", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    TaskStatus.entries.forEach { s ->
-                        FilterChip(selected = selectedStatus == s, onClick = { selectedStatus = s }, label = { Text(s.label) })
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("快速推进", style = MaterialTheme.typography.titleMedium)
+                    Text("完整修改请点编辑", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    TaskStatus.entries.chunked(2).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            row.forEach { s ->
+                                FilterChip(
+                                    modifier = Modifier.weight(1f),
+                                    selected = selectedStatus == s,
+                                    onClick = { selectedStatus = s },
+                                    label = { Text(s.label) },
+                                )
+                            }
+                            if (row.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
-                Text("进度由任务状态表达，不单独编辑百分比。", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+            }
+
+            SeqraPanel {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("便签", style = MaterialTheme.typography.titleMedium)
+                    Text("快速更新", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+                }
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -156,15 +179,26 @@ fun TaskDetailScreen(
                     Text("应用调整", fontWeight = FontWeight.SemiBold)
                 }
             }
+
+            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
+                Text("删除任务", color = MaterialTheme.colorScheme.error)
+            }
             Spacer(Modifier.height(SeqraSpacing.md))
         }
     }
 }
 
 @Composable
-private fun DetailRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.md), verticalAlignment = Alignment.Top) {
-        Text(label, modifier = Modifier.weight(0.34f), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-        Text(value, modifier = Modifier.weight(0.66f), style = MaterialTheme.typography.bodyMedium)
+private fun DetailMetric(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xxs),
+    ) {
+        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
     }
 }

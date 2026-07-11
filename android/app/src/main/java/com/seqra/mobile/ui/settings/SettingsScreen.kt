@@ -2,12 +2,14 @@ package com.seqra.mobile.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
@@ -38,12 +40,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.components.SeqraPanel
-import com.seqra.mobile.ui.components.SettingsActionRow
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.SyncUiState
@@ -85,15 +87,12 @@ fun SettingsScreen(
             item {
                 PairedComputerCard(
                     state = state,
-                    onServerInput = onServerInput,
-                    onSaveServer = onSaveServer,
                     onTestConnection = onTestConnection,
                 )
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Text("任务同步", style = MaterialTheme.typography.titleMedium)
-                    SettingsActionRow(
+                SettingsSection("任务同步") {
+                    SettingsInlineRow(
                         icon = Icons.Filled.CloudDownload,
                         title = "拉取任务",
                         subtitle = "从电脑拉取最新任务到手机",
@@ -102,7 +101,7 @@ fun SettingsScreen(
                         primary = true,
                         onAction = onPullTasks,
                     )
-                    SettingsActionRow(
+                    SettingsInlineRow(
                         icon = Icons.Filled.CloudUpload,
                         title = "推送到电脑",
                         subtitle = if (state.hasLocalChanges) {
@@ -114,7 +113,7 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
                     )
-                    SettingsActionRow(
+                    SettingsInlineRow(
                         icon = Icons.Filled.Link,
                         title = "配对电脑",
                         subtitle = "手动输入或更换电脑端 IP / 端口",
@@ -125,16 +124,15 @@ fun SettingsScreen(
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Text("数据", style = MaterialTheme.typography.titleMedium)
-                    SettingsActionRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
+                SettingsSection("数据") {
+                    SettingsInlineRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Text("通用", style = MaterialTheme.typography.titleMedium)
-                    SettingsActionRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
-                    SettingsActionRow(Icons.Filled.Info, "关于", "Seqra Android v1.4.1", null)
+                SettingsSection("通用") {
+                    SettingsInlineRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
+                    SettingsInlineRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
+                    SettingsInlineRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
                 }
             }
         }
@@ -156,8 +154,6 @@ fun SettingsScreen(
 @Composable
 private fun PairedComputerCard(
     state: SyncUiState,
-    onServerInput: (String) -> Unit,
-    onSaveServer: () -> Unit,
     onTestConnection: () -> Unit,
 ) {
     SeqraPanel {
@@ -187,28 +183,59 @@ private fun PairedComputerCard(
                 },
             )
         }
-        OutlinedTextField(
-            value = state.serverInput,
-            onValueChange = onServerInput,
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            label = { Text("电脑端 IP / 端口") },
-            placeholder = { Text("例如 10.100.31.188:3100") },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-            OutlinedButton(onClick = onSaveServer, enabled = !state.isWorking) {
-                Text("保存")
-            }
-            Button(onClick = onTestConnection, enabled = !state.isWorking) {
-                Text("测试连接", fontWeight = FontWeight.SemiBold)
-            }
-        }
         val statusColor = if (state.lastError == null) SeqraColors.success else SeqraColors.danger
         Text(
             text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
             color = statusColor,
             style = MaterialTheme.typography.bodyMedium,
         )
+    }
+}
+
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        SeqraPanel {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsInlineRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    actionTitle: String? = null,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    onAction: (() -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (actionTitle != null && onAction != null) {
+            if (primary) {
+                Button(onClick = onAction, enabled = enabled) {
+                    Text(actionTitle, fontWeight = FontWeight.SemiBold)
+                }
+            } else {
+                OutlinedButton(onClick = onAction, enabled = enabled) {
+                    Text(actionTitle, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
     }
 }
 

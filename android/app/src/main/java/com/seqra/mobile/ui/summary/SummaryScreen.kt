@@ -5,43 +5,62 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraPanel
-import com.seqra.mobile.ui.components.SeqraStatCard
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.temporal.WeekFields
 import java.util.Locale
 
+private enum class SummaryPeriod(val label: String) {
+    Week("周"),
+    Month("月"),
+    Quarter("季度"),
+    Year("年"),
+}
+
 @Composable
 fun SummaryScreen(
     tasks: List<SeqraTask>,
     onBack: () -> Unit,
 ) {
+    var period by rememberSaveable { mutableStateOf(SummaryPeriod.Week) }
+    var referenceDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     val activeTasks = tasks.filter { it.deletedAt == null }
-    val completedTasks = activeTasks.filter { it.status == TaskStatus.DONE }
-    val recentlyCompleted = completedTasks
-        .sortedByDescending { it.updatedAt }
-        .take(10)
-
-    val today = LocalDate.now()
-    val weekStart = today.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
-    val monthStart = today.withDayOfMonth(1)
-
-    val thisWeekCompleted = completedTasks.count {
-        runCatching { LocalDate.parse(it.updatedAt?.take(10)).isAfter(weekStart.minusDays(1)) }.getOrDefault(false)
-    }
-    val thisMonthCompleted = completedTasks.count {
-        runCatching { LocalDate.parse(it.updatedAt?.take(10)).isAfter(monthStart.minusDays(1)) }.getOrDefault(false)
-    }
+    val bounds = period.bounds(referenceDate)
+    val filteredTasks = activeTasks.filter { it.overlaps(bounds) }
+    val grouped = filteredTasks.groupBy { it.status }
+    val statusOrder = listOf(TaskStatus.DONE, TaskStatus.IN_PROGRESS, TaskStatus.PLANNING, TaskStatus.TODO)
+    val doneCount = grouped[TaskStatus.DONE]?.size ?: 0
+    val doneRate = if (filteredTasks.isEmpty()) 0 else doneCount * 100 / filteredTasks.size
 
     Scaffold(
         topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
+        bottomBar = {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            ) {
+                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                    Text("复制汇报文本")
+                }
+                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                    Text("复制表格")
+                }
+            }
+        },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
@@ -49,60 +68,132 @@ fun SummaryScreen(
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
-                ) {
-                    SeqraStatCard(
-                        modifier = Modifier.weight(1f),
-                        label = "全部任务",
-                        value = "${activeTasks.size}",
-                    )
-                    SeqraStatCard(
-                        modifier = Modifier.weight(1f),
-                        label = "已完成",
-                        value = "${completedTasks.size}",
-                    )
-                    SeqraStatCard(
-                        modifier = Modifier.weight(1f),
-                        label = "进行中",
-                        value = "${activeTasks.size - completedTasks.size}",
-                    )
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                        SummaryPeriod.entries.forEach { item ->
+                            FilterChip(
+                                selected = period == item,
+                                onClick = { period = item },
+                                label = { Text(item.label) },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { referenceDate = period.move(referenceDate, -1) }) {
+                            Text("<")
+                        }
+                        Text(period.labelFor(referenceDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        TextButton(onClick = { referenceDate = period.move(referenceDate, 1) }) {
+                            Text(">")
+                        }
+                    }
                 }
             }
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
-                ) {
-                    SeqraStatCard(modifier = Modifier.weight(1f), label = "本周完成", value = "$thisWeekCompleted")
-                    SeqraStatCard(modifier = Modifier.weight(1f), label = "本月完成", value = "$thisMonthCompleted")
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    SummaryStat("总计", "${filteredTasks.size}", modifier = Modifier.weight(1f))
+                    SummaryStat("已完成", "$doneCount", modifier = Modifier.weight(1f))
+                    SummaryStat("推进中", "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}", modifier = Modifier.weight(1f))
+                }
+                Spacer(Modifier.height(SeqraSpacing.xs))
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    SummaryStat("规划中", "${grouped[TaskStatus.PLANNING]?.size ?: 0}", modifier = Modifier.weight(1f))
+                    SummaryStat("待开始", "${grouped[TaskStatus.TODO]?.size ?: 0}", modifier = Modifier.weight(1f))
+                    SummaryStat("完成率", "$doneRate%", modifier = Modifier.weight(1f))
                 }
             }
-            if (recentlyCompleted.isNotEmpty()) {
+            if (filteredTasks.isEmpty()) {
                 item {
-                    Text("最近完成", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = SeqraSpacing.xl), contentAlignment = Alignment.Center) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("当前周期暂无任务", style = MaterialTheme.typography.titleMedium)
+                            Text("有开始或截止时间的任务会出现在这里", color = MaterialTheme.colorScheme.secondary)
+                        }
+                    }
                 }
-                items(recentlyCompleted, key = { it.id }) { task ->
-                    SeqraPanel {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(task.title, style = MaterialTheme.typography.bodyLarge)
+            } else {
+                statusOrder.forEach { status ->
+                    val items = grouped[status].orEmpty()
+                    if (items.isNotEmpty()) {
+                        item {
+                            Row {
+                                Text(status.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Spacer(Modifier.width(SeqraSpacing.xs))
+                                Text("${items.size}", color = MaterialTheme.colorScheme.secondary)
+                            }
+                        }
+                        items(items, key = { it.id }) { task ->
+                            SeqraPanel {
+                                Text(task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                                 Text(
-                                    "${task.module} · 完成于 ${task.updatedAt?.take(10) ?: ""}",
+                                    "${task.module} · ${task.dueDate ?: "未定"}",
                                     color = MaterialTheme.colorScheme.secondary,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
                             }
-                            AssistChip(onClick = {}, label = { Text("已完成") })
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SummaryStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun SeqraTask.overlaps(bounds: ClosedRange<LocalDate>): Boolean {
+    val start = com.seqra.mobile.data.model.SeqraDateFormats.parseDay(startDate)
+    val end = dueLocalDate().coerceAtLeast(start)
+    return !start.isAfter(bounds.endInclusive) && !end.isBefore(bounds.start)
+}
+
+private fun SummaryPeriod.bounds(anchor: LocalDate): ClosedRange<LocalDate> {
+    return when (this) {
+        SummaryPeriod.Week -> {
+            val start = anchor.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
+            start..start.plusDays(6)
+        }
+        SummaryPeriod.Month -> anchor.withDayOfMonth(1)..anchor.withDayOfMonth(anchor.lengthOfMonth())
+        SummaryPeriod.Quarter -> {
+            val startMonth = ((anchor.monthValue - 1) / 3) * 3 + 1
+            val start = LocalDate.of(anchor.year, startMonth, 1)
+            start..start.plusMonths(3).minusDays(1)
+        }
+        SummaryPeriod.Year -> LocalDate.of(anchor.year, 1, 1)..LocalDate.of(anchor.year, 12, 31)
+    }
+}
+
+private fun SummaryPeriod.move(anchor: LocalDate, delta: Long): LocalDate {
+    return when (this) {
+        SummaryPeriod.Week -> anchor.plusWeeks(delta)
+        SummaryPeriod.Month -> anchor.plusMonths(delta)
+        SummaryPeriod.Quarter -> anchor.plusMonths(delta * 3)
+        SummaryPeriod.Year -> anchor.plusYears(delta)
+    }
+}
+
+private fun SummaryPeriod.labelFor(anchor: LocalDate): String {
+    return when (this) {
+        SummaryPeriod.Week -> {
+            val range = bounds(anchor)
+            "${range.start.monthValue}.${range.start.dayOfMonth} - ${range.endInclusive.monthValue}.${range.endInclusive.dayOfMonth}"
+        }
+        SummaryPeriod.Month -> "${anchor.year}年${anchor.monthValue}月"
+        SummaryPeriod.Quarter -> "${anchor.year}年Q${((anchor.monthValue - 1) / 3) + 1}"
+        SummaryPeriod.Year -> "${anchor.year}年"
     }
 }
