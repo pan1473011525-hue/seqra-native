@@ -1,7 +1,9 @@
 package com.seqra.mobile.ui.todo
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,17 +63,18 @@ fun TodoScreen(
 
     val groups = groupedTodos(filtered)
 
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(SeqraSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
-    ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+    Scaffold(
+        topBar = {
+            Column(
+                modifier = Modifier.padding(
+                    start = SeqraSpacing.md,
+                    end = SeqraSpacing.md,
+                    top = SeqraSpacing.md,
+                ),
+                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            ) {
                 Text("待办", style = MaterialTheme.typography.titleLarge)
 
-                // Search
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
@@ -81,7 +84,6 @@ fun TodoScreen(
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
                 )
 
-                // Status filter
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TodoFilter.entries.forEach { item ->
                         FilterChip(
@@ -92,7 +94,6 @@ fun TodoScreen(
                     }
                 }
 
-                // Module filter
                 if (modules.isNotEmpty()) {
                     Text("模块", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
                     Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
@@ -111,30 +112,41 @@ fun TodoScreen(
                     }
                 }
             }
-        }
-
+        },
+    ) { padding ->
         if (filtered.isEmpty()) {
-            item {
+            Box(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentAlignment = androidx.compose.ui.Alignment.Center,
+            ) {
                 Text(
                     "没有匹配的任务",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyLarge,
                 )
             }
-        }
-
-        groups.forEach { (title, groupTasks) ->
-            item {
-                val isOverdue = title == "已逾期"
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (isOverdue) SeqraColors.danger else MaterialTheme.colorScheme.onSurface,
-                    fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
-                )
-            }
-            items(groupTasks, key = { it.id }) { task ->
-                SeqraTaskCard(task, onClick = { onOpenTask(task.id) })
+        } else {
+            LazyColumn(
+                modifier = Modifier.padding(padding),
+                contentPadding = PaddingValues(horizontal = SeqraSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            ) {
+                groups.forEach { (title, groupTasks) ->
+                    item {
+                        val isOverdue = title == "已逾期"
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = if (isOverdue) SeqraColors.danger else MaterialTheme.colorScheme.onSurface,
+                            fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
+                        )
+                    }
+                    items(groupTasks, key = { it.id }) { task ->
+                        SeqraTaskCard(task, onClick = { onOpenTask(task.id) })
+                    }
+                }
             }
         }
     }

@@ -32,93 +32,94 @@ fun DashboardScreen(
         .sortedByDescending { it.updatedAt }
         .take(5)
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(SeqraSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+    Scaffold(
+        topBar = {
+            // Fixed header: title + "+" button
+            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.sm)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("序格", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text(
+                            today.toString(),
+                            color = MaterialTheme.colorScheme.secondary,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    IconButton(onClick = onNewTask) {
+                        Icon(Icons.Filled.Add, contentDescription = "新建任务")
+                    }
+                }
+                Spacer(Modifier.height(SeqraSpacing.sm))
+                // Quick actions — fixed below header
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+                ) {
+                    SeqraQuickActionCard(
+                        modifier = Modifier.weight(1f),
+                        icon = Icons.Filled.Today,
+                        title = "今日",
+                        subtitle = "${todayTasks.size} 项",
+                        onClick = onToday,
+                    )
+                    SeqraQuickActionCard(
+                        modifier = Modifier.weight(1f),
+                        icon = null,
+                        title = "待办",
+                        subtitle = "${activeTasks.size} 项",
+                        onClick = onTodo,
+                    )
+                    SeqraQuickActionCard(
+                        modifier = Modifier.weight(1f),
+                        icon = null,
+                        title = "统计",
+                        subtitle = "",
+                        onClick = onSummary,
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        if (activeTasks.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .padding(padding)
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("序格", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("暂无任务", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        today.toString(),
+                        "点击右上角 + 创建第一个任务",
                         color = MaterialTheme.colorScheme.secondary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                IconButton(onClick = onNewTask) {
-                    Icon(Icons.Filled.Add, contentDescription = "新建任务")
-                }
             }
-        }
-
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+        } else {
+            LazyColumn(
+                modifier = Modifier.padding(padding),
+                contentPadding = PaddingValues(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
-                SeqraQuickActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Today,
-                    title = "今日",
-                    subtitle = "${todayTasks.size} 项",
-                    onClick = onToday,
-                )
-                SeqraQuickActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = null,
-                    title = "待办",
-                    subtitle = "${activeTasks.size} 项",
-                    onClick = onTodo,
-                )
-                SeqraQuickActionCard(
-                    modifier = Modifier.weight(1f),
-                    icon = null,
-                    title = "统计",
-                    subtitle = "",
-                    onClick = onSummary,
-                )
-            }
-        }
-
-        if (todayTasks.isNotEmpty()) {
-            item {
-                Text("今日任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            items(todayTasks, key = { it.id }) { task ->
-                SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
-            }
-        }
-
-        if (recentTasks.isNotEmpty()) {
-            item {
-                Text("最近任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            items(recentTasks, key = { it.id }) { task ->
-                SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
-            }
-        }
-
-        if (activeTasks.isEmpty()) {
-            item {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = SeqraSpacing.xl),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("暂无任务", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "点击右上角 + 创建第一个任务",
-                            color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                if (todayTasks.isNotEmpty()) {
+                    item {
+                        Text("今日任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    items(todayTasks, key = { it.id }) { task ->
+                        SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
+                    }
+                }
+                if (recentTasks.isNotEmpty()) {
+                    item {
+                        Text("最近任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    items(recentTasks, key = { it.id }) { task ->
+                        SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
                     }
                 }
             }

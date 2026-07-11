@@ -2,6 +2,7 @@ package com.seqra.mobile.ui.detail
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.Button
@@ -21,8 +21,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +38,7 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.components.StatusPill
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
@@ -51,33 +52,37 @@ fun TaskDetailScreen(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(SeqraSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-            }
-            Text("任务详情", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Filled.Edit, contentDescription = "编辑")
-            }
-            IconButton(onClick = onDelete) {
-                Icon(Icons.Filled.Delete, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
-            }
-        }
-
+    Scaffold(
+        topBar = {
+            SeqraTopBar(
+                title = "任务详情",
+                onBack = onBack,
+                actions = {
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Filled.Edit, contentDescription = "编辑")
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Filled.Delete, contentDescription = "删除", tint = MaterialTheme.colorScheme.error)
+                    }
+                },
+            )
+        },
+    ) { padding ->
         if (task == null) {
-            EmptyTaskDetail()
-            return@Column
+            Box(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                SeqraPanel {
+                    Text("任务不存在或已被删除", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "可能已经被拉取结果覆盖、删除，或不在当前任务列表中。",
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            return@Scaffold
         }
 
         var selectedStatus by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.status) }
@@ -86,8 +91,10 @@ fun TaskDetailScreen(
 
         Column(
             modifier = Modifier
+                .padding(padding)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(SeqraSpacing.md),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
             SeqraPanel {
@@ -98,11 +105,7 @@ fun TaskDetailScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                         Text(task.title, style = MaterialTheme.typography.titleLarge)
-                        Text(
-                            "${task.module} · ${task.owner}",
-                            color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                        Text("${task.module} · ${task.owner}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                     }
                     StatusPill(task.status)
                 }
@@ -136,19 +139,11 @@ fun TaskDetailScreen(
                 Text("快速编辑", style = MaterialTheme.typography.titleMedium)
                 Text("状态", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    TaskStatus.entries.forEach { status ->
-                        FilterChip(
-                            selected = selectedStatus == status,
-                            onClick = { selectedStatus = status },
-                            label = { Text(status.label) },
-                        )
+                    TaskStatus.entries.forEach { s ->
+                        FilterChip(selected = selectedStatus == s, onClick = { selectedStatus = s }, label = { Text(s.label) })
                     }
                 }
-                Text(
-                    "进度由任务状态表达，不单独编辑百分比。",
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text("进度由任务状态表达，不单独编辑百分比。", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -157,13 +152,7 @@ fun TaskDetailScreen(
                     label = { Text("便签内容") },
                     placeholder = { Text("补充任务说明、推进记录或上下文") },
                 )
-                Button(
-                    onClick = {
-                        onSaveQuickEdit(selectedStatus, note)
-                        savedHint = true
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
+                Button(onClick = { onSaveQuickEdit(selectedStatus, note); savedHint = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("应用调整", fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -173,34 +162,9 @@ fun TaskDetailScreen(
 }
 
 @Composable
-private fun EmptyTaskDetail() {
-    SeqraPanel {
-        Text("任务不存在或已被删除", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "可能已经被拉取结果覆盖、删除，或不在当前任务列表中。",
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-    }
-}
-
-@Composable
 private fun DetailRow(label: String, value: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Text(
-            label,
-            modifier = Modifier.weight(0.34f),
-            color = MaterialTheme.colorScheme.secondary,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        Text(
-            value,
-            modifier = Modifier.weight(0.66f),
-            style = MaterialTheme.typography.bodyMedium,
-        )
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.md), verticalAlignment = Alignment.Top) {
+        Text(label, modifier = Modifier.weight(0.34f), color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+        Text(value, modifier = Modifier.weight(0.66f), style = MaterialTheme.typography.bodyMedium)
     }
 }
