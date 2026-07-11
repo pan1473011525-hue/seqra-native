@@ -223,9 +223,6 @@ struct TodayScreen: View {
             }
             .padding(.bottom, 18)
         }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 8).onChanged { _ in openSwipeId = nil }
-        )
     }
 
     // MARK: - Empty State

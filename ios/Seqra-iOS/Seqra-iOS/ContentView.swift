@@ -798,32 +798,8 @@ private struct BoardScreen: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
 
-                List {
-                    Section {
-                        if visibleTasks.isEmpty {
-                            EmptyPanel(title: "这个周期暂无任务", systemImage: "calendar.badge.checkmark")
-                                .listRowInsets(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20))
-                                .listRowBackground(Color.clear)
-                                .listRowSeparator(.hidden)
-                        } else {
-                            ForEach(visibleTasks) { task in
-                                SwipeActionRow(
-                                    id: task.id.uuidString,
-                                    actionTitle: "删除",
-                                    actionSystemImage: "trash",
-                                    openSwipeId: $openSwipeId,
-                                    onAction: { onDelete(task) },
-                                    onTapContent: { SeqraHaptics.selection(); onOpen(task) }
-                                ) {
-                                    TaskCard(task: task, density: .board)
-                                }
-                                    .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                            }
-                        }
-                    } header: {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 12) {
                         HStack {
                             Text("周期任务")
                                 .font(.caption.weight(.semibold))
@@ -849,11 +825,30 @@ private struct BoardScreen: View {
                                 .background(SeqraIOSPalette.blue.opacity(0.11), in: Capsule())
                             }
                         }
-                        .padding(.horizontal, 4)
+                        .padding(.horizontal, 24)
+
+                        if visibleTasks.isEmpty {
+                            EmptyPanel(title: "这个周期暂无任务", systemImage: "calendar.badge.checkmark")
+                                .padding(.horizontal, 20)
+                        } else {
+                            ForEach(visibleTasks) { task in
+                                SwipeActionRow(
+                                    id: task.id.uuidString,
+                                    actionTitle: "删除",
+                                    actionSystemImage: "trash",
+                                    openSwipeId: $openSwipeId,
+                                    onAction: { onDelete(task) },
+                                    onTapContent: { SeqraHaptics.selection(); onOpen(task) }
+                                ) {
+                                    TaskCard(task: task, density: .board)
+                                }
+                                .padding(.horizontal, 20)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                        }
                     }
+                    .padding(.bottom, 18)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .animation(seqraListAnimation, value: taskListAnimationTokens(visibleTasks))
             }
@@ -946,9 +941,12 @@ private struct TodoScreen: View {
                 .padding(.horizontal, 20)
                 .padding(.bottom, 8)
 
-                List {
-                    ForEach(DeadlineGroup.groups(for: filteredTasks)) { group in
-                        Section {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(DeadlineGroup.groups(for: filteredTasks)) { group in
+                            DeadlineHeader(title: group.title, count: group.tasks.count, tone: group.tone)
+                                .padding(.horizontal, 24)
+
                             ForEach(group.tasks) { task in
                                 SwipeActionRow(
                                     id: task.id.uuidString,
@@ -960,18 +958,13 @@ private struct TodoScreen: View {
                                 ) {
                                     TaskCard(task: task, density: .todo)
                                 }
-                                    .listRowInsets(EdgeInsets(top: 5, leading: 20, bottom: 5, trailing: 20))
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparator(.hidden)
-                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                                .padding(.horizontal, 20)
+                                .transition(.move(edge: .bottom).combined(with: .opacity))
                             }
-                        } header: {
-                            DeadlineHeader(title: group.title, count: group.tasks.count, tone: group.tone)
                         }
                     }
+                    .padding(.bottom, 18)
                 }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
                 .background(Color.clear)
                 .animation(seqraListAnimation, value: taskListAnimationTokens(filteredTasks))
             }
