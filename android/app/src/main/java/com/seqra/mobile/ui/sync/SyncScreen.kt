@@ -2,7 +2,6 @@ package com.seqra.mobile.ui.sync
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material3.*
@@ -12,12 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.ConnectionStatus
 import com.seqra.mobile.viewmodel.SyncUiState
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SyncScreen(
     state: SyncUiState,
@@ -32,16 +31,7 @@ fun SyncScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("同步") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
-        },
+        topBar = { SeqraTopBar(title = "同步", onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier
@@ -50,7 +40,6 @@ fun SyncScreen(
                 .padding(SeqraSpacing.md),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
-            // Connection status
             SeqraPanel {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -85,9 +74,8 @@ fun SyncScreen(
                 }
             }
 
-            // Sync stats
             SeqraPanel {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -104,10 +92,9 @@ fun SyncScreen(
                 }
             }
 
-            // Sync actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 Button(
                     onClick = onPullTasks,
@@ -115,7 +102,7 @@ fun SyncScreen(
                     enabled = state.isPaired && !state.isWorking,
                 ) {
                     Icon(Icons.Filled.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(SeqraSpacing.xs))
                     Text("拉取")
                 }
                 Button(
@@ -124,7 +111,7 @@ fun SyncScreen(
                     enabled = state.isPaired && !state.isWorking && state.hasLocalChanges,
                 ) {
                     Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
+                    Spacer(Modifier.width(SeqraSpacing.xs))
                     Text("推送")
                 }
             }

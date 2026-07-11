@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material3.*
@@ -14,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.theme.SeqraSpacing
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecycleBinScreen(
     deletedTasks: List<SeqraTask>,
@@ -24,16 +25,7 @@ fun RecycleBinScreen(
     onBack: () -> Unit,
 ) {
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("回收站 (${deletedTasks.size})") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
-        },
+        topBar = { SeqraTopBar(title = "回收站 (${deletedTasks.size})", onBack = onBack) },
     ) { padding ->
         if (deletedTasks.isEmpty()) {
             Box(
@@ -47,26 +39,20 @@ fun RecycleBinScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(SeqraSpacing.md),
+                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
             ) {
                 items(deletedTasks, key = { it.id }) { task ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                        ) {
+                    SeqraPanel {
+                        Column {
                             Text(
                                 text = task.title,
                                 style = MaterialTheme.typography.titleMedium,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            Spacer(Modifier.height(4.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
+                            Spacer(Modifier.height(SeqraSpacing.xxs))
+                            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                                 Text(
                                     text = task.module,
                                     style = MaterialTheme.typography.bodySmall,
@@ -78,19 +64,11 @@ fun RecycleBinScreen(
                                     color = MaterialTheme.colorScheme.error,
                                 )
                             }
-                            Spacer(Modifier.height(8.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                OutlinedButton(
-                                    onClick = { onRestore(task.id) },
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Restore,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.height(SeqraSpacing.xs))
+                            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                                OutlinedButton(onClick = { onRestore(task.id) }) {
+                                    Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(SeqraSpacing.xxs))
                                     Text("恢复")
                                 }
                                 OutlinedButton(
@@ -99,12 +77,8 @@ fun RecycleBinScreen(
                                         contentColor = MaterialTheme.colorScheme.error,
                                     ),
                                 ) {
-                                    Icon(
-                                        Icons.Filled.DeleteForever,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                    Spacer(Modifier.width(4.dp))
+                                    Icon(Icons.Filled.DeleteForever, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(SeqraSpacing.xxs))
                                     Text("永久删除")
                                 }
                             }

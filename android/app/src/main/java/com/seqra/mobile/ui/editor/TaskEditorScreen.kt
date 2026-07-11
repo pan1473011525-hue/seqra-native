@@ -14,6 +14,8 @@ import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -44,23 +46,14 @@ fun TaskEditorScreen(
     val datePickerState = rememberDatePickerState()
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(if (isEditing) "编辑任务" else "新建任务") },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
-                    }
-                },
-            )
-        },
+        topBar = { SeqraTopBar(title = if (isEditing) "编辑任务" else "新建任务", onBack = onBack) },
     ) { padding ->
         Column(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(SeqraSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
             // 标题
             OutlinedTextField(
@@ -117,7 +110,7 @@ fun TaskEditorScreen(
 
             // 优先级
             Text("优先级", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 TaskPriority.entries.forEach { p ->
                     FilterChip(
                         selected = priority == p,
@@ -129,7 +122,7 @@ fun TaskEditorScreen(
 
             // 状态
             Text("状态", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 TaskStatus.entries.forEach { s ->
                     FilterChip(
                         selected = status == s,
@@ -141,7 +134,7 @@ fun TaskEditorScreen(
 
             // 便签颜色
             Text("便签颜色", style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 val colors = listOf("paper", "red", "orange", "yellow", "green", "blue", "purple")
                 colors.forEach { c ->
                     FilterChip(

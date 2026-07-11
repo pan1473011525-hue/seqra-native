@@ -11,13 +11,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.ui.components.SeqraQuickActionCard
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     activeTasks: List<SeqraTask>,
@@ -38,7 +37,6 @@ fun DashboardScreen(
         contentPadding = PaddingValues(SeqraSpacing.md),
         verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
     ) {
-        // Header
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -59,27 +57,26 @@ fun DashboardScreen(
             }
         }
 
-        // Quick actions
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
-                QuickActionCard(
+                SeqraQuickActionCard(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Filled.Today,
                     title = "今日",
                     subtitle = "${todayTasks.size} 项",
                     onClick = onToday,
                 )
-                QuickActionCard(
+                SeqraQuickActionCard(
                     modifier = Modifier.weight(1f),
                     icon = null,
                     title = "待办",
                     subtitle = "${activeTasks.size} 项",
                     onClick = onTodo,
                 )
-                QuickActionCard(
+                SeqraQuickActionCard(
                     modifier = Modifier.weight(1f),
                     icon = null,
                     title = "统计",
@@ -89,7 +86,6 @@ fun DashboardScreen(
             }
         }
 
-        // Today's tasks
         if (todayTasks.isNotEmpty()) {
             item {
                 Text("今日任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -99,7 +95,6 @@ fun DashboardScreen(
             }
         }
 
-        // Recent tasks
         if (recentTasks.isNotEmpty()) {
             item {
                 Text("最近任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -109,13 +104,12 @@ fun DashboardScreen(
             }
         }
 
-        // Empty state
         if (activeTasks.isEmpty()) {
             item {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 48.dp),
+                        .padding(vertical = SeqraSpacing.xl),
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -127,34 +121,6 @@ fun DashboardScreen(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickActionCard(
-    modifier: Modifier = Modifier,
-    icon: androidx.compose.ui.graphics.vector.ImageVector?,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    Card(
-        modifier = modifier,
-        onClick = onClick,
-    ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (icon != null) {
-                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(4.dp))
-            }
-            Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            if (subtitle.isNotBlank()) {
-                Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
             }
         }
     }
