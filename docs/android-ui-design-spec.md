@@ -621,3 +621,73 @@ Shell 统一后，其余页面自然收敛。
 | `SeqraSpacing.md` | 16dp | 页面/卡片 padding |
 | `SeqraSpacing.lg` | 20dp | 面板间距 |
 | `SeqraSpacing.xl` | 24dp | 大间距 |
+
+---
+
+## 第十三章：UI 验收检查清单
+
+任何新增页面或修改现有页面提交前必须逐项确认。
+
+### Shell
+
+- [ ] Top Bar 固定，不随页面滚动
+- [ ] Bottom Navigation 固定
+- [ ] 只有 Content Area 使用 `LazyColumn` 或 `verticalScroll`
+
+### 页面结构
+
+- [ ] 页面层级与 iOS 一致
+- [ ] 一级页面（Tab 页面）无返回按钮
+- [ ] 二级页面统一 `← 返回 + 标题`
+
+### 卡片
+
+- [ ] 使用 `SeqraTaskCard` 或规范组件（`SeqraPanel`）
+- [ ] 无 Material 默认 `ElevatedCard`
+- [ ] `elevation = 0.dp`，使用 `BorderStroke` 替代阴影
+- [ ] 圆角使用 `SeqraRadius` Token（10/16/20dp）
+
+### 颜色
+
+- [ ] 无硬编码 `Color(0xFF...)`
+- [ ] 使用 `MaterialTheme.colorScheme.*` 或 `SeqraColors.*`
+- [ ] 状态颜色通过 `SeqraColors.success/warning/danger/info`
+
+### 间距
+
+- [ ] 使用 `SeqraSpacing` Token
+- [ ] 不出现裸 `8.dp`、`16.dp` 等非 Token 值
+- [ ] 间距为 4 的倍数
+
+### 按钮
+
+- [ ] 使用统一的 Button 类型（`Button` / `OutlinedButton`）
+- [ ] 危险操作使用 `colors = ButtonDefaults.outlinedButtonColors(contentColor = SeqraColors.danger)`
+- [ ] 不自行定义按钮样式
+
+### 字体
+
+- [ ] 使用 `MaterialTheme.typography.*`（已通过 `SeqraTypography` 定制）
+- [ ] 不使用裸 `fontSize = 15.sp`
+
+### Android ↔ iOS 对齐
+
+逐项确认：
+
+- [ ] 信息层级一致（字段顺序、分组）
+- [ ] 操作入口一致（删除语义 = 软删除，不物理删除）
+- [ ] 页面入口一致（Tab 数量固定 3 个）
+- [ ] 导航深度一致
+
+### 禁止事项
+
+- [ ] 未自创页面结构（以 iOS 为准）
+- [ ] 未自创卡片样式（使用 `SeqraTaskCard`）
+- [ ] 未使用 Material 默认 Dashboard 风格
+- [ ] 未使用大面积渐变
+- [ ] 未使用超过 20dp 的大圆角（pill 除外）
+- [ ] 未使用强阴影或花哨动画
+
+---
+
+> **使用方式**：提交 PR 前，将此清单复制到 PR 描述中逐项打勾。全部通过后合并。
