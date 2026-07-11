@@ -1,7 +1,7 @@
 # Cross Platform Development Pitfalls
 
 > 跨平台开发避雷清单 / 历史问题记录 / 架构约束补充  
-> 最后更新：2026-07-10 · Windows 1.5.1-dev RC
+> 最后更新：2026-07-11 · iOS pulled cache sync-source isolation
 
 ---
 
@@ -217,10 +217,25 @@ Command::new("cmd")
 
 ---
 
+## 16. 移动端 pulled cache 必须绑定同步源
+
+**问题：** iPhone 先从 Mac 拉取任务，再切换配对到 Windows 后，旧 `pulledVisibleTasks` 缓存继续参与移动端列表合并，可能让已删除任务重新显示。
+
+**根因：** 移动端展示缓存属于某一个 LAN Server 会话的远端快照；如果缓存 key 不包含 `serverURL`，不同电脑/Server 会话会复用同一份 pulled cache。
+
+**规则：**
+- **移动端缓存必须绑定同步源，禁止不同 Server 会话复用 pulled cache。**
+- `pulledVisibleTasks` / `pulledDeletedTasks` / Android 最近拉取快照等展示缓存，key 必须包含当前 `serverURL` 或等价 sync source id。
+- 切换配对目标时，只切换对应 namespace 的展示缓存；不得把 Mac 会话缓存继续用于 Windows 会话。
+- 本地 `deletedAt` 与 pending delete tombstone 必须优先于 pulled visible cache，避免旧远端快照复活已删除任务。
+
+---
+
 ## Incident Timeline
 
 | 时间 | 问题 | 原因 | 修复 |
 |---|---|---|---|
+| 2026-07-11 | iOS 已删除任务重新出现 | pulled cache 未绑定 Server 会话，旧 visible 快照参与新配对目标展示 | iOS pulled cache 按 `serverURL` namespace，activeTasks 过滤本地 deleted / pending deleted |
 | 2026-07-10 | LAN 无法启动 | `resource_dir()` 重复拼接 `resources` | `lan_server_paths()` 直接 `join("lan-server")` |
 | 2026-07-10 | 网络发现失败 | `ipconfig` GBK 编码导致中文乱码 | `chcp 65001` 强制 UTF-8 |
 | 2026-07-10 | 模块数量 +1 | `filterQuickView` 默认排除已完成 | 为「当前周期」增加 `return true` |

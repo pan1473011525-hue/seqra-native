@@ -211,9 +211,12 @@ struct ContentView: View {
 
     private var activeTasks: [TaskItem] {
         let queuedDeletedIDs = Set(PendingDeleteQueue.load().map(\.id))
+        let localDeletedIDs = Set(tasks.filter { $0.deletedAt != nil }.map(\.id))
+        let pulledDeletedIDs = Set(pulledDeletedTasks.map(\.id))
+        let deletedTaskIDs = queuedDeletedIDs.union(localDeletedIDs).union(pulledDeletedIDs)
         let localVisibleTasks = tasks.filter { $0.deletedAt == nil }
         let visibleTasks = mergeTasksForDisplay(pulledVisibleTasks, localVisibleTasks)
-        return visibleTasks.filter { !queuedDeletedIDs.contains($0.id) }
+        return visibleTasks.filter { !deletedTaskIDs.contains($0.id) && $0.deletedAt == nil }
     }
 
     private var deletedTasks: [TaskItem] {
@@ -286,9 +289,15 @@ struct ContentView: View {
         Task {
             do {
                 let result = try await PairingService().verifyPairing(from: code)
+                let previousServerURL = UserDefaults.standard.string(forKey: "seqra.serverURL")
                 UserDefaults.standard.set(result.serverURL, forKey: "seqra.serverURL")
                 UserDefaults.standard.set(result.deviceId, forKey: "seqra.deviceId")
                 await MainActor.run {
+                    if previousServerURL != result.serverURL {
+                        pulledVisibleTasks = []
+                        pulledDeletedTasks = []
+                        _ = restorePulledTaskCache(serverURL: result.serverURL)
+                    }
                     pairingSuccess = true
                     pairingMessage = "已连接到电脑端 Seqra\n服务器: \(result.serverURL)"
                     isPaired = true
@@ -390,6 +399,7 @@ struct ContentView: View {
                     recordRejectedConflicts(result, queuedUpdates: queuedUpdates, remoteTasks: remoteTasksForConflicts)
                     materializeRejectedPushTasks(result, queuedUpdates: queuedUpdates)
                     service.applyPushResult(result, to: modelContext)
+                    applyAcceptedPushTasksToPulledCache(result)
                     PendingDeleteQueue.remove(ids: result.accepted.map(\.id))
                     PendingConflictQueue.remove(ids: result.accepted.map(\.id))
                     PendingUpdateQueue.remove(ids: result.accepted.map(\.id) + result.rejected.map(\.id))
@@ -580,8 +590,8 @@ struct ContentView: View {
     }
 
     @discardableResult
-    private func restorePulledTaskCache() -> Bool {
-        let cached = PulledTaskCache.load()
+    private func restorePulledTaskCache(serverURL: String? = UserDefaults.standard.string(forKey: "seqra.serverURL")) -> Bool {
+        let cached = PulledTaskCache.load(serverURL: serverURL)
         if !cached.visible.isEmpty {
             pulledVisibleTasks = mergeTasksForDisplay(pulledVisibleTasks, cached.visible.map { $0.toTaskItem() })
         }
@@ -593,6 +603,24 @@ struct ContentView: View {
 
     private func savePulledTaskCache() {
         PulledTaskCache.save(visible: pulledVisibleTasks, deleted: pulledDeletedTasks)
+    }
+
+    private func applyAcceptedPushTasksToPulledCache(_ result: SyncPushResponseDTO) {
+        let acceptedDeletedTasks = result.accepted.compactMap { item -> TaskItem? in
+            guard item.status?.lowercased() == "deleted" || item.task?.deleted_at != nil else { return nil }
+            return item.task?.toTaskItem()
+        }
+        let acceptedDeletedIDs = Set(
+            result.accepted.compactMap { item -> UUID? in
+                guard item.status?.lowercased() == "deleted" || item.task?.deleted_at != nil else { return nil }
+                return UUID(uuidString: item.id)
+            }
+        )
+        guard !acceptedDeletedIDs.isEmpty else { return }
+
+        pulledVisibleTasks.removeAll { acceptedDeletedIDs.contains($0.id) }
+        pulledDeletedTasks.removeAll { acceptedDeletedIDs.contains($0.id) }
+        pulledDeletedTasks = mergeTasksForDisplay(pulledDeletedTasks, acceptedDeletedTasks)
     }
 
     private func materializeRejectedPushTasks(_ result: SyncPushResponseDTO, queuedUpdates: [TaskItem]) {
@@ -3848,13 +3876,19 @@ private enum PulledTaskCache {
     private static let visibleKey = "seqra.pulledVisibleTaskSnapshots"
     private static let deletedKey = "seqra.pulledDeletedTaskSnapshots"
 
-    static func load() -> (visible: [PendingUpdateSnapshot], deleted: [PendingUpdateSnapshot]) {
-        (loadSnapshots(forKey: visibleKey), loadSnapshots(forKey: deletedKey))
+    static func load(serverURL: String? = UserDefaults.standard.string(forKey: "seqra.serverURL")) -> (visible: [PendingUpdateSnapshot], deleted: [PendingUpdateSnapshot]) {
+        (loadSnapshots(forKey: key(visibleKey, serverURL: serverURL)), loadSnapshots(forKey: key(deletedKey, serverURL: serverURL)))
     }
 
-    static func save(visible: [TaskItem], deleted: [TaskItem]) {
-        saveSnapshots(visible.map(PendingUpdateSnapshot.init(task:)), forKey: visibleKey)
-        saveSnapshots(deleted.map(PendingUpdateSnapshot.init(task:)), forKey: deletedKey)
+    static func save(
+        visible: [TaskItem],
+        deleted: [TaskItem],
+        serverURL: String? = UserDefaults.standard.string(forKey: "seqra.serverURL")
+    ) {
+        saveSnapshots(visible.map(PendingUpdateSnapshot.init(task:)), forKey: key(visibleKey, serverURL: serverURL))
+        saveSnapshots(deleted.map(PendingUpdateSnapshot.init(task:)), forKey: key(deletedKey, serverURL: serverURL))
+        UserDefaults.standard.removeObject(forKey: visibleKey)
+        UserDefaults.standard.removeObject(forKey: deletedKey)
     }
 
     private static func loadSnapshots(forKey key: String) -> [PendingUpdateSnapshot] {
@@ -3868,6 +3902,18 @@ private enum PulledTaskCache {
     private static func saveSnapshots(_ snapshots: [PendingUpdateSnapshot], forKey key: String) {
         guard let data = try? JSONEncoder().encode(snapshots) else { return }
         UserDefaults.standard.set(data, forKey: key)
+    }
+
+    private static func key(_ base: String, serverURL: String?) -> String {
+        let raw = serverURL?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        guard !raw.isEmpty else {
+            return "\(base).unpaired"
+        }
+        let namespace = Data(raw.utf8).base64EncodedString()
+            .replacingOccurrences(of: "=", with: "")
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+        return "\(base).\(namespace)"
     }
 }
 
