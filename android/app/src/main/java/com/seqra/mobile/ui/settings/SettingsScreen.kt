@@ -14,8 +14,10 @@ import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -58,6 +60,7 @@ fun SettingsScreen(
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onRecycleBin: () -> Unit,
+    onSync: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -126,7 +129,7 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     Text("数据", style = MaterialTheme.typography.titleMedium)
-                    SettingsActionRow(Icons.Filled.Error, "同步冲突", "无", null)
+                    SettingsActionRow(Icons.Filled.Sync, "同步状态", if (state.isPaired) state.connectionStatus.label else "未连接", "查看", onAction = onSync)
                     SettingsActionRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }
@@ -134,6 +137,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     Text("通用", style = MaterialTheme.typography.titleMedium)
                     SettingsActionRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
+                    SettingsActionRow(Icons.Filled.Info, "关于", "Seqra Android v1.4.1", null)
                 }
             }
         }
