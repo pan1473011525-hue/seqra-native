@@ -26,7 +26,8 @@ class TaskRepository(
     private var hasPulledRemoteTasks = false
 
     suspend fun restoreCachedTasks() {
-        val cachedTasks = settingsDataStore.cachedTasks.first()
+        val serverUrl = currentServerUrl()
+        val cachedTasks = settingsDataStore.cachedTasks(serverUrl).first()
         if (!cachedTasks.isNullOrEmpty()) {
             _tasks.value = cachedTasks
             hasPulledRemoteTasks = true
@@ -44,7 +45,7 @@ class TaskRepository(
         }
         hasPulledRemoteTasks = true
         _tasks.value = remoteTasks
-        saveSnapshot(remoteTasks)
+        saveSnapshot(remoteTasks, serverUrl)
         return remoteTasks
     }
 
@@ -55,7 +56,7 @@ class TaskRepository(
         }
         val result = apiClient.pushTasks(serverUrl, deviceId, pending)
         _tasks.value = applyPushResult(currentTasks, result)
-        saveSnapshot(_tasks.value)
+        saveSnapshot(_tasks.value, serverUrl)
         return result
     }
 
@@ -100,7 +101,7 @@ class TaskRepository(
     suspend fun addAndroidDraft(): SeqraTask {
         val task = createAndroidDraft()
         _tasks.value = listOf(task) + _tasks.value
-        saveSnapshot(_tasks.value)
+        saveSnapshot(_tasks.value, currentServerUrl())
         return task
     }
 
@@ -124,11 +125,15 @@ class TaskRepository(
                 task
             }
         }
-        saveSnapshot(_tasks.value)
+        saveSnapshot(_tasks.value, currentServerUrl())
         return savedTask
     }
 
-    private suspend fun saveSnapshot(tasks: List<SeqraTask>) {
-        settingsDataStore.saveTaskSnapshot(tasks)
+    private suspend fun saveSnapshot(tasks: List<SeqraTask>, serverUrl: String) {
+        settingsDataStore.saveTaskSnapshot(tasks, serverUrl)
+    }
+
+    private suspend fun currentServerUrl(): String {
+        return settingsDataStore.pairingInfo.first().serverUrl
     }
 }

@@ -27,7 +27,6 @@ data class PairingInfo(
 class SettingsDataStore(private val context: Context) {
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val deviceIdKey = stringPreferencesKey("device_id")
-    private val taskSnapshotKey = stringPreferencesKey("task_snapshot_json")
 
     val pairingInfo: Flow<PairingInfo> = context.seqraDataStore.data.map { prefs ->
         PairingInfo(
@@ -36,16 +35,18 @@ class SettingsDataStore(private val context: Context) {
         )
     }
 
-    val cachedTasks: Flow<List<SeqraTask>?> = context.seqraDataStore.data.map { prefs ->
-        val raw = prefs[taskSnapshotKey].orEmpty()
-        if (raw.isBlank()) {
-            null
-        } else {
-            runCatching { TaskSnapshotCodec.decode(raw) }
-                .onFailure { Log.e("SeqraCache", "Failed to decode cached task snapshot", it) }
-                .getOrNull()
+    fun cachedTasks(serverUrl: String): Flow<List<SeqraTask>?> =
+        context.seqraDataStore.data.map { prefs ->
+            val key = cacheKey(serverUrl)
+            val raw = prefs[stringPreferencesKey(key)].orEmpty()
+            if (raw.isBlank()) {
+                null
+            } else {
+                runCatching { TaskSnapshotCodec.decode(raw) }
+                    .onFailure { Log.e("SeqraCache", "Failed to decode cached task snapshot for $key", it) }
+                    .getOrNull()
+            }
         }
-    }
 
     suspend fun saveServerUrl(rawValue: String) {
         val normalized = normalizeServerUrl(rawValue)
@@ -57,10 +58,16 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
-    suspend fun saveTaskSnapshot(tasks: List<SeqraTask>) {
+    suspend fun saveTaskSnapshot(tasks: List<SeqraTask>, serverUrl: String) {
+        val key = cacheKey(serverUrl)
         context.seqraDataStore.edit { prefs ->
-            prefs[taskSnapshotKey] = TaskSnapshotCodec.encode(tasks)
+            prefs[stringPreferencesKey(key)] = TaskSnapshotCodec.encode(tasks)
         }
+    }
+
+    private fun cacheKey(serverUrl: String): String {
+        val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
+        return "cache_tasks_${normalized.hashCode().toString(36)}"
     }
 
     private fun normalizeServerUrl(rawValue: String): String {
