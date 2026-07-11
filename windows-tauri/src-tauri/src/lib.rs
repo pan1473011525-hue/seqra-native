@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::os::windows::process::CommandExt;
 use std::process::{Child, Command};
 use std::sync::Mutex;
 use tauri::Manager;
@@ -523,6 +524,7 @@ fn discover_local_network(port: Option<u16>) -> Result<local_network::LocalNetwo
 
 fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let resource_dir = app.path().resource_dir().map_err(|_| "未找到应用资源目录")?;
+    eprintln!("[SeqraLAN] resource_dir: {}", resource_dir.display());
     let production_root = resource_dir.join("lan-server");
     let development_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
@@ -565,19 +567,27 @@ fn server_status(state: &LanServerState) -> Result<LanServerStatus, String> {
 
 #[tauri::command]
 fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
+    eprintln!("[LAN] start requested");
     if server_status(&state)?.running {
         return server_status(&state);
     }
     let (node, server) = lan_server_paths(&app)?;
     let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-    let child = Command::new(node)
+    eprintln!("[LAN] spawning node.exe");
+    eprintln!("[LAN]   node path    : {}", node.display());
+    eprintln!("[LAN]   working dir  : {}", server.display());
+    eprintln!("[LAN]   argument     : src/index.js");
+    eprintln!("[LAN]   PORT=3100 HOST=0.0.0.0");
+    let child = Command::new(&node)
         .arg("src/index.js")
-        .current_dir(server)
+        .current_dir(&server)
         .env("PORT", "3100")
         .env("HOST", "0.0.0.0")
-        .env("HOME", home)
+        .env("HOME", &home)
+        .creation_flags(0x08000000)
         .spawn()
-        .map_err(|_| "无法启动同步服务，请确认应用资源完整且端口 3100 未被占用".to_string())?;
+        .map_err(|e| format!("无法启动同步服务: {} (node={}, cwd={})", e, node.display(), server.display()))?;
+    eprintln!("[LAN] node.exe spawned, pid={}", child.id());
     let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
     *guard = Some(child);
     Ok(LanServerStatus { running: true, port: 3100, message: "局域网同步服务正在启动".into() })

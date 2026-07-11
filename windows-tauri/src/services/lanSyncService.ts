@@ -197,12 +197,12 @@ export const lanSyncService = {
     return toDailyTaskPlacement(response.data);
   },
 
-  async generatePairing(serverUrl: string): Promise<LanPairingInfo> {
-    const baseUrl = normalizeServerUrl(serverUrl);
+  async generatePairing(apiBaseUrl: string, serverUrl: string): Promise<LanPairingInfo> {
+    const baseUrl = normalizeServerUrl(apiBaseUrl);
     const response = await requestJson<ApiResponse<PairingResponse>>(`${baseUrl}/api/v1/pairing/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ serverURL: baseUrl }),
+      body: JSON.stringify({ serverURL: serverUrl }),
     });
     const data = response.data;
     if (!response.ok || !data?.pairingCode || !data.qrPayload || !data.expiresAt) {

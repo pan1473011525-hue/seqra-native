@@ -145,7 +145,9 @@ export function SettingsPanel(props: {
         setLanStatus(status.message);
       }
     } catch (error) {
-      setLanStatus(error instanceof Error ? error.message : "无法获取局域网地址，请检查网络连接");
+      console.error("[LAN] refreshLocalNetwork failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setLanStatus(`刷新失败: ${detail}`);
       setLocalServer(null);
     } finally {
       setLanServiceLoading(null);
@@ -160,13 +162,15 @@ export function SettingsPanel(props: {
       const config = props.onSaveLanSyncConfig(configFromNetwork(network));
       setLanConfig(config);
       await localLanServerService.start();
-      const health = await waitForLocalHealth(config);
+      const health = await waitForLocalHealth({ host: "127.0.0.1", port: String(network.port) });
       setLanHealth(health);
       setLocalServer({ running: true, port: network.port, message: "局域网同步服务运行中" });
       setLanStatus(`同步服务运行中：${network.resolvedServerUrl}`);
     } catch (error) {
+      console.error("[LAN] startLocalServer failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
       setLocalServer({ running: false, port: 3100, message: "局域网同步服务未启动" });
-      setLanStatus(error instanceof Error ? error.message : "无法启动同步服务，请检查网络连接和端口 3100");
+      setLanStatus(`启动失败: ${detail}`);
     } finally {
       setLanServiceLoading(null);
     }
@@ -188,6 +192,7 @@ export function SettingsPanel(props: {
   }
 
   async function generatePairing() {
+    console.log("[LAN QR] generatePairing called, localNetwork:", localNetwork, "localServer:", localServer);
     if (!localNetwork) {
       await refreshLocalNetwork();
       return;
@@ -197,11 +202,20 @@ export function SettingsPanel(props: {
       if (!localServer?.running) await startLocalServer();
       const current = await localLanServerService.status();
       if (!current.running) throw new Error("同步服务未运行，无法生成配对码");
-      const pairingInfo = await lanSyncService.generatePairing(localNetwork.resolvedServerUrl);
+      console.log("[LAN QR] ip:", localNetwork.address);
+      console.log("[LAN QR] port:", localNetwork.port);
+      console.log("[LAN QR] url:", localNetwork.resolvedServerUrl);
+      const pairingInfo = await lanSyncService.generatePairing(
+        `http://127.0.0.1:${localNetwork.port}`,
+        localNetwork.resolvedServerUrl,
+      );
+      console.log("[LAN QR] payload:", pairingInfo.qrPayload);
       setPairing(pairingInfo);
       setLanStatus("配对码已生成，请用 iPhone 扫描二维码");
     } catch (error) {
-      setLanStatus(error instanceof Error ? error.message : "生成配对码失败");
+      console.error("[LAN QR] generatePairing failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setLanStatus(`生成配对码失败: ${detail}`);
     } finally {
       setLanServiceLoading(null);
     }

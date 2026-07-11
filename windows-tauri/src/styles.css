@@ -74,7 +74,8 @@ body.theme-dark {
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; min-width: 960px; min-height: 100vh; background: var(--surface); color: var(--ink); }
+body { margin: 0; min-width: 960px; height: 100vh; overflow: hidden; background: var(--surface); color: var(--ink); }
+html { height: 100vh; overflow: hidden; }
 button, input, select, textarea { font: inherit; }
 button { border: 0; cursor: pointer; }
 body.theme-dark input,
@@ -88,7 +89,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .app-shell {
   display: grid;
   grid-template-columns: 266px minmax(0, 1fr);
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   background: var(--surface);
 }
 
@@ -96,12 +98,15 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .sidebar {
   display: flex;
   flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
   background: var(--panel);
   border-right: 1px solid var(--line);
   padding: 14px 16px;
-  overflow-y: auto;
 }
-.sidebar-main { flex: 0 0 auto; }
+.sidebar-main { flex: 1 1 auto; display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+.modules-section { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 4px; }
+.personal-data { flex: 0 0 auto; margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); }
 
 /* Brand */
 .brand {
@@ -272,8 +277,13 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 
 /* ══════════════════════ Workspace ══════════════════════ */
 .workspace {
-  position: relative; padding: 24px 28px 44px; overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  padding: 24px 28px 0;
 }
+.workspace-content { flex: 1 1 auto; overflow-y: auto; min-height: 0; padding-bottom: 44px; }
 
 /* Header */
 .workspace-header {
