@@ -212,6 +212,61 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun createTask(task: SeqraTask) {
+        viewModelScope.launch {
+            taskRepository.createTask(task)
+            localState.value = localState.value.copy(
+                lastStatus = "已创建任务",
+                feedbackMessage = "已创建新任务",
+                lastError = null,
+            )
+        }
+    }
+
+    fun updateTask(task: SeqraTask) {
+        viewModelScope.launch {
+            taskRepository.updateTask(task)
+            localState.value = localState.value.copy(
+                lastStatus = "已保存",
+                feedbackMessage = "任务已保存",
+                lastError = null,
+            )
+        }
+    }
+
+    fun softDeleteTask(taskId: String) {
+        viewModelScope.launch {
+            taskRepository.softDeleteTask(taskId)
+            localState.value = localState.value.copy(
+                lastStatus = "已删除",
+                feedbackMessage = "任务已移至回收站",
+                lastError = null,
+            )
+        }
+    }
+
+    fun restoreTask(taskId: String) {
+        viewModelScope.launch {
+            taskRepository.restoreTask(taskId)
+            localState.value = localState.value.copy(
+                lastStatus = "已恢复",
+                feedbackMessage = "任务已恢复",
+                lastError = null,
+            )
+        }
+    }
+
+    fun permanentlyDeleteTask(taskId: String) {
+        viewModelScope.launch {
+            taskRepository.permanentlyDeleteTask(taskId)
+            localState.value = localState.value.copy(
+                lastStatus = "已永久删除",
+                feedbackMessage = "任务已永久删除",
+                lastError = null,
+            )
+        }
+    }
+
     fun pushTasks() {
         viewModelScope.launch {
             runAction("推送完成") {

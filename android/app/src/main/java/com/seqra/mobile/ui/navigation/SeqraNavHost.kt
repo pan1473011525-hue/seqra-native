@@ -15,14 +15,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.board.BoardScreen
 import com.seqra.mobile.ui.detail.TaskDetailScreen
+import com.seqra.mobile.ui.editor.TaskEditorScreen
+import com.seqra.mobile.ui.recyclebin.RecycleBinScreen
 import com.seqra.mobile.ui.settings.SettingsScreen
 import com.seqra.mobile.ui.todo.TodoScreen
 import com.seqra.mobile.viewmodel.SyncUiState
@@ -31,6 +36,11 @@ object SeqraRoutes {
     const val DASHBOARD = "dashboard"
     const val TASKS = "tasks"
     const val SETTINGS = "settings"
+    const val TASK_NEW = "task/new"
+    const val TASK_EDIT = "task/{taskId}/edit"
+    const val RECYCLE_BIN = "recycle-bin"
+
+    fun taskEdit(taskId: String) = "task/$taskId/edit"
 }
 
 @Composable
@@ -43,13 +53,18 @@ fun SeqraNavHost(
     onSavePairingAddress: (String, String) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
-    onAddDraft: () -> Unit,
     onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
+    onCreateTask: (SeqraTask) -> Unit,
+    onUpdateTask: (SeqraTask) -> Unit,
+    onSoftDeleteTask: (String) -> Unit,
+    onRestoreTask: (String) -> Unit,
+    onPermanentlyDeleteTask: (String) -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
+    val isMainTab = currentRoute in listOf(SeqraRoutes.DASHBOARD, SeqraRoutes.TASKS, SeqraRoutes.SETTINGS)
 
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -59,7 +74,7 @@ fun SeqraNavHost(
 
     Scaffold(
         bottomBar = {
-            if (selectedTaskId == null) {
+            if (isMainTab && selectedTaskId == null) {
                 NavigationBar {
                     SeqraTab.entries.forEach { tab ->
                         NavigationBarItem(
@@ -86,11 +101,20 @@ fun SeqraNavHost(
         Box(Modifier.padding(padding)) {
             val detailTaskId = selectedTaskId
             if (detailTaskId != null) {
+                val task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null }
                 TaskDetailScreen(
-                    task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null },
+                    task = task,
                     onBack = { selectedTaskId = null },
                     onSaveQuickEdit = { status, note ->
                         onSaveTaskQuickEdit(detailTaskId, status, note)
+                    },
+                    onEdit = {
+                        selectedTaskId = null
+                        navController.navigate(SeqraRoutes.taskEdit(detailTaskId))
+                    },
+                    onDelete = {
+                        onSoftDeleteTask(detailTaskId)
+                        selectedTaskId = null
                     },
                 )
             } else {
@@ -101,7 +125,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.DASHBOARD) {
                         BoardScreen(
                             tasks = state.activeTasks,
-                            onNewTask = onAddDraft,
+                            onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
                             onOpenTask = { selectedTaskId = it },
                         )
                     }
@@ -121,7 +145,45 @@ fun SeqraNavHost(
                             onSavePairingAddress = onSavePairingAddress,
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
+                            onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
                             onFeedbackShown = onFeedbackShown,
+                        )
+                    }
+                    composable(SeqraRoutes.TASK_NEW) {
+                        TaskEditorScreen(
+                            existingTask = null,
+                            onSave = { task ->
+                                onCreateTask(task)
+                                navController.popBackStack()
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(
+                        route = SeqraRoutes.TASK_EDIT,
+                        arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+                    ) { backStackEntry ->
+                        val taskId = backStackEntry.arguments?.getString("taskId")
+                        val task = state.tasks.firstOrNull { it.id == taskId }
+                        TaskEditorScreen(
+                            existingTask = task,
+                            onSave = { updated ->
+                                onUpdateTask(updated)
+                                navController.popBackStack()
+                            },
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(SeqraRoutes.RECYCLE_BIN) {
+                        RecycleBinScreen(
+                            deletedTasks = state.deletedTasks,
+                            onRestore = { id ->
+                                onRestoreTask(id)
+                            },
+                            onPermanentlyDelete = { id ->
+                                onPermanentlyDeleteTask(id)
+                            },
+                            onBack = { navController.popBackStack() },
                         )
                     }
                 }

@@ -7,6 +7,7 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
+import com.seqra.mobile.data.model.defaultProgress
 import com.seqra.mobile.data.model.needsPush
 import com.seqra.mobile.data.remote.PushResult
 import com.seqra.mobile.data.remote.SeqraApiClient
@@ -103,6 +104,91 @@ class TaskRepository(
         _tasks.value = listOf(task) + _tasks.value
         saveSnapshot(_tasks.value, currentServerUrl())
         return task
+    }
+
+    suspend fun createTask(task: SeqraTask): SeqraTask {
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        val newTask = task.copy(
+            id = task.id.ifBlank { java.util.UUID.randomUUID().toString() },
+            createdAt = task.createdAt ?: now,
+            updatedAt = now,
+            version = 1,
+            syncStatus = TaskSyncStatus.PENDING_CREATE,
+            lastModifiedBy = "android",
+            progress = task.status.defaultProgress,
+        )
+        _tasks.value = listOf(newTask) + _tasks.value
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return newTask
+    }
+
+    suspend fun updateTask(updatedTask: SeqraTask): SeqraTask? {
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        var savedTask: SeqraTask? = null
+        _tasks.value = _tasks.value.map { task ->
+            if (task.id == updatedTask.id) {
+                val nextSyncStatus = when (task.syncStatus) {
+                    TaskSyncStatus.PENDING_CREATE -> TaskSyncStatus.PENDING_CREATE
+                    TaskSyncStatus.PENDING_DELETE -> TaskSyncStatus.PENDING_DELETE
+                    TaskSyncStatus.CONFLICT -> TaskSyncStatus.CONFLICT
+                    else -> TaskSyncStatus.PENDING_UPDATE
+                }
+                updatedTask.copy(
+                    updatedAt = now,
+                    syncStatus = nextSyncStatus,
+                    lastModifiedBy = "android",
+                    version = task.version + 1,
+                    progress = updatedTask.status.defaultProgress,
+                ).also { savedTask = it }
+            } else {
+                task
+            }
+        }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return savedTask
+    }
+
+    suspend fun softDeleteTask(taskId: String): SeqraTask? {
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        var deleted: SeqraTask? = null
+        _tasks.value = _tasks.value.map { task ->
+            if (task.id == taskId && task.deletedAt == null) {
+                task.copy(
+                    deletedAt = now,
+                    updatedAt = now,
+                    syncStatus = TaskSyncStatus.PENDING_DELETE,
+                    lastModifiedBy = "android",
+                ).also { deleted = it }
+            } else {
+                task
+            }
+        }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return deleted
+    }
+
+    suspend fun restoreTask(taskId: String): SeqraTask? {
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        var restored: SeqraTask? = null
+        _tasks.value = _tasks.value.map { task ->
+            if (task.id == taskId && task.deletedAt != null) {
+                task.copy(
+                    deletedAt = null,
+                    updatedAt = now,
+                    syncStatus = TaskSyncStatus.PENDING_UPDATE,
+                    lastModifiedBy = "android",
+                ).also { restored = it }
+            } else {
+                task
+            }
+        }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return restored
+    }
+
+    suspend fun permanentlyDeleteTask(taskId: String) {
+        _tasks.value = _tasks.value.filter { it.id != taskId }
+        saveSnapshot(_tasks.value, currentServerUrl())
     }
 
     suspend fun updateTaskLocally(updatedTask: SeqraTask): SeqraTask? {

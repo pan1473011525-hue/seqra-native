@@ -27,8 +27,12 @@ class MainActivity : ComponentActivity() {
                     onSavePairingAddress = viewModel::savePairingAddress,
                     onPullTasks = viewModel::pullTasks,
                     onPushTasks = viewModel::pushTasks,
-                    onAddDraft = viewModel::addDraftTask,
                     onSaveTaskQuickEdit = viewModel::updateTaskQuickEdit,
+                    onCreateTask = viewModel::createTask,
+                    onUpdateTask = viewModel::updateTask,
+                    onSoftDeleteTask = viewModel::softDeleteTask,
+                    onRestoreTask = viewModel::restoreTask,
+                    onPermanentlyDeleteTask = viewModel::permanentlyDeleteTask,
                     onFeedbackShown = viewModel::clearFeedbackMessage,
                 )
             }

@@ -57,6 +57,7 @@ fun SettingsScreen(
     onSavePairingAddress: (String, String) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
+    onRecycleBin: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -126,7 +127,7 @@ fun SettingsScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     Text("数据", style = MaterialTheme.typography.titleMedium)
                     SettingsActionRow(Icons.Filled.Error, "同步冲突", "无", null)
-                    SettingsActionRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", null)
+                    SettingsActionRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }
             item {
