@@ -10,6 +10,10 @@ windows-tauri/.cache/
 native/build/
 native-mac/build/
 ios/build/
+
+# iOS source code is managed by ios/Seqra-iOS/.git (nested repo).
+# DO NOT git add swift/xcodeproj files under ios/Seqra-iOS/ from the root.
+ios/Seqra-iOS/
 .swift-module-cache/
 build/icon.iconset/
 build/icon-source.png
