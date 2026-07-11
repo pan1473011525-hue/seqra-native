@@ -41,7 +41,7 @@ fun SummaryScreen(
     }
 
     Scaffold(
-        topBar = { SeqraTopBar(title = "任务统计", onBack = onBack) },
+        topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),

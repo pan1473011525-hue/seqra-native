@@ -17,7 +17,6 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -60,7 +59,6 @@ fun SettingsScreen(
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onRecycleBin: () -> Unit,
-    onSync: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -129,7 +127,6 @@ fun SettingsScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     Text("数据", style = MaterialTheme.typography.titleMedium)
-                    SettingsActionRow(Icons.Filled.Sync, "同步状态", if (state.isPaired) state.connectionStatus.label else "未连接", "查看", onAction = onSync)
                     SettingsActionRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }

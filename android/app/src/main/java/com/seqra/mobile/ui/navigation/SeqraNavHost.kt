@@ -70,7 +70,7 @@ fun SeqraNavHost(
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
-    val isMainTab = currentRoute in listOf(SeqraRoutes.DASHBOARD, SeqraRoutes.TASKS, SeqraRoutes.SETTINGS)
+    val isMainTab = currentRoute in listOf(SeqraRoutes.DASHBOARD, SeqraRoutes.TODAY, SeqraRoutes.TASKS, SeqraRoutes.SETTINGS)
 
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -133,14 +133,12 @@ fun SeqraNavHost(
                             activeTasks = state.activeTasks,
                             onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
                             onOpenTask = { selectedTaskId = it },
-                            onToday = { navController.navigate(SeqraRoutes.TODAY) },
-                            onTodo = {
-                                navController.navigate(SeqraRoutes.TASKS) {
-                                    popUpTo(SeqraRoutes.DASHBOARD) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
+                        )
+                    }
+                    composable(SeqraRoutes.TODAY) {
+                        TodayScreen(
+                            activeTasks = state.activeTasks,
+                            onOpenTask = { selectedTaskId = it },
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
                         )
                     }
@@ -161,7 +159,6 @@ fun SeqraNavHost(
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
                             onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
-                            onSync = { navController.navigate(SeqraRoutes.SYNC) },
                             onFeedbackShown = onFeedbackShown,
                         )
                     }
@@ -195,14 +192,6 @@ fun SeqraNavHost(
                             deletedTasks = state.deletedTasks,
                             onRestore = { id -> onRestoreTask(id) },
                             onPermanentlyDelete = { id -> onPermanentlyDeleteTask(id) },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable(SeqraRoutes.TODAY) {
-                        TodayScreen(
-                            activeTasks = state.activeTasks,
-                            onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
-                            onOpenTask = { selectedTaskId = it },
                             onBack = { navController.popBackStack() },
                         )
                     }
