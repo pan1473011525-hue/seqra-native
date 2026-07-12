@@ -69,7 +69,9 @@ class SeqraNotificationManager(private val context: Context) {
      * Phase 2: Replace with structured, actionable notifications.
      */
     fun showSyncResult(title: String, body: String) {
-        if (!hasNotificationPermission()) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
         val notification = NotificationCompat.Builder(context, CHANNEL_SYNC)
             .setSmallIcon(android.R.drawable.ic_popup_sync)
             .setContentTitle(title)
