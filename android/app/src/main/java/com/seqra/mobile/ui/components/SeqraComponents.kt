@@ -63,7 +63,7 @@ fun SeqraLiquidTabBar(
     Row(
         modifier = modifier
             .then(if (collapsed) Modifier.width(54.dp) else Modifier.fillMaxWidth())
-            .shadow(8.dp, shape)
+            .shadow(3.dp, shape)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = .94f))
             .border(BorderStroke(1.dp, SeqraColors.tabStroke), shape)

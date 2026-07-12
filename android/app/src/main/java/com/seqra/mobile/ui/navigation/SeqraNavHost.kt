@@ -3,8 +3,12 @@ package com.seqra.mobile.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,20 +88,22 @@ fun SeqraNavHost(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.statusBars,
         bottomBar = {
             if (isMainTab && selectedTaskId == null) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color.Transparent)
-                        .padding(vertical = 8.dp),
-                    contentAlignment = Alignment.Center,
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                        .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
                     SeqraLiquidTabBar(
                         current = SeqraTab.entries.first { it.route == currentRoute },
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp),
+                            .fillMaxWidth(),
                         onSelect = { tab ->
                             if (currentRoute != tab.route) {
                                 navController.navigate(tab.route) {
