@@ -39,6 +39,7 @@ private fun PendingDailyPlacementMutation.toJson(): JSONObject = JSONObject()
     .put("updatedAt", updatedAt)
     .put("serverUrl", serverUrl)
     .put("retryCount", retryCount)
+    .put("nextRetryAtEpochMs", nextRetryAtEpochMs)
     .put("lastError", lastError)
     .put("state", state.raw)
 
@@ -71,6 +72,7 @@ private fun JSONObject.toMutation(): PendingDailyPlacementMutation? {
         updatedAt = optString("updatedAt").ifBlank { optString("createdAt") },
         serverUrl = serverUrl,
         retryCount = optInt("retryCount", 0),
+        nextRetryAtEpochMs = if (has("nextRetryAtEpochMs") && !isNull("nextRetryAtEpochMs")) optLong("nextRetryAtEpochMs") else null,
         lastError = optString("lastError").ifBlank { null },
         state = MutationState.from(optString("state")),
     )

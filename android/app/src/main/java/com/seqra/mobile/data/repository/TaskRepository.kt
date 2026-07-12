@@ -332,8 +332,9 @@ class TaskRepository(
         val normalizedUrl = serverUrl.trim().trimEnd('/')
         if (currentServerUrl() != normalizedUrl) return@withLock DailyPlacementSyncResult(0, 0, 0)
         var pending = _pendingDailyPlacementMutations.value
+        val nowEpochMs = System.currentTimeMillis()
         val candidates = pending.filter { it.state == com.seqra.mobile.data.model.MutationState.PENDING || it.state == com.seqra.mobile.data.model.MutationState.FAILED }
-            .filter { manual || it.retryCount < 3 }
+            .filter { manual || (it.retryCount < 3 && (it.nextRetryAtEpochMs == null || it.nextRetryAtEpochMs <= nowEpochMs)) }
         var succeeded = 0
         var failure: Throwable? = null
 
@@ -388,9 +389,16 @@ class TaskRepository(
                 persistPendingMutations(normalizedUrl, pending)
             } catch (error: Throwable) {
                 failure = error
+                val nextRetryCount = mutation.retryCount + 1
+                val retryDelayMs = when (nextRetryCount) {
+                    1 -> 5_000L
+                    2 -> 15_000L
+                    else -> Long.MAX_VALUE
+                }
                 val failed = mutation.copy(
                     state = com.seqra.mobile.data.model.MutationState.FAILED,
-                    retryCount = mutation.retryCount + 1,
+                    retryCount = nextRetryCount,
+                    nextRetryAtEpochMs = if (retryDelayMs == Long.MAX_VALUE) null else System.currentTimeMillis() + retryDelayMs,
                     lastError = error.message ?: error.toString(),
                     updatedAt = SeqraDateFormats.timestamp.format(Instant.now()),
                 )

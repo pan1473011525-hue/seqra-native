@@ -43,6 +43,7 @@ data class PendingDailyPlacementMutation(
     val updatedAt: String = createdAt,
     val serverUrl: String,
     val retryCount: Int = 0,
+    val nextRetryAtEpochMs: Long? = null,
     val lastError: String? = null,
     val state: MutationState = MutationState.PENDING,
 )
