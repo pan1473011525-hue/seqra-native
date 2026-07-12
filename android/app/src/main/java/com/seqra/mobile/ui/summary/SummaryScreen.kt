@@ -1,5 +1,6 @@
 package com.seqra.mobile.ui.summary
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -11,17 +12,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
-import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
-import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.WeekFields
-import java.util.Locale
+import java.time.format.DateTimeFormatter
+import java.time.temporal.TemporalAdjusters
 
 private enum class SummaryPeriod(val label: String) {
     Week("周"),
@@ -34,9 +38,12 @@ private enum class SummaryPeriod(val label: String) {
 fun SummaryScreen(
     tasks: List<SeqraTask>,
     onBack: () -> Unit,
+    onOpenTask: (String) -> Unit,
 ) {
     var period by rememberSaveable { mutableStateOf(SummaryPeriod.Week) }
     var referenceDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
     val activeTasks = tasks.filter { it.deletedAt == null }
     val bounds = period.bounds(referenceDate)
     val filteredTasks = activeTasks.filter { it.overlaps(bounds) }
@@ -44,6 +51,10 @@ fun SummaryScreen(
     val statusOrder = listOf(TaskStatus.DONE, TaskStatus.IN_PROGRESS, TaskStatus.PLANNING, TaskStatus.TODO)
     val doneCount = grouped[TaskStatus.DONE]?.size ?: 0
     val doneRate = if (filteredTasks.isEmpty()) 0 else doneCount * 100 / filteredTasks.size
+    val copyToClipboard: (String, String) -> Unit = { text, message ->
+        clipboardManager.setText(AnnotatedString(text))
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
 
     Scaffold(
         topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
@@ -54,10 +65,35 @@ fun SummaryScreen(
                     .padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
                 horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
-                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = {
+                        copyToClipboard(
+                            buildReportText(
+                                period = period,
+                                referenceDate = referenceDate,
+                                bounds = bounds,
+                                grouped = grouped,
+                                statusOrder = statusOrder,
+                                totalCount = filteredTasks.size,
+                                doneCount = doneCount,
+                                doneRate = doneRate,
+                            ),
+                            "已复制汇报文本",
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text("复制汇报文本")
                 }
-                OutlinedButton(onClick = {}, modifier = Modifier.weight(1f)) {
+                OutlinedButton(
+                    onClick = {
+                        copyToClipboard(
+                            buildTableText(grouped = grouped, statusOrder = statusOrder),
+                            "已复制表格",
+                        )
+                    },
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text("复制表格")
                 }
             }
@@ -128,15 +164,7 @@ fun SummaryScreen(
                             }
                         }
                         items(items, key = { it.id }) { task ->
-                            val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
-                            SeqraPanel {
-                                Text(task.title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
-                                Text(
-                                    "${task.module} · ${task.dueDate ?: "未定"} · ${colorPreset.displayName}",
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                )
-                            }
+                            SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
                         }
                     }
                 }
@@ -166,7 +194,7 @@ private fun SeqraTask.overlaps(bounds: ClosedRange<LocalDate>): Boolean {
 private fun SummaryPeriod.bounds(anchor: LocalDate): ClosedRange<LocalDate> {
     return when (this) {
         SummaryPeriod.Week -> {
-            val start = anchor.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
+            val start = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             start..start.plusDays(6)
         }
         SummaryPeriod.Month -> anchor.withDayOfMonth(1)..anchor.withDayOfMonth(anchor.lengthOfMonth())
@@ -199,3 +227,82 @@ private fun SummaryPeriod.labelFor(anchor: LocalDate): String {
         SummaryPeriod.Year -> "${anchor.year}年"
     }
 }
+
+private fun buildReportText(
+    period: SummaryPeriod,
+    referenceDate: LocalDate,
+    bounds: ClosedRange<LocalDate>,
+    grouped: Map<TaskStatus, List<SeqraTask>>,
+    statusOrder: List<TaskStatus>,
+    totalCount: Int,
+    doneCount: Int,
+    doneRate: Int,
+): String {
+    val lines = mutableListOf<String>()
+    lines += period.titleFor(referenceDate)
+    lines += ""
+    lines += "${bounds.start.formatReportDate()} - ${bounds.endInclusive.formatReportDate()}"
+    lines += ""
+    lines += "总计：$totalCount"
+    lines += "已完成：$doneCount"
+    statusOrder.filter { it != TaskStatus.DONE }.forEach { status ->
+        lines += "${status.label}：${grouped[status]?.size ?: 0}"
+    }
+    lines += "完成率：$doneRate%"
+    lines += ""
+
+    statusOrder.forEach { status ->
+        val items = grouped[status].orEmpty()
+        if (items.isNotEmpty()) {
+            lines += "【${status.label}】"
+            items.forEachIndexed { index, task ->
+                lines += listOf(
+                    "${index + 1}. ${task.title}",
+                    "   模块：${task.module}",
+                    "   负责人：${task.owner}",
+                    "   截止：${task.dueDate ?: "未定"}",
+                    task.note?.takeIf { it.isNotBlank() }?.let { "   备注：${it.cleanCellText()}" },
+                ).filterNotNull().joinToString("\n")
+            }
+            lines += ""
+        }
+    }
+    return lines.joinToString("\n").trimEnd()
+}
+
+private fun buildTableText(
+    grouped: Map<TaskStatus, List<SeqraTask>>,
+    statusOrder: List<TaskStatus>,
+): String {
+    val lines = mutableListOf("名称\t模块\t负责人\t状态\t开始\t截止\t备注")
+    statusOrder.forEach { status ->
+        grouped[status].orEmpty().forEach { task ->
+            lines += listOf(
+                task.title,
+                task.module,
+                task.owner,
+                task.status.label,
+                task.startDate ?: "",
+                task.dueDate ?: "",
+                task.note.orEmpty(),
+            ).joinToString("\t") { it.cleanCellText() }
+        }
+    }
+    return lines.joinToString("\n")
+}
+
+private fun SummaryPeriod.titleFor(anchor: LocalDate): String {
+    return when (this) {
+        SummaryPeriod.Week -> "本周工作总结"
+        SummaryPeriod.Month -> "${anchor.year}年${anchor.monthValue}月工作总结"
+        SummaryPeriod.Quarter -> "${anchor.year}年第${((anchor.monthValue - 1) / 3) + 1}季度工作总结"
+        SummaryPeriod.Year -> "${anchor.year}年度工作总结"
+    }
+}
+
+private fun LocalDate.formatReportDate(): String = format(DateTimeFormatter.ofPattern("yyyy.M.d"))
+
+private fun String.cleanCellText(): String =
+    replace('\n', ' ')
+        .replace('\t', ' ')
+        .trim()

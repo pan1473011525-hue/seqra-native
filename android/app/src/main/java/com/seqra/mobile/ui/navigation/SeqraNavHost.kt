@@ -206,6 +206,7 @@ fun SeqraNavHost(
                         SummaryScreen(
                             tasks = state.tasks,
                             onBack = { navController.popBackStack() },
+                            onOpenTask = { selectedTaskId = it },
                         )
                     }
                     composable(SeqraRoutes.SYNC) {

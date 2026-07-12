@@ -21,9 +21,9 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.temporal.WeekFields
-import java.util.Locale
+import java.time.temporal.TemporalAdjusters
 
 private enum class BoardPeriod(val label: String) {
     Week("周"),
@@ -195,7 +195,7 @@ private fun BoardPeriod.includes(task: SeqraTask, anchor: LocalDate): Boolean {
 private fun BoardPeriod.dateRange(anchor: LocalDate): ClosedRange<LocalDate> {
     return when (this) {
         BoardPeriod.Week -> {
-            val weekStart = anchor.with(WeekFields.of(Locale.getDefault()).dayOfWeek(), 1)
+            val weekStart = anchor.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
             weekStart..weekStart.plusDays(6)
         }
         BoardPeriod.Month -> anchor.withDayOfMonth(1)..anchor.withDayOfMonth(anchor.lengthOfMonth())
