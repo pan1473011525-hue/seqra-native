@@ -74,6 +74,7 @@ fun SettingsScreen(
     onSavePairingAddress: (String, String) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
+    onRetryDailyPlacementSync: () -> Unit,
     onRecycleBin: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
@@ -138,6 +139,21 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
                     )
+                    if (state.pendingDailyPlacementCount > 0 || state.failedDailyPlacementCount > 0) {
+                        SettingsDivider()
+                        SettingsInlineRow(
+                            icon = Icons.Filled.Refresh,
+                            title = "今日任务",
+                            subtitle = if (state.failedDailyPlacementCount > 0) {
+                                "同步失败，${state.pendingDailyPlacementCount} 项待重试"
+                            } else {
+                                "${state.pendingDailyPlacementCount} 项待同步"
+                            },
+                            actionTitle = "重试",
+                            enabled = !state.isWorking,
+                            onAction = onRetryDailyPlacementSync,
+                        )
+                    }
                     SettingsDivider()
                     SettingsInlineRow(
                         icon = Icons.Filled.DesktopWindows,

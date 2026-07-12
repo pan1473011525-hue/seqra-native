@@ -9,6 +9,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +55,10 @@ fun TodayScreen(
     onSummary: () -> Unit,
     onAddDailyPlacement: (String, String) -> Unit,
     onRemoveDailyPlacement: (String, String, String) -> Unit,
+    pendingDailyPlacementCount: Int = 0,
+    failedDailyPlacementCount: Int = 0,
+    onRetryDailyPlacementSync: () -> Unit = {},
+    onReorderDailyPlacement: (String, List<String>) -> Unit = { _, _ -> },
 ) {
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -77,7 +83,7 @@ fun TodayScreen(
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
-                Row(
+                    Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
@@ -86,6 +92,23 @@ fun TodayScreen(
                         Text("今日任务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                         if (todayItems.isNotEmpty()) {
                             Text("${todayItems.size} 项", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    if (pendingDailyPlacementCount > 0 || failedDailyPlacementCount > 0) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (failedDailyPlacementCount > 0) "同步失败 · ${pendingDailyPlacementCount} 项待同步" else "${pendingDailyPlacementCount} 项待同步",
+                                color = if (failedDailyPlacementCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                            if (failedDailyPlacementCount > 0) {
+                                Spacer(Modifier.width(SeqraSpacing.xs))
+                                SeqraCapsuleButton("重试", onRetryDailyPlacementSync, compact = true)
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
@@ -133,13 +156,43 @@ fun TodayScreen(
                     )
                 }
                 items(todayItems, key = { it.placement.id }) { item ->
-                    SeqraSwipeActionRow(
-                        onSwiped = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
+                    val itemIndex = todayItems.indexOfFirst { it.placement.id == item.placement.id }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeqraTaskCard(
-                            task = item.task,
-                            onClick = { onOpenTask(item.task.id) },
-                        )
+                        SeqraSwipeActionRow(
+                            modifier = Modifier.weight(1f),
+                            onSwiped = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
+                        ) {
+                            SeqraTaskCard(
+                                task = item.task,
+                                onClick = { onOpenTask(item.task.id) },
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            SeqraCircleIconButton(
+                                Icons.Filled.KeyboardArrowUp,
+                                "上移 ${item.task.title}",
+                                enabled = itemIndex > 0,
+                                onClick = {
+                                    val ids = todayItems.map { it.placement.id }.toMutableList()
+                                    ids[itemIndex] = ids[itemIndex - 1].also { ids[itemIndex - 1] = ids[itemIndex] }
+                                    onReorderDailyPlacement(dateString, ids)
+                                },
+                            )
+                            SeqraCircleIconButton(
+                                Icons.Filled.KeyboardArrowDown,
+                                "下移 ${item.task.title}",
+                                enabled = itemIndex >= 0 && itemIndex < todayItems.lastIndex,
+                                onClick = {
+                                    val ids = todayItems.map { it.placement.id }.toMutableList()
+                                    ids[itemIndex] = ids[itemIndex + 1].also { ids[itemIndex + 1] = ids[itemIndex] }
+                                    onReorderDailyPlacement(dateString, ids)
+                                },
+                            )
+                        }
                     }
                 }
             }

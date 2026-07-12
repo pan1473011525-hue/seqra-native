@@ -80,6 +80,8 @@ fun SeqraNavHost(
     onPermanentlyDeleteTask: (String) -> Unit,
     onAddDailyPlacement: (String, String) -> Unit,
     onRemoveDailyPlacement: (String, String, String) -> Unit,
+    onReorderDailyPlacement: (String, List<String>) -> Unit,
+    onRetryDailyPlacementSync: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val navController = rememberNavController()
@@ -154,6 +156,10 @@ fun SeqraNavHost(
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
                             onAddDailyPlacement = onAddDailyPlacement,
                             onRemoveDailyPlacement = onRemoveDailyPlacement,
+                            pendingDailyPlacementCount = state.pendingDailyPlacementCount,
+                            failedDailyPlacementCount = state.failedDailyPlacementCount,
+                            onRetryDailyPlacementSync = onRetryDailyPlacementSync,
+                            onReorderDailyPlacement = onReorderDailyPlacement,
                         )
                     }
                     composable(SeqraRoutes.TASKS) {
@@ -176,6 +182,7 @@ fun SeqraNavHost(
                             onSavePairingAddress = onSavePairingAddress,
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
+                            onRetryDailyPlacementSync = onRetryDailyPlacementSync,
                             onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
                             onFeedbackShown = onFeedbackShown,
                         )

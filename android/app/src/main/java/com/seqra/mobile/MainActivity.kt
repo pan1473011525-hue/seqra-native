@@ -73,6 +73,8 @@ class MainActivity : ComponentActivity() {
                         onPermanentlyDeleteTask = viewModel::permanentlyDeleteTask,
                         onAddDailyPlacement = viewModel::addDailyPlacement,
                         onRemoveDailyPlacement = viewModel::removeDailyPlacement,
+                        onReorderDailyPlacement = viewModel::reorderDailyPlacement,
+                        onRetryDailyPlacementSync = viewModel::retryPendingDailyPlacementMutations,
                         onFeedbackShown = viewModel::clearFeedbackMessage,
                     )
                 }
