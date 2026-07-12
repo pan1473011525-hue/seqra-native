@@ -90,11 +90,14 @@ fun SeqraNavHost(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(Color.Transparent)
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                        .padding(vertical = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     SeqraLiquidTabBar(
                         current = SeqraTab.entries.first { it.route == currentRoute },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
                         onSelect = { tab ->
                             if (currentRoute != tab.route) {
                                 navController.navigate(tab.route) {
