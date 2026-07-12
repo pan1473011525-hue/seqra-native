@@ -59,6 +59,7 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.data.model.ConnectionState
 import com.seqra.mobile.viewmodel.SyncUiState
 
 @Composable
@@ -214,14 +215,29 @@ private fun PairedComputerCard(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            SeqraCapsuleButton(state.connectionStatus.label, onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh)
+            SeqraCapsuleButton("重新检测", onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh)
         }
-        val statusColor = if (state.lastError == null) SeqraColors.success else SeqraColors.danger
+        val statusColor = when (state.connectionState) {
+            ConnectionState.CONNECTED -> SeqraColors.success
+            ConnectionState.CHECKING -> SeqraColors.warning
+            ConnectionState.IDLE,
+            ConnectionState.UNCONFIGURED -> MaterialTheme.colorScheme.secondary
+            ConnectionState.DISCONNECTED,
+            ConnectionState.ERROR -> SeqraColors.danger
+        }
+        Text(
+            text = "状态：${state.connectionState.label}",
+            color = statusColor,
+            style = MaterialTheme.typography.bodyMedium,
+        )
         Text(
             text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
             color = statusColor,
             style = MaterialTheme.typography.bodyMedium,
         )
+        state.lastCheckedAt?.let { checkedAt ->
+            Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        }
     }
 }
 
