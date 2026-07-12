@@ -1,36 +1,43 @@
 package com.seqra.mobile.viewmodel
 
 import android.app.Application
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seqra.mobile.data.local.PairingInfo
 import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
+import com.seqra.mobile.data.model.ConnectionFailureKind
+import com.seqra.mobile.data.model.ConnectionState
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.SyncState
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.data.model.defaultProgress
 import com.seqra.mobile.data.model.needsPush
 import com.seqra.mobile.data.remote.SeqraApiClient
+import com.seqra.mobile.data.remote.SeqraApiException
 import com.seqra.mobile.data.repository.PairingRepository
 import com.seqra.mobile.data.repository.TaskRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
-
-enum class ConnectionStatus(val label: String) {
-    UNPAIRED("未配对"),
-    CHECKING("检测中"),
-    CONNECTED("已连接"),
-    FAILED("连接失败"),
-}
 
 data class SyncUiState(
     val pairing: PairingInfo = PairingInfo(),
@@ -42,12 +49,15 @@ data class SyncUiState(
     val lastStatus: String = "尚未同步",
     val lastError: String? = null,
     val lastHealth: String? = null,
-    val connectionStatus: ConnectionStatus = ConnectionStatus.UNPAIRED,
+    val connectionState: ConnectionState = ConnectionState.UNCONFIGURED,
+    val syncState: SyncState = SyncState.IDLE,
+    val lastCheckedAt: String? = null,
+    val lastConnectedAt: String? = null,
     val lastPullText: String? = null,
     val feedbackMessage: String? = null,
 ) {
     val isPaired: Boolean get() = pairing.serverUrl.isNotBlank()
-    val isConnected: Boolean get() = connectionStatus == ConnectionStatus.CONNECTED
+    val isConnected: Boolean get() = connectionState == ConnectionState.CONNECTED
     val pendingCount: Int get() = tasks.count { it.needsPush() }
     val hasLocalChanges: Boolean get() = pendingCount > 0
     val activeTasks: List<SeqraTask> get() = tasks.filter { it.deletedAt == null }
@@ -61,10 +71,52 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private val pairingRepository = PairingRepository(settingsDataStore, apiClient)
     private val taskRepository = TaskRepository(apiClient, settingsDataStore)
     private val localState = MutableStateFlow(SyncUiState())
+    private val healthMutex = Mutex()
+    private val connectivityManager = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+    private var healthLoopJob: Job? = null
+    private var activeServerUrl = ""
+    private var serverGeneration = 0L
+    private var isForeground = false
+    private var lastHealthCheckAtMs = 0L
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (isForeground) checkConnectionInBackground()
+        }
+
+        override fun onLost(network: Network) {
+            if (!hasValidatedNetwork()) {
+                updateConnectionIfCurrent(activeServerUrl, serverGeneration) {
+                    it.copy(connectionState = ConnectionState.DISCONNECTED)
+                }
+            }
+        }
+    }
 
     init {
+        runCatching {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+        }.onFailure { Log.w("SeqraSync", "Unable to register network callback", it) }
         viewModelScope.launch {
             taskRepository.restoreCachedTasks()
+        }
+        viewModelScope.launch {
+            pairingRepository.pairingInfo
+                .distinctUntilChanged()
+                .collect { pairing ->
+                    val nextUrl = pairing.serverUrl.trim().trimEnd('/')
+                    if (nextUrl == activeServerUrl) return@collect
+                    activeServerUrl = nextUrl
+                    serverGeneration += 1
+                    healthLoopJob?.cancel()
+                    lastHealthCheckAtMs = 0L
+                    localState.value = localState.value.copy(
+                        connectionState = if (nextUrl.isBlank()) ConnectionState.UNCONFIGURED else ConnectionState.IDLE,
+                        lastCheckedAt = null,
+                        lastConnectedAt = null,
+                        lastHealth = null,
+                    )
+                    if (isForeground && nextUrl.isNotBlank()) startHealthLoop(nextUrl, serverGeneration)
+                }
         }
     }
 
@@ -78,12 +130,24 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         state.copy(
             pairing = pairing,
             serverInput = state.serverInput.ifBlank { pairing.serverUrl },
-            connectionStatus = if (!pairing.serverUrl.isBlank()) state.connectionStatus else ConnectionStatus.UNPAIRED,
+            connectionState = if (pairing.serverUrl.isBlank()) ConnectionState.UNCONFIGURED else state.connectionState,
             tasks = tasks,
             modules = modules,
             dailyPlacements = dailyPlacements,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
+
+    fun onAppForegrounded() {
+        isForeground = true
+        val url = activeServerUrl
+        if (url.isNotBlank()) startHealthLoop(url, serverGeneration)
+    }
+
+    fun onAppBackgrounded() {
+        isForeground = false
+        healthLoopJob?.cancel()
+        healthLoopJob = null
+    }
 
     fun updateServerInput(value: String) {
         localState.value = localState.value.copy(serverInput = value)
@@ -99,11 +163,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runAction("已保存电脑地址") {
                 pairingRepository.saveServerUrl(input)
-                localState.value = localState.value.copy(
-                    connectionStatus = ConnectionStatus.FAILED,
-                    lastError = null,
-                    lastStatus = "已保存电脑地址，可点击测试连接",
-                )
+                localState.value = localState.value.copy(lastError = null, lastStatus = "已保存电脑地址，正在检测")
             }
         }
     }
@@ -119,28 +179,14 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             runAction("已保存电脑地址") {
                 pairingRepository.saveServerUrl(url)
-                localState.value = localState.value.copy(
-                    connectionStatus = ConnectionStatus.FAILED,
-                    lastError = null,
-                    lastStatus = "已保存 ${ip.trim()}:${port.trim()}",
-                )
+                localState.value = localState.value.copy(lastError = null, lastStatus = "已保存 ${ip.trim()}:${port.trim()}，正在检测")
             }
         }
     }
 
     fun testConnection() {
         viewModelScope.launch {
-            runAction("连接成功", markChecking = true) {
-                val serverUrl = currentServerUrl()
-                val health = pairingRepository.testConnection(serverUrl)
-                localState.value = localState.value.copy(
-                    lastHealth = listOf(health.name, health.version, health.syncGuardVersion)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" / "),
-                    connectionStatus = ConnectionStatus.CONNECTED,
-                    lastError = null,
-                )
-            }
+            checkConnection(activeServerUrl, manual = true, expectedGeneration = serverGeneration)
         }
     }
 
@@ -153,25 +199,19 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         val url = "http://${ip.trim()}:${port.trim()}"
         localState.value = localState.value.copy(serverInput = url)
         viewModelScope.launch {
-            runAction("连接成功", markChecking = true) {
-                val health = pairingRepository.testConnection(url)
-                localState.value = localState.value.copy(
-                    lastHealth = listOf(health.name, health.version, health.syncGuardVersion)
-                        .filter { it.isNotBlank() }
-                        .joinToString(" / "),
-                    connectionStatus = ConnectionStatus.CONNECTED,
-                    lastError = null,
-                )
-            }
+            checkConnection(url, manual = true, expectedGeneration = serverGeneration, updateCurrentState = url == activeServerUrl)
         }
     }
 
     fun pullTasks() {
         viewModelScope.launch {
-            runAction("拉取成功") {
+            runAction("拉取成功", syncState = SyncState.PULLING) {
                 val serverUrl = currentServerUrl()
                 val remoteTasks = taskRepository.pullTasks(serverUrl)
                 localState.value = localState.value.copy(
+                    connectionState = ConnectionState.CONNECTED,
+                    lastConnectedAt = timeFormatter.format(LocalDateTime.now()),
+                    syncState = SyncState.SUCCESS,
                     lastStatus = "已从电脑拉取 ${remoteTasks.count { it.deletedAt == null }} 项任务，${taskRepository.dailyPlacements.value.count { it.deletedAt == null }} 条今日排布",
                     lastPullText = "最近拉取：${timeFormatter.format(LocalDateTime.now())}",
                     lastError = null,
@@ -315,11 +355,14 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pushTasks() {
         viewModelScope.launch {
-            runAction("推送完成") {
+            runAction("推送完成", syncState = SyncState.PUSHING) {
                 val serverUrl = currentServerUrl()
                 val pairing = uiState.value.pairing
                 val result = taskRepository.pushTasks(serverUrl, pairing.deviceId)
                 localState.value = localState.value.copy(
+                    connectionState = ConnectionState.CONNECTED,
+                    lastConnectedAt = timeFormatter.format(LocalDateTime.now()),
+                    syncState = SyncState.SUCCESS,
                     lastStatus = "推送完成：成功 ${result.accepted.size} 项，冲突/失败 ${result.rejected.size} 项",
                     lastError = result.rejected.firstOrNull()?.reason?.let(::friendlyServerReason),
                 )
@@ -345,13 +388,111 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private suspend fun runAction(successStatus: String, markChecking: Boolean = false, block: suspend () -> Unit) {
+    private fun startHealthLoop(url: String, generation: Long) {
+        healthLoopJob?.cancel()
+        healthLoopJob = viewModelScope.launch {
+            while (isActive && isForeground && activeServerUrl == url && serverGeneration == generation) {
+                checkConnection(url, manual = false, expectedGeneration = generation)
+                delay(20_000)
+            }
+        }
+    }
+
+    private fun checkConnectionInBackground() {
+        val url = activeServerUrl
+        if (!isForeground || url.isBlank()) return
+        viewModelScope.launch {
+            checkConnection(url, manual = false, expectedGeneration = serverGeneration)
+        }
+    }
+
+    private suspend fun checkConnection(
+        url: String,
+        manual: Boolean,
+        expectedGeneration: Long,
+        updateCurrentState: Boolean = true,
+    ) {
+        if (url.isBlank() || (updateCurrentState && !isCurrentServer(url, expectedGeneration))) return
+        healthMutex.withLock {
+            if (updateCurrentState && !isCurrentServer(url, expectedGeneration)) return@withLock
+            if (updateCurrentState) {
+                localState.value = localState.value.copy(
+                    connectionState = ConnectionState.CHECKING,
+                    lastError = null,
+                )
+            }
+            val checkedAt = timeFormatter.format(LocalDateTime.now())
+            runCatching { pairingRepository.testConnection(url) }
+                .onSuccess { health ->
+                    if (updateCurrentState && isCurrentServer(url, expectedGeneration)) {
+                        lastHealthCheckAtMs = System.currentTimeMillis()
+                        localState.value = localState.value.copy(
+                            connectionState = ConnectionState.CONNECTED,
+                            lastCheckedAt = checkedAt,
+                            lastConnectedAt = checkedAt,
+                            lastHealth = listOf(health.name, health.version, health.syncGuardVersion)
+                                .filter { it.isNotBlank() }
+                                .joinToString(" / "),
+                            lastError = null,
+                            lastStatus = "连接检测成功",
+                            feedbackMessage = if (manual) "连接成功" else localState.value.feedbackMessage,
+                        )
+                    } else if (manual) {
+                        localState.value = localState.value.copy(
+                            lastStatus = "连接检测成功",
+                            feedbackMessage = "连接成功",
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    val kind = (error as? SeqraApiException)?.kind ?: ConnectionFailureKind.NETWORK
+                    if (updateCurrentState && isCurrentServer(url, expectedGeneration)) {
+                        localState.value = localState.value.copy(
+                            connectionState = com.seqra.mobile.data.model.connectionStateAfterFailure(kind),
+                            lastCheckedAt = checkedAt,
+                            lastError = friendlyError(error),
+                            lastStatus = "连接检测失败",
+                            feedbackMessage = if (manual) "无法连接到已配对电脑" else localState.value.feedbackMessage,
+                        )
+                    } else if (manual) {
+                        localState.value = localState.value.copy(
+                            lastStatus = "连接检测失败",
+                            lastError = friendlyError(error),
+                            feedbackMessage = "无法连接到已配对电脑",
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun isCurrentServer(url: String, generation: Long): Boolean =
+        activeServerUrl == url && serverGeneration == generation
+
+    private fun updateConnectionIfCurrent(url: String, generation: Long, transform: (SyncUiState) -> SyncUiState) {
+        if (url.isNotBlank() && isCurrentServer(url, generation)) {
+            localState.value = transform(localState.value)
+        }
+    }
+
+    private fun hasValidatedNetwork(): Boolean {
+        val network = connectivityManager.activeNetwork ?: return false
+        val capabilities = connectivityManager.getNetworkCapabilities(network) ?: return false
+        return capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    override fun onCleared() {
+        healthLoopJob?.cancel()
+        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        super.onCleared()
+    }
+
+    private suspend fun runAction(successStatus: String, syncState: SyncState? = null, block: suspend () -> Unit) {
         val previousStatus = localState.value.lastStatus
         localState.value = localState.value.copy(
             isWorking = true,
             lastError = null,
             feedbackMessage = null,
-            connectionStatus = if (markChecking) ConnectionStatus.CHECKING else localState.value.connectionStatus,
+            syncState = syncState ?: localState.value.syncState,
         )
         runCatching { block() }
             .onSuccess {
@@ -366,11 +507,10 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                 localState.value = localState.value.copy(
                     lastStatus = "同步失败",
                     lastError = friendlyError,
-                    connectionStatus = if (markChecking || localState.value.connectionStatus == ConnectionStatus.CHECKING) {
-                        ConnectionStatus.FAILED
-                    } else {
-                        localState.value.connectionStatus
-                    },
+                    connectionState = com.seqra.mobile.data.model.connectionStateAfterFailure(
+                        (error as? SeqraApiException)?.kind ?: ConnectionFailureKind.NETWORK,
+                    ),
+                    syncState = if (syncState != null) SyncState.FAILED else localState.value.syncState,
                     feedbackMessage = "操作失败：$friendlyError",
                 )
             }
@@ -393,7 +533,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         localState.value = localState.value.copy(
             lastStatus = "地址无效",
             lastError = message,
-            connectionStatus = ConnectionStatus.FAILED,
+            connectionState = if (activeServerUrl.isBlank()) ConnectionState.UNCONFIGURED else ConnectionState.ERROR,
             feedbackMessage = message,
         )
     }

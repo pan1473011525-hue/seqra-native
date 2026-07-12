@@ -22,6 +22,16 @@ import com.seqra.mobile.viewmodel.SeqraViewModel
 class MainActivity : ComponentActivity() {
     private val viewModel: SeqraViewModel by viewModels()
 
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        viewModel.onAppBackgrounded()
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
