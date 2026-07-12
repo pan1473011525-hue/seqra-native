@@ -4,10 +4,10 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.InsertChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -27,11 +28,12 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
-import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
-import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
+import com.seqra.mobile.ui.components.SeqraSummaryActionBar
+import com.seqra.mobile.ui.components.SeqraLiquidBarController
+import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -48,6 +50,7 @@ private enum class SummaryPeriod(val label: String) {
 @Composable
 fun SummaryScreen(
     tasks: List<SeqraTask>,
+    liquidBarController: SeqraLiquidBarController,
     onBack: () -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
@@ -62,64 +65,28 @@ fun SummaryScreen(
     val statusOrder = listOf(TaskStatus.DONE, TaskStatus.IN_PROGRESS, TaskStatus.PLANNING, TaskStatus.TODO)
     val doneCount = grouped[TaskStatus.DONE]?.size ?: 0
     val doneRate = if (filteredTasks.isEmpty()) 0 else doneCount * 100 / filteredTasks.size
+    val listState = rememberLazyListState()
+    SeqraLiquidScrollEffect(listState, liquidBarController)
+    val navigationInset = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
+    }
+    val contentBottomPadding = 56.dp + navigationInset + SeqraSpacing.sm
     val copyToClipboard: (String, String) -> Unit = { text, message ->
         clipboardManager.setText(AnnotatedString(text))
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
     }
 
-    Scaffold(
-        topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
-        bottomBar = {
-            SeqraSurface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
-                shape = androidx.compose.foundation.shape.RoundedCornerShape(29.dp),
-                cardBackground = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                shadow = 3.dp,
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Color.Transparent,
+            topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
+        ) { padding ->
+            LazyColumn(
+                modifier = Modifier.padding(padding),
+                state = listState,
+                contentPadding = PaddingValues(start = SeqraSpacing.lg, top = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
+                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
             ) {
-                Row(
-                    modifier = Modifier.padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
-                ) {
-                    SeqraCapsuleButton(
-                        text = "复制汇报文本",
-                        onClick = {
-                            copyToClipboard(
-                                buildReportText(
-                                    period = period,
-                                    referenceDate = referenceDate,
-                                    bounds = bounds,
-                                    grouped = grouped,
-                                    statusOrder = statusOrder,
-                                    totalCount = filteredTasks.size,
-                                    doneCount = doneCount,
-                                    doneRate = doneRate,
-                                ),
-                                "已复制汇报文本",
-                            )
-                        },
-                        icon = Icons.Filled.ContentCopy,
-                    )
-                    SeqraCapsuleButton(
-                        text = "复制表格",
-                        onClick = {
-                            copyToClipboard(
-                                buildTableText(grouped = grouped, statusOrder = statusOrder),
-                                "已复制表格",
-                            )
-                        },
-                        icon = Icons.Filled.ContentCopy,
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(SeqraSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
-        ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     SeqraSegmentedControl(SummaryPeriod.entries, period, { it.label }, { period = it })
@@ -167,7 +134,36 @@ fun SummaryScreen(
                     }
                 }
             }
+            }
         }
+        SeqraSummaryActionBar(
+            collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,
+            onCollapsedChange = { collapsed ->
+                if (!collapsed) liquidBarController.expand()
+            },
+            onCopyReport = {
+                copyToClipboard(
+                    buildReportText(
+                        period = period,
+                        referenceDate = referenceDate,
+                        bounds = bounds,
+                        grouped = grouped,
+                        statusOrder = statusOrder,
+                        totalCount = filteredTasks.size,
+                        doneCount = doneCount,
+                        doneRate = doneRate,
+                    ),
+                    "已复制汇报文本",
+                )
+            },
+            onCopyTable = {
+                copyToClipboard(buildTableText(grouped = grouped, statusOrder = statusOrder), "已复制表格")
+            },
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+        )
     }
 }
 

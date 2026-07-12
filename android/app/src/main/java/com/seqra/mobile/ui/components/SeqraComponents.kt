@@ -1,12 +1,12 @@
 package com.seqra.mobile.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -25,16 +26,22 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.InsertChart
+import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +52,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDp
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.seqra.mobile.navigation.SeqraTab
@@ -52,6 +65,125 @@ import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import kotlin.math.roundToInt
+
+enum class SeqraLiquidBarState { Expanded, Collapsed }
+
+class SeqraLiquidBarController internal constructor(private val thresholdPx: Float) {
+    var state by mutableStateOf(SeqraLiquidBarState.Expanded)
+        private set
+
+    private var accumulatedDelta = 0f
+
+    fun updateScroll(previous: Int, current: Int, atTop: Boolean) {
+        if (atTop) {
+            expand()
+            return
+        }
+        val delta = (current - previous).toFloat()
+        if (kotlin.math.abs(delta) < 1f) return
+        accumulatedDelta = if (delta > 0) {
+            if (state == SeqraLiquidBarState.Expanded) accumulatedDelta + delta else 0f
+        } else {
+            if (state == SeqraLiquidBarState.Collapsed) accumulatedDelta + delta else 0f
+        }
+        if (state == SeqraLiquidBarState.Expanded && accumulatedDelta >= thresholdPx) {
+            state = SeqraLiquidBarState.Collapsed
+            accumulatedDelta = 0f
+        } else if (state == SeqraLiquidBarState.Collapsed && accumulatedDelta <= -thresholdPx * .65f) {
+            expand()
+        }
+    }
+
+    fun expand() {
+        state = SeqraLiquidBarState.Expanded
+        accumulatedDelta = 0f
+    }
+}
+
+@Composable
+fun rememberSeqraLiquidBarController(): SeqraLiquidBarController {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    return remember { SeqraLiquidBarController(with(density) { 36.dp.toPx() }) }
+}
+
+@Composable
+fun SeqraLiquidScrollEffect(listState: LazyListState, controller: SeqraLiquidBarController) {
+    LaunchedEffect(listState, controller) {
+        var previous = listState.firstVisibleItemIndex * 100_000 + listState.firstVisibleItemScrollOffset
+        snapshotFlow {
+            listState.firstVisibleItemIndex * 100_000 + listState.firstVisibleItemScrollOffset
+        }.collect { current ->
+            controller.updateScroll(previous, current, listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0)
+            previous = current
+        }
+    }
+}
+
+@Composable
+fun SeqraLiquidBar(
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
+    collapsedIcon: ImageVector,
+    collapsedContentDescription: String,
+    modifier: Modifier = Modifier,
+    expandedContent: @Composable RowScope.() -> Unit,
+) {
+    val transition = updateTransition(collapsed, label = "liquid-bar")
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
+        val width by transition.animateDp(
+            transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
+            label = "width",
+        ) { if (it) 54.dp else maxWidth }
+        val height by transition.animateDp(
+            transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
+            label = "height",
+        ) { if (it) 54.dp else 56.dp }
+        val radius by transition.animateDp(
+            transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
+            label = "corner-radius",
+        ) { if (it) 27.dp else 29.dp }
+        val expandedAlpha by transition.animateFloat(
+            transitionSpec = { tween(120, easing = FastOutSlowInEasing) },
+            label = "expanded-alpha",
+        ) { if (it) 0f else 1f }
+        val collapsedAlpha by transition.animateFloat(
+            transitionSpec = { tween(160, delayMillis = 40, easing = FastOutSlowInEasing) },
+            label = "collapsed-alpha",
+        ) { if (it) 1f else 0f }
+        val shape = RoundedCornerShape(radius)
+        Box(
+            modifier = Modifier
+                .width(width)
+                .height(height)
+                .shadow(1.5.dp, shape)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = if (androidx.compose.foundation.isSystemInDarkTheme()) .58f else .74f))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (androidx.compose.foundation.isSystemInDarkTheme()) .20f else .25f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(5.dp)
+                    .graphicsLayer { alpha = expandedAlpha },
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                content = expandedContent,
+            )
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .graphicsLayer { alpha = collapsedAlpha }
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = .92f))
+                    .clickable { onCollapsedChange(false) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(collapsedIcon, collapsedContentDescription, tint = Color.White, modifier = Modifier.size(20.dp))
+            }
+        }
+    }
+}
 
 @Composable
 fun SeqraLiquidTabBar(
@@ -61,39 +193,59 @@ fun SeqraLiquidTabBar(
     onSelect: (SeqraTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = if (collapsed) CircleShape else RoundedCornerShape(29.dp)
-    Row(
-        modifier = modifier
-            .then(if (collapsed) Modifier.width(54.dp) else Modifier.fillMaxWidth())
-            .shadow(3.dp, shape)
-            .clip(shape)
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = .94f))
-            .border(BorderStroke(1.dp, SeqraColors.tabStroke), shape)
-            .padding(5.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    SeqraLiquidBar(
+        collapsed = collapsed,
+        onCollapsedChange = onCollapsedChange,
+        collapsedIcon = current.icon,
+        collapsedContentDescription = current.title,
+        modifier = modifier,
     ) {
-        if (collapsed) {
-            val tab = current
-            SeqraCircleIconButton(icon = tab.icon, contentDescription = tab.title, onClick = { onCollapsedChange(false) })
-        } else {
-            SeqraTab.entries.forEach { tab ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(46.dp)
-                        .clip(RoundedCornerShape(23.dp))
-                        .background(if (tab == current) MaterialTheme.colorScheme.primary else Color.Transparent)
-                        .clickable { onSelect(tab) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(18.dp), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
-                        Text(tab.title, style = MaterialTheme.typography.labelSmall, color = if (tab == current) Color.White else SeqraColors.tabInactive)
-                    }
+        SeqraTab.entries.forEach { tab ->
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(46.dp)
+                    .clip(RoundedCornerShape(23.dp))
+                    .background(if (tab == current) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelect(tab) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(18.dp), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
+                    Text(tab.title, style = MaterialTheme.typography.labelSmall, color = if (tab == current) Color.White else SeqraColors.tabInactive)
                 }
             }
         }
+    }
+}
+
+@Composable
+fun SeqraSummaryActionBar(
+    collapsed: Boolean,
+    onCollapsedChange: (Boolean) -> Unit,
+    onCopyReport: () -> Unit,
+    onCopyTable: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SeqraLiquidBar(
+        collapsed = collapsed,
+        onCollapsedChange = onCollapsedChange,
+        collapsedIcon = Icons.Filled.InsertChart,
+        collapsedContentDescription = "展开总结操作",
+        modifier = modifier,
+    ) {
+        SeqraCapsuleButton(
+            text = "复制汇报文本",
+            onClick = onCopyReport,
+            icon = Icons.Filled.ContentCopy,
+            modifier = Modifier.weight(1f),
+        )
+        SeqraCapsuleButton(
+            text = "复制表格",
+            onClick = onCopyTable,
+            icon = Icons.Filled.TableChart,
+            modifier = Modifier.weight(1f),
+        )
     }
 }
 
@@ -110,9 +262,9 @@ fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick
 }
 
 @Composable
-fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null) {
+fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .clip(SeqraRadius.pill.shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, onClick = onClick)

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +33,8 @@ import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraSearchField
+import com.seqra.mobile.ui.components.SeqraLiquidBarController
+import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -58,6 +61,7 @@ private enum class BoardCompletionFilter(val label: String) {
 @Composable
 fun DashboardScreen(
     activeTasks: List<SeqraTask>,
+    liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
@@ -69,6 +73,8 @@ fun DashboardScreen(
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showSortPopover by rememberSaveable { mutableStateOf(false) }
     var showCompletionPopover by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    SeqraLiquidScrollEffect(listState, liquidBarController)
 
     val today = LocalDate.now()
     val periodTasks = activeTasks
@@ -155,6 +161,7 @@ fun DashboardScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
+                state = listState,
                 contentPadding = PaddingValues(start = SeqraSpacing.lg, top = SeqraSpacing.xs, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {

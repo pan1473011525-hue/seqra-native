@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
@@ -51,6 +52,8 @@ import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraSearchField
+import com.seqra.mobile.ui.components.SeqraLiquidBarController
+import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -59,6 +62,7 @@ import com.seqra.mobile.viewmodel.SyncUiState
 @Composable
 fun SettingsScreen(
     state: SyncUiState,
+    liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onServerInput: (String) -> Unit,
     onSaveServer: () -> Unit,
@@ -72,6 +76,8 @@ fun SettingsScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showPairingDialog by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    SeqraLiquidScrollEffect(listState, liquidBarController)
 
     LaunchedEffect(state.feedbackMessage) {
         state.feedbackMessage?.let {
@@ -86,6 +92,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = SeqraSpacing.md),
+            state = listState,
             contentPadding = PaddingValues(bottom = contentBottomPadding),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
         ) {

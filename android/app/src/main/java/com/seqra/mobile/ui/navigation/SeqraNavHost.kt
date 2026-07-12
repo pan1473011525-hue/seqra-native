@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,7 +23,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -45,6 +44,7 @@ import com.seqra.mobile.ui.sync.SyncScreen
 import com.seqra.mobile.ui.today.TodayScreen
 import com.seqra.mobile.ui.todo.TodoScreen
 import com.seqra.mobile.ui.components.SeqraLiquidTabBar
+import com.seqra.mobile.ui.components.rememberSeqraLiquidBarController
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.SyncUiState
 
@@ -88,10 +88,14 @@ fun SeqraNavHost(
     val isMainTab = currentRoute in listOf(SeqraRoutes.DASHBOARD, SeqraRoutes.TODAY, SeqraRoutes.TASKS, SeqraRoutes.SETTINGS)
 
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
-    var liquidTabBarHeightPx by remember { mutableIntStateOf(0) }
+    val liquidBarController = rememberSeqraLiquidBarController()
     val density = LocalDensity.current
     val navigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val contentBottomPadding = with(density) { liquidTabBarHeightPx.toDp() } + navigationInset + SeqraSpacing.sm
+    val contentBottomPadding = 56.dp + navigationInset + SeqraSpacing.sm
+
+    LaunchedEffect(currentRoute) {
+        liquidBarController.expand()
+    }
 
     BackHandler(enabled = selectedTaskId != null) {
         selectedTaskId = null
@@ -133,6 +137,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.DASHBOARD) {
                         DashboardScreen(
                             activeTasks = state.activeTasks,
+                            liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
                             onOpenTask = { selectedTaskId = it },
@@ -142,6 +147,7 @@ fun SeqraNavHost(
                         TodayScreen(
                             activeTasks = state.activeTasks,
                             dailyPlacements = state.dailyPlacements,
+                            liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onOpenTask = { selectedTaskId = it },
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
@@ -152,6 +158,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.TASKS) {
                         TodoScreen(
                             tasks = state.activeTasks,
+                            liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onOpenTask = { selectedTaskId = it },
                         )
@@ -159,6 +166,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.SETTINGS) {
                         SettingsScreen(
                             state = state,
+                            liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onServerInput = onServerInput,
                             onSaveServer = onSaveServer,
@@ -209,6 +217,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.SUMMARY) {
                         SummaryScreen(
                             tasks = state.tasks,
+                            liquidBarController = liquidBarController,
                             onBack = { navController.popBackStack() },
                             onOpenTask = { selectedTaskId = it },
                         )
@@ -228,11 +237,15 @@ fun SeqraNavHost(
         if (isMainTab && selectedTaskId == null) {
             SeqraLiquidTabBar(
                 current = SeqraTab.entries.first { it.route == currentRoute },
+                collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,
+                onCollapsedChange = { collapsed ->
+                    if (!collapsed) liquidBarController.expand()
+                },
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
-                    .onSizeChanged { liquidTabBarHeightPx = it.height },
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
                 onSelect = { tab ->
                     if (currentRoute != tab.route) {
                         navController.navigate(tab.route) {

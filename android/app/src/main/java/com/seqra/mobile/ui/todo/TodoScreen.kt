@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Search
@@ -37,6 +38,8 @@ import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
+import com.seqra.mobile.ui.components.SeqraLiquidBarController
+import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
@@ -59,6 +62,7 @@ private enum class TodoSortMode(val label: String) {
 @Composable
 fun TodoScreen(
     tasks: List<SeqraTask>,
+    liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onOpenTask: (String) -> Unit,
 ) {
@@ -67,6 +71,8 @@ fun TodoScreen(
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf(TodoSortMode.Deadline) }
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    SeqraLiquidScrollEffect(listState, liquidBarController)
 
     val filtered = tasks
         .filter {
@@ -144,6 +150,7 @@ fun TodoScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
+                state = listState,
                 contentPadding = PaddingValues(start = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {

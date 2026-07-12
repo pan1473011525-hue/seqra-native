@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
@@ -33,6 +34,8 @@ import com.seqra.mobile.ui.components.SeqraSwipeActionRow
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraDateBar
 import com.seqra.mobile.ui.components.SeqraSearchField
+import com.seqra.mobile.ui.components.SeqraLiquidBarController
+import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -42,6 +45,7 @@ import java.time.format.DateTimeFormatter
 fun TodayScreen(
     activeTasks: List<SeqraTask>,
     dailyPlacements: List<DailyTaskPlacement>,
+    liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onOpenTask: (String) -> Unit,
     onSummary: () -> Unit,
@@ -50,6 +54,8 @@ fun TodayScreen(
 ) {
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+    SeqraLiquidScrollEffect(listState, liquidBarController)
     val dateString = selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
     val todayItems = remember(activeTasks, dailyPlacements, dateString) {
         dailyPlacements
@@ -106,6 +112,7 @@ fun TodayScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
+                state = listState,
                 contentPadding = PaddingValues(
                     start = SeqraSpacing.lg,
                     top = SeqraSpacing.lg,
