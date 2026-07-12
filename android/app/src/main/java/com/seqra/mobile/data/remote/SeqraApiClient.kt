@@ -1,6 +1,7 @@
 package com.seqra.mobile.data.remote
 
 import com.seqra.mobile.data.model.SeqraDateFormats
+import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
@@ -46,6 +47,7 @@ data class PushResult(
 data class TaskPullResult(
     val tasks: List<SeqraTask>,
     val modules: List<SeqraModule>,
+    val dailyPlacements: List<DailyTaskPlacement>,
 )
 
 class SeqraApiClient {
@@ -71,7 +73,8 @@ class SeqraApiClient {
             data.optJSONObject(index)?.toSeqraTask()
         }
         val modules = body.optJSONArray("modules").toSeqraModules()
-        return TaskPullResult(tasks = tasks, modules = modules)
+        val dailyPlacements = body.optJSONArray("daily_task_placements").toDailyTaskPlacements()
+        return TaskPullResult(tasks = tasks, modules = modules, dailyPlacements = dailyPlacements)
     }
 
     suspend fun pushTasks(serverUrl: String, deviceId: String, tasks: List<SeqraTask>): PushResult {
@@ -165,8 +168,35 @@ private fun JSONArray?.toSeqraModules(): List<SeqraModule> {
     }
 }
 
+private fun JSONArray?.toDailyTaskPlacements(): List<DailyTaskPlacement> {
+    if (this == null) return emptyList()
+    return (0 until length()).mapNotNull { index ->
+        optJSONObject(index)?.let { json ->
+            val id = json.optString("id").trim()
+            val date = json.optString("date").take(10)
+            val taskId = json.optString("task_id", json.optString("taskId")).trim()
+            if (id.isBlank() || date.isBlank() || taskId.isBlank()) {
+                null
+            } else {
+                DailyTaskPlacement(
+                    id = id,
+                    date = date,
+                    taskId = taskId,
+                    sortOrder = json.optInt("sort_order", json.optInt("sortOrder", 0)),
+                    createdAt = json.nullableString("created_at") ?: json.nullableString("createdAt"),
+                    updatedAt = json.nullableString("updated_at") ?: json.nullableString("updatedAt"),
+                    deletedAt = json.nullableString("deleted_at") ?: json.nullableString("deletedAt"),
+                )
+            }
+        }
+    }
+}
+
 private fun JSONObject.optionalInt(name: String): Int? =
     if (has(name) && !isNull(name)) optInt(name) else null
+
+private fun JSONObject.nullableString(name: String): String? =
+    if (has(name) && !isNull(name)) optString(name).ifBlank { null } else null
 
 private fun JSONObject.toSeqraTask(): SeqraTask {
     val status = TaskStatus.from(optString("status"))

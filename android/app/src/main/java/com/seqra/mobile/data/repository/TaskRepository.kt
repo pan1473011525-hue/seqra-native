@@ -1,6 +1,7 @@
 package com.seqra.mobile.data.repository
 
 import com.seqra.mobile.data.local.SettingsDataStore
+import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import java.time.Instant
 import java.time.LocalDate
+import java.util.UUID
 
 class TaskRepository(
     private val apiClient: SeqraApiClient,
@@ -26,17 +28,21 @@ class TaskRepository(
     val tasks: StateFlow<List<SeqraTask>> = _tasks.asStateFlow()
     private val _modules = MutableStateFlow<List<SeqraModule>>(emptyList())
     val modules: StateFlow<List<SeqraModule>> = _modules.asStateFlow()
+    private val _dailyPlacements = MutableStateFlow<List<DailyTaskPlacement>>(emptyList())
+    val dailyPlacements: StateFlow<List<DailyTaskPlacement>> = _dailyPlacements.asStateFlow()
     private var hasPulledRemoteTasks = false
 
     suspend fun restoreCachedTasks() {
         val serverUrl = currentServerUrl()
         val cachedTasks = settingsDataStore.cachedTasks(serverUrl).first()
+        val cachedDailyPlacements = settingsDataStore.cachedDailyPlacements(serverUrl).first()
         if (!cachedTasks.isNullOrEmpty()) {
             _tasks.value = cachedTasks
             hasPulledRemoteTasks = true
         } else {
             _tasks.value = emptyList()
         }
+        _dailyPlacements.value = cachedDailyPlacements.orEmpty()
     }
 
     suspend fun pullTasks(serverUrl: String): List<SeqraTask> {
@@ -50,7 +56,9 @@ class TaskRepository(
         hasPulledRemoteTasks = true
         _tasks.value = remoteTasks
         _modules.value = result.modules
+        _dailyPlacements.value = result.dailyPlacements
         saveSnapshot(remoteTasks, serverUrl)
+        saveDailyPlacementSnapshot(result.dailyPlacements, serverUrl)
         return remoteTasks
     }
 
@@ -196,6 +204,46 @@ class TaskRepository(
         saveSnapshot(_tasks.value, currentServerUrl())
     }
 
+    suspend fun addDailyPlacement(date: String, taskId: String): DailyTaskPlacement? {
+        val normalizedDate = date.take(10)
+        if (normalizedDate.isBlank() || taskId.isBlank()) return null
+        val existing = _dailyPlacements.value.firstOrNull {
+            it.date == normalizedDate && it.taskId == taskId && it.deletedAt == null
+        }
+        if (existing != null) return existing
+
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        val sortOrder = _dailyPlacements.value
+            .filter { it.date == normalizedDate && it.deletedAt == null }
+            .maxOfOrNull { it.sortOrder }
+            ?.plus(1)
+            ?: 0
+        val placement = DailyTaskPlacement(
+            id = "local-${UUID.randomUUID()}",
+            date = normalizedDate,
+            taskId = taskId,
+            sortOrder = sortOrder,
+            createdAt = now,
+            updatedAt = now,
+            deletedAt = null,
+        )
+        _dailyPlacements.value = _dailyPlacements.value + placement
+        saveDailyPlacementSnapshot(_dailyPlacements.value, currentServerUrl())
+        return placement
+    }
+
+    suspend fun removeDailyPlacement(placementId: String, date: String, taskId: String) {
+        val now = SeqraDateFormats.timestamp.format(Instant.now())
+        _dailyPlacements.value = _dailyPlacements.value.mapNotNull { placement ->
+            if (placement.id == placementId || (placement.date == date && placement.taskId == taskId && placement.deletedAt == null)) {
+                if (placement.id.startsWith("local-")) null else placement.copy(deletedAt = now, updatedAt = now)
+            } else {
+                placement
+            }
+        }
+        saveDailyPlacementSnapshot(_dailyPlacements.value, currentServerUrl())
+    }
+
     suspend fun updateTaskLocally(updatedTask: SeqraTask): SeqraTask? {
         var savedTask: SeqraTask? = null
         _tasks.value = _tasks.value.map { task ->
@@ -222,6 +270,10 @@ class TaskRepository(
 
     private suspend fun saveSnapshot(tasks: List<SeqraTask>, serverUrl: String) {
         settingsDataStore.saveTaskSnapshot(tasks, serverUrl)
+    }
+
+    private suspend fun saveDailyPlacementSnapshot(placements: List<DailyTaskPlacement>, serverUrl: String) {
+        settingsDataStore.saveDailyPlacementSnapshot(placements, serverUrl)
     }
 
     private suspend fun currentServerUrl(): String {

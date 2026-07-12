@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seqra.mobile.data.local.PairingInfo
 import com.seqra.mobile.data.local.SettingsDataStore
+import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
@@ -36,6 +37,7 @@ data class SyncUiState(
     val serverInput: String = "",
     val tasks: List<SeqraTask> = emptyList(),
     val modules: List<SeqraModule> = emptyList(),
+    val dailyPlacements: List<DailyTaskPlacement> = emptyList(),
     val isWorking: Boolean = false,
     val lastStatus: String = "尚未同步",
     val lastError: String? = null,
@@ -71,13 +73,15 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         localState,
         taskRepository.tasks,
         taskRepository.modules,
-    ) { pairing, state, tasks, modules ->
+        taskRepository.dailyPlacements,
+    ) { pairing, state, tasks, modules, dailyPlacements ->
         state.copy(
             pairing = pairing,
             serverInput = state.serverInput.ifBlank { pairing.serverUrl },
             connectionStatus = if (!pairing.serverUrl.isBlank()) state.connectionStatus else ConnectionStatus.UNPAIRED,
             tasks = tasks,
             modules = modules,
+            dailyPlacements = dailyPlacements,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
@@ -168,7 +172,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                 val serverUrl = currentServerUrl()
                 val remoteTasks = taskRepository.pullTasks(serverUrl)
                 localState.value = localState.value.copy(
-                    lastStatus = "已从电脑拉取 ${remoteTasks.count { it.deletedAt == null }} 项任务",
+                    lastStatus = "已从电脑拉取 ${remoteTasks.count { it.deletedAt == null }} 项任务，${taskRepository.dailyPlacements.value.count { it.deletedAt == null }} 条今日排布",
                     lastPullText = "最近拉取：${timeFormatter.format(LocalDateTime.now())}",
                     lastError = null,
                 )
@@ -274,6 +278,36 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
             localState.value = localState.value.copy(
                 lastStatus = "已永久删除",
                 feedbackMessage = "任务已永久删除",
+                lastError = null,
+            )
+        }
+    }
+
+    fun addDailyPlacement(date: String, taskId: String) {
+        viewModelScope.launch {
+            val placement = taskRepository.addDailyPlacement(date, taskId)
+            localState.value = if (placement == null) {
+                localState.value.copy(
+                    lastStatus = "添加失败",
+                    lastError = "任务无法加入今日",
+                    feedbackMessage = "任务无法加入今日",
+                )
+            } else {
+                localState.value.copy(
+                    lastStatus = "已加入今日",
+                    feedbackMessage = "已加入今日",
+                    lastError = null,
+                )
+            }
+        }
+    }
+
+    fun removeDailyPlacement(placementId: String, date: String, taskId: String) {
+        viewModelScope.launch {
+            taskRepository.removeDailyPlacement(placementId, date, taskId)
+            localState.value = localState.value.copy(
+                lastStatus = "已从今日移除",
+                feedbackMessage = "已从今日移除",
                 lastError = null,
             )
         }

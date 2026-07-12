@@ -65,6 +65,8 @@ fun SeqraNavHost(
     onSoftDeleteTask: (String) -> Unit,
     onRestoreTask: (String) -> Unit,
     onPermanentlyDeleteTask: (String) -> Unit,
+    onAddDailyPlacement: (String, String) -> Unit,
+    onRemoveDailyPlacement: (String, String, String) -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val navController = rememberNavController()
@@ -138,8 +140,11 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.TODAY) {
                         TodayScreen(
                             activeTasks = state.activeTasks,
+                            dailyPlacements = state.dailyPlacements,
                             onOpenTask = { selectedTaskId = it },
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
+                            onAddDailyPlacement = onAddDailyPlacement,
+                            onRemoveDailyPlacement = onRemoveDailyPlacement,
                         )
                     }
                     composable(SeqraRoutes.TASKS) {

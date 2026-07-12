@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
                     onSoftDeleteTask = viewModel::softDeleteTask,
                     onRestoreTask = viewModel::restoreTask,
                     onPermanentlyDeleteTask = viewModel::permanentlyDeleteTask,
+                    onAddDailyPlacement = viewModel::addDailyPlacement,
+                    onRemoveDailyPlacement = viewModel::removeDailyPlacement,
                     onFeedbackShown = viewModel::clearFeedbackMessage,
                 )
             }

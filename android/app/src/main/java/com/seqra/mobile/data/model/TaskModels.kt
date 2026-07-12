@@ -68,6 +68,16 @@ data class SeqraModule(
     val sortOrder: Double = 0.0,
 )
 
+data class DailyTaskPlacement(
+    val id: String = "local-${UUID.randomUUID()}",
+    val date: String,
+    val taskId: String,
+    val sortOrder: Int = 0,
+    val createdAt: String? = SeqraDateFormats.timestamp.format(Instant.now()),
+    val updatedAt: String? = SeqraDateFormats.timestamp.format(Instant.now()),
+    val deletedAt: String? = null,
+)
+
 val TaskStatus.defaultProgress: Int
     get() = when (this) {
         TaskStatus.TODO -> 0
