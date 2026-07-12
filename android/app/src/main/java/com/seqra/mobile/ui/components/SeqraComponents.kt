@@ -56,6 +56,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -65,6 +68,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.theme.SeqraColors
@@ -417,9 +421,47 @@ fun <T> SeqraSegmentedControl(
 }
 
 @Composable
-fun SeqraCompactPopover(expanded: Boolean, onDismiss: () -> Unit, offset: IntOffset = IntOffset.Zero, content: @Composable ColumnScope.() -> Unit) {
+fun SeqraCompactPopover(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    anchorBounds: IntRect? = null,
+    offset: IntOffset = IntOffset.Zero,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     if (!expanded) return
-    Popup(offset = offset, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val positionProvider = anchorBounds?.let { bounds ->
+        remember(bounds, density) {
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize,
+                ): IntOffset {
+                    val spacing = with(density) { 6.dp.roundToPx() }
+                    val x = (bounds.right - popupContentSize.width)
+                        .coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0))
+                    val y = (bounds.bottom + spacing)
+                        .coerceIn(0, (windowSize.height - popupContentSize.height).coerceAtLeast(0))
+                    return IntOffset(x, y)
+                }
+            }
+        }
+    }
+    if (positionProvider != null) {
+        Popup(popupPositionProvider = positionProvider, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+            SeqraPopoverSurface(content)
+        }
+    } else {
+        Popup(offset = offset, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+            SeqraPopoverSurface(content)
+        }
+    }
+}
+
+@Composable
+private fun SeqraPopoverSurface(content: @Composable ColumnScope.() -> Unit) {
         Column(
             modifier = Modifier
                 .shadow(8.dp, RoundedCornerShape(14.dp))
@@ -429,7 +471,6 @@ fun SeqraCompactPopover(expanded: Boolean, onDismiss: () -> Unit, offset: IntOff
                 .padding(6.dp),
             content = content,
         )
-    }
 }
 
 @Composable

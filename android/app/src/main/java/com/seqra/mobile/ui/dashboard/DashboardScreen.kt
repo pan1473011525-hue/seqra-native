@@ -25,9 +25,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
@@ -81,7 +82,7 @@ fun DashboardScreen(
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showSortPopover by rememberSaveable { mutableStateOf(false) }
     var showCompletionPopover by rememberSaveable { mutableStateOf(false) }
-    var completionPopoverOffset by remember { mutableStateOf(IntOffset.Zero) }
+    var completionPopoverAnchor by remember { mutableStateOf(IntRect.Zero) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showSearchDialog || showSortPopover || showCompletionPopover)
@@ -170,14 +171,7 @@ fun DashboardScreen(
             ) {
                 item {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .onGloballyPositioned { coord ->
-                                completionPopoverOffset = IntOffset(
-                                    coord.size.width - 180,
-                                    coord.size.height + 4
-                                )
-                            },
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -190,6 +184,15 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
+                                .onGloballyPositioned { coord ->
+                                    val bounds = coord.boundsInWindow()
+                                    completionPopoverAnchor = IntRect(
+                                        bounds.left.toInt(),
+                                        bounds.top.toInt(),
+                                        bounds.right.toInt(),
+                                        bounds.bottom.toInt(),
+                                    )
+                                }
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
@@ -211,15 +214,19 @@ fun DashboardScreen(
                                     color = Color.White,
                                 )
                             }
-                        }
-                    }
-                    SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }, offset = completionPopoverOffset) {
-                        BoardCompletionFilter.entries.forEach { filter ->
-                            SeqraCapsuleButton(
-                                filter.label,
-                                { completionFilter = filter; showCompletionPopover = false },
-                                selected = completionFilter == filter,
-                            )
+                            SeqraCompactPopover(
+                                expanded = showCompletionPopover,
+                                onDismiss = { showCompletionPopover = false },
+                                anchorBounds = completionPopoverAnchor,
+                            ) {
+                                BoardCompletionFilter.entries.forEach { filter ->
+                                    SeqraCapsuleButton(
+                                        filter.label,
+                                        { completionFilter = filter; showCompletionPopover = false },
+                                        selected = completionFilter == filter,
+                                    )
+                                }
+                            }
                         }
                     }
                 }
