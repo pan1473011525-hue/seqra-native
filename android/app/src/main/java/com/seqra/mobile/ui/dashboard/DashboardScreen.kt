@@ -1,6 +1,8 @@
 package com.seqra.mobile.ui.dashboard
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -15,7 +17,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
@@ -50,6 +55,7 @@ private enum class BoardCompletionFilter(val label: String) {
 @Composable
 fun DashboardScreen(
     activeTasks: List<SeqraTask>,
+    contentBottomPadding: Dp = 0.dp,
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
 ) {
@@ -77,6 +83,9 @@ fun DashboardScreen(
         .sortedWith(sortMode.comparator())
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
                 Row(
@@ -128,7 +137,7 @@ fun DashboardScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.xs),
+                contentPadding = PaddingValues(start = SeqraSpacing.lg, top = SeqraSpacing.xs, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {

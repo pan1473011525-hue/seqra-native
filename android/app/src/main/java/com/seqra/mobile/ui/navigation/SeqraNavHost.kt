@@ -4,20 +4,25 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -82,43 +87,22 @@ fun SeqraNavHost(
     val isMainTab = currentRoute in listOf(SeqraRoutes.DASHBOARD, SeqraRoutes.TODAY, SeqraRoutes.TASKS, SeqraRoutes.SETTINGS)
 
     var selectedTaskId by rememberSaveable { mutableStateOf<String?>(null) }
+    var liquidTabBarHeightPx by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    val navigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val contentBottomPadding = with(density) { liquidTabBarHeightPx.toDp() } + navigationInset + SeqraSpacing.sm
 
     BackHandler(enabled = selectedTaskId != null) {
         selectedTaskId = null
     }
 
-    Scaffold(
-        containerColor = Color.Transparent,
-        contentWindowInsets = WindowInsets.statusBars,
-        bottomBar = {
-            if (isMainTab && selectedTaskId == null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color.Transparent)
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    SeqraLiquidTabBar(
-                        current = SeqraTab.entries.first { it.route == currentRoute },
-                        modifier = Modifier
-                            .fillMaxWidth(),
-                        onSelect = { tab ->
-                            if (currentRoute != tab.route) {
-                                navController.navigate(tab.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        },
-                    )
-                }
-            }
-        },
-    ) { padding ->
-        Box(Modifier.padding(padding)) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.statusBars,
+        ) { padding ->
+            Box(Modifier.fillMaxSize().padding(padding)) {
             val detailTaskId = selectedTaskId
             if (detailTaskId != null) {
                 val task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null }
@@ -145,6 +129,7 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.DASHBOARD) {
                         DashboardScreen(
                             activeTasks = state.activeTasks,
+                            contentBottomPadding = contentBottomPadding,
                             onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
                             onOpenTask = { selectedTaskId = it },
                         )
@@ -153,6 +138,7 @@ fun SeqraNavHost(
                         TodayScreen(
                             activeTasks = state.activeTasks,
                             dailyPlacements = state.dailyPlacements,
+                            contentBottomPadding = contentBottomPadding,
                             onOpenTask = { selectedTaskId = it },
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
                             onAddDailyPlacement = onAddDailyPlacement,
@@ -162,12 +148,14 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.TASKS) {
                         TodoScreen(
                             tasks = state.activeTasks,
+                            contentBottomPadding = contentBottomPadding,
                             onOpenTask = { selectedTaskId = it },
                         )
                     }
                     composable(SeqraRoutes.SETTINGS) {
                         SettingsScreen(
                             state = state,
+                            contentBottomPadding = contentBottomPadding,
                             onServerInput = onServerInput,
                             onSaveServer = onSaveServer,
                             onTestConnection = onTestConnection,
@@ -231,6 +219,26 @@ fun SeqraNavHost(
                     }
                 }
             }
+        }
+        }
+        if (isMainTab && selectedTaskId == null) {
+            SeqraLiquidTabBar(
+                current = SeqraTab.entries.first { it.route == currentRoute },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
+                    .onSizeChanged { liquidTabBarHeightPx = it.height },
+                onSelect = { tab ->
+                    if (currentRoute != tab.route) {
+                        navController.navigate(tab.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
+            )
         }
     }
 }

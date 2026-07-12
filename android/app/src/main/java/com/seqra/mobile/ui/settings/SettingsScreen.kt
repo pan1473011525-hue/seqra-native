@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.theme.SeqraColors
@@ -57,6 +59,7 @@ import com.seqra.mobile.viewmodel.SyncUiState
 @Composable
 fun SettingsScreen(
     state: SyncUiState,
+    contentBottomPadding: Dp = 0.dp,
     onServerInput: (String) -> Unit,
     onSaveServer: () -> Unit,
     onTestConnection: () -> Unit,
@@ -77,12 +80,13 @@ fun SettingsScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         SnackbarHost(hostState = snackbarHostState)
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = SeqraSpacing.md),
+            contentPadding = PaddingValues(bottom = contentBottomPadding),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
         ) {
             item {

@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -20,7 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.TaskStatus
@@ -52,6 +57,7 @@ private enum class TodoSortMode(val label: String) {
 @Composable
 fun TodoScreen(
     tasks: List<SeqraTask>,
+    contentBottomPadding: Dp = 0.dp,
     onOpenTask: (String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf(TodoFilter.All) }
@@ -81,6 +87,9 @@ fun TodoScreen(
     val groups = groupedTodos(filtered)
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             Column(
                 modifier = Modifier.padding(
@@ -135,7 +144,7 @@ fun TodoScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(horizontal = SeqraSpacing.lg),
+                contentPadding = PaddingValues(start = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 groups.forEach { (title, groupTasks) ->

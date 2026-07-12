@@ -1,6 +1,8 @@
 package com.seqra.mobile.ui.today
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -19,6 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraTask
@@ -38,6 +42,7 @@ import java.time.format.DateTimeFormatter
 fun TodayScreen(
     activeTasks: List<SeqraTask>,
     dailyPlacements: List<DailyTaskPlacement>,
+    contentBottomPadding: Dp = 0.dp,
     onOpenTask: (String) -> Unit,
     onSummary: () -> Unit,
     onAddDailyPlacement: (String, String) -> Unit,
@@ -58,6 +63,9 @@ fun TodayScreen(
     val isToday = selectedDate == LocalDate.now()
 
     Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
                 Row(
@@ -101,7 +109,12 @@ fun TodayScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(SeqraSpacing.lg),
+                contentPadding = PaddingValues(
+                    start = SeqraSpacing.lg,
+                    top = SeqraSpacing.lg,
+                    end = SeqraSpacing.lg,
+                    bottom = contentBottomPadding,
+                ),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {
