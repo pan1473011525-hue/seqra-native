@@ -1,6 +1,8 @@
 package com.seqra.mobile.data.repository
 
 import com.seqra.mobile.data.local.SettingsDataStore
+import com.seqra.mobile.data.model.DailyPlacementMutationType
+import com.seqra.mobile.data.model.DailyPlacementReorderItem
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraModule
@@ -10,12 +12,16 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.data.model.defaultProgress
 import com.seqra.mobile.data.model.needsPush
+import com.seqra.mobile.data.model.PendingDailyPlacementMutation
 import com.seqra.mobile.data.remote.PushResult
+import com.seqra.mobile.data.remote.DailyPlacementReorderRequest
 import com.seqra.mobile.data.remote.SeqraApiClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import java.util.UUID
@@ -30,20 +36,35 @@ class TaskRepository(
     val modules: StateFlow<List<SeqraModule>> = _modules.asStateFlow()
     private val _dailyPlacements = MutableStateFlow<List<DailyTaskPlacement>>(emptyList())
     val dailyPlacements: StateFlow<List<DailyTaskPlacement>> = _dailyPlacements.asStateFlow()
+    private val _serverDailyPlacements = MutableStateFlow<List<DailyTaskPlacement>>(emptyList())
+    val serverDailyPlacements: StateFlow<List<DailyTaskPlacement>> = _serverDailyPlacements.asStateFlow()
+    private val _pendingDailyPlacementMutations = MutableStateFlow<List<PendingDailyPlacementMutation>>(emptyList())
+    val pendingDailyPlacementMutations: StateFlow<List<PendingDailyPlacementMutation>> = _pendingDailyPlacementMutations.asStateFlow()
     private var hasPulledRemoteTasks = false
+    private val dailyPlacementSyncMutex = Mutex()
+
+    data class DailyPlacementSyncResult(
+        val succeeded: Int,
+        val failed: Int,
+        val remaining: Int,
+        val error: Throwable? = null,
+    )
 
     suspend fun restoreCachedTasks() {
         val serverUrl = currentServerUrl()
         val cachedTasks = settingsDataStore.cachedTasks(serverUrl).first()
         val cachedDailyPlacements = settingsDataStore.cachedDailyPlacements(serverUrl).first()
         val cachedModules = settingsDataStore.cachedModules(serverUrl).first()
+        val pendingMutations = settingsDataStore.pendingDailyPlacementMutations(serverUrl).first()
         if (!cachedTasks.isNullOrEmpty()) {
             _tasks.value = cachedTasks
             hasPulledRemoteTasks = true
         } else {
             _tasks.value = emptyList()
         }
-        _dailyPlacements.value = cachedDailyPlacements.orEmpty()
+        _serverDailyPlacements.value = cachedDailyPlacements.orEmpty()
+        _pendingDailyPlacementMutations.value = pendingMutations
+        recomputeEffectivePlacements()
         _modules.value = cachedModules.orEmpty()
     }
 
@@ -58,7 +79,9 @@ class TaskRepository(
         hasPulledRemoteTasks = true
         _tasks.value = remoteTasks
         _modules.value = result.modules
-        _dailyPlacements.value = result.dailyPlacements
+        _serverDailyPlacements.value = result.dailyPlacements
+        _pendingDailyPlacementMutations.value = settingsDataStore.pendingDailyPlacementMutations(serverUrl).first()
+        recomputeEffectivePlacements()
         saveSnapshot(remoteTasks, serverUrl)
         saveDailyPlacementSnapshot(result.dailyPlacements, serverUrl)
         saveModuleSnapshot(result.modules, serverUrl)
@@ -207,7 +230,7 @@ class TaskRepository(
         saveSnapshot(_tasks.value, currentServerUrl())
     }
 
-    suspend fun addDailyPlacement(date: String, taskId: String): DailyTaskPlacement? {
+    suspend fun addTaskToDailyBoard(date: String, taskId: String): DailyTaskPlacement? {
         val normalizedDate = date.take(10)
         if (normalizedDate.isBlank() || taskId.isBlank()) return null
         val existing = _dailyPlacements.value.firstOrNull {
@@ -230,21 +253,171 @@ class TaskRepository(
             updatedAt = now,
             deletedAt = null,
         )
-        _dailyPlacements.value = _dailyPlacements.value + placement
-        saveDailyPlacementSnapshot(_dailyPlacements.value, currentServerUrl())
+        val serverUrl = currentServerUrl()
+        val mutation = PendingDailyPlacementMutation(
+            type = DailyPlacementMutationType.ADD,
+            placementId = placement.id,
+            taskId = taskId,
+            date = normalizedDate,
+            sortOrder = sortOrder,
+            serverUrl = serverUrl,
+        )
+        appendDailyPlacementMutation(mutation)
         return placement
     }
 
-    suspend fun removeDailyPlacement(placementId: String, date: String, taskId: String) {
+    suspend fun removeTaskFromDailyBoard(placementId: String, date: String, taskId: String) {
+        val serverUrl = currentServerUrl()
         val now = SeqraDateFormats.timestamp.format(Instant.now())
-        _dailyPlacements.value = _dailyPlacements.value.mapNotNull { placement ->
-            if (placement.id == placementId || (placement.date == date && placement.taskId == taskId && placement.deletedAt == null)) {
-                if (placement.id.startsWith("local-")) null else placement.copy(deletedAt = now, updatedAt = now)
-            } else {
-                placement
+        val placement = _dailyPlacements.value.firstOrNull {
+            it.id == placementId || (it.date == date && it.taskId == taskId && it.deletedAt == null)
+        }
+        if (placement == null) return
+        val pending = _pendingDailyPlacementMutations.value.toMutableList()
+        if (placement.id.startsWith("local-")) {
+            pending.removeAll { mutation ->
+                mutation.type == DailyPlacementMutationType.ADD &&
+                    (mutation.placementId == placement.id || (mutation.taskId == taskId && mutation.date == date))
+            }
+            pending.replaceAll { mutation ->
+                if (mutation.type != DailyPlacementMutationType.REORDER || mutation.date != date) mutation
+                else mutation.copy(items = mutation.items.filterNot { it.taskId == taskId || it.placementId == placement.id })
+            }
+        } else {
+            pending += PendingDailyPlacementMutation(
+                type = DailyPlacementMutationType.REMOVE,
+                placementId = placement.id,
+                taskId = taskId,
+                date = date,
+                serverUrl = serverUrl,
+                createdAt = now,
+                updatedAt = now,
+            )
+        }
+        replaceDailyPlacementMutations(pending)
+    }
+
+    suspend fun reorderDailyBoard(date: String, orderedPlacementIds: List<String>) {
+        val serverUrl = currentServerUrl()
+        val effective = _dailyPlacements.value.filter { it.date == date && it.deletedAt == null }
+        val byId = effective.associateBy { it.id }
+        val items = orderedPlacementIds.mapIndexedNotNull { index, id ->
+            byId[id]?.let { placement ->
+                DailyPlacementReorderItem(taskId = placement.taskId, placementId = placement.id, sortOrder = index)
             }
         }
-        saveDailyPlacementSnapshot(_dailyPlacements.value, currentServerUrl())
+        if (items.isEmpty()) return
+        val mutation = PendingDailyPlacementMutation(
+            type = DailyPlacementMutationType.REORDER,
+            date = date,
+            items = items,
+            serverUrl = serverUrl,
+        )
+        val next = _pendingDailyPlacementMutations.value
+            .filterNot { it.type == DailyPlacementMutationType.REORDER && it.date == date } + mutation
+        replaceDailyPlacementMutations(next)
+    }
+
+    suspend fun syncPendingDailyPlacementMutations(
+        serverUrl: String,
+        manual: Boolean = false,
+    ): DailyPlacementSyncResult = dailyPlacementSyncMutex.withLock {
+        val normalizedUrl = serverUrl.trim().trimEnd('/')
+        if (currentServerUrl() != normalizedUrl) return@withLock DailyPlacementSyncResult(0, 0, 0)
+        var pending = _pendingDailyPlacementMutations.value
+        val candidates = pending.filter { it.state == com.seqra.mobile.data.model.MutationState.PENDING || it.state == com.seqra.mobile.data.model.MutationState.FAILED }
+            .filter { manual || it.retryCount < 3 }
+        var succeeded = 0
+        var failure: Throwable? = null
+
+        for (mutation in candidates.sortedBy { it.createdAt }) {
+            if (currentServerUrl() != normalizedUrl) break
+            val syncing = mutation.copy(state = com.seqra.mobile.data.model.MutationState.SYNCING, lastError = null)
+            pending = pending.map { if (it.id == mutation.id) syncing else it }
+            persistPendingMutations(normalizedUrl, pending)
+            try {
+                when (mutation.type) {
+                    DailyPlacementMutationType.ADD -> {
+                        val taskId = mutation.taskId ?: error("ADD mutation 缺少 taskId")
+                        val serverPlacement = apiClient.addDailyPlacement(normalizedUrl, mutation.date, taskId)
+                        _serverDailyPlacements.value = _serverDailyPlacements.value
+                            .filterNot { it.date == serverPlacement.date && it.taskId == serverPlacement.taskId }
+                            .plus(serverPlacement)
+                        pending = pending
+                            .filterNot { it.id == mutation.id }
+                            .map { item ->
+                                if (item.placementId == mutation.placementId) item.copy(placementId = serverPlacement.id)
+                                else item
+                            }
+                    }
+                    DailyPlacementMutationType.REMOVE -> {
+                        val placementId = mutation.placementId?.takeUnless { it.startsWith("local-") }
+                        if (placementId != null) {
+                            apiClient.removeDailyPlacement(normalizedUrl, placementId)
+                            val now = SeqraDateFormats.timestamp.format(Instant.now())
+                            _serverDailyPlacements.value = _serverDailyPlacements.value.map { placement ->
+                                if (placement.id == placementId) placement.copy(deletedAt = now, updatedAt = now) else placement
+                            }
+                        }
+                        pending = pending.filterNot { it.id == mutation.id }
+                    }
+                    DailyPlacementMutationType.REORDER -> {
+                        val mapped = mutation.items.map { item ->
+                            val placement = _serverDailyPlacements.value.firstOrNull {
+                                it.date == mutation.date && it.deletedAt == null &&
+                                    (it.id == item.placementId || it.taskId == item.taskId)
+                            } ?: error("排序项尚未获得 Server placement id: ${item.taskId}")
+                            DailyPlacementReorderRequest(item.taskId, placement.id, item.sortOrder)
+                        }
+                        apiClient.reorderDailyPlacements(normalizedUrl, mutation.date, mapped)
+                        _serverDailyPlacements.value = _serverDailyPlacements.value.map { placement ->
+                            val item = mutation.items.firstOrNull { it.taskId == placement.taskId && placement.date == mutation.date }
+                            if (item == null) placement else placement.copy(sortOrder = item.sortOrder)
+                        }
+                        pending = pending.filterNot { it.id == mutation.id }
+                    }
+                }
+                succeeded += 1
+                persistPendingMutations(normalizedUrl, pending)
+            } catch (error: Throwable) {
+                failure = error
+                val failed = mutation.copy(
+                    state = com.seqra.mobile.data.model.MutationState.FAILED,
+                    retryCount = mutation.retryCount + 1,
+                    lastError = error.message ?: error.toString(),
+                    updatedAt = SeqraDateFormats.timestamp.format(Instant.now()),
+                )
+                pending = pending.map { if (it.id == mutation.id) failed else it }
+                persistPendingMutations(normalizedUrl, pending)
+                break
+            }
+        }
+        recomputeEffectivePlacements()
+        DailyPlacementSyncResult(succeeded, if (failure == null) 0 else 1, pending.size, failure)
+    }
+
+    private suspend fun appendDailyPlacementMutation(mutation: PendingDailyPlacementMutation) {
+        replaceDailyPlacementMutations(_pendingDailyPlacementMutations.value + mutation)
+    }
+
+    private suspend fun replaceDailyPlacementMutations(mutations: List<PendingDailyPlacementMutation>) {
+        val serverUrl = currentServerUrl()
+        val normalized = mutations.filter { it.serverUrl == serverUrl }
+        persistPendingMutations(serverUrl, normalized)
+    }
+
+    private suspend fun persistPendingMutations(serverUrl: String, mutations: List<PendingDailyPlacementMutation>) {
+        if (currentServerUrl() != serverUrl) return
+        _pendingDailyPlacementMutations.value = mutations
+        settingsDataStore.saveDailyPlacementMutations(serverUrl, mutations)
+        recomputeEffectivePlacements()
+    }
+
+    private fun recomputeEffectivePlacements() {
+        _dailyPlacements.value = DailyPlacementReducer.reduce(
+            _serverDailyPlacements.value,
+            _pendingDailyPlacementMutations.value,
+        )
     }
 
     suspend fun updateTaskLocally(updatedTask: SeqraTask): SeqraTask? {

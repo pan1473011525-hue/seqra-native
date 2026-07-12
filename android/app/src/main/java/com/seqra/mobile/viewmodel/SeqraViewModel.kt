@@ -53,6 +53,9 @@ data class SyncUiState(
     val syncState: SyncState = SyncState.IDLE,
     val lastCheckedAt: String? = null,
     val lastConnectedAt: String? = null,
+    val pendingDailyPlacementCount: Int = 0,
+    val failedDailyPlacementCount: Int = 0,
+    val dailyPlacementSyncError: String? = null,
     val lastPullText: String? = null,
     val feedbackMessage: String? = null,
 ) {
@@ -115,12 +118,13 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                         lastConnectedAt = null,
                         lastHealth = null,
                     )
+                    viewModelScope.launch { taskRepository.restoreCachedTasks() }
                     if (isForeground && nextUrl.isNotBlank()) startHealthLoop(nextUrl, serverGeneration)
                 }
         }
     }
 
-    val uiState: StateFlow<SyncUiState> = combine(
+    private val baseUiState: StateFlow<SyncUiState> = combine(
         pairingRepository.pairingInfo,
         localState,
         taskRepository.tasks,
@@ -134,6 +138,17 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
             tasks = tasks,
             modules = modules,
             dailyPlacements = dailyPlacements,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
+
+    val uiState: StateFlow<SyncUiState> = combine(
+        baseUiState,
+        taskRepository.pendingDailyPlacementMutations,
+    ) { state, mutations ->
+        state.copy(
+            pendingDailyPlacementCount = mutations.count { it.state != com.seqra.mobile.data.model.MutationState.SYNCING },
+            failedDailyPlacementCount = mutations.count { it.state == com.seqra.mobile.data.model.MutationState.FAILED },
+            dailyPlacementSyncError = mutations.firstOrNull { it.state == com.seqra.mobile.data.model.MutationState.FAILED }?.lastError,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
@@ -216,6 +231,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                     lastPullText = "最近拉取：${timeFormatter.format(LocalDateTime.now())}",
                     lastError = null,
                 )
+                syncDailyPlacementMutations(serverUrl, manual = false)
             }
         }
     }
@@ -325,7 +341,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
 
     fun addDailyPlacement(date: String, taskId: String) {
         viewModelScope.launch {
-            val placement = taskRepository.addDailyPlacement(date, taskId)
+            val placement = taskRepository.addTaskToDailyBoard(date, taskId)
             localState.value = if (placement == null) {
                 localState.value.copy(
                     lastStatus = "添加失败",
@@ -344,12 +360,28 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
 
     fun removeDailyPlacement(placementId: String, date: String, taskId: String) {
         viewModelScope.launch {
-            taskRepository.removeDailyPlacement(placementId, date, taskId)
+            taskRepository.removeTaskFromDailyBoard(placementId, date, taskId)
             localState.value = localState.value.copy(
                 lastStatus = "已从今日移除",
                 feedbackMessage = "已从今日移除",
                 lastError = null,
             )
+        }
+    }
+
+    fun reorderDailyPlacement(date: String, orderedPlacementIds: List<String>) {
+        viewModelScope.launch {
+            taskRepository.reorderDailyBoard(date, orderedPlacementIds)
+            localState.value = localState.value.copy(
+                lastStatus = "今日任务顺序已更新，待同步",
+                lastError = null,
+            )
+        }
+    }
+
+    fun retryPendingDailyPlacementMutations() {
+        viewModelScope.launch {
+            syncDailyPlacementMutations(activeServerUrl, manual = true)
         }
     }
 
@@ -437,6 +469,9 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                             lastStatus = "连接检测成功",
                             feedbackMessage = if (manual) "连接成功" else localState.value.feedbackMessage,
                         )
+                        viewModelScope.launch {
+                            syncDailyPlacementMutations(url, manual = false)
+                        }
                     } else if (manual) {
                         localState.value = localState.value.copy(
                             lastStatus = "连接检测成功",
@@ -467,6 +502,34 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun isCurrentServer(url: String, generation: Long): Boolean =
         activeServerUrl == url && serverGeneration == generation
+
+    private suspend fun syncDailyPlacementMutations(serverUrl: String, manual: Boolean) {
+        if (serverUrl.isBlank()) return
+        localState.value = localState.value.copy(isWorking = true, syncState = SyncState.PUSHING)
+        val result = taskRepository.syncPendingDailyPlacementMutations(serverUrl, manual)
+        val error = result.error
+        if (error == null) {
+            localState.value = localState.value.copy(
+                isWorking = false,
+                syncState = SyncState.SUCCESS,
+                connectionState = if (result.succeeded > 0) ConnectionState.CONNECTED else localState.value.connectionState,
+                lastConnectedAt = if (result.succeeded > 0) timeFormatter.format(LocalDateTime.now()) else localState.value.lastConnectedAt,
+                lastStatus = if (result.succeeded > 0) "今日任务已同步 ${result.succeeded} 项" else localState.value.lastStatus,
+                lastError = null,
+                feedbackMessage = if (manual && result.succeeded > 0) "今日任务同步完成" else localState.value.feedbackMessage,
+            )
+        } else {
+            val kind = (error as? SeqraApiException)?.kind ?: ConnectionFailureKind.NETWORK
+            localState.value = localState.value.copy(
+                isWorking = false,
+                syncState = SyncState.FAILED,
+                connectionState = com.seqra.mobile.data.model.connectionStateAfterFailure(kind),
+                lastError = friendlyError(error),
+                lastStatus = "今日任务同步失败，${result.remaining} 项待重试",
+                feedbackMessage = if (manual) "今日任务同步失败" else localState.value.feedbackMessage,
+            )
+        }
+    }
 
     private fun updateConnectionIfCurrent(url: String, generation: Long, transform: (SyncUiState) -> SyncUiState) {
         if (url.isNotBlank() && isCurrentServer(url, generation)) {
