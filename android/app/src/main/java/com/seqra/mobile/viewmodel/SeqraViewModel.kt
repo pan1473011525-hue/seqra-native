@@ -412,7 +412,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun currentServerUrl(): String {
-        val input = localState.value.serverInput.ifBlank { uiState.value.pairing.serverUrl }
+        val input = uiState.value.pairing.serverUrl.ifBlank { localState.value.serverInput }
         if (input.isBlank()) error("请先输入电脑端 IP / 端口")
         return if (input.startsWith("http://") || input.startsWith("https://")) {
             input.trim().trimEnd('/')
