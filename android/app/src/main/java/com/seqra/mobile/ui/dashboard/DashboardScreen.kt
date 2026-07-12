@@ -3,6 +3,7 @@ package com.seqra.mobile.ui.dashboard
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -15,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -140,15 +142,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                    Box {
-                        SeqraCapsuleButton(completionFilter.label, { showCompletionPopover = true }, selected = true)
-                        SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }) {
-                            BoardCompletionFilter.entries.forEach { filter ->
-                                SeqraCapsuleButton(filter.label, { completionFilter = filter; showCompletionPopover = false }, selected = completionFilter == filter)
-                            }
-                        }
-                    }
+                    Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold)
                 }
             }
         },
@@ -170,7 +164,39 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {
-                    Text("周期任务", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "周期任务",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.secondary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 44.dp)
+                                .clickable(
+                                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = { showCompletionPopover = true },
+                                ),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            SeqraCapsuleButton(completionFilter.label, {}, selected = true, compact = true)
+                        }
+                    }
+                    SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }) {
+                        BoardCompletionFilter.entries.forEach { filter ->
+                            SeqraCapsuleButton(
+                                filter.label,
+                                { completionFilter = filter; showCompletionPopover = false },
+                                selected = completionFilter == filter,
+                            )
+                        }
+                    }
                 }
                 items(periodTasks, key = { it.id }) { task ->
                     SeqraTaskCard(task = task, density = SeqraTaskCardDensity.Board, onClick = { onOpenTask(task.id) })

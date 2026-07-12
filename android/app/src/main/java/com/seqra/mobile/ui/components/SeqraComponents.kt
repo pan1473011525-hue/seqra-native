@@ -309,18 +309,22 @@ fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick
 }
 
 @Composable
-fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, modifier: Modifier = Modifier) {
+fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
+    val horizontalPad = if (compact) 10.dp else 14.dp
+    val verticalPad = if (compact) 4.dp else 8.dp
+    val textStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
+    val iconSize = if (compact) 14.dp else 16.dp
     Row(
         modifier = modifier
             .clip(SeqraRadius.pill.shape)
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
+            .padding(horizontal = horizontalPad, vertical = verticalPad),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
+        Text(text, style = textStyle, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
     }
 }
 
