@@ -398,6 +398,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                     lastStatus = "推送完成：成功 ${result.accepted.size} 项，冲突/失败 ${result.rejected.size} 项",
                     lastError = result.rejected.firstOrNull()?.reason?.let(::friendlyServerReason),
                 )
+                syncDailyPlacementMutations(serverUrl, manual = false)
             }
         }
     }

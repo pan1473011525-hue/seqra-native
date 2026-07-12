@@ -233,10 +233,18 @@ class TaskRepository(
     suspend fun addTaskToDailyBoard(date: String, taskId: String): DailyTaskPlacement? {
         val normalizedDate = date.take(10)
         if (normalizedDate.isBlank() || taskId.isBlank()) return null
+        val serverUrl = currentServerUrl()
         val existing = _dailyPlacements.value.firstOrNull {
             it.date == normalizedDate && it.taskId == taskId && it.deletedAt == null
         }
         if (existing != null) return existing
+
+        val pendingWithoutRemove = _pendingDailyPlacementMutations.value.filterNot {
+            it.type == DailyPlacementMutationType.REMOVE && it.taskId == taskId && it.date == normalizedDate
+        }
+        if (pendingWithoutRemove.size != _pendingDailyPlacementMutations.value.size) {
+            persistPendingMutations(serverUrl, pendingWithoutRemove)
+        }
 
         val now = SeqraDateFormats.timestamp.format(Instant.now())
         val sortOrder = _dailyPlacements.value
@@ -253,7 +261,6 @@ class TaskRepository(
             updatedAt = now,
             deletedAt = null,
         )
-        val serverUrl = currentServerUrl()
         val mutation = PendingDailyPlacementMutation(
             type = DailyPlacementMutationType.ADD,
             placementId = placement.id,
