@@ -22,12 +22,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.temporal.TemporalAdjusters
 
 private enum class TodoFilter(val label: String) {
     All("全部"),
@@ -36,9 +39,10 @@ private enum class TodoFilter(val label: String) {
 }
 
 private enum class TodoSortMode(val label: String) {
-    Deadline("按截止日期"),
-    Priority("按优先级"),
-    Status("按进度"),
+    Deadline("截止日期"),
+    CreatedAt("创建时间"),
+    Priority("优先级"),
+    UpdatedAt("更新时间"),
 }
 
 @Composable
@@ -50,9 +54,13 @@ fun TodoScreen(
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf(TodoSortMode.Deadline) }
+    var showSortMenu by rememberSaveable { mutableStateOf(false) }
 
     val filtered = tasks
         .filter {
+            if (it.deletedAt != null || it.status == TaskStatus.DONE) {
+                return@filter false
+            }
             val matchesFilter = when (filter) {
                 TodoFilter.All -> true
                 TodoFilter.Planning -> it.status == TaskStatus.TODO || it.status == TaskStatus.PLANNING
@@ -94,8 +102,24 @@ fun TodoScreen(
                     IconButton(onClick = { showSearchDialog = true }) {
                         Icon(Icons.Filled.Search, contentDescription = "搜索待办")
                     }
-                    IconButton(onClick = { sortMode = sortMode.next() }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "切换排序")
+                    Box {
+                        IconButton(onClick = { showSortMenu = true }) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "切换排序")
+                        }
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false },
+                        ) {
+                            TodoSortMode.entries.forEach { mode ->
+                                DropdownMenuItem(
+                                    text = { Text(mode.label) },
+                                    onClick = {
+                                        sortMode = mode
+                                        showSortMenu = false
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -108,7 +132,7 @@ fun TodoScreen(
                         )
                     }
                 }
-                Text(sortMode.label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+                Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
             }
         },
     ) { padding ->
@@ -134,12 +158,23 @@ fun TodoScreen(
                 groups.forEach { (title, groupTasks) ->
                     item {
                         val isOverdue = title == "已逾期"
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (isOverdue) SeqraColors.danger else MaterialTheme.colorScheme.onSurface,
-                            fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = if (isOverdue) SeqraColors.danger else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
+                            )
+                            Text(
+                                "${groupTasks.size}",
+                                color = MaterialTheme.colorScheme.secondary,
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
                     }
                     items(groupTasks, key = { it.id }) { task ->
                         SeqraTaskCard(task, onClick = { onOpenTask(task.id) })
@@ -175,31 +210,24 @@ fun TodoScreen(
     }
 }
 
-private fun TodoSortMode.next(): TodoSortMode {
-    val all = TodoSortMode.entries
-    return all[(all.indexOf(this) + 1) % all.size]
-}
-
 private fun TodoSortMode.comparator(): Comparator<SeqraTask> {
     return when (this) {
         TodoSortMode.Deadline -> compareBy<SeqraTask> { it.dueLocalDate() }.thenBy { it.title }
+        TodoSortMode.CreatedAt -> compareBy<SeqraTask> { SeqraDateFormats.parseInstant(it.createdAt) }.thenBy { it.dueLocalDate() }
         TodoSortMode.Priority -> compareByDescending<SeqraTask> { it.priority?.ordinal ?: -1 }.thenBy { it.dueLocalDate() }
-        TodoSortMode.Status -> compareBy<SeqraTask> { it.status.ordinal }.thenBy { it.dueLocalDate() }
+        TodoSortMode.UpdatedAt -> compareByDescending<SeqraTask> { SeqraDateFormats.parseInstant(it.updatedAt) }.thenBy { it.dueLocalDate() }
     }
 }
 
 private fun groupedTodos(tasks: List<SeqraTask>): List<Pair<String, List<SeqraTask>>> {
     val today = LocalDate.now()
-    val tomorrow = today.plusDays(1)
-    val weekEnd = today.plusDays(7)
-    val yesterday = today.minusDays(1)
+    val weekEnd = today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY))
 
     val buckets = linkedMapOf(
-        "已逾期" to tasks.filter { it.dueLocalDate() <= yesterday },
-        "今天截止" to tasks.filter { it.dueLocalDate() == today },
-        "明天截止" to tasks.filter { it.dueLocalDate() == tomorrow },
-        "本周稍后" to tasks.filter { it.dueLocalDate() > tomorrow && it.dueLocalDate() <= weekEnd },
-        "稍后" to tasks.filter { it.dueLocalDate() > weekEnd },
+        "已逾期" to tasks.filter { it.dueLocalDate() < today },
+        "今日" to tasks.filter { it.dueLocalDate() == today },
+        "本周稍后" to tasks.filter { it.dueLocalDate() > today && it.dueLocalDate() <= weekEnd },
+        "以后" to tasks.filter { it.dueLocalDate() > weekEnd },
     )
     return buckets.filter { it.value.isNotEmpty() }.map { it.key to it.value }
 }
