@@ -49,7 +49,7 @@ fun TodayScreen(
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.sm)) {
+            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -108,7 +108,7 @@ fun TodayScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(SeqraSpacing.md),
+                contentPadding = PaddingValues(SeqraSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {
@@ -199,7 +199,7 @@ private fun AddToDailyBoardSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SeqraSpacing.md)
+                .padding(horizontal = SeqraSpacing.lg)
                 .padding(bottom = SeqraSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {

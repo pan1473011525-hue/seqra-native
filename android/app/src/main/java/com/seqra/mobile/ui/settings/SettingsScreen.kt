@@ -1,13 +1,16 @@
 package com.seqra.mobile.ui.settings
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.Icons
@@ -40,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -47,6 +52,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.SyncUiState
 
@@ -78,11 +84,15 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(SeqraSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
+                .padding(horizontal = SeqraSpacing.md),
+            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
         ) {
             item {
-                Text("设置", style = MaterialTheme.typography.titleLarge)
+                Text(
+                    "设置",
+                    modifier = Modifier.padding(top = SeqraSpacing.sm, bottom = SeqraSpacing.xs),
+                    style = MaterialTheme.typography.titleLarge,
+                )
             }
             item {
                 PairedComputerCard(
@@ -156,12 +166,29 @@ private fun PairedComputerCard(
     state: SyncUiState,
     onTestConnection: () -> Unit,
 ) {
-    SeqraPanel {
+    SeqraPanel(
+        contentPadding = SeqraSpacing.lg,
+        verticalSpacing = SeqraSpacing.md,
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Box(
+                modifier = Modifier
+                    .size(58.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Filled.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(29.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(if (state.isPaired) "已配对电脑" else "未配对电脑", style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -197,9 +224,18 @@ private fun SettingsSection(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        SeqraPanel {
+    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+        Text(
+            title,
+            modifier = Modifier.padding(start = SeqraSpacing.xs, top = SeqraSpacing.sm),
+            style = MaterialTheme.typography.labelMedium,
+            color = SeqraColors.tertiaryText,
+            fontWeight = FontWeight.Bold,
+        )
+        SeqraPanel(
+            contentPadding = 0.dp,
+            verticalSpacing = 0.dp,
+        ) {
             content()
         }
     }
@@ -216,11 +252,21 @@ private fun SettingsInlineRow(
     onAction: (() -> Unit)? = null,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = SeqraSpacing.md, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(rowTint(icon).copy(alpha = 0.13f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = rowTint(icon), modifier = Modifier.size(21.dp))
+        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall)
             Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
@@ -297,4 +343,14 @@ private fun PairingDialog(
             }
         },
     )
+}
+
+@Composable
+private fun rowTint(icon: ImageVector): Color = when (icon) {
+    Icons.Filled.CloudDownload -> MaterialTheme.colorScheme.primary
+    Icons.Filled.CloudUpload -> SeqraColors.success
+    Icons.Filled.Link -> MaterialTheme.colorScheme.tertiary
+    Icons.Filled.Delete -> SeqraColors.danger
+    Icons.Filled.Notifications -> SeqraColors.warning
+    else -> MaterialTheme.colorScheme.secondary
 }

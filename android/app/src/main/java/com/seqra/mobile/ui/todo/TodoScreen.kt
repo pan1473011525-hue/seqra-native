@@ -80,8 +80,8 @@ fun TodoScreen(
         topBar = {
             Column(
                 modifier = Modifier.padding(
-                    start = SeqraSpacing.md,
-                    end = SeqraSpacing.md,
+                    start = SeqraSpacing.lg,
+                    end = SeqraSpacing.lg,
                     top = SeqraSpacing.md,
                 ),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
@@ -152,7 +152,7 @@ fun TodoScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(horizontal = SeqraSpacing.md),
+                contentPadding = PaddingValues(horizontal = SeqraSpacing.lg),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 groups.forEach { (title, groupTasks) ->

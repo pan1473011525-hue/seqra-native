@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
@@ -59,49 +60,61 @@ fun SummaryScreen(
     Scaffold(
         topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
         bottomBar = {
-            Row(
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
-                horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(29.dp),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shadowElevation = 8.dp,
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
             ) {
-                OutlinedButton(
-                    onClick = {
-                        copyToClipboard(
-                            buildReportText(
-                                period = period,
-                                referenceDate = referenceDate,
-                                bounds = bounds,
-                                grouped = grouped,
-                                statusOrder = statusOrder,
-                                totalCount = filteredTasks.size,
-                                doneCount = doneCount,
-                                doneRate = doneRate,
-                            ),
-                            "已复制汇报文本",
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier.padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
                 ) {
-                    Text("复制汇报文本")
-                }
-                OutlinedButton(
-                    onClick = {
-                        copyToClipboard(
-                            buildTableText(grouped = grouped, statusOrder = statusOrder),
-                            "已复制表格",
-                        )
-                    },
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text("复制表格")
+                    TextButton(
+                        onClick = {
+                            copyToClipboard(
+                                buildReportText(
+                                    period = period,
+                                    referenceDate = referenceDate,
+                                    bounds = bounds,
+                                    grouped = grouped,
+                                    statusOrder = statusOrder,
+                                    totalCount = filteredTasks.size,
+                                    doneCount = doneCount,
+                                    doneRate = doneRate,
+                                ),
+                                "已复制汇报文本",
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                    ) {
+                        Text("复制汇报文本", color = MaterialTheme.colorScheme.onSurface)
+                    }
+                    TextButton(
+                        onClick = {
+                            copyToClipboard(
+                                buildTableText(grouped = grouped, statusOrder = statusOrder),
+                                "已复制表格",
+                            )
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                    ) {
+                        Text("复制表格", color = MaterialTheme.colorScheme.onSurface)
+                    }
                 }
             }
         },
     ) { padding ->
         LazyColumn(
             modifier = Modifier.padding(padding),
-            contentPadding = PaddingValues(SeqraSpacing.md),
+            contentPadding = PaddingValues(SeqraSpacing.lg),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
         ) {
             item {

@@ -15,16 +15,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private val SeqraLightColors: ColorScheme = lightColorScheme(
-    primary = Color(0xFF167A72),
+    primary = Color(0xFF3F7AF2),
     onPrimary = Color.White,
-    secondary = Color(0xFF5D6670),
-    tertiary = Color(0xFF7A5CBA),
-    background = Color(0xFFF7FAF8),
+    secondary = Color(0xFF637D7D),
+    tertiary = Color(0xFF8F63DB),
+    background = Color(0xFFF2F8F5),
     surface = Color(0xFFFFFFFF),
-    surfaceVariant = Color(0xFFE9F0ED),
-    onBackground = Color(0xFF17201E),
-    onSurface = Color(0xFF17201E),
-    outline = Color(0xFFC9D7D2),
+    surfaceVariant = Color(0xFFF7FAFA),
+    onBackground = Color(0xFF212B2E),
+    onSurface = Color(0xFF212B2E),
+    outline = Color(0xFFD2D8DC),
 )
 
 private val SeqraDarkColors: ColorScheme = darkColorScheme(
@@ -41,12 +41,16 @@ private val SeqraDarkColors: ColorScheme = darkColorScheme(
 )
 
 object SeqraColors {
-    val success = Color(0xFF11845B)
-    val warning = Color(0xFFB26A00)
-    val danger = Color(0xFFD34A4A)
-    val info = Color(0xFF2F6FA3)
-    val cardTint = Color(0xFFF1F7F4)
+    val success = Color(0xFF47A672)
+    val warning = Color(0xFFF2992E)
+    val danger = Color(0xFFB8332B)
+    val info = Color(0xFF637D7D)
+    val cardTint = Color(0xFFF7FAFA)
     val noteTint = Color(0xFFFFF7D7)
+    val tertiaryText = Color(0xFF788F8F)
+    val controlSurface = Color(0xFFF7FAFA)
+    val tabInactive = Color(0xFF6D7F82)
+    val tabStroke = Color(0xFFD7E2E2)
 }
 
 object SeqraSpacing {
@@ -59,18 +63,22 @@ object SeqraSpacing {
 }
 
 object SeqraRadius {
-    val sm: Dp = 10.dp
-    val md: Dp = 16.dp
-    val lg: Dp = 20.dp
+    val sm: Dp = 8.dp
+    val md: Dp = 14.dp
+    val lg: Dp = 16.dp
     val pill: Dp = 999.dp
 }
 
 val SeqraTypography = Typography(
-    titleLarge = Typography().titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+    headlineMedium = Typography().headlineMedium.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
+    titleLarge = Typography().titleLarge.copy(fontSize = 22.sp, fontWeight = FontWeight.Bold),
     titleMedium = Typography().titleMedium.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
     titleSmall = Typography().titleSmall.copy(fontSize = 15.sp, fontWeight = FontWeight.SemiBold),
+    bodyLarge = Typography().bodyLarge.copy(fontSize = 15.sp),
     bodyMedium = Typography().bodyMedium.copy(fontSize = 14.sp),
-    labelMedium = Typography().labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
+    bodySmall = Typography().bodySmall.copy(fontSize = 12.sp),
+    labelMedium = Typography().labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold),
+    labelSmall = Typography().labelSmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
 )
 
 @Composable

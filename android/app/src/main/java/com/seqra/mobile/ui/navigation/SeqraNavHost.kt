@@ -1,19 +1,34 @@
 package com.seqra.mobile.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -33,6 +48,8 @@ import com.seqra.mobile.ui.summary.SummaryScreen
 import com.seqra.mobile.ui.sync.SyncScreen
 import com.seqra.mobile.ui.today.TodayScreen
 import com.seqra.mobile.ui.todo.TodoScreen
+import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.SyncUiState
 
 object SeqraRoutes {
@@ -83,24 +100,76 @@ fun SeqraNavHost(
     Scaffold(
         bottomBar = {
             if (isMainTab && selectedTaskId == null) {
-                NavigationBar {
-                    SeqraTab.entries.forEach { tab ->
-                        NavigationBarItem(
-                            selected = currentRoute == tab.route,
-                            onClick = {
-                                if (currentRoute != tab.route) {
-                                    navController.navigate(tab.route) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = true
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(29.dp),
+                    color = Color.White.copy(alpha = 0.92f),
+                    tonalElevation = 0.dp,
+                    shadowElevation = 8.dp,
+                    border = BorderStroke(1.dp, SeqraColors.tabStroke),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(5.dp),
+                    ) {
+                        SeqraTab.entries.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(46.dp),
+                                onClick = {
+                                    if (currentRoute != tab.route) {
+                                        navController.navigate(tab.route) {
+                                            popUpTo(navController.graph.findStartDestination().id) {
+                                                saveState = true
+                                            }
+                                            launchSingleTop = true
+                                            restoreState = true
                                         }
-                                        launchSingleTop = true
-                                        restoreState = true
                                     }
+                                },
+                                shape = RoundedCornerShape(23.dp),
+                                color = Color.Transparent,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(23.dp))
+                                        .background(
+                                            if (selected) {
+                                                Brush.linearGradient(
+                                                    listOf(Color(0xFF3B82F6), Color(0xFF5E9BFF)),
+                                                )
+                                            } else {
+                                                Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
+                                            },
+                                        ),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    Spacer(Modifier.height(5.dp))
+                                    Icon(
+                                        tab.icon,
+                                        contentDescription = tab.title,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = if (selected) Color.White else SeqraColors.tabInactive,
+                                    )
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(
+                                        tab.title,
+                                        color = if (selected) Color.White else SeqraColors.tabInactive,
+                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
                                 }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = tab.title) },
-                            label = { Text(tab.title) },
-                        )
+                            }
+                            if (tab != SeqraTab.entries.last()) {
+                                Spacer(Modifier.width(0.dp))
+                            }
+                        }
                     }
                 }
             }

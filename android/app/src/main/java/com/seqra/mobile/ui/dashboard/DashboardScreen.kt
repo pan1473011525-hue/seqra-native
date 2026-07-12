@@ -20,6 +20,7 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
+import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -74,7 +75,7 @@ fun DashboardScreen(
 
     Scaffold(
         topBar = {
-            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.sm)) {
+            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -145,14 +146,14 @@ fun DashboardScreen(
         } else {
             LazyColumn(
                 modifier = Modifier.padding(padding),
-                contentPadding = PaddingValues(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
+                contentPadding = PaddingValues(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {
                     Text("周期任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 }
                 items(periodTasks, key = { it.id }) { task ->
-                    SeqraTaskCard(task = task, onClick = { onOpenTask(task.id) })
+                    SeqraTaskCard(task = task, density = SeqraTaskCardDensity.Board, onClick = { onOpenTask(task.id) })
                 }
             }
         }

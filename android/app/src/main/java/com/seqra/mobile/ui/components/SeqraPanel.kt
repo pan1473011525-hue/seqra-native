@@ -12,6 +12,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -19,6 +20,8 @@ import com.seqra.mobile.ui.theme.SeqraSpacing
 @Composable
 fun SeqraPanel(
     modifier: Modifier = Modifier,
+    contentPadding: Dp = SeqraSpacing.md,
+    verticalSpacing: Dp = SeqraSpacing.sm,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Card(
@@ -29,8 +32,8 @@ fun SeqraPanel(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)),
     ) {
         Column(
-            modifier = Modifier.padding(SeqraSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            modifier = Modifier.padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(verticalSpacing),
             content = content,
         )
     }
