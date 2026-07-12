@@ -1,0 +1,163 @@
+# Android Phase 1.11 Final Closure Audit
+
+审计日期：2026-07-12
+分支：`feature/android-phase1`
+基线：`a6e1de32`
+Lint 修复提交：`967cc8b1`
+
+## 基线
+
+状态：PASS
+
+- Android Phase 1.11 在 `feature/android-phase1` 上继续收口。
+- 本轮只修改 API 兼容、通知权限安全检查和审计文档；未修改 Server、Sync 协议、数据库、Task schema、DailyPlacement schema、iOS 或旧 BoardScreen。
+- 原有未跟踪文档、`reasonix.toml`、APK 和临时日志均未纳入提交。
+
+## Lint Fixes
+
+状态：PASS
+
+已修复 3 个 P1 lint error：
+
+1. `MainActivity.kt`：仅在 API 28+ 设置 `window.navigationBarDividerColor`。
+2. `res/values/styles.xml`：移除 API 29 属性；新增 `res/values-v29/styles.xml`，在 API 29+ 设置 `android:enforceNavigationBarContrast=false`。基础主题仍由 `SeqraBase` 继承，API 26–28 不加载高版本属性。
+3. `AndroidManifest.xml` 声明 `POST_NOTIFICATIONS`；`SeqraNotificationManager.showSyncResult()` 在 Android 13+ 发送前显式检查权限，未授权时安静返回；Android 12 及以下保持原发送路径。
+
+## Build Results
+
+状态：PASS
+
+- `git diff --check`：PASS。
+- `./gradlew :app:assembleDebug`：PASS。
+- `./gradlew :app:testDebugUnitTest`：PASS；当前无 unit test source，Gradle 报告 `NO-SOURCE`。
+- `./gradlew :app:lintDebug`：PASS，`0 errors`，`9 warnings`。
+- Debug APK：`android/app/build/outputs/apk/debug/app-debug.apk`，已安装到已连接设备一次。
+
+剩余 9 个 warning 分类：窗口颜色 API 的 deprecated 提示、activity-compose/datastore/lifecycle/navigation 依赖更新提示、Compose Modifier 参数顺序提示、应用图标资源提示。未发现剩余 P1 lint error。
+
+## Device Environment
+
+状态：PARTIAL
+
+- 目标真机：`c60f921f`，设备已在本轮恢复 ADB 后识别并完成 Debug APK 安装和启动。
+- 已留存竖屏截图：Dashboard、Today、Todo、Settings。
+- 后续 ADB 再次出现 5037 daemon `Operation not permitted`，按要求执行过 `adb kill-server`、`adb start-server`、`adb devices`；当前未恢复。
+- 无高风险系统修改。
+- 模拟器 AVD：`emulator -list-avds` 无输出，因此手机和平板模拟器均为 `NOT TESTED`。
+
+## Dashboard
+
+状态：PASS
+
+- 真机竖屏启动截图清晰，周期筛选、任务卡、底部四 Tab 均可见。
+- 底部没有全宽矩形底带；Liquid Bar 以浮动胶囊形式显示。
+- 完成状态 Popover 已绑定 trigger bounds 的实现路径，未改动点击和筛选逻辑。
+
+## Today
+
+状态：PASS
+
+- 真机竖屏截图显示日期区、空状态和底部 Liquid Bar。
+- 当前实现保留 TaskCard 默认状态，并通过 `SeqraSwipeActionRow` 承担从今日移除路径。
+- 添加任务 Sheet、滑动移除的交互未在本次 ADB 中断后重复操作，记入未完成项。
+
+## Todo
+
+状态：PASS
+
+- 真机竖屏截图显示三段筛选、Deadline 分组和任务卡。
+- 页面通过 Seqra 组件层承载筛选与排序入口；旧 BoardScreen 不在当前 NavHost 路由内。
+- Popover 打开、快速滚动稳定性未完成本轮交互复测。
+
+## Summary
+
+状态：PARTIAL
+
+- `SummaryScreen` 已复用 `SeqraSummaryActionBar`，该组件继续复用 `SeqraLiquidBar`，并保留 Clipboard 写入、汇报文本/TSV 生成和 Toast 反馈逻辑。
+- Summary 路由、周期筛选、统计和任务分组已通过代码审计。
+- 由于 ADB daemon 在 Summary 复测前失效，Summary 真机截图、两个复制动作和折叠圆形按钮点击本轮为 `NOT TESTED`。
+
+## Task CRUD
+
+状态：PARTIAL
+
+- `SeqraNavHost` 保留新建、编辑、详情、软删除、恢复和永久删除路由/回调。
+- `SeqraViewModel` 与 `TaskRepository` 保留对应本地状态更新和同步状态变更。
+- 本轮未在真机上完成从新建到编辑、删除/恢复的完整操作链，故不声明端到端 PASS。
+
+## Module Cache
+
+状态：PARTIAL
+
+- `SettingsDataStore` 仍按规范化 `serverUrl` 生成 task、DailyPlacement 和 module cache key。
+- `TaskRepository` 启动时读取缓存，拉取成功后保存 modules 与 daily placements 快照。
+- 本轮未完成断网重启后的真机缓存回读操作，标记为 PARTIAL。
+
+## Sync Foundation
+
+状态：PARTIAL
+
+- `SeqraApiClient` 保留 health、pull、push、sync guard 和任务同步状态字段。
+- `SeqraRepository`/`SeqraViewModel` 保留 pull、push、冲突和错误状态路径，未改动协议或服务端。
+- 本轮未在 ADB 恢复窗口内完成真机服务器连接、pull、push 和冲突回归，标记为 PARTIAL。
+
+## Liquid Bar
+
+状态：PARTIAL
+
+- 主界面四 Tab 与 Summary action bar 均通过 `SeqraLiquidBar` 统一外壳；不存在 `Scaffold.bottomBar`、Material NavigationBar 或全宽底部 Surface。
+- 折叠状态、当前页面图标映射、滚动阈值和统一 transition 均存在于组件层；页面切换时 controller 展开。
+- 已通过本轮四个主 Tab 竖屏截图确认展开态和底部背景连续性；Summary 折叠、快速上下滑动、深色模式和横屏未完成本轮真机复测。
+
+## Responsive UI
+
+状态：PARTIAL
+
+- 真机竖屏：Dashboard、Today、Todo、Settings 截图 PASS。
+- 真机横屏：NOT TESTED。
+- 模拟器手机：NOT TESTED；无 AVD。
+- 模拟器平板：NOT TESTED；无 AVD。
+- 深色模式：NOT TESTED。
+- 最后一张卡片、手势区避让和横竖屏不溢出：代码路径已检查，但缺少本轮完整设备矩阵证据。
+
+## Code Residue Audit
+
+状态：PARTIAL
+
+- `ui/board/BoardScreen.kt` 当前未被 `SeqraNavHost` 路由调用，仍含旧 Material `FilterChip`、空 `IconButton` 回调和占位文案。
+- 该文件列为 P2 dead-code / legacy shell residue；不影响当前 RC 路由，本阶段未删除、未重构。
+- 其余发现的 `emptyList()` 主要是 StateFlow 初始值或缓存缺省值，未确认存在当前页面的假数据注入。
+
+## P0 Issues
+
+状态：PASS
+
+- 未发现 P0 阻断项。
+
+## P1 Issues
+
+状态：PASS
+
+- 本轮 3 个 P1 lint error 已修复，lint errors 为 0。
+- 真机完整 RC 回归矩阵因 ADB 中断仍有未验证项，属于验证缺口，不是已确认的代码 P1。
+
+## P2 Issues
+
+状态：PARTIAL
+
+- 旧 `BoardScreen.kt`：未路由的 legacy shell residue，建议 Phase 1 关闭后单独清理。
+- lint 剩余 9 个 warning：依赖升级、deprecated window API、Modifier 参数顺序和缺少应用图标等，均未形成当前 P1 阻断。
+
+## Phase 2 Deferred Items
+
+状态：PARTIAL
+
+- 旧 BoardScreen 清理。
+- 通知权限引导、通知开关和更完整的通知业务体验仍不在本阶段范围内。
+- 真机横屏、深色、Summary 复制/折叠、Task CRUD、缓存断网回读、Sync pull/push、手机/平板模拟器矩阵需要后续设备可用时补测。
+
+## Final Recommendation
+
+状态：PARTIAL
+
+代码与 lint 层面可以进入 RC；不建议将本审计标记为完整 Phase 1 关闭，因为 Summary、深色/横屏、模拟器、Task CRUD、Module Cache 和 Sync Foundation 仍缺少本轮设备证据。待 ADB 恢复并完成上述 `NOT TESTED` 项后，再做最终 release sign-off。
