@@ -24,8 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
@@ -42,6 +45,7 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import kotlin.math.roundToInt
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -79,6 +83,7 @@ fun DashboardScreen(
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
     var showSortPopover by rememberSaveable { mutableStateOf(false) }
     var showCompletionPopover by rememberSaveable { mutableStateOf(false) }
+    var completionPopoverOffset by remember { mutableStateOf(IntOffset.Zero) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showSearchDialog || showSortPopover || showCompletionPopover)
@@ -180,6 +185,13 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
+                                .onGloballyPositioned { coord ->
+                                    val pos = coord.positionInWindow()
+                                    completionPopoverOffset = IntOffset(
+                                        pos.x.roundToInt() + coord.size.width - 140,
+                                        pos.y.roundToInt() + coord.size.height + 4
+                                    )
+                                }
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
@@ -203,7 +215,7 @@ fun DashboardScreen(
                             }
                         }
                     }
-                    SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }) {
+                    SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }, offset = completionPopoverOffset) {
                         BoardCompletionFilter.entries.forEach { filter ->
                             SeqraCapsuleButton(
                                 filter.label,

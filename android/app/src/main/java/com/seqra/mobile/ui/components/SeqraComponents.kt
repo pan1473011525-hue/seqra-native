@@ -56,6 +56,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDp
@@ -416,9 +417,9 @@ fun <T> SeqraSegmentedControl(
 }
 
 @Composable
-fun SeqraCompactPopover(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun SeqraCompactPopover(expanded: Boolean, onDismiss: () -> Unit, offset: IntOffset = IntOffset.Zero, content: @Composable ColumnScope.() -> Unit) {
     if (!expanded) return
-    Popup(onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+    Popup(offset = offset, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(
             modifier = Modifier
                 .shadow(8.dp, RoundedCornerShape(14.dp))
