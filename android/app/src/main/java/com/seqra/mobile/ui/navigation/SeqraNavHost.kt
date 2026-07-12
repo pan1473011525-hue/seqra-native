@@ -95,6 +95,7 @@ fun SeqraNavHost(
 
     LaunchedEffect(currentRoute) {
         liquidBarController.expand()
+        liquidBarController.setInteractionPaused(false)
     }
 
     BackHandler(enabled = selectedTaskId != null) {

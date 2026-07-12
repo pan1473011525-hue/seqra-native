@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -40,6 +41,7 @@ import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
+import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
@@ -73,6 +75,7 @@ fun TodoScreen(
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
+    SeqraLiquidBarPauseEffect(liquidBarController, showSearchDialog || showSortMenu)
 
     val filtered = tasks
         .filter {
@@ -131,9 +134,13 @@ fun TodoScreen(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    SeqraSegmentedControl(TodoFilter.entries, filter, { it.label }, { filter = it })
-                }
+                SeqraSegmentedControl(
+                    TodoFilter.entries,
+                    filter,
+                    { it.label },
+                    { filter = it },
+                    modifier = Modifier.fillMaxWidth(),
+                )
                 Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
             }
         },
@@ -149,7 +156,7 @@ fun TodoScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
                 contentPadding = PaddingValues(start = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),

@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
@@ -36,6 +37,7 @@ import com.seqra.mobile.ui.components.SeqraDateBar
 import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
+import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -56,6 +58,7 @@ fun TodayScreen(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
+    SeqraLiquidBarPauseEffect(liquidBarController, showAddSheet)
     val dateString = selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
     val todayItems = remember(activeTasks, dailyPlacements, dateString) {
         dailyPlacements
@@ -111,7 +114,7 @@ fun TodayScreen(
             }
         } else {
             LazyColumn(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
                 contentPadding = PaddingValues(
                     start = SeqraSpacing.lg,

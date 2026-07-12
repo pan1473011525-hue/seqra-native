@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -82,14 +83,20 @@ fun SummaryScreen(
             topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
         ) { padding ->
             LazyColumn(
-                modifier = Modifier.padding(padding),
+                modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
                 contentPadding = PaddingValues(start = SeqraSpacing.lg, top = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
             ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    SeqraSegmentedControl(SummaryPeriod.entries, period, { it.label }, { period = it })
+                    SeqraSegmentedControl(
+                        SummaryPeriod.entries,
+                        period,
+                        { it.label },
+                        { period = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

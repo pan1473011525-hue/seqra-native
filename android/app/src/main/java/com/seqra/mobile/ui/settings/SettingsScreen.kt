@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -54,6 +55,7 @@ import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
+import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -78,6 +80,7 @@ fun SettingsScreen(
     var showPairingDialog by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
+    SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog)
 
     LaunchedEffect(state.feedbackMessage) {
         state.feedbackMessage?.let {
@@ -91,7 +94,8 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = SeqraSpacing.md),
+                .padding(horizontal = SeqraSpacing.md)
+                .nestedScroll(liquidBarController.nestedScrollConnection),
             state = listState,
             contentPadding = PaddingValues(bottom = contentBottomPadding),
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),

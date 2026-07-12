@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -36,7 +39,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +50,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
@@ -71,25 +76,29 @@ enum class SeqraLiquidBarState { Expanded, Collapsed }
 class SeqraLiquidBarController internal constructor(private val thresholdPx: Float) {
     var state by mutableStateOf(SeqraLiquidBarState.Expanded)
         private set
+    var interactionPaused by mutableStateOf(false)
+        private set
 
     private var accumulatedDelta = 0f
 
-    fun updateScroll(previous: Int, current: Int, atTop: Boolean) {
-        if (atTop) {
-            expand()
-            return
+    val nestedScrollConnection = object : NestedScrollConnection {
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            if (!interactionPaused && consumed.y != 0f) onScrollDelta(consumed.y)
+            return Offset.Zero
         }
-        val delta = (current - previous).toFloat()
+    }
+
+    private fun onScrollDelta(delta: Float) {
         if (kotlin.math.abs(delta) < 1f) return
-        accumulatedDelta = if (delta > 0) {
-            if (state == SeqraLiquidBarState.Expanded) accumulatedDelta + delta else 0f
+        accumulatedDelta = if (delta < 0) {
+            if (state == SeqraLiquidBarState.Expanded) accumulatedDelta - delta else 0f
         } else {
             if (state == SeqraLiquidBarState.Collapsed) accumulatedDelta + delta else 0f
         }
         if (state == SeqraLiquidBarState.Expanded && accumulatedDelta >= thresholdPx) {
             state = SeqraLiquidBarState.Collapsed
             accumulatedDelta = 0f
-        } else if (state == SeqraLiquidBarState.Collapsed && accumulatedDelta <= -thresholdPx * .65f) {
+        } else if (state == SeqraLiquidBarState.Collapsed && delta > 0 && accumulatedDelta >= thresholdPx * .65f) {
             expand()
         }
     }
@@ -97,6 +106,10 @@ class SeqraLiquidBarController internal constructor(private val thresholdPx: Flo
     fun expand() {
         state = SeqraLiquidBarState.Expanded
         accumulatedDelta = 0f
+    }
+
+    fun setInteractionPaused(paused: Boolean) {
+        interactionPaused = paused
     }
 }
 
@@ -109,14 +122,17 @@ fun rememberSeqraLiquidBarController(): SeqraLiquidBarController {
 @Composable
 fun SeqraLiquidScrollEffect(listState: LazyListState, controller: SeqraLiquidBarController) {
     LaunchedEffect(listState, controller) {
-        var previous = listState.firstVisibleItemIndex * 100_000 + listState.firstVisibleItemScrollOffset
         snapshotFlow {
-            listState.firstVisibleItemIndex * 100_000 + listState.firstVisibleItemScrollOffset
-        }.collect { current ->
-            controller.updateScroll(previous, current, listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0)
-            previous = current
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }.collect { atTop ->
+            if (atTop) controller.expand()
         }
     }
+}
+
+@Composable
+fun SeqraLiquidBarPauseEffect(controller: SeqraLiquidBarController, paused: Boolean) {
+    androidx.compose.runtime.SideEffect { controller.setInteractionPaused(paused) }
 }
 
 @Composable
@@ -234,18 +250,44 @@ fun SeqraSummaryActionBar(
         collapsedContentDescription = "展开总结操作",
         modifier = modifier,
     ) {
-        SeqraCapsuleButton(
+        SeqraLiquidActionItem(
             text = "复制汇报文本",
             onClick = onCopyReport,
             icon = Icons.Filled.ContentCopy,
             modifier = Modifier.weight(1f),
         )
-        SeqraCapsuleButton(
+        SeqraLiquidActionItem(
             text = "复制表格",
             onClick = onCopyTable,
             icon = Icons.Filled.TableChart,
             modifier = Modifier.weight(1f),
         )
+    }
+}
+
+@Composable
+fun SeqraLiquidActionItem(
+    text: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Row(
+        modifier = modifier
+            .fillMaxHeight()
+            .clip(RoundedCornerShape(23.dp))
+            .background(if (pressed) MaterialTheme.colorScheme.onSurface.copy(alpha = .06f) else Color.Transparent)
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(6.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
     }
 }
 
@@ -269,7 +311,7 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
             .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
@@ -337,16 +379,29 @@ fun SeqraDateBar(
 }
 
 @Composable
-fun <T> SeqraSegmentedControl(items: List<T>, selected: T, label: (T) -> String, onSelected: (T) -> Unit) {
+fun <T> SeqraSegmentedControl(
+    items: List<T>,
+    selected: T,
+    label: (T) -> String,
+    onSelected: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    equalWeightItems: Boolean = true,
+) {
     Row(
-        modifier = Modifier
+        modifier = modifier
+            .fillMaxWidth()
             .clip(SeqraRadius.pill.shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items.forEach { item ->
-            SeqraCapsuleButton(label(item), { onSelected(item) }, selected = item == selected)
+            SeqraCapsuleButton(
+                label(item),
+                { onSelected(item) },
+                selected = item == selected,
+                modifier = if (equalWeightItems) Modifier.weight(1f) else Modifier,
+            )
         }
     }
 }
