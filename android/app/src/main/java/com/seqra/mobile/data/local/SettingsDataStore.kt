@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
+import com.seqra.mobile.data.model.PendingDailyPlacementMutation
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import kotlinx.coroutines.flow.Flow
@@ -76,6 +77,12 @@ class SettingsDataStore(private val context: Context) {
             }
         }
 
+    fun pendingDailyPlacementMutations(serverUrl: String): Flow<List<PendingDailyPlacementMutation>> =
+        context.seqraDataStore.data.map { prefs ->
+            val raw = prefs[stringPreferencesKey(mutationCacheKey(serverUrl))].orEmpty()
+            DailyPlacementMutationCodec.decode(raw).filter { it.serverUrl == normalizeServerUrl(serverUrl) }
+        }
+
     suspend fun saveServerUrl(rawValue: String) {
         val normalized = normalizeServerUrl(rawValue)
         context.seqraDataStore.edit { prefs ->
@@ -100,6 +107,19 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun saveDailyPlacementMutations(serverUrl: String, mutations: List<PendingDailyPlacementMutation>) {
+        val key = mutationCacheKey(serverUrl)
+        context.seqraDataStore.edit { prefs ->
+            prefs[stringPreferencesKey(key)] = DailyPlacementMutationCodec.encode(mutations)
+        }
+    }
+
+    suspend fun clearDailyPlacementMutations(serverUrl: String) {
+        context.seqraDataStore.edit { prefs ->
+            prefs.remove(stringPreferencesKey(mutationCacheKey(serverUrl)))
+        }
+    }
+
     suspend fun saveModuleSnapshot(modules: List<SeqraModule>, serverUrl: String) {
         val key = moduleCacheKey(serverUrl)
         context.seqraDataStore.edit { prefs ->
@@ -120,6 +140,11 @@ class SettingsDataStore(private val context: Context) {
     private fun moduleCacheKey(serverUrl: String): String {
         val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
         return "cache_modules_${normalized.hashCode().toString(36)}"
+    }
+
+    private fun mutationCacheKey(serverUrl: String): String {
+        val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
+        return "cache_daily_mutations_${normalized.hashCode().toString(36)}"
     }
 
     private fun normalizeServerUrl(rawValue: String): String {
