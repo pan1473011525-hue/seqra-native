@@ -26,6 +26,10 @@ import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraCompactPopover
+import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
@@ -99,25 +103,12 @@ fun TodoScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    IconButton(onClick = { showSearchDialog = true }) {
-                        Icon(Icons.Filled.Search, contentDescription = "搜索待办")
-                    }
+                    SeqraCircleIconButton(Icons.Filled.Search, "搜索待办", onClick = { showSearchDialog = true })
                     Box {
-                        IconButton(onClick = { showSortMenu = true }) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "切换排序")
-                        }
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false },
-                        ) {
+                        SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "切换排序", onClick = { showSortMenu = true })
+                        SeqraCompactPopover(showSortMenu, { showSortMenu = false }) {
                             TodoSortMode.entries.forEach { mode ->
-                                DropdownMenuItem(
-                                    text = { Text(mode.label) },
-                                    onClick = {
-                                        sortMode = mode
-                                        showSortMenu = false
-                                    },
-                                )
+                                SeqraCapsuleButton(mode.label, { sortMode = mode; showSortMenu = false }, selected = sortMode == mode)
                             }
                         }
                     }
@@ -125,11 +116,7 @@ fun TodoScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TodoFilter.entries.forEach { item ->
-                        FilterChip(
-                            selected = filter == item,
-                            onClick = { filter = item },
-                            label = { Text(item.label, fontWeight = FontWeight.SemiBold) },
-                        )
+                        SeqraCapsuleButton(item.label, { filter = item }, selected = filter == item)
                     }
                 }
                 Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
@@ -143,11 +130,7 @@ fun TodoScreen(
                     .fillMaxSize(),
                 contentAlignment = androidx.compose.ui.Alignment.Center,
             ) {
-                Text(
-                    "没有匹配的任务",
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
+                SeqraEmptyState(Icons.Filled.Search, "没有匹配的任务", "请调整筛选条件或搜索关键词")
             }
         } else {
             LazyColumn(
@@ -197,14 +180,10 @@ fun TodoScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { searchQuery = "" }) {
-                    Text("清除")
-                }
+                SeqraCapsuleButton("清除", { searchQuery = "" })
             },
             confirmButton = {
-                TextButton(onClick = { showSearchDialog = false }) {
-                    Text("完成")
-                }
+                SeqraCapsuleButton("完成", { showSearchDialog = false }, selected = true)
             },
         )
     }

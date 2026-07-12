@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,15 +29,12 @@ fun SeqraQuickActionCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    SeqraSurface(
         modifier = modifier,
         onClick = onClick,
         shape = RoundedCornerShape(SeqraRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
-        ),
+        stroke = MaterialTheme.colorScheme.outline.copy(alpha = 0.36f),
+        shadow = 1.dp,
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -70,14 +65,11 @@ fun SeqraStatCard(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Card(
+    SeqraSurface(
         modifier = modifier,
         shape = RoundedCornerShape(SeqraRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.36f)
-        ),
+        stroke = MaterialTheme.colorScheme.outline.copy(alpha = 0.36f),
+        shadow = 1.dp,
     ) {
         Column(
             modifier = Modifier

@@ -4,6 +4,11 @@ import android.widget.Toast
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.InsertChart
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +27,10 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraEmptyState
+import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -73,7 +82,8 @@ fun SummaryScreen(
                     modifier = Modifier.padding(5.dp),
                     horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
                 ) {
-                    TextButton(
+                    SeqraCapsuleButton(
+                        text = "复制汇报文本",
                         onClick = {
                             copyToClipboard(
                                 buildReportText(
@@ -89,25 +99,18 @@ fun SummaryScreen(
                                 "已复制汇报文本",
                             )
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp),
-                    ) {
-                        Text("复制汇报文本", color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    TextButton(
+                        icon = Icons.Filled.ContentCopy,
+                    )
+                    SeqraCapsuleButton(
+                        text = "复制表格",
                         onClick = {
                             copyToClipboard(
                                 buildTableText(grouped = grouped, statusOrder = statusOrder),
                                 "已复制表格",
                             )
                         },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(46.dp),
-                    ) {
-                        Text("复制表格", color = MaterialTheme.colorScheme.onSurface)
-                    }
+                        icon = Icons.Filled.ContentCopy,
+                    )
                 }
             }
         },
@@ -121,11 +124,7 @@ fun SummaryScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                         SummaryPeriod.entries.forEach { item ->
-                            FilterChip(
-                                selected = period == item,
-                                onClick = { period = item },
-                                label = { Text(item.label) },
-                            )
+                            SeqraCapsuleButton(item.label, { period = item }, selected = period == item)
                         }
                     }
                     Row(
@@ -133,13 +132,9 @@ fun SummaryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(onClick = { referenceDate = period.move(referenceDate, -1) }) {
-                            Text("<")
-                        }
+                        SeqraCircleIconButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
                         Text(period.labelFor(referenceDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        TextButton(onClick = { referenceDate = period.move(referenceDate, 1) }) {
-                            Text(">")
-                        }
+                        SeqraCircleIconButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
                     }
                 }
             }
@@ -159,10 +154,7 @@ fun SummaryScreen(
             if (filteredTasks.isEmpty()) {
                 item {
                     Box(modifier = Modifier.fillMaxWidth().padding(vertical = SeqraSpacing.xl), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("当前周期暂无任务", style = MaterialTheme.typography.titleMedium)
-                            Text("有开始或截止时间的任务会出现在这里", color = MaterialTheme.colorScheme.secondary)
-                        }
+                        SeqraEmptyState(Icons.Filled.InsertChart, "当前周期暂无任务", "有开始或截止时间的任务会出现在这里")
                     }
                 }
             } else {

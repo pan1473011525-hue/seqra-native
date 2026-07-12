@@ -23,12 +23,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -51,6 +48,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -197,18 +195,7 @@ private fun PairedComputerCard(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            AssistChip(
-                onClick = onTestConnection,
-                enabled = !state.isWorking && state.isPaired,
-                label = { Text(state.connectionStatus.label) },
-                leadingIcon = {
-                    if (state.isWorking) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    } else {
-                        Icon(Icons.Filled.Refresh, contentDescription = null)
-                    }
-                },
-            )
+            SeqraCapsuleButton(state.connectionStatus.label, onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh)
         }
         val statusColor = if (state.lastError == null) SeqraColors.success else SeqraColors.danger
         Text(
@@ -272,15 +259,7 @@ private fun SettingsInlineRow(
             Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
         }
         if (actionTitle != null && onAction != null) {
-            if (primary) {
-                Button(onClick = onAction, enabled = enabled) {
-                    Text(actionTitle, fontWeight = FontWeight.SemiBold)
-                }
-            } else {
-                OutlinedButton(onClick = onAction, enabled = enabled) {
-                    Text(actionTitle, fontWeight = FontWeight.SemiBold)
-                }
-            }
+            SeqraCapsuleButton(actionTitle, onAction, enabled = enabled, selected = primary)
         }
     }
 }
@@ -328,18 +307,12 @@ private fun PairingDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("取消")
-            }
+                SeqraCapsuleButton("取消", onDismiss)
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                TextButton(onClick = { onTestConnection(ip, port) }, enabled = !state.isWorking) {
-                    Text("测试连接")
-                }
-                Button(onClick = { onSave(ip, port) }, enabled = !state.isWorking) {
-                    Text("保存")
-                }
+                SeqraCapsuleButton("测试连接", { onTestConnection(ip, port) }, enabled = !state.isWorking)
+                SeqraCapsuleButton("保存", { onSave(ip, port) }, enabled = !state.isWorking, selected = true)
             }
         },
     )

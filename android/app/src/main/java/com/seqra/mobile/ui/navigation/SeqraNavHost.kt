@@ -48,6 +48,7 @@ import com.seqra.mobile.ui.summary.SummaryScreen
 import com.seqra.mobile.ui.sync.SyncScreen
 import com.seqra.mobile.ui.today.TodayScreen
 import com.seqra.mobile.ui.todo.TodoScreen
+import com.seqra.mobile.ui.components.SeqraLiquidTabBar
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.viewmodel.SyncUiState
@@ -100,77 +101,19 @@ fun SeqraNavHost(
     Scaffold(
         bottomBar = {
             if (isMainTab && selectedTaskId == null) {
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 8.dp),
-                    shape = RoundedCornerShape(29.dp),
-                    color = Color.White.copy(alpha = 0.92f),
-                    tonalElevation = 0.dp,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, SeqraColors.tabStroke),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(5.dp),
-                    ) {
-                        SeqraTab.entries.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(46.dp),
-                                onClick = {
-                                    if (currentRoute != tab.route) {
-                                        navController.navigate(tab.route) {
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
-                                    }
-                                },
-                                shape = RoundedCornerShape(23.dp),
-                                color = Color.Transparent,
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(23.dp))
-                                        .background(
-                                            if (selected) {
-                                                Brush.linearGradient(
-                                                    listOf(Color(0xFF3B82F6), Color(0xFF5E9BFF)),
-                                                )
-                                            } else {
-                                                Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
-                                            },
-                                        ),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                ) {
-                                    Spacer(Modifier.height(5.dp))
-                                    Icon(
-                                        tab.icon,
-                                        contentDescription = tab.title,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (selected) Color.White else SeqraColors.tabInactive,
-                                    )
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(
-                                        tab.title,
-                                        color = if (selected) Color.White else SeqraColors.tabInactive,
-                                        style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
+                Box(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+                    SeqraLiquidTabBar(
+                        current = SeqraTab.entries.first { it.route == currentRoute },
+                        onSelect = { tab ->
+                            if (currentRoute != tab.route) {
+                                navController.navigate(tab.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
                                 }
                             }
-                            if (tab != SeqraTab.entries.last()) {
-                                Spacer(Modifier.width(0.dp))
-                            }
-                        }
-                    }
+                        },
+                    )
                 }
             }
         },

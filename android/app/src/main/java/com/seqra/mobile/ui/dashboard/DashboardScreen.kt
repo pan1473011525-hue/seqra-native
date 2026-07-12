@@ -21,6 +21,9 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTaskCardDensity
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -89,15 +92,9 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    IconButton(onClick = { showSearchDialog = true }) {
-                        Icon(Icons.Filled.Search, contentDescription = "搜索任务")
-                    }
-                    IconButton(onClick = { sortMode = sortMode.next() }) {
-                        Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "切换排序")
-                    }
-                    IconButton(onClick = onNewTask) {
-                        Icon(Icons.Filled.Add, contentDescription = "新建任务")
-                    }
+                    SeqraCircleIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
+                    SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "切换排序", onClick = { sortMode = sortMode.next() })
+                    SeqraCircleIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
                 }
                 Spacer(Modifier.height(SeqraSpacing.sm))
                 Row(
@@ -105,11 +102,7 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
                 ) {
                     BoardPeriod.entries.forEach { item ->
-                        FilterChip(
-                            selected = period == item,
-                            onClick = { period = item },
-                            label = { Text(item.label) },
-                        )
+                        SeqraCapsuleButton(item.label, { period = item }, selected = period == item)
                     }
                 }
                 Row(
@@ -118,11 +111,7 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(sortMode.label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-                    FilterChip(
-                        selected = true,
-                        onClick = { completionFilter = completionFilter.next() },
-                        label = { Text(completionFilter.label) },
-                    )
+                    SeqraCapsuleButton(completionFilter.label, { completionFilter = completionFilter.next() }, selected = true)
                 }
             }
         },
@@ -134,14 +123,7 @@ fun DashboardScreen(
                     .fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("这个周期暂无任务", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        if (searchQuery.isBlank()) "点击右上角 + 创建任务" else "请调整搜索、周期或完成状态筛选",
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                SeqraEmptyState(Icons.Filled.Search, "这个周期暂无任务", if (searchQuery.isBlank()) "点击右上角 + 创建任务" else "请调整搜索、周期或完成状态筛选")
             }
         } else {
             LazyColumn(
@@ -172,14 +154,10 @@ fun DashboardScreen(
                 )
             },
             dismissButton = {
-                TextButton(onClick = { searchQuery = "" }) {
-                    Text("清除")
-                }
+                SeqraCapsuleButton("清除", { searchQuery = "" })
             },
             confirmButton = {
-                TextButton(onClick = { showSearchDialog = false }) {
-                    Text("完成")
-                }
+                SeqraCapsuleButton("完成", { showSearchDialog = false }, selected = true)
             },
         )
     }

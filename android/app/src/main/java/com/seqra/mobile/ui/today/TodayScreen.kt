@@ -3,6 +3,11 @@ package com.seqra.mobile.ui.today
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -19,6 +24,11 @@ import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.components.SeqraTaskCard
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraEmptyState
+import com.seqra.mobile.ui.components.SeqraSwipeActionRow
+import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -62,12 +72,8 @@ fun TodayScreen(
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                        TextButton(onClick = onSummary) {
-                            Text("任务总结", fontWeight = FontWeight.SemiBold)
-                        }
-                        TextButton(onClick = { showAddSheet = true }) {
-                            Text("添加", fontWeight = FontWeight.SemiBold)
-                        }
+                        SeqraCapsuleButton("任务总结", onSummary)
+                        SeqraCapsuleButton("添加", { showAddSheet = true }, icon = Icons.Filled.Add)
                     }
                 }
                 Spacer(Modifier.height(SeqraSpacing.sm))
@@ -76,15 +82,9 @@ fun TodayScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    TextButton(onClick = { selectedDate = selectedDate.minusDays(1) }) {
-                        Text("<")
-                    }
-                    TextButton(onClick = { selectedDate = LocalDate.now() }) {
-                        Text(selectedDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日")))
-                    }
-                    TextButton(onClick = { selectedDate = selectedDate.plusDays(1) }) {
-                        Text(">")
-                    }
+                    SeqraCircleIconButton(Icons.Filled.ChevronLeft, "前一天", onClick = { selectedDate = selectedDate.minusDays(1) })
+                    SeqraCapsuleButton(selectedDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日")), { selectedDate = LocalDate.now() }, icon = Icons.Filled.CalendarMonth)
+                    SeqraCircleIconButton(Icons.Filled.ChevronRight, "后一天", onClick = { selectedDate = selectedDate.plusDays(1) })
                 }
             }
         },
@@ -96,14 +96,7 @@ fun TodayScreen(
                     .fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (isToday) "今天还没有任务" else "当天没有任务", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "稍后可以从任务看板加入今日任务",
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                SeqraEmptyState(Icons.Filled.CalendarMonth, if (isToday) "今天还没有任务" else "当天没有任务", "稍后可以从任务看板加入今日任务")
             }
         } else {
             LazyColumn(
@@ -120,23 +113,13 @@ fun TodayScreen(
                     )
                 }
                 items(todayItems, key = { it.placement.id }) { item ->
-                    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    SeqraSwipeActionRow(
+                        onSwiped = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
+                    ) {
                         SeqraTaskCard(
                             task = item.task,
                             onClick = { onOpenTask(item.task.id) },
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
-                            TextButton(
-                                onClick = {
-                                    onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id)
-                                },
-                            ) {
-                                Text("从今日移除")
-                            }
-                        }
                     }
                 }
             }
@@ -212,9 +195,7 @@ private fun AddToDailyBoardSheet(
                     Text("添加到今日", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(date, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                TextButton(onClick = onDismiss) {
-                    Text("关闭")
-                }
+                SeqraCapsuleButton("关闭", onDismiss)
             }
 
             OutlinedTextField(
@@ -249,28 +230,15 @@ private fun AddToDailyBoardSheet(
                     verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
                 ) {
                     items(filteredTasks, key = { it.id }) { task ->
-                        ListItem(
-                            headlineContent = {
-                                Text(
-                                    task.title,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                            },
-                            supportingContent = {
-                                Text(
-                                    listOf(task.module, task.owner).filter { it.isNotBlank() }.joinToString(" · "),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                            },
-                            trailingContent = {
-                                TextButton(onClick = { onAdd(task.id) }) {
-                                    Text("添加")
+                            SeqraSurface {
+                                Row(Modifier.fillMaxWidth().padding(SeqraSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                        Text(listOf(task.module, task.owner).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.secondary)
+                                    }
+                                    SeqraCapsuleButton("添加", { onAdd(task.id) }, selected = true)
                                 }
-                            },
-                        )
+                            }
                     }
                 }
             }

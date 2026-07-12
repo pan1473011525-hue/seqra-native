@@ -4,13 +4,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
+import com.seqra.mobile.ui.theme.SeqraSpacing
 
 /**
  * Seqra standard top bar.
@@ -24,7 +26,6 @@ import androidx.compose.ui.Modifier
  *   SeqraTopBar(title = "今日任务", onBack = { navController.popBackStack() })
  *   SeqraTopBar(title = "编辑", onBack = { ... }, actions = { IconButton(...) { ... } })
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SeqraTopBar(
     title: String,
@@ -32,30 +33,12 @@ fun SeqraTopBar(
     actions: @Composable (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    TopAppBar(
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-            )
-        },
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "返回",
-                    )
-                }
-            }
-        },
-        actions = {
-            if (actions != null) actions()
-        },
-        colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            titleContentColor = MaterialTheme.colorScheme.onBackground,
-        ),
-        modifier = modifier,
-    )
+    Row(
+        modifier = modifier.fillMaxWidth().padding(horizontal = SeqraSpacing.md, vertical = SeqraSpacing.xs),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) SeqraCircleIconButton(Icons.AutoMirrored.Filled.ArrowBack, "返回", onBack)
+        Text(title, modifier = Modifier.weight(1f).padding(horizontal = SeqraSpacing.sm), style = MaterialTheme.typography.titleLarge)
+        if (actions != null) actions()
+    }
 }

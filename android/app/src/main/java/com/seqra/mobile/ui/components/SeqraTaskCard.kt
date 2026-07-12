@@ -1,6 +1,5 @@
 package com.seqra.mobile.ui.components
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,8 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,16 +44,16 @@ fun SeqraTaskCard(
     onClick: (() -> Unit)? = null,
 ) {
     val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
-    Card(
+    SeqraSurface(
         modifier = modifier
             .fillMaxWidth()
             .height(if (density == SeqraTaskCardDensity.Board) 132.dp else 124.dp),
-        onClick = onClick ?: {},
-        enabled = onClick != null,
         shape = RoundedCornerShape(SeqraRadius.lg),
-        colors = CardDefaults.cardColors(containerColor = colorPreset.background),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        border = BorderStroke(1.dp, colorPreset.accent.copy(alpha = 0.32f)),
+        cardBackground = MaterialTheme.colorScheme.surface,
+        noteWash = colorPreset.background,
+        stroke = colorPreset.accent.copy(alpha = 0.32f),
+        shadow = 3.dp,
+        onClick = onClick,
     ) {
         Row(
             modifier = Modifier

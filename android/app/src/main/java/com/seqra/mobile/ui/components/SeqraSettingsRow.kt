@@ -3,10 +3,8 @@ package com.seqra.mobile.ui.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -37,15 +35,7 @@ fun SettingsActionRow(
                 Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
             }
             if (actionTitle != null && onAction != null) {
-                if (primary) {
-                    Button(onClick = onAction, enabled = enabled) {
-                        Text(actionTitle, fontWeight = FontWeight.SemiBold)
-                    }
-                } else {
-                    OutlinedButton(onClick = onAction, enabled = enabled) {
-                        Text(actionTitle, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                SeqraCapsuleButton(actionTitle, onAction, enabled = enabled, selected = primary)
             }
         }
     }
