@@ -25,7 +25,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -45,7 +44,6 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
-import kotlin.math.roundToInt
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -172,7 +170,14 @@ fun DashboardScreen(
             ) {
                 item {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coord ->
+                                completionPopoverOffset = IntOffset(
+                                    coord.size.width - 180,
+                                    coord.size.height + 4
+                                )
+                            },
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -185,13 +190,6 @@ fun DashboardScreen(
                         Box(
                             modifier = Modifier
                                 .heightIn(min = 44.dp)
-                                .onGloballyPositioned { coord ->
-                                    val pos = coord.positionInWindow()
-                                    completionPopoverOffset = IntOffset(
-                                        pos.x.roundToInt() + coord.size.width - 140,
-                                        pos.y.roundToInt() + coord.size.height + 4
-                                    )
-                                }
                                 .clickable(
                                     interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                                     indication = null,
