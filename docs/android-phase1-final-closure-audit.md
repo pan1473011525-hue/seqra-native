@@ -1,8 +1,9 @@
-# Android Phase 1.11 Final Closure Audit
+# Android Phase 1 Final Closure Audit
 
 审计日期：2026-07-12
 分支：`feature/android-phase1`
-基线：`a6e1de32`
+基线：`a6e1de32` → `8815fe0a`
+状态：**Phase 1 Code Complete / RC Validation Incomplete**
 Lint 修复提交：`967cc8b1`
 
 ## 基线
@@ -253,3 +254,87 @@ Lint 修复提交：`967cc8b1`
 ### Recommendation
 
 **建议结束 Phase 1**。代码与 lint 层面已通过。剩余 NOT TESTED 项均依赖 Server 连接或手动交互（Summary 复制、深色模式切换、CRUD 完整链），不构成代码缺陷。模拟器不可用属于环境限制。
+
+---
+
+## Manual Acceptance (2026-07-12)
+
+提交：`8815fe0a`
+设备：`c60f921f` Xiaomi M2105K81AC Android 13
+Server：`http://192.168.1.93:3100`（需确认在线）
+
+### 当前状态
+
+**Phase 1 Code Complete** — 所有代码和 lint 已通过。
+**RC Validation Incomplete** — 以下项目需人工逐项执行。
+
+### 需人工验收清单
+
+#### Summary (需 Clipboard 交互)
+
+- [ ] 周/月/季度/年切换正常
+- [ ] 前后周期切换正常
+- [ ] 上滑折叠为右侧圆形、点击恢复展开
+- [ ] 两个按钮无独立白底、各占 50% 热区
+- [ ] **点击左半区任意位置 → 复制汇报文本 → Toast 出现 → 粘贴到输入框确认内容**
+- [ ] **点击右半区任意位置 → 复制表格 → Toast 出现 → 粘贴到输入框确认内容**
+- [ ] 最后一条任务不被底栏遮挡
+
+#### CRUD 完整链路
+
+- [ ] 新建 "Android RC 测试任务"，设置全部字段，保存成功
+- [ ] 新建后：Dashboard 出现、Todo 正确分组、Detail 字段完整
+- [ ] 编辑：修改标题/模块/状态/截止日期/便签/颜色，保存后全页面同步
+- [ ] 软删除：从活跃页面消失、回收站可见
+- [ ] 恢复后重新出现
+- [ ] 永久删除：仅删除目标任务、不影响其他
+- [ ] 完成后清理测试任务
+
+#### 模块缓存重启 (需 Server)
+
+- [ ] Server 在线 → 拉取 → 确认模块可选择 → 记录模块数量 N
+- [ ] `adb shell am force-stop com.seqra.mobile` → 重启 App → 不拉取 → 模块仍可选择(数量 N)
+- [ ] 编辑已有任务 → 模块仍可选择
+
+#### 模块离线 (需 Server)
+
+- [ ] 关闭 Server → `adb shell am force-stop` → 重启 → 模块仍可选择
+- [ ] 点击拉取 → 出现失败反馈 → 模块列表未消失
+- [ ] 恢复 Server → 再拉取 → 模块正常 → App 不崩溃
+
+#### Pull 回归 (需 Server)
+
+- [ ] 电脑端新增/修改测试任务 → Android 拉取 → 变化出现
+- [ ] Modules 刷新、DailyPlacements 刷新、无重复、已删除任务不复活
+- [ ] 完成后清理电脑端测试数据
+
+#### Push 回归
+
+- [ ] 如 Phase 1 支持 Push：Android 新增任务 → 推送 → 电脑端确认
+- [ ] 如仅骨架：标记 PARTIAL — deferred to Phase 2
+
+#### 深色模式
+
+- [ ] 系统切换深色 → 检查 Dashboard/Today/Todo/Summary/Settings/Editor/Detail/Popover/Sheet/Dialog
+- [ ] 无白色矩形残留、Flat Glass 不发白、文字可读、状态胶囊可读
+
+#### 模拟器
+
+- [ ] 手机模拟器 (Pixel 7, API 33)：启动、四 Tab、Popover、Liquid Bar
+- [ ] 平板竖屏 (Pixel Tablet)：整行均分、Popover 锚点、Settings 宽度
+- [ ] 平板横屏：不缩左侧、不溢出、Popover 不越界
+
+### 通过后的最终判定更新
+
+全部以上清单标记 PASS 后，将下方改为：
+
+```
+Phase 1 Final PASS
+允许合并 main
+```
+
+当前保持：
+```
+Phase 1 Code Complete
+RC Validation Incomplete
+```
