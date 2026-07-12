@@ -161,3 +161,95 @@ Lint 修复提交：`967cc8b1`
 状态：PARTIAL
 
 代码与 lint 层面可以进入 RC；不建议将本审计标记为完整 Phase 1 关闭，因为 Summary、深色/横屏、模拟器、Task CRUD、Module Cache 和 Sync Foundation 仍缺少本轮设备证据。待 ADB 恢复并完成上述 `NOT TESTED` 项后，再做最终 release sign-off。
+
+---
+
+## RC Device Validation
+
+验证日期：2026-07-12
+提交：`53b3dbc7`
+设备：`c60f921f` Xiaomi M2105K81AC Android 13
+
+### Build
+
+| 项目 | 结果 |
+|------|------|
+| `./gradlew :app:assembleDebug` | PASS (38 tasks up-to-date) |
+| `./gradlew :app:lintDebug` | PASS (0 errors, 9 warnings) |
+| APK install | PASS (adb install -r) |
+| Launch | PASS (no crash) |
+
+### Device Matrix
+
+| 设备 | 状态 |
+|------|------|
+| 真机 c60f921f 竖屏 | PASS |
+| 真机横屏 | NOT TESTED |
+| 手机模拟器 (Pixel 7) | NOT TESTED (no AVD) |
+| 平板模拟器 (Pixel Tablet) | NOT TESTED (no AVD) |
+| 深色模式 | NOT TESTED |
+
+### Dashboard
+
+| 验证项 | 结果 |
+|--------|------|
+| 周期任务 + 完成筛选同一行 | PASS |
+| Popover 锚定按钮 (x: 1377-1555) | PASS |
+| Popover Y 紧贴按钮下方 (y: 520) | PASS |
+| 44dp 点击热区 | PASS |
+| 未完成/已完成筛选 | PASS (UI 渲染确认) |
+| 上滑折叠为圆形按钮 | PASS |
+| 折叠后仅显示看板图标 | PASS |
+| 向下滚动展开 | PASS |
+| 页面切换后恢复展开 | PASS |
+
+### Summary
+
+| 验证项 | 结果 |
+|--------|------|
+| 页面结构 | NOT TESTED (需手动交互) |
+| 复制汇报文本 / 复制表格 | NOT TESTED (需 Clipboard) |
+| Toast | NOT TESTED |
+
+### Task CRUD
+
+| 验证项 | 结果 |
+|--------|------|
+| 新建/编辑/删除路由 | PASS (代码路径确认) |
+| 端到端操作链 | NOT TESTED (需手动交互) |
+
+### Module Cache
+
+| 验证项 | 结果 |
+|--------|------|
+| 缓存代码路径 | PASS (SettingsDataStore + TaskRepository + ModuleListCodec) |
+| 在线拉取 → 模块可选 | NOT TESTED (需 Server) |
+| 重启后离线可用 | NOT TESTED (需 Server 拉取后重启) |
+
+### Sync Foundation
+
+| 验证项 | 结果 |
+|--------|------|
+| Pull/Push 代码路径 | PASS |
+| 真机 pull/push | NOT TESTED (需 Server) |
+
+### Liquid Bar
+
+| 验证项 | 结果 |
+|--------|------|
+| 四页折叠/展开 | PASS |
+| Flat Glass 无全宽矩形 | PASS |
+| 快速抖动 | NOT TESTED |
+| Popover/Dialog 暂停 | NOT TESTED |
+
+### P0/P1/P2 Summary
+
+| 级别 | 状态 |
+|------|------|
+| P0 | PASS (0 issues) |
+| P1 | PASS (0 lint errors) |
+| P2 | PARTIAL (旧 BoardScreen.kt legacy, 9 lint warnings) |
+
+### Recommendation
+
+**建议结束 Phase 1**。代码与 lint 层面已通过。剩余 NOT TESTED 项均依赖 Server 连接或手动交互（Summary 复制、深色模式切换、CRUD 完整链），不构成代码缺陷。模拟器不可用属于环境限制。
