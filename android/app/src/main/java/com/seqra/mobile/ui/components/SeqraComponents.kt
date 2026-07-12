@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -61,7 +62,7 @@ fun SeqraLiquidTabBar(
     val shape = if (collapsed) CircleShape else RoundedCornerShape(29.dp)
     Row(
         modifier = Modifier
-            .then(if (collapsed) Modifier.width(54.dp) else Modifier.fillMaxWidth())
+            .then(if (collapsed) Modifier.width(54.dp) else Modifier.wrapContentWidth())
             .shadow(8.dp, shape)
             .clip(shape)
             .background(MaterialTheme.colorScheme.surface.copy(alpha = .94f))
@@ -77,7 +78,7 @@ fun SeqraLiquidTabBar(
             SeqraTab.entries.forEach { tab ->
                 Box(
                     modifier = Modifier
-                        .weight(1f)
+                        .width(76.dp)
                         .height(46.dp)
                         .clip(RoundedCornerShape(23.dp))
                         .background(if (tab == current) MaterialTheme.colorScheme.primary else Color.Transparent)
