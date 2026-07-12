@@ -29,6 +29,9 @@ import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
+import com.seqra.mobile.ui.components.SeqraCompactPopover
+import com.seqra.mobile.ui.components.SeqraSegmentedControl
+import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -64,6 +67,8 @@ fun DashboardScreen(
     var completionFilter by rememberSaveable { mutableStateOf(BoardCompletionFilter.Unfinished) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showSearchDialog by rememberSaveable { mutableStateOf(false) }
+    var showSortPopover by rememberSaveable { mutableStateOf(false) }
+    var showCompletionPopover by rememberSaveable { mutableStateOf(false) }
 
     val today = LocalDate.now()
     val periodTasks = activeTasks
@@ -78,7 +83,8 @@ fun DashboardScreen(
             searchQuery.isBlank() ||
                 it.title.contains(searchQuery, ignoreCase = true) ||
                 it.module.contains(searchQuery, ignoreCase = true) ||
-                it.owner.contains(searchQuery, ignoreCase = true)
+                it.owner.contains(searchQuery, ignoreCase = true) ||
+                it.note.orEmpty().contains(searchQuery, ignoreCase = true)
         }
         .sortedWith(sortMode.comparator())
 
@@ -102,25 +108,37 @@ fun DashboardScreen(
                         )
                     }
                     SeqraCircleIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
-                    SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "切换排序", onClick = { sortMode = sortMode.next() })
+                    Box {
+                        SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "排序", onClick = { showSortPopover = true })
+                        SeqraCompactPopover(showSortPopover, { showSortPopover = false }) {
+                            BoardSortMode.entries.forEach { mode ->
+                                SeqraCapsuleButton(mode.label, { sortMode = mode; showSortPopover = false }, selected = sortMode == mode)
+                            }
+                        }
+                    }
                     SeqraCircleIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
                 }
                 Spacer(Modifier.height(SeqraSpacing.sm))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
-                ) {
-                    BoardPeriod.entries.forEach { item ->
-                        SeqraCapsuleButton(item.label, { period = item }, selected = period == item)
-                    }
-                }
+                SeqraSegmentedControl(
+                    items = BoardPeriod.entries,
+                    selected = period,
+                    label = { it.label },
+                    onSelected = { period = it },
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(sortMode.label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-                    SeqraCapsuleButton(completionFilter.label, { completionFilter = completionFilter.next() }, selected = true)
+                    Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    Box {
+                        SeqraCapsuleButton(completionFilter.label, { showCompletionPopover = true }, selected = true)
+                        SeqraCompactPopover(showCompletionPopover, { showCompletionPopover = false }) {
+                            BoardCompletionFilter.entries.forEach { filter ->
+                                SeqraCapsuleButton(filter.label, { completionFilter = filter; showCompletionPopover = false }, selected = completionFilter == filter)
+                            }
+                        }
+                    }
                 }
             }
         },
@@ -141,7 +159,7 @@ fun DashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
             ) {
                 item {
-                    Text("周期任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("周期任务", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.SemiBold)
                 }
                 items(periodTasks, key = { it.id }) { task ->
                     SeqraTaskCard(task = task, density = SeqraTaskCardDensity.Board, onClick = { onOpenTask(task.id) })
@@ -155,11 +173,11 @@ fun DashboardScreen(
             onDismissRequest = { showSearchDialog = false },
             title = { Text("搜索任务") },
             text = {
-                OutlinedTextField(
+                SeqraSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    label = { Text("任务、模块、负责人") },
+                    placeholder = "任务、模块、负责人、备注",
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
             dismissButton = {
@@ -208,27 +226,12 @@ private fun BoardPeriod.subtitle(anchor: LocalDate): String {
     }
 }
 
-private fun BoardPeriod.next(): BoardPeriod {
-    val all = BoardPeriod.entries
-    return all[(all.indexOf(this) + 1) % all.size]
-}
-
-private fun BoardSortMode.next(): BoardSortMode {
-    val all = BoardSortMode.entries
-    return all[(all.indexOf(this) + 1) % all.size]
-}
-
 private fun BoardSortMode.comparator(): Comparator<SeqraTask> {
     return when (this) {
         BoardSortMode.Deadline -> compareBy<SeqraTask> { it.dueLocalDate() }.thenBy { it.title }
         BoardSortMode.Priority -> compareByDescending<SeqraTask> { it.priority?.ordinal ?: -1 }.thenBy { it.dueLocalDate() }
         BoardSortMode.Status -> compareBy<SeqraTask> { it.status.ordinal }.thenBy { it.dueLocalDate() }
     }
-}
-
-private fun BoardCompletionFilter.next(): BoardCompletionFilter {
-    val all = BoardCompletionFilter.entries
-    return all[(all.indexOf(this) + 1) % all.size]
 }
 
 private fun SeqraTask.startLocalDate(): LocalDate = com.seqra.mobile.data.model.SeqraDateFormats.parseDay(startDate)

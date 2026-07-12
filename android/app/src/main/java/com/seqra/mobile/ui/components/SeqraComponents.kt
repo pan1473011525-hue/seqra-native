@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -120,6 +122,65 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
     ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
         Text(text, style = MaterialTheme.typography.labelMedium, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+fun SeqraSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .28f), shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        decorationBox = { innerTextField ->
+            Box {
+                if (value.isBlank()) Text(placeholder, color = MaterialTheme.colorScheme.secondary)
+                innerTextField()
+            }
+        },
+    )
+}
+
+@Composable
+fun SeqraDateBar(
+    label: String,
+    onPrevious: () -> Unit,
+    onToday: () -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SeqraSurface(
+        modifier = modifier,
+        shape = RoundedCornerShape(14.dp),
+        cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
+        shadow = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SeqraCircleIconButton(Icons.Filled.ChevronLeft, "前一天", onPrevious)
+            Text(
+                label,
+                modifier = Modifier.weight(1f).clickable(onClick = onToday),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            SeqraCircleIconButton(Icons.Filled.ChevronRight, "后一天", onNext)
+        }
     }
 }
 

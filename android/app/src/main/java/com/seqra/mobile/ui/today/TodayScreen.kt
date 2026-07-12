@@ -8,8 +8,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,6 +31,8 @@ import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSwipeActionRow
 import com.seqra.mobile.ui.components.SeqraSurface
+import com.seqra.mobile.ui.components.SeqraDateBar
+import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -85,15 +85,12 @@ fun TodayScreen(
                     }
                 }
                 Spacer(Modifier.height(SeqraSpacing.sm))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SeqraCircleIconButton(Icons.Filled.ChevronLeft, "前一天", onClick = { selectedDate = selectedDate.minusDays(1) })
-                    SeqraCapsuleButton(selectedDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日")), { selectedDate = LocalDate.now() }, icon = Icons.Filled.CalendarMonth)
-                    SeqraCircleIconButton(Icons.Filled.ChevronRight, "后一天", onClick = { selectedDate = selectedDate.plusDays(1) })
-                }
+                SeqraDateBar(
+                    label = selectedDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日")),
+                    onPrevious = { selectedDate = selectedDate.minusDays(1) },
+                    onToday = { selectedDate = LocalDate.now() },
+                    onNext = { selectedDate = selectedDate.plusDays(1) },
+                )
             }
         },
     ) { padding ->
@@ -211,12 +208,11 @@ private fun AddToDailyBoardSheet(
                 SeqraCapsuleButton("关闭", onDismiss)
             }
 
-            OutlinedTextField(
+            SeqraSearchField(
                 value = searchText,
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("搜索任务") },
+                placeholder = "搜索任务",
             )
 
             if (filteredTasks.isEmpty()) {

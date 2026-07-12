@@ -31,6 +31,7 @@ import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSurface
+import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -69,14 +70,13 @@ fun SummaryScreen(
     Scaffold(
         topBar = { SeqraTopBar(title = "任务总结", onBack = onBack) },
         bottomBar = {
-            Surface(
+            SeqraSurface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp, vertical = 8.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(29.dp),
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-                shadowElevation = 8.dp,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.42f)),
+                cardBackground = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+                shadow = 3.dp,
             ) {
                 Row(
                     modifier = Modifier.padding(5.dp),
@@ -122,11 +122,7 @@ fun SummaryScreen(
         ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                        SummaryPeriod.entries.forEach { item ->
-                            SeqraCapsuleButton(item.label, { period = item }, selected = period == item)
-                        }
-                    }
+                    SeqraSegmentedControl(SummaryPeriod.entries, period, { it.label }, { period = it })
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -139,13 +135,10 @@ fun SummaryScreen(
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     SummaryStat("总计", "${filteredTasks.size}", modifier = Modifier.weight(1f))
                     SummaryStat("已完成", "$doneCount", modifier = Modifier.weight(1f))
                     SummaryStat("推进中", "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}", modifier = Modifier.weight(1f))
-                }
-                Spacer(Modifier.height(SeqraSpacing.xs))
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     SummaryStat("规划中", "${grouped[TaskStatus.PLANNING]?.size ?: 0}", modifier = Modifier.weight(1f))
                     SummaryStat("待开始", "${grouped[TaskStatus.TODO]?.size ?: 0}", modifier = Modifier.weight(1f))
                     SummaryStat("完成率", "$doneRate%", modifier = Modifier.weight(1f))
@@ -163,9 +156,9 @@ fun SummaryScreen(
                     if (items.isNotEmpty()) {
                         item {
                             Row {
-                                Text(status.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                Text(status.label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                                 Spacer(Modifier.width(SeqraSpacing.xs))
-                                Text("${items.size}", color = MaterialTheme.colorScheme.secondary)
+                                Text("${items.size}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                         items(items, key = { it.id }) { task ->
@@ -186,7 +179,7 @@ private fun SummaryStat(
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
+        Text(label, color = MaterialTheme.colorScheme.secondary.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
     }
 }
 

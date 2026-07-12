@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,16 +23,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.AlertDialog
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,12 +45,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraSurface
+import com.seqra.mobile.ui.components.SeqraSearchField
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
@@ -113,6 +113,7 @@ fun SettingsScreen(
                         primary = true,
                         onAction = onPullTasks,
                     )
+                    SettingsDivider()
                     SettingsInlineRow(
                         icon = Icons.Filled.CloudUpload,
                         title = "推送到电脑",
@@ -125,8 +126,9 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
                     )
+                    SettingsDivider()
                     SettingsInlineRow(
-                        icon = Icons.Filled.Link,
+                        icon = Icons.Filled.DesktopWindows,
                         title = "配对电脑",
                         subtitle = "手动输入或更换电脑端 IP / 端口",
                         actionTitle = "配对",
@@ -143,7 +145,9 @@ fun SettingsScreen(
             item {
                 SettingsSection("通用") {
                     SettingsInlineRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
+                    SettingsDivider()
                     SettingsInlineRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
+                    SettingsDivider()
                     SettingsInlineRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
                 }
             }
@@ -185,7 +189,7 @@ private fun PairedComputerCard(
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    Icons.Filled.Link,
+                    Icons.Filled.DesktopWindows,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(29.dp),
@@ -223,13 +227,23 @@ private fun SettingsSection(
             color = SeqraColors.tertiaryText,
             fontWeight = FontWeight.Bold,
         )
-        SeqraPanel(
-            contentPadding = 0.dp,
-            verticalSpacing = 0.dp,
+        SeqraSurface(
+            shape = RoundedCornerShape(26.dp),
+            shadow = 2.dp,
         ) {
+            Column {
             content()
+            }
         }
     }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(
+        Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp)
+            .background(MaterialTheme.colorScheme.outline.copy(alpha = .14f)),
+    )
 }
 
 @Composable
@@ -278,48 +292,41 @@ private fun PairingDialog(
     var ip by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.ip) }
     var port by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.port.ifBlank { "3100" }) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("配对电脑") },
-        text = {
+    Dialog(onDismissRequest = onDismiss) {
+        SeqraSurface(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            shape = RoundedCornerShape(26.dp),
+            shadow = 8.dp,
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                Text("配对电脑", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
                     "输入电脑端局域网地址。扫码配对和自动发现尚未实装。",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                OutlinedTextField(
+                SeqraSearchField(
                     value = ip,
                     onValueChange = { ip = it.trim() },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text("IP") },
-                    placeholder = { Text("10.100.31.188") },
+                    placeholder = "IP，例如 10.100.31.188",
                 )
-                OutlinedTextField(
+                SeqraSearchField(
                     value = port,
                     onValueChange = { port = it.filter(Char::isDigit).take(5) },
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    label = { Text("端口") },
-                    placeholder = { Text("3100") },
+                    placeholder = "端口，例如 3100",
                 )
                 if (!state.lastError.isNullOrBlank()) {
                     Text(state.lastError, color = SeqraColors.danger, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-        },
-        dismissButton = {
-                SeqraCapsuleButton("取消", onDismiss)
-        },
-        confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 SeqraCapsuleButton("测试连接", { onTestConnection(ip, port) }, enabled = !state.isWorking)
                 SeqraCapsuleButton("保存", { onSave(ip, port) }, enabled = !state.isWorking, selected = true)
             }
-        },
-    )
+        }
+    }
 }
 
 @Composable

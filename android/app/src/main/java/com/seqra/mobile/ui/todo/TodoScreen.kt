@@ -35,6 +35,8 @@ import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraEmptyState
+import com.seqra.mobile.ui.components.SeqraSearchField
+import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.DayOfWeek
@@ -124,11 +126,9 @@ fun TodoScreen(
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    TodoFilter.entries.forEach { item ->
-                        SeqraCapsuleButton(item.label, { filter = item }, selected = filter == item)
-                    }
+                    SeqraSegmentedControl(TodoFilter.entries, filter, { it.label }, { filter = it })
                 }
-                Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+                Text("排序：${sortMode.label}", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
             }
         },
     ) { padding ->
@@ -157,14 +157,14 @@ fun TodoScreen(
                         ) {
                             Text(
                                 title,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.labelLarge,
                                 color = if (isOverdue) SeqraColors.danger else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = if (isOverdue) FontWeight.Bold else FontWeight.Normal,
                             )
                             Text(
                                 "${groupTasks.size}",
                                 color = MaterialTheme.colorScheme.secondary,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                             )
                         }
                     }
@@ -181,11 +181,11 @@ fun TodoScreen(
             onDismissRequest = { showSearchDialog = false },
             title = { Text("搜索待办") },
             text = {
-                OutlinedTextField(
+                SeqraSearchField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    label = { Text("任务、模块、负责人") },
+                    placeholder = "任务、模块、负责人",
+                    modifier = Modifier.fillMaxWidth(),
                 )
             },
             dismissButton = {
