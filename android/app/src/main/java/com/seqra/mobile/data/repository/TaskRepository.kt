@@ -36,6 +36,7 @@ class TaskRepository(
         val serverUrl = currentServerUrl()
         val cachedTasks = settingsDataStore.cachedTasks(serverUrl).first()
         val cachedDailyPlacements = settingsDataStore.cachedDailyPlacements(serverUrl).first()
+        val cachedModules = settingsDataStore.cachedModules(serverUrl).first()
         if (!cachedTasks.isNullOrEmpty()) {
             _tasks.value = cachedTasks
             hasPulledRemoteTasks = true
@@ -43,6 +44,7 @@ class TaskRepository(
             _tasks.value = emptyList()
         }
         _dailyPlacements.value = cachedDailyPlacements.orEmpty()
+        _modules.value = cachedModules.orEmpty()
     }
 
     suspend fun pullTasks(serverUrl: String): List<SeqraTask> {
@@ -59,6 +61,7 @@ class TaskRepository(
         _dailyPlacements.value = result.dailyPlacements
         saveSnapshot(remoteTasks, serverUrl)
         saveDailyPlacementSnapshot(result.dailyPlacements, serverUrl)
+        saveModuleSnapshot(result.modules, serverUrl)
         return remoteTasks
     }
 
@@ -274,6 +277,10 @@ class TaskRepository(
 
     private suspend fun saveDailyPlacementSnapshot(placements: List<DailyTaskPlacement>, serverUrl: String) {
         settingsDataStore.saveDailyPlacementSnapshot(placements, serverUrl)
+    }
+
+    private suspend fun saveModuleSnapshot(modules: List<SeqraModule>, serverUrl: String) {
+        settingsDataStore.saveModuleSnapshot(modules, serverUrl)
     }
 
     private suspend fun currentServerUrl(): String {

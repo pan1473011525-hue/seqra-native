@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
+import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -62,6 +63,19 @@ class SettingsDataStore(private val context: Context) {
             }
         }
 
+    fun cachedModules(serverUrl: String): Flow<List<SeqraModule>?> =
+        context.seqraDataStore.data.map { prefs ->
+            val key = moduleCacheKey(serverUrl)
+            val raw = prefs[stringPreferencesKey(key)].orEmpty()
+            if (raw.isBlank()) {
+                null
+            } else {
+                runCatching { ModuleListCodec.decode(raw) }
+                    .onFailure { Log.e("SeqraCache", "Failed to decode cached modules for $key", it) }
+                    .getOrNull()
+            }
+        }
+
     suspend fun saveServerUrl(rawValue: String) {
         val normalized = normalizeServerUrl(rawValue)
         context.seqraDataStore.edit { prefs ->
@@ -86,6 +100,13 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun saveModuleSnapshot(modules: List<SeqraModule>, serverUrl: String) {
+        val key = moduleCacheKey(serverUrl)
+        context.seqraDataStore.edit { prefs ->
+            prefs[stringPreferencesKey(key)] = ModuleListCodec.encode(modules)
+        }
+    }
+
     private fun cacheKey(serverUrl: String): String {
         val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
         return "cache_tasks_${normalized.hashCode().toString(36)}"
@@ -94,6 +115,11 @@ class SettingsDataStore(private val context: Context) {
     private fun placementCacheKey(serverUrl: String): String {
         val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
         return "cache_daily_placements_${normalized.hashCode().toString(36)}"
+    }
+
+    private fun moduleCacheKey(serverUrl: String): String {
+        val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
+        return "cache_modules_${normalized.hashCode().toString(36)}"
     }
 
     private fun normalizeServerUrl(rawValue: String): String {
