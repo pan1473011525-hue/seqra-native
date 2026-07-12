@@ -82,6 +82,11 @@ class SeqraLiquidBarController internal constructor(private val thresholdPx: Flo
     private var accumulatedDelta = 0f
 
     val nestedScrollConnection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            if (!interactionPaused && available.y != 0f) onScrollDelta(available.y)
+            return Offset.Zero
+        }
+
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (!interactionPaused && consumed.y != 0f) onScrollDelta(consumed.y)
             return Offset.Zero
@@ -108,7 +113,7 @@ class SeqraLiquidBarController internal constructor(private val thresholdPx: Flo
         accumulatedDelta = 0f
     }
 
-    fun setInteractionPaused(paused: Boolean) {
+    fun pauseInteraction(paused: Boolean) {
         interactionPaused = paused
     }
 }
@@ -132,7 +137,7 @@ fun SeqraLiquidScrollEffect(listState: LazyListState, controller: SeqraLiquidBar
 
 @Composable
 fun SeqraLiquidBarPauseEffect(controller: SeqraLiquidBarController, paused: Boolean) {
-    androidx.compose.runtime.SideEffect { controller.setInteractionPaused(paused) }
+    androidx.compose.runtime.SideEffect { controller.pauseInteraction(paused) }
 }
 
 @Composable
