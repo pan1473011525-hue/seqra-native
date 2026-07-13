@@ -42,6 +42,7 @@ import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraFormActionButton
 import com.seqra.mobile.ui.components.SeqraFormTextField
+import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
@@ -133,49 +134,35 @@ fun TaskDetailScreen(
 
             SeqraPanel {
                 Text("完整信息", style = MaterialTheme.typography.titleMedium)
-                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
-                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
-                        DetailMetric("开始日期", task.startDate ?: "未定")
-                        DetailMetric("截止日期", task.dueDate ?: "未定")
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                        DetailMetric("模块", task.module, modifier = Modifier.weight(1f))
+                        DetailMetric("负责人", task.owner, modifier = Modifier.weight(1f))
                     }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    DetailMetric("开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
-                    DetailMetric("截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
-                }
-                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
-                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
-                        DetailMetric("优先级", task.priority?.label ?: "无优先级")
-                        DetailMetric("进度", task.status.label)
+                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                        DetailMetric("开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
+                        DetailMetric("截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
                     }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    DetailMetric("优先级", task.priority?.label ?: "无优先级", modifier = Modifier.weight(1f))
-                    DetailMetric("进度", task.status.label, modifier = Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    DetailMetric("卡片颜色", colorPreset.displayName, modifier = Modifier.weight(1f))
-                    Spacer(Modifier.weight(1f))
                 }
             }
 
-            SeqraPanel {
+            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("快速推进", style = MaterialTheme.typography.titleMedium)
+                    Text("状态", style = MaterialTheme.typography.titleMedium)
                     Text("完整修改请点编辑", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    TaskStatus.entries.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                            row.forEach { s ->
-                                SeqraCapsuleButton(
-                                    text = s.label,
-                                    onClick = { selectedStatus = s },
-                                    selected = selectedStatus == s,
-                                    compact = true,
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (row.size == 1) Spacer(Modifier.weight(1f))
-                        }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                ) {
+                    TaskStatus.entries.forEach { status ->
+                        DetailStatusButton(
+                            text = status.label,
+                            color = statusColor(status),
+                            selected = selectedStatus == status,
+                            onClick = { selectedStatus = status },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
@@ -210,11 +197,49 @@ private fun DetailMetric(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xxs),
+    SeqraSurface(
+        modifier = modifier.height(72.dp),
+        shape = RoundedCornerShape(SeqraRadius.md),
+        cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
+        stroke = MaterialTheme.colorScheme.outline.copy(alpha = .20f),
+        shadow = 0.dp,
     ) {
-        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
+}
+
+@Composable
+private fun DetailStatusButton(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SeqraSurface(
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(SeqraRadius.md),
+        cardBackground = color.copy(alpha = if (selected) .22f else .10f),
+        stroke = color.copy(alpha = if (selected) .44f else .20f),
+        shadow = 0.dp,
+        onClick = onClick,
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
+private fun statusColor(status: TaskStatus): androidx.compose.ui.graphics.Color = when (status) {
+    TaskStatus.TODO -> MaterialTheme.colorScheme.secondary
+    TaskStatus.PLANNING -> MaterialTheme.colorScheme.primary
+    TaskStatus.IN_PROGRESS -> SeqraColors.warning
+    TaskStatus.DONE -> SeqraColors.success
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
@@ -14,10 +15,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.widthIn
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import com.seqra.mobile.data.model.SeqraDateFormats
@@ -31,7 +37,10 @@ import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraFormActionButton
 import com.seqra.mobile.ui.components.SeqraFormTextField
+import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.ColorPresetMapper
+import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.Instant
 import java.time.LocalDate
@@ -111,54 +120,46 @@ fun TaskEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .onGloballyPositioned { coordinates ->
-                            val bounds = coordinates.boundsInWindow()
-                            moduleAnchorBounds = IntRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
-                        }
-                        .clickable(enabled = moduleNames.isNotEmpty()) {
-                            showModulePicker = !showModulePicker
-                        },
-                ) {
-                    SeqraFormTextField(
-                        value = module.ifBlank { "暂无模块" },
-                        onValueChange = {},
-                        readOnly = true,
-                        enabled = moduleNames.isNotEmpty(),
-                        label = "模块分类",
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        trailingContent = {
-                            Icon(Icons.Filled.ExpandMore, contentDescription = "选择模块", tint = MaterialTheme.colorScheme.secondary)
-                        },
-                    )
-                    SeqraCompactPopover(
-                        expanded = showModulePicker,
-                        onDismiss = { showModulePicker = false },
-                        anchorBounds = moduleAnchorBounds,
+                EditorFieldRow("模块") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onGloballyPositioned { coordinates ->
+                                val bounds = coordinates.boundsInWindow()
+                                moduleAnchorBounds = IntRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                            },
                     ) {
-                        moduleNames.forEach { option ->
-                            SeqraCapsuleButton(option, { module = option; showModulePicker = false }, selected = module == option, compact = true)
+                        SeqraFormActionButton(
+                            text = module.ifBlank { "暂无模块" },
+                            onClick = { if (moduleNames.isNotEmpty()) showModulePicker = !showModulePicker },
+                            enabled = moduleNames.isNotEmpty(),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        SeqraCompactPopover(
+                            expanded = showModulePicker,
+                            onDismiss = { showModulePicker = false },
+                            anchorBounds = moduleAnchorBounds,
+                        ) {
+                            moduleNames.forEach { option ->
+                                SeqraCapsuleButton(option, { module = option; showModulePicker = false }, selected = module == option, compact = true)
+                            }
                         }
                     }
                 }
-                SeqraFormTextField(
-                    value = owner,
-                    onValueChange = { owner = it },
-                    label = "负责人",
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                )
-                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
-                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
-                        SeqraFormActionButton("开始 $startDate", { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth())
-                        SeqraFormActionButton("截止 $dueDate", { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth())
-                    }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    SeqraFormActionButton("开始 $startDate", { showStartDatePicker = true }, modifier = Modifier.weight(1f))
-                    SeqraFormActionButton("截止 $dueDate", { showDueDatePicker = true }, modifier = Modifier.weight(1f))
+                EditorFieldRow("负责人") {
+                    SeqraFormTextField(
+                        value = owner,
+                        onValueChange = { owner = it },
+                        label = "姓名",
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                }
+                EditorFieldRow("开始日期") {
+                    SeqraFormActionButton("$startDate", { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth())
+                }
+                EditorFieldRow("截止日期") {
+                    SeqraFormActionButton("$dueDate", { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth())
                 }
             }
 
@@ -166,13 +167,25 @@ fun TaskEditorScreen(
                 Text("优先级", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskPriority.entries.forEach { p ->
-                        SeqraCapsuleButton(p.label, { priority = p }, selected = priority == p, compact = true)
+                        EditorOptionButton(
+                            text = p.label,
+                            color = priorityColor(p),
+                            selected = priority == p,
+                            onClick = { priority = p },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
                 Text("进度", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskStatus.entries.forEach { s ->
-                        SeqraCapsuleButton(s.label, { status = s }, selected = status == s, compact = true)
+                        EditorOptionButton(
+                            text = s.label,
+                            color = statusColor(s),
+                            selected = status == s,
+                            onClick = { status = s },
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
                 Text("卡片颜色", style = MaterialTheme.typography.labelLarge)
@@ -180,11 +193,13 @@ fun TaskEditorScreen(
                     ColorPresetMapper.presets.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                             row.forEach { preset ->
-                                SeqraFormActionButton(
+                                EditorOptionButton(
                                     text = preset.displayName,
                                     onClick = { noteColor = preset.key },
-                                    modifier = Modifier.weight(1f),
+                                    color = preset.accent,
+                                    backgroundColor = preset.background,
                                     selected = noteColor == preset.key,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             repeat(3 - row.size) {
@@ -222,25 +237,19 @@ fun TaskEditorScreen(
                     .toEpochMilli()
             }.getOrDefault(System.currentTimeMillis())
         )
-        DatePickerDialog(
-            onDismissRequest = { showStartDatePicker = false },
-            confirmButton = {
-                SeqraCapsuleButton(text = "确定", onClick = {
-                    dpState.selectedDateMillis?.let { millis ->
-                        startDate = Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneOffset.UTC)
-                            .toLocalDate()
-                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
-                    }
-                    showStartDatePicker = false
-                }, selected = true, compact = true)
+        SeqraDatePickerDialog(
+            state = dpState,
+            onDismiss = { showStartDatePicker = false },
+            onConfirm = {
+                dpState.selectedDateMillis?.let { millis ->
+                    startDate = Instant.ofEpochMilli(millis)
+                        .atZone(java.time.ZoneOffset.UTC)
+                        .toLocalDate()
+                        .format(DateTimeFormatter.ISO_LOCAL_DATE)
+                }
+                showStartDatePicker = false
             },
-            dismissButton = {
-                SeqraCapsuleButton("取消", { showStartDatePicker = false }, compact = true)
-            },
-        ) {
-            DatePicker(state = dpState)
-        }
+        )
     }
 
     if (showDueDatePicker) {
@@ -252,24 +261,114 @@ fun TaskEditorScreen(
                     .toEpochMilli()
             }.getOrDefault(System.currentTimeMillis())
         )
-        DatePickerDialog(
-            onDismissRequest = { showDueDatePicker = false },
-            confirmButton = {
-                SeqraCapsuleButton(text = "确定", onClick = {
-                    dpState.selectedDateMillis?.let { millis ->
-                        dueDate = Instant.ofEpochMilli(millis)
-                            .atZone(java.time.ZoneOffset.UTC)
-                            .toLocalDate()
-                            .format(DateTimeFormatter.ISO_LOCAL_DATE)
-                    }
-                    showDueDatePicker = false
-                }, selected = true, compact = true)
+        SeqraDatePickerDialog(
+            state = dpState,
+            onDismiss = { showDueDatePicker = false },
+            onConfirm = {
+                dpState.selectedDateMillis?.let { millis ->
+                    dueDate = Instant.ofEpochMilli(millis)
+                        .atZone(java.time.ZoneOffset.UTC)
+                        .toLocalDate()
+                        .format(DateTimeFormatter.ISO_LOCAL_DATE)
+                }
+                showDueDatePicker = false
             },
-            dismissButton = {
-                SeqraCapsuleButton("取消", { showDueDatePicker = false }, compact = true)
-            },
+        )
+    }
+}
+
+@Composable
+private fun EditorFieldRow(
+    label: String,
+    content: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.labelLarge)
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun EditorOptionButton(
+    text: String,
+    color: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    backgroundColor: Color? = null,
+) {
+    SeqraSurface(
+        modifier = modifier.height(48.dp),
+        shape = RoundedCornerShape(14.dp),
+        cardBackground = backgroundColor ?: color.copy(alpha = if (selected) .24f else .12f),
+        stroke = if (selected) color.copy(alpha = .62f) else color.copy(alpha = .28f),
+        shadow = 0.dp,
+        onClick = onClick,
+    ) {
+        Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun priorityColor(priority: TaskPriority): Color = when (priority) {
+    TaskPriority.HIGH -> SeqraColors.danger
+    TaskPriority.MEDIUM -> SeqraColors.warning
+    TaskPriority.LOW -> SeqraColors.success
+}
+
+@Composable
+private fun statusColor(status: TaskStatus): Color = when (status) {
+    TaskStatus.TODO -> MaterialTheme.colorScheme.secondary
+    TaskStatus.PLANNING -> MaterialTheme.colorScheme.primary
+    TaskStatus.IN_PROGRESS -> SeqraColors.warning
+    TaskStatus.DONE -> SeqraColors.success
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SeqraDatePickerDialog(
+    state: DatePickerState,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier.wrapContentSize(),
+            contentAlignment = Alignment.Center,
         ) {
-            DatePicker(state = dpState)
+            SeqraSurface(
+                modifier = Modifier.widthIn(max = 420.dp).wrapContentHeight(),
+                shape = RoundedCornerShape(20.dp),
+                shadow = 4.dp,
+            ) {
+                Column(Modifier.padding(8.dp)) {
+                    DatePicker(state = state, showModeToggle = false)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        SeqraCapsuleButton("取消", onDismiss, compact = true)
+                        SeqraCapsuleButton("确定", onConfirm, selected = true, compact = true)
+                    }
+                }
+            }
         }
     }
 }
