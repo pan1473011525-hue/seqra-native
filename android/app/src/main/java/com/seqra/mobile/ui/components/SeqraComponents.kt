@@ -642,11 +642,51 @@ fun <T> SeqraSegmentedControl(
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         items.forEach { item ->
-            SeqraCapsuleButton(
+            SeqraLiquidSegmentItem(
                 label(item),
                 { onSelected(item) },
                 selected = item == selected,
                 modifier = if (equalWeightItems) Modifier.weight(1f) else Modifier,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SeqraLiquidSegmentItem(
+    text: String,
+    onClick: () -> Unit,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    Box(
+        modifier = modifier
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .clickable(enabled = true, interactionSource = interactionSource, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(dimensions.liquidBarItemHeight)
+                .clip(RoundedCornerShape(23.dp))
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (pressed) .82f else 1f)
+                    else Color.Transparent,
+                )
+                .padding(horizontal = dimensions.capsuleHorizontalPadding),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) Color.White else SeqraColors.tabInactive,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }

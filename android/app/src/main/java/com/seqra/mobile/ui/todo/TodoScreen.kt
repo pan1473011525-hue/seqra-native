@@ -34,7 +34,7 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
-import com.seqra.mobile.ui.components.SeqraHeaderActionButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSearchField
@@ -125,9 +125,9 @@ fun TodoScreen(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    SeqraHeaderActionButton(Icons.Filled.Search, "搜索待办", onClick = { showSearchDialog = true })
+                    SeqraCircleIconButton(Icons.Filled.Search, "搜索待办", onClick = { showSearchDialog = true })
                     Box {
-                        SeqraHeaderActionButton(Icons.AutoMirrored.Filled.Sort, "切换排序", onClick = { showSortMenu = true })
+                        SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "切换排序", onClick = { showSortMenu = true })
                         SeqraCompactPopover(showSortMenu, { showSortMenu = false }) {
                             TodoSortMode.entries.forEach { mode ->
                                 SeqraCapsuleButton(mode.label, { sortMode = mode; showSortMenu = false }, selected = sortMode == mode)

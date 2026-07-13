@@ -36,7 +36,7 @@ import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
-import com.seqra.mobile.ui.components.SeqraHeaderActionButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
@@ -129,16 +129,16 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    SeqraHeaderActionButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
+                    SeqraCircleIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
                     Box {
-                        SeqraHeaderActionButton(Icons.AutoMirrored.Filled.Sort, "排序", onClick = { showSortPopover = true })
+                        SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "排序", onClick = { showSortPopover = true })
                         SeqraCompactPopover(showSortPopover, { showSortPopover = false }) {
                             BoardSortMode.entries.forEach { mode ->
                                 SeqraCapsuleButton(mode.label, { sortMode = mode; showSortPopover = false }, selected = sortMode == mode)
                             }
                         }
                     }
-                    SeqraHeaderActionButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
+                    SeqraCircleIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
                 }
                 Spacer(Modifier.height(responsive.itemSpacing))
                 SeqraSegmentedControl(
