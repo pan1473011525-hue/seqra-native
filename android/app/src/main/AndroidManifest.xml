@@ -10,6 +10,8 @@
         android:allowBackup="true"
         android:usesCleartextTraffic="true"
         android:label="序格"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:theme="@style/Theme.Seqra">
         <activity
             android:name=".MainActivity"
