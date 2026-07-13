@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -48,6 +49,8 @@ import com.seqra.mobile.ui.todo.TodoScreen
 import com.seqra.mobile.ui.components.SeqraLiquidTabBar
 import com.seqra.mobile.ui.components.rememberSeqraLiquidBarController
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.SeqraResponsiveContent
 import com.seqra.mobile.viewmodel.SyncUiState
 
 object SeqraRoutes {
@@ -100,7 +103,8 @@ fun SeqraNavHost(
     val liquidBarController = rememberSeqraLiquidBarController()
     val density = LocalDensity.current
     val navigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val contentBottomPadding = 56.dp + navigationInset + SeqraSpacing.sm
+    val responsive = LocalSeqraResponsiveDimensions.current
+    val contentBottomPadding = responsive.liquidBarExpandedHeight + navigationInset + responsive.sectionSpacing
 
     LaunchedEffect(currentRoute) {
         liquidBarController.expand()
@@ -117,7 +121,10 @@ fun SeqraNavHost(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.statusBars,
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            SeqraResponsiveContent(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                maxWidth = responsive.contentMaxWidth,
+            ) {
             val detailTaskId = selectedTaskId
             if (detailTaskId != null) {
                 val task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null }
@@ -265,7 +272,8 @@ fun SeqraNavHost(
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                    .widthIn(max = responsive.liquidBarMaxWidth)
+                    .padding(start = responsive.screenHorizontalPadding, end = responsive.screenHorizontalPadding, bottom = responsive.sectionSpacing / 2),
                 onSelect = { tab ->
                     if (currentRoute != tab.route) {
                         navController.navigate(tab.route) {

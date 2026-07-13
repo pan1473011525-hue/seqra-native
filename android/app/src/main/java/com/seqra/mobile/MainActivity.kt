@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.seqra.mobile.notification.SeqraNotificationManager
 import com.seqra.mobile.ui.navigation.SeqraNavHost
 import com.seqra.mobile.ui.theme.SeqraTheme
+import com.seqra.mobile.ui.theme.SeqraResponsiveRoot
 import com.seqra.mobile.viewmodel.SeqraViewModel
 
 class MainActivity : ComponentActivity() {
@@ -51,12 +52,13 @@ class MainActivity : ComponentActivity() {
         SeqraNotificationManager(applicationContext).createChannels()
         setContent {
             SeqraTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    val state by viewModel.uiState.collectAsState()
-                    SeqraNavHost(
+                SeqraResponsiveRoot {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        val state by viewModel.uiState.collectAsState()
+                        SeqraNavHost(
                         state = state,
                         onServerInput = viewModel::updateServerInput,
                         onSaveServer = viewModel::saveServer,
@@ -81,7 +83,8 @@ class MainActivity : ComponentActivity() {
                         onReorderDailyPlacement = viewModel::reorderDailyPlacement,
                         onRetryDailyPlacementSync = viewModel::retryPendingDailyPlacementMutations,
                         onFeedbackShown = viewModel::clearFeedbackMessage,
-                    )
+                        )
+                    }
                 }
             }
         }
