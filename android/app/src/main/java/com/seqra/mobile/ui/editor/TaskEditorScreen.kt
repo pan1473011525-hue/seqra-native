@@ -8,6 +8,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
@@ -113,15 +114,9 @@ fun TaskEditorScreen(
         ) {
             EditorPanel("任务信息") {
                 EditorFieldRow("任务名称") {
-                    SeqraFormTextField(
+                    EditorTextCapsuleField(
                         value = title,
                         onValueChange = { title = it.take(11) },
-                        label = "",
-                        showLabel = false,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        inputTextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                     )
                 }
                 EditorFieldRow("模块") {
@@ -133,7 +128,7 @@ fun TaskEditorScreen(
                                 moduleAnchorBounds = IntRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
                             },
                     ) {
-                        SeqraCapsuleButton(
+                        EditorInfoCapsule(
                             text = module.ifBlank { "暂无模块" },
                             onClick = { if (moduleNames.isNotEmpty()) showModulePicker = !showModulePicker },
                             enabled = moduleNames.isNotEmpty(),
@@ -151,22 +146,16 @@ fun TaskEditorScreen(
                     }
                 }
                 EditorFieldRow("负责人") {
-                    SeqraFormTextField(
+                    EditorTextCapsuleField(
                         value = owner,
                         onValueChange = { owner = it.take(11) },
-                        label = "",
-                        showLabel = false,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                        inputTextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
                     )
                 }
                 EditorFieldRow("开始日期") {
-                    SeqraCapsuleButton("$startDate", { showStartDatePicker = true }, modifier = Modifier.wrapContentWidth())
+                    EditorInfoCapsule("$startDate", { showStartDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
                 EditorFieldRow("截止日期") {
-                    SeqraCapsuleButton("$dueDate", { showDueDatePicker = true }, modifier = Modifier.wrapContentWidth())
+                    EditorInfoCapsule("$dueDate", { showDueDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
             }
 
@@ -297,6 +286,75 @@ private fun EditorFieldRow(
         Text(label, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.labelLarge)
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             content()
+        }
+    }
+}
+
+@Composable
+private fun EditorInfoCapsule(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    Box(
+        modifier = modifier
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        SeqraSurface(
+            modifier = Modifier.wrapContentWidth().heightIn(min = dimensions.buttonVisualHeight),
+            shape = RoundedCornerShape(14.dp),
+            cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f),
+            stroke = MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .22f else .14f),
+            shadow = 0.dp,
+        ) {
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .50f),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun EditorTextCapsuleField(
+    value: String,
+    onValueChange: (String) -> Unit,
+) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    Box(
+        modifier = Modifier
+            .wrapContentWidth()
+            .heightIn(min = dimensions.buttonMinTouchHeight),
+        contentAlignment = Alignment.Center,
+    ) {
+        SeqraSurface(
+            modifier = Modifier.wrapContentWidth().heightIn(min = dimensions.buttonVisualHeight),
+            shape = RoundedCornerShape(14.dp),
+            cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
+            stroke = MaterialTheme.colorScheme.outline.copy(alpha = .22f),
+            shadow = 0.dp,
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                singleLine = true,
+                textStyle = MaterialTheme.typography.labelMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                ),
+                modifier = Modifier
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+            )
         }
     }
 }
