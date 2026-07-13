@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import com.seqra.mobile.data.local.PairingInfo
 import com.seqra.mobile.data.local.PendingConflictQueue
 import com.seqra.mobile.data.local.SettingsDataStore
+import com.seqra.mobile.notification.DeadlineReminderScheduler
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.ConnectionFailureKind
 import com.seqra.mobile.data.model.ConnectionState
@@ -85,6 +86,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private val pairingRepository = PairingRepository(settingsDataStore, apiClient)
     private val taskRepository = TaskRepository(apiClient, settingsDataStore)
     private val pendingConflictQueue = PendingConflictQueue(settingsDataStore)
+    private val deadlineReminderScheduler = DeadlineReminderScheduler(application, settingsDataStore)
     private val localState = MutableStateFlow(SyncUiState())
     private val healthMutex = Mutex()
     private val connectivityManager = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -117,6 +119,13 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }.onFailure { Log.w("SeqraSync", "Unable to register network callback", it) }
         viewModelScope.launch {
             taskRepository.restoreCachedTasks()
+        }
+        viewModelScope.launch {
+            combine(taskRepository.tasks, settingsDataStore.notificationPreferences) { tasks, preferences ->
+                tasks to preferences
+            }.collect { (tasks, preferences) ->
+                deadlineReminderScheduler.sync(tasks, preferences)
+            }
         }
         viewModelScope.launch {
             pairingRepository.pairingInfo

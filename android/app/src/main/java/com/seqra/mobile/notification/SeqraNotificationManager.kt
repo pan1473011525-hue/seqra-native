@@ -81,4 +81,22 @@ class SeqraNotificationManager(private val context: Context) {
             .build()
         manager.notify(1, notification)
     }
+
+    fun showDeadlineReminder(taskId: String, taskTitle: String) {
+        if (!hasNotificationPermission()) return
+        val notification = NotificationCompat.Builder(context, CHANNEL_DEADLINE)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("任务截止日期提醒")
+            .setContentText("$taskTitle 今天截止")
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(deadlineNotificationId(taskId), notification)
+    }
+
+    fun cancelDeadlineReminder(taskId: String) {
+        manager.cancel(deadlineNotificationId(taskId))
+    }
+
+    private fun deadlineNotificationId(taskId: String): Int = 10_000 + (taskId.hashCode() and 0x3fff_ffff)
 }

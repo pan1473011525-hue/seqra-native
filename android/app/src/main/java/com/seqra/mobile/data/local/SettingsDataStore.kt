@@ -3,6 +3,7 @@ package com.seqra.mobile.data.local
 import android.content.Context
 import android.util.Log
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
@@ -31,12 +32,20 @@ data class PairingInfo(
         get() = hostPort.substringAfter(":", "")
 }
 
+data class NotificationPreferences(
+    val syncEnabled: Boolean = true,
+    val deadlineEnabled: Boolean = true,
+)
+
 class SettingsDataStore(private val context: Context) {
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val pairedProfilesKey = stringPreferencesKey("paired_server_profiles")
     private val activeProfileIdKey = stringPreferencesKey("active_profile_id")
     private val themeModeKey = stringPreferencesKey("theme_mode")
+    private val notificationSyncEnabledKey = booleanPreferencesKey("notification_sync_enabled")
+    private val notificationDeadlineEnabledKey = booleanPreferencesKey("notification_deadline_enabled")
+    private val scheduledDeadlineTaskIdsKey = stringPreferencesKey("notification_deadline_scheduled_task_ids")
 
     val pairingInfo: Flow<PairingInfo> = context.seqraDataStore.data.map { prefs ->
         PairingInfo(
@@ -53,6 +62,32 @@ class SettingsDataStore(private val context: Context) {
 
     val themeMode: Flow<ThemeMode> = context.seqraDataStore.data.map { prefs ->
         ThemeMode.fromStorage(prefs[themeModeKey])
+    }
+
+    val notificationPreferences: Flow<NotificationPreferences> = context.seqraDataStore.data.map { prefs ->
+        NotificationPreferences(
+            syncEnabled = prefs[notificationSyncEnabledKey] ?: true,
+            deadlineEnabled = prefs[notificationDeadlineEnabledKey] ?: true,
+        )
+    }
+
+    suspend fun saveNotificationPreferences(preferences: NotificationPreferences) {
+        context.seqraDataStore.edit { prefs ->
+            prefs[notificationSyncEnabledKey] = preferences.syncEnabled
+            prefs[notificationDeadlineEnabledKey] = preferences.deadlineEnabled
+        }
+    }
+
+    suspend fun scheduledDeadlineTaskIds(): Set<String> = context.seqraDataStore.data.first()[scheduledDeadlineTaskIdsKey]
+        .orEmpty()
+        .split(',')
+        .filter { it.isNotBlank() }
+        .toSet()
+
+    suspend fun saveScheduledDeadlineTaskIds(taskIds: Set<String>) {
+        context.seqraDataStore.edit { prefs ->
+            prefs[scheduledDeadlineTaskIdsKey] = taskIds.sorted().joinToString(",")
+        }
     }
 
     suspend fun saveThemeMode(themeMode: ThemeMode) {
