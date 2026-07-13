@@ -52,6 +52,14 @@ data class SeqraResponsiveDimensions(
     val formMaxWidth: Dp,
     val popoverMaxWidth: Dp,
     val dialogMaxWidth: Dp,
+    val capsuleVisualHeight: Dp,
+    val capsuleHorizontalPadding: Dp,
+    val capsuleIconSize: Dp,
+    val segmentedControlHeight: Dp,
+    val statusPillHorizontalPadding: Dp,
+    val searchFieldHorizontalPadding: Dp,
+    val searchFieldVerticalPadding: Dp,
+    val dateBarHeight: Dp,
 )
 
 val LocalSeqraResponsiveDimensions = compositionLocalOf {
@@ -60,6 +68,7 @@ val LocalSeqraResponsiveDimensions = compositionLocalOf {
         36.dp, 48.dp, 32.dp, 48.dp,
         50.dp, 50.dp, 40.dp, 17.dp, 360.dp,
         720.dp, 560.dp, 280.dp, 480.dp,
+        32.dp, 10.dp, 14.dp, 48.dp, 10.dp, 12.dp, 10.dp, 48.dp,
     )
 }
 
@@ -105,6 +114,14 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             formMaxWidth = 560.dp,
             popoverMaxWidth = 280.dp,
             dialogMaxWidth = 480.dp,
+            capsuleVisualHeight = 32.dp,
+            capsuleHorizontalPadding = 10.dp,
+            capsuleIconSize = 14.dp,
+            segmentedControlHeight = 48.dp,
+            statusPillHorizontalPadding = 10.dp,
+            searchFieldHorizontalPadding = 12.dp,
+            searchFieldVerticalPadding = 10.dp,
+            dateBarHeight = 48.dp,
         )
         SeqraWindowWidthClass.Medium -> SeqraResponsiveDimensions(
             screenHorizontalPadding = 20.dp,
@@ -116,7 +133,7 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             buttonVisualHeight = 38.dp,
             buttonMinTouchHeight = 48.dp,
             iconButtonVisualSize = 34.dp,
-            iconButtonTouchSize = 48.dp,
+            iconButtonTouchSize = 52.dp,
             liquidBarExpandedHeight = 54.dp,
             liquidBarCollapsedSize = 52.dp,
             liquidBarItemHeight = 44.dp,
@@ -126,6 +143,14 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             formMaxWidth = 620.dp,
             popoverMaxWidth = 320.dp,
             dialogMaxWidth = 560.dp,
+            capsuleVisualHeight = 36.dp,
+            capsuleHorizontalPadding = 14.dp,
+            capsuleIconSize = 16.dp,
+            segmentedControlHeight = 52.dp,
+            statusPillHorizontalPadding = 14.dp,
+            searchFieldHorizontalPadding = 14.dp,
+            searchFieldVerticalPadding = 12.dp,
+            dateBarHeight = 52.dp,
         )
         SeqraWindowWidthClass.Expanded -> SeqraResponsiveDimensions(
             screenHorizontalPadding = 24.dp,
@@ -137,7 +162,7 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             buttonVisualHeight = 42.dp,
             buttonMinTouchHeight = 48.dp,
             iconButtonVisualSize = 36.dp,
-            iconButtonTouchSize = 48.dp,
+            iconButtonTouchSize = 52.dp,
             liquidBarExpandedHeight = 56.dp,
             liquidBarCollapsedSize = 54.dp,
             liquidBarItemHeight = 46.dp,
@@ -147,6 +172,14 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             formMaxWidth = 680.dp,
             popoverMaxWidth = 360.dp,
             dialogMaxWidth = 640.dp,
+            capsuleVisualHeight = 36.dp,
+            capsuleHorizontalPadding = 16.dp,
+            capsuleIconSize = 18.dp,
+            segmentedControlHeight = 52.dp,
+            statusPillHorizontalPadding = 16.dp,
+            searchFieldHorizontalPadding = 16.dp,
+            searchFieldVerticalPadding = 12.dp,
+            dateBarHeight = 52.dp,
         )
 }
 

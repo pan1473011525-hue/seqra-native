@@ -332,10 +332,10 @@ fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick
 @Composable
 fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
     val dimensions = LocalSeqraResponsiveDimensions.current
-    val horizontalPad = if (compact) 10.dp else 14.dp
-    val verticalPad = if (compact) 3.dp else 6.dp
+    val horizontalPad = if (compact) dimensions.capsuleHorizontalPadding - 2.dp else dimensions.capsuleHorizontalPadding
+    val verticalPad = if (compact) 2.dp else 4.dp
     val textStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-    val iconSize = if (compact) 14.dp else 16.dp
+    val iconSize = if (compact) dimensions.capsuleIconSize - 2.dp else dimensions.capsuleIconSize
     Box(
         modifier = modifier
             .heightIn(min = dimensions.buttonMinTouchHeight)
@@ -344,7 +344,7 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
     ) {
         Row(
             modifier = Modifier
-                .heightIn(min = dimensions.buttonVisualHeight)
+                .heightIn(min = dimensions.capsuleVisualHeight)
                 .clip(SeqraRadius.pill.shape)
                 .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
                 .padding(horizontal = horizontalPad, vertical = verticalPad),
@@ -366,6 +366,7 @@ fun SeqraSearchField(
     onClear: (() -> Unit)? = null,
     onImeAction: (() -> Unit)? = null,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val shape = RoundedCornerShape(14.dp)
     BasicTextField(
         value = value,
@@ -376,7 +377,8 @@ fun SeqraSearchField(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .28f), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .padding(horizontal = dimensions.searchFieldHorizontalPadding, vertical = dimensions.searchFieldVerticalPadding),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         decorationBox = { innerTextField ->
@@ -506,7 +508,7 @@ fun SeqraDateBar(
 ) {
     val dimensions = LocalSeqraResponsiveDimensions.current
     SeqraSurface(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = dimensions.dateBarHeight),
         shape = RoundedCornerShape(14.dp),
         cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
         shadow = 0.dp,
@@ -538,9 +540,11 @@ fun <T> SeqraSegmentedControl(
     modifier: Modifier = Modifier,
     equalWeightItems: Boolean = true,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(dimensions.segmentedControlHeight)
             .clip(SeqraRadius.pill.shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(3.dp),
