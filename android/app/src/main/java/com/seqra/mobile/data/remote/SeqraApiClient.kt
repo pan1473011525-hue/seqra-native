@@ -8,6 +8,7 @@ import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.data.model.defaultProgress
+import com.seqra.mobile.data.model.ConnectionFailureKind
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -28,6 +29,14 @@ data class HealthResult(
     val name: String,
     val version: String,
     val syncGuardVersion: String,
+    val serverId: String? = null,
+)
+
+data class PairingVerificationResult(
+    val deviceId: String,
+    val serverUrl: String,
+    val deviceName: String,
+    val pairedAt: String,
 )
 
 data class PushItemResult(
@@ -50,19 +59,34 @@ data class TaskPullResult(
     val dailyPlacements: List<DailyTaskPlacement>,
 )
 
+data class DailyPlacementReorderRequest(
+    val taskId: String,
+    val placementId: String,
+    val sortOrder: Int,
+)
+
 class SeqraApiClient {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .writeTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
     suspend fun health(serverUrl: String): HealthResult {
         val body = getJson("$serverUrl/health")
+        if (!body.optBoolean("ok", false) || body.optString("service") != EXPECTED_SERVICE_NAME) {
+            throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "不是有效的 Seqra 服务")
+        }
+        if (body.optString("syncGuardVersion") != EXPECTED_SYNC_GUARD_VERSION) {
+            throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "同步服务版本不兼容")
+        }
         val data = body.optJSONObject("data") ?: body
         return HealthResult(
             name = data.optString("name", data.optString("service", "seqra-lan-server")),
             version = data.optString("version"),
             syncGuardVersion = data.optString("syncGuardVersion"),
+            serverId = data.optString("serverId").ifBlank { null },
         )
     }
 
@@ -92,6 +116,62 @@ class SeqraApiClient {
         )
     }
 
+    suspend fun addDailyPlacement(serverUrl: String, date: String, taskId: String): DailyTaskPlacement {
+        val body = postJson(
+            "$serverUrl/api/v1/daily-task-placements",
+            JSONObject().put("date", date).put("task_id", taskId),
+        )
+        return body.optJSONObject("data")?.toDailyTaskPlacement()
+            ?: throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "添加今日任务响应缺少 placement")
+    }
+
+    suspend fun verifyPairing(serverUrl: String, pairingCode: String, deviceName: String): PairingVerificationResult {
+        val body = postJson(
+            "$serverUrl/api/v1/pairing/verify",
+            JSONObject()
+                .put("pairingCode", pairingCode)
+                .put("deviceName", deviceName)
+                .put("platform", "android"),
+        )
+        val data = body.optJSONObject("data")
+            ?: throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "配对响应缺少 data")
+        val deviceId = data.optString("deviceId").ifBlank {
+            throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "配对响应缺少 deviceId")
+        }
+        return PairingVerificationResult(
+            deviceId = deviceId,
+            serverUrl = data.optString("serverURL", serverUrl),
+            deviceName = data.optString("deviceName", deviceName),
+            pairedAt = data.optString("pairedAt"),
+        )
+    }
+
+    suspend fun removeDailyPlacement(serverUrl: String, placementId: String) {
+        val request = Request.Builder()
+            .url("$serverUrl/api/v1/daily-task-placements/$placementId")
+            .delete()
+            .build()
+        client.executeJson(request)
+    }
+
+    suspend fun reorderDailyPlacements(
+        serverUrl: String,
+        date: String,
+        items: List<DailyPlacementReorderRequest>,
+    ) {
+        val payload = JSONObject()
+            .put("date", date)
+            .put("items", JSONArray(items.map { item ->
+                JSONObject().put("id", item.placementId).put("sort_order", item.sortOrder)
+            }))
+        val body = payload.toString().toRequestBody("application/json".toMediaType())
+        val request = Request.Builder()
+            .url("$serverUrl/api/v1/daily-task-placements/reorder")
+            .patch(body)
+            .build()
+        client.executeJson(request)
+    }
+
     private suspend fun getJson(url: String): JSONObject {
         val request = Request.Builder().url(url).get().build()
         return client.executeJson(request)
@@ -109,22 +189,35 @@ class SeqraApiClient {
             cont.invokeOnCancellation { call.cancel() }
             call.enqueue(object : Callback {
                 override fun onFailure(call: Call, e: IOException) {
-                    if (!cont.isCancelled) cont.resumeWithException(e)
+                    if (!cont.isCancelled) {
+                        cont.resumeWithException(
+                            SeqraApiException(ConnectionFailureKind.NETWORK, e.message ?: "网络请求失败", e),
+                        )
+                    }
                 }
 
                 override fun onResponse(call: Call, response: Response) {
                     response.use {
                         val text = it.body?.string().orEmpty()
                         if (!it.isSuccessful) {
-                            cont.resumeWithException(IOException("HTTP ${it.code}: $text"))
+                            cont.resumeWithException(
+                                SeqraApiException(ConnectionFailureKind.PROTOCOL, "HTTP ${it.code}: $text"),
+                            )
                             return
                         }
                         val json = runCatching { JSONObject(text) }.getOrElse { error ->
-                            cont.resumeWithException(error)
+                            cont.resumeWithException(
+                                SeqraApiException(ConnectionFailureKind.PROTOCOL, "响应不是有效 JSON", error),
+                            )
                             return
                         }
                         if (json.has("ok") && !json.optBoolean("ok")) {
-                            cont.resumeWithException(IOException(json.optString("message", "Seqra server error")))
+                            cont.resumeWithException(
+                                SeqraApiException(
+                                    ConnectionFailureKind.PROTOCOL,
+                                    json.optString("message", "Seqra server error"),
+                                ),
+                            )
                             return
                         }
                         cont.resume(json)
@@ -132,6 +225,11 @@ class SeqraApiClient {
                 }
             })
         }
+
+    companion object {
+        const val EXPECTED_SERVICE_NAME = "seqra-lan-server"
+        const val EXPECTED_SYNC_GUARD_VERSION = "ios-desktop-field-guard-2026-06-30b"
+    }
 }
 
 private fun JSONArray?.toPushItems(): List<PushItemResult> {
@@ -148,6 +246,7 @@ private fun JSONArray?.toPushItems(): List<PushItemResult> {
             )
         }
     }
+
 }
 
 private fun JSONArray?.toSeqraModules(): List<SeqraModule> {
@@ -171,25 +270,24 @@ private fun JSONArray?.toSeqraModules(): List<SeqraModule> {
 private fun JSONArray?.toDailyTaskPlacements(): List<DailyTaskPlacement> {
     if (this == null) return emptyList()
     return (0 until length()).mapNotNull { index ->
-        optJSONObject(index)?.let { json ->
-            val id = json.optString("id").trim()
-            val date = json.optString("date").take(10)
-            val taskId = json.optString("task_id", json.optString("taskId")).trim()
-            if (id.isBlank() || date.isBlank() || taskId.isBlank()) {
-                null
-            } else {
-                DailyTaskPlacement(
-                    id = id,
-                    date = date,
-                    taskId = taskId,
-                    sortOrder = json.optInt("sort_order", json.optInt("sortOrder", 0)),
-                    createdAt = json.nullableString("created_at") ?: json.nullableString("createdAt"),
-                    updatedAt = json.nullableString("updated_at") ?: json.nullableString("updatedAt"),
-                    deletedAt = json.nullableString("deleted_at") ?: json.nullableString("deletedAt"),
-                )
-            }
-        }
+        optJSONObject(index)?.toDailyTaskPlacement()
     }
+}
+
+private fun JSONObject.toDailyTaskPlacement(): DailyTaskPlacement? {
+    val id = optString("id").trim()
+    val date = optString("date").take(10)
+    val taskId = optString("task_id", optString("taskId")).trim()
+    if (id.isBlank() || date.isBlank() || taskId.isBlank()) return null
+    return DailyTaskPlacement(
+        id = id,
+        date = date,
+        taskId = taskId,
+        sortOrder = optInt("sort_order", optInt("sortOrder", 0)),
+        createdAt = nullableString("created_at") ?: nullableString("createdAt"),
+        updatedAt = nullableString("updated_at") ?: nullableString("updatedAt"),
+        deletedAt = nullableString("deleted_at") ?: nullableString("deletedAt"),
+    )
 }
 
 private fun JSONObject.optionalInt(name: String): Int? =

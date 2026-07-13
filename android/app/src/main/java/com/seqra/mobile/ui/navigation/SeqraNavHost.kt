@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -33,6 +34,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.data.model.PairingPayload
+import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.dashboard.DashboardScreen
 import com.seqra.mobile.ui.detail.TaskDetailScreen
@@ -46,6 +49,8 @@ import com.seqra.mobile.ui.todo.TodoScreen
 import com.seqra.mobile.ui.components.SeqraLiquidTabBar
 import com.seqra.mobile.ui.components.rememberSeqraLiquidBarController
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.SeqraResponsiveContent
 import com.seqra.mobile.viewmodel.SyncUiState
 
 object SeqraRoutes {
@@ -70,6 +75,11 @@ fun SeqraNavHost(
     onTestConnection: () -> Unit,
     onTestPairingAddress: (String, String) -> Unit,
     onSavePairingAddress: (String, String) -> Unit,
+    onCheckPairingCandidate: (PairingPayload) -> Unit,
+    onConfirmPairing: () -> Unit,
+    onCancelPairingCandidate: () -> Unit,
+    onClearActivePairing: () -> Unit,
+    onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
@@ -80,6 +90,8 @@ fun SeqraNavHost(
     onPermanentlyDeleteTask: (String) -> Unit,
     onAddDailyPlacement: (String, String) -> Unit,
     onRemoveDailyPlacement: (String, String, String) -> Unit,
+    onReorderDailyPlacement: (String, List<String>) -> Unit,
+    onRetryDailyPlacementSync: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val navController = rememberNavController()
@@ -91,7 +103,8 @@ fun SeqraNavHost(
     val liquidBarController = rememberSeqraLiquidBarController()
     val density = LocalDensity.current
     val navigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val contentBottomPadding = 56.dp + navigationInset + SeqraSpacing.sm
+    val responsive = LocalSeqraResponsiveDimensions.current
+    val contentBottomPadding = responsive.liquidBarExpandedHeight + navigationInset + responsive.sectionSpacing
 
     LaunchedEffect(currentRoute) {
         liquidBarController.expand()
@@ -108,7 +121,10 @@ fun SeqraNavHost(
             containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.statusBars,
         ) { padding ->
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            SeqraResponsiveContent(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                maxWidth = responsive.contentMaxWidth,
+            ) {
             val detailTaskId = selectedTaskId
             if (detailTaskId != null) {
                 val task = state.tasks.firstOrNull { it.id == detailTaskId && it.deletedAt == null }
@@ -154,6 +170,10 @@ fun SeqraNavHost(
                             onSummary = { navController.navigate(SeqraRoutes.SUMMARY) },
                             onAddDailyPlacement = onAddDailyPlacement,
                             onRemoveDailyPlacement = onRemoveDailyPlacement,
+                            pendingDailyPlacementCount = state.pendingDailyPlacementCount,
+                            failedDailyPlacementCount = state.failedDailyPlacementCount,
+                            onRetryDailyPlacementSync = onRetryDailyPlacementSync,
+                            onReorderDailyPlacement = onReorderDailyPlacement,
                         )
                     }
                     composable(SeqraRoutes.TASKS) {
@@ -174,8 +194,14 @@ fun SeqraNavHost(
                             onTestConnection = onTestConnection,
                             onTestPairingAddress = onTestPairingAddress,
                             onSavePairingAddress = onSavePairingAddress,
+                            onCheckPairingCandidate = onCheckPairingCandidate,
+                            onConfirmPairing = onConfirmPairing,
+                            onCancelPairingCandidate = onCancelPairingCandidate,
+                            onClearActivePairing = onClearActivePairing,
+                            onActivatePairedProfile = onActivatePairedProfile,
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
+                            onRetryDailyPlacementSync = onRetryDailyPlacementSync,
                             onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
                             onFeedbackShown = onFeedbackShown,
                         )
@@ -246,7 +272,8 @@ fun SeqraNavHost(
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .fillMaxWidth()
-                    .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                    .widthIn(max = responsive.liquidBarMaxWidth)
+                    .padding(start = responsive.screenHorizontalPadding, end = responsive.screenHorizontalPadding, bottom = responsive.sectionSpacing / 2),
                 onSelect = { tab ->
                     if (currentRoute != tab.route) {
                         navController.navigate(tab.route) {

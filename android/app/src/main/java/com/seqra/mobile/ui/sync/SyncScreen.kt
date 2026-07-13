@@ -14,7 +14,7 @@ import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
-import com.seqra.mobile.viewmodel.ConnectionStatus
+import com.seqra.mobile.data.model.ConnectionState
 import com.seqra.mobile.viewmodel.SyncUiState
 
 @Composable
@@ -24,9 +24,9 @@ fun SyncScreen(
     onPushTasks: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val statusColor = when (state.connectionStatus) {
-        ConnectionStatus.CONNECTED -> SeqraColors.success
-        ConnectionStatus.CHECKING -> SeqraColors.warning
+    val statusColor = when (state.connectionState) {
+        ConnectionState.CONNECTED -> SeqraColors.success
+        ConnectionState.CHECKING -> SeqraColors.warning
         else -> SeqraColors.danger
     }
 
@@ -44,7 +44,7 @@ fun SyncScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text("连接状态", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        state.connectionStatus.label,
+                        state.connectionState.label,
                         style = MaterialTheme.typography.titleLarge,
                         color = statusColor,
                         fontWeight = FontWeight.Bold,
@@ -68,6 +68,9 @@ fun SyncScreen(
                             color = MaterialTheme.colorScheme.secondary,
                             style = MaterialTheme.typography.bodySmall,
                         )
+                    }
+                    state.lastCheckedAt?.let { checkedAt ->
+                        Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

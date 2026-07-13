@@ -17,10 +17,21 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.seqra.mobile.notification.SeqraNotificationManager
 import com.seqra.mobile.ui.navigation.SeqraNavHost
 import com.seqra.mobile.ui.theme.SeqraTheme
+import com.seqra.mobile.ui.theme.SeqraResponsiveRoot
 import com.seqra.mobile.viewmodel.SeqraViewModel
 
 class MainActivity : ComponentActivity() {
     private val viewModel: SeqraViewModel by viewModels()
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.onAppForegrounded()
+    }
+
+    override fun onStop() {
+        viewModel.onAppBackgrounded()
+        super.onStop()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,18 +52,24 @@ class MainActivity : ComponentActivity() {
         SeqraNotificationManager(applicationContext).createChannels()
         setContent {
             SeqraTheme {
-                Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.background,
-                ) {
-                    val state by viewModel.uiState.collectAsState()
-                    SeqraNavHost(
+                SeqraResponsiveRoot {
+                    Surface(
+                        modifier = Modifier.fillMaxSize(),
+                        color = MaterialTheme.colorScheme.background,
+                    ) {
+                        val state by viewModel.uiState.collectAsState()
+                        SeqraNavHost(
                         state = state,
                         onServerInput = viewModel::updateServerInput,
                         onSaveServer = viewModel::saveServer,
                         onTestConnection = viewModel::testConnection,
                         onTestPairingAddress = viewModel::testConnectionForAddress,
                         onSavePairingAddress = viewModel::savePairingAddress,
+                        onCheckPairingCandidate = viewModel::checkPairingCandidate,
+                        onConfirmPairing = viewModel::confirmPairingCandidate,
+                        onCancelPairingCandidate = viewModel::cancelPairingCandidate,
+                        onClearActivePairing = viewModel::clearActivePairing,
+                        onActivatePairedProfile = viewModel::activatePairedProfile,
                         onPullTasks = viewModel::pullTasks,
                         onPushTasks = viewModel::pushTasks,
                         onSaveTaskQuickEdit = viewModel::updateTaskQuickEdit,
@@ -63,8 +80,11 @@ class MainActivity : ComponentActivity() {
                         onPermanentlyDeleteTask = viewModel::permanentlyDeleteTask,
                         onAddDailyPlacement = viewModel::addDailyPlacement,
                         onRemoveDailyPlacement = viewModel::removeDailyPlacement,
+                        onReorderDailyPlacement = viewModel::reorderDailyPlacement,
+                        onRetryDailyPlacementSync = viewModel::retryPendingDailyPlacementMutations,
                         onFeedbackShown = viewModel::clearFeedbackMessage,
-                    )
+                        )
+                    }
                 }
             }
         }

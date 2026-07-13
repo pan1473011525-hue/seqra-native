@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +32,9 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.InsertChart
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,10 +53,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -74,6 +83,7 @@ import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import kotlin.math.roundToInt
 
 enum class SeqraLiquidBarState { Expanded, Collapsed }
@@ -154,20 +164,21 @@ fun SeqraLiquidBar(
     modifier: Modifier = Modifier,
     expandedContent: @Composable RowScope.() -> Unit,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val transition = updateTransition(collapsed, label = "liquid-bar")
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
         val width by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "width",
-        ) { if (it) 54.dp else maxWidth }
+        ) { if (it) dimensions.liquidBarCollapsedSize else maxWidth.coerceAtMost(dimensions.liquidBarMaxWidth) }
         val height by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "height",
-        ) { if (it) 54.dp else 56.dp }
+        ) { if (it) dimensions.liquidBarCollapsedSize else dimensions.liquidBarExpandedHeight }
         val radius by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "corner-radius",
-        ) { if (it) 27.dp else 29.dp }
+        ) { if (it) dimensions.liquidBarCollapsedSize / 2 else dimensions.liquidBarExpandedHeight / 2 }
         val expandedAlpha by transition.animateFloat(
             transitionSpec = { tween(120, easing = FastOutSlowInEasing) },
             label = "expanded-alpha",
@@ -198,14 +209,14 @@ fun SeqraLiquidBar(
             )
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(dimensions.liquidBarCollapsedSize)
                     .graphicsLayer { alpha = collapsedAlpha }
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = .92f))
                     .clickable { onCollapsedChange(false) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(collapsedIcon, collapsedContentDescription, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(collapsedIcon, collapsedContentDescription, tint = Color.White, modifier = Modifier.size(dimensions.liquidBarIconSize))
             }
         }
     }
@@ -219,6 +230,7 @@ fun SeqraLiquidTabBar(
     onSelect: (SeqraTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     SeqraLiquidBar(
         collapsed = collapsed,
         onCollapsedChange = onCollapsedChange,
@@ -230,14 +242,14 @@ fun SeqraLiquidTabBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(dimensions.liquidBarItemHeight)
                     .clip(RoundedCornerShape(23.dp))
                     .background(if (tab == current) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(tab) },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(18.dp), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
+                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(dimensions.liquidBarIconSize), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
                     Text(tab.title, style = MaterialTheme.typography.labelSmall, color = if (tab == current) Color.White else SeqraColors.tabInactive)
                 }
             }
@@ -303,33 +315,47 @@ fun SeqraLiquidActionItem(
 
 @Composable
 fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     Box(
         modifier = Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .size(dimensions.iconButtonTouchSize)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = contentDescription, tint = if (enabled) MaterialTheme.colorScheme.onSurface else SeqraColors.tertiaryText) }
+    ) {
+        Box(
+            modifier = Modifier.size(dimensions.iconButtonVisualSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(dimensions.iconButtonVisualSize * .48f), tint = if (enabled) MaterialTheme.colorScheme.onSurface else SeqraColors.tertiaryText)
+        }
+    }
 }
 
 @Composable
 fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
-    val horizontalPad = if (compact) 10.dp else 14.dp
-    val verticalPad = if (compact) 4.dp else 8.dp
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    val horizontalPad = if (compact) dimensions.capsuleHorizontalPadding - 2.dp else dimensions.capsuleHorizontalPadding
+    val verticalPad = if (compact) 2.dp else 4.dp
     val textStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-    val iconSize = if (compact) 14.dp else 16.dp
-    Row(
+    val iconSize = if (compact) dimensions.capsuleIconSize - 2.dp else dimensions.capsuleIconSize
+    Box(
         modifier = modifier
-            .clip(SeqraRadius.pill.shape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = horizontalPad, vertical = verticalPad),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = dimensions.capsuleVisualHeight)
+                .clip(SeqraRadius.pill.shape)
+                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
         Text(text, style = textStyle, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
@@ -339,25 +365,147 @@ fun SeqraSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    onClear: (() -> Unit)? = null,
+    onImeAction: (() -> Unit)? = null,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val shape = RoundedCornerShape(14.dp)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onImeAction?.invoke() }),
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .28f), shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .padding(horizontal = dimensions.searchFieldHorizontalPadding, vertical = dimensions.searchFieldVerticalPadding),
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         decorationBox = { innerTextField ->
-            Box {
-                if (value.isBlank()) Text(placeholder, color = MaterialTheme.colorScheme.secondary)
-                innerTextField()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, contentDescription = "搜索", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isBlank()) Text(placeholder, color = MaterialTheme.colorScheme.secondary)
+                    innerTextField()
+                }
+                if (onClear != null && value.isNotBlank()) {
+                    Box(
+                        modifier = Modifier.size(48.dp).clickable(onClick = onClear),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "清除", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+                    }
+                }
             }
         },
     )
+}
+
+@Composable
+fun SeqraFormTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    showLabel: Boolean = true,
+    textAlign: TextAlign = TextAlign.Start,
+    inputTextStyle: TextStyle? = null,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    val resolvedTextStyle = inputTextStyle ?: MaterialTheme.typography.bodyLarge
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        readOnly = readOnly,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .24f else .14f), shape)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        textStyle = resolvedTextStyle.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = textAlign),
+        decorationBox = { innerTextField ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    if (showLabel && label.isNotBlank()) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                    Box {
+                        if (value.isBlank() && !placeholder.isNullOrBlank()) {
+                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = resolvedTextStyle.copy(color = MaterialTheme.colorScheme.secondary, textAlign = textAlign), modifier = Modifier.fillMaxWidth())
+                        }
+                        innerTextField()
+                    }
+                }
+                trailingContent?.invoke()
+            }
+        },
+    )
+}
+
+@Composable
+fun SeqraFormActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    destructive: Boolean = false,
+    textAlign: TextAlign = TextAlign.Center,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .heightIn(min = LocalSeqraResponsiveDimensions.current.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = LocalSeqraResponsiveDimensions.current.buttonVisualHeight)
+                .clip(shape)
+                .background(
+                    when {
+                        selected -> MaterialTheme.colorScheme.primary
+                        destructive -> MaterialTheme.colorScheme.error.copy(alpha = .10f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f)
+                    },
+                )
+                .border(1.dp, if (destructive) MaterialTheme.colorScheme.error.copy(alpha = .28f) else MaterialTheme.colorScheme.outline.copy(alpha = .22f), shape)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = if (textAlign == TextAlign.End) Arrangement.End else Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    selected -> Color.White
+                    destructive -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textAlign = textAlign,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
@@ -368,8 +516,9 @@ fun SeqraDateBar(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     SeqraSurface(
-        modifier = modifier,
+        modifier = modifier.heightIn(min = dimensions.dateBarHeight),
         shape = RoundedCornerShape(14.dp),
         cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
         shadow = 0.dp,
@@ -382,7 +531,7 @@ fun SeqraDateBar(
             Text(
                 label,
                 modifier = Modifier.weight(1f).clickable(onClick = onToday),
-                style = MaterialTheme.typography.titleMedium,
+                style = if (dimensions.buttonVisualHeight <= 34.dp) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -401,9 +550,11 @@ fun <T> SeqraSegmentedControl(
     modifier: Modifier = Modifier,
     equalWeightItems: Boolean = true,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .height(dimensions.segmentedControlHeight)
             .clip(SeqraRadius.pill.shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .padding(3.dp),
@@ -464,7 +615,7 @@ fun SeqraCompactPopover(
 private fun SeqraPopoverSurface(content: @Composable ColumnScope.() -> Unit) {
         Column(
             modifier = Modifier
-                .shadow(8.dp, RoundedCornerShape(14.dp))
+                .shadow(4.dp, RoundedCornerShape(14.dp))
                 .clip(RoundedCornerShape(14.dp))
                 .background(MaterialTheme.colorScheme.surface)
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .28f), RoundedCornerShape(14.dp))
@@ -475,13 +626,15 @@ private fun SeqraPopoverSurface(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 fun SeqraEmptyState(icon: ImageVector, title: String, message: String, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(SeqraSpacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Box(Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    val compact = dimensions.buttonVisualHeight <= 34.dp
+    Column(modifier.fillMaxSize().padding(if (compact) dimensions.cardPadding else SeqraSpacing.xl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Box(Modifier.size(if (compact) 56.dp else 72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary.copy(alpha = .10f)), contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = title, modifier = Modifier.size(if (compact) 30.dp else 40.dp), tint = MaterialTheme.colorScheme.primary)
         }
-        Spacer(Modifier.height(SeqraSpacing.sm))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Text(message, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(if (compact) dimensions.itemSpacing else SeqraSpacing.sm))
+        Text(title, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Text(message, color = MaterialTheme.colorScheme.secondary, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 

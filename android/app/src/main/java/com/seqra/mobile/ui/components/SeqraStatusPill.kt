@@ -3,6 +3,7 @@ package com.seqra.mobile.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,16 +17,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraRadius
 
 @Composable
 fun StatusPill(status: TaskStatus) {
     val color = statusColor(status)
+    val dimensions = LocalSeqraResponsiveDimensions.current
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(SeqraRadius.pill))
             .background(color.copy(alpha = 0.11f))
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .heightIn(min = dimensions.capsuleVisualHeight)
+            .padding(horizontal = dimensions.statusPillHorizontalPadding, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

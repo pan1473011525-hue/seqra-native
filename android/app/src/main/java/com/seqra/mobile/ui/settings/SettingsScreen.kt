@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -19,15 +21,14 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.ui.window.Dialog
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
@@ -45,11 +46,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Dp
-import com.seqra.mobile.ui.components.SeqraPanel
+import com.seqra.mobile.ui.components.SeqraSettingsSection
+import com.seqra.mobile.ui.components.SeqraSettingsRow
+import com.seqra.mobile.ui.components.SeqraSettingsDivider
+import com.seqra.mobile.ui.components.SeqraStatusPill
+import com.seqra.mobile.ui.components.SeqraComputerGlyph
+import com.seqra.mobile.ui.components.SeqraFormActionButton
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraSearchField
@@ -59,7 +64,16 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
+import com.seqra.mobile.data.model.ConnectionState
+import com.seqra.mobile.data.model.PairingPayload
+import com.seqra.mobile.data.model.PairingPayloadParser
+import com.seqra.mobile.data.model.PairingVerificationState
+import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.viewmodel.SyncUiState
+import com.seqra.mobile.ui.pairing.SeqraQrScanner
 
 @Composable
 fun SettingsScreen(
@@ -71,16 +85,26 @@ fun SettingsScreen(
     onTestConnection: () -> Unit,
     onTestPairingAddress: (String, String) -> Unit,
     onSavePairingAddress: (String, String) -> Unit,
+    onCheckPairingCandidate: (PairingPayload) -> Unit,
+    onConfirmPairing: () -> Unit,
+    onCancelPairingCandidate: () -> Unit,
+    onClearActivePairing: () -> Unit,
+    onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
+    onRetryDailyPlacementSync: () -> Unit,
     onRecycleBin: () -> Unit,
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showPairingDialog by rememberSaveable { mutableStateOf(false) }
+    var showQrScanner by rememberSaveable { mutableStateOf(false) }
+    var showUnpairConfirmation by rememberSaveable { mutableStateOf(false) }
+    var pairingInputError by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val responsive = LocalSeqraResponsiveDimensions.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
-    SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog)
+    SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog || showUnpairConfirmation)
 
     LaunchedEffect(state.feedbackMessage) {
         state.feedbackMessage?.let {
@@ -94,11 +118,11 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = SeqraSpacing.md)
+                .padding(horizontal = responsive.screenHorizontalPadding)
                 .nestedScroll(liquidBarController.nestedScrollConnection),
             state = listState,
             contentPadding = PaddingValues(bottom = contentBottomPadding),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
         ) {
             item {
                 Text(
@@ -114,8 +138,8 @@ fun SettingsScreen(
                 )
             }
             item {
-                SettingsSection("任务同步") {
-                    SettingsInlineRow(
+                SeqraSettingsSection("任务同步") {
+                    SeqraSettingsRow(
                         icon = Icons.Filled.CloudDownload,
                         title = "拉取任务",
                         subtitle = "从电脑拉取最新任务到手机",
@@ -124,8 +148,8 @@ fun SettingsScreen(
                         primary = true,
                         onAction = onPullTasks,
                     )
-                    SettingsDivider()
-                    SettingsInlineRow(
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(
                         icon = Icons.Filled.CloudUpload,
                         title = "推送到电脑",
                         subtitle = if (state.hasLocalChanges) {
@@ -137,29 +161,60 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
                     )
-                    SettingsDivider()
-                    SettingsInlineRow(
-                        icon = Icons.Filled.DesktopWindows,
-                        title = "配对电脑",
-                        subtitle = "手动输入或更换电脑端 IP / 端口",
-                        actionTitle = "配对",
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(
+                        icon = Icons.Filled.QrCodeScanner,
+                        title = "扫码配对",
+                        subtitle = "扫描电脑端二维码连接 Seqra",
+                        actionTitle = "扫码",
                         enabled = !state.isWorking,
-                        onAction = { showPairingDialog = true },
+                        onAction = { showQrScanner = true },
                     )
+                    if (state.pendingDailyPlacementCount > 0 || state.failedDailyPlacementCount > 0) {
+                        SeqraSettingsDivider()
+                        SeqraSettingsRow(
+                            icon = Icons.Filled.Refresh,
+                            title = "今日任务",
+                            subtitle = if (state.failedDailyPlacementCount > 0) {
+                                "同步失败，${state.pendingDailyPlacementCount} 项待重试"
+                            } else {
+                                "${state.pendingDailyPlacementCount} 项待同步"
+                            },
+                            actionTitle = "重试",
+                            enabled = !state.isWorking,
+                            onAction = onRetryDailyPlacementSync,
+                        )
+                    }
                 }
             }
             item {
-                SettingsSection("数据") {
-                    SettingsInlineRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
+                SeqraSettingsSection("数据") {
+                    SeqraSettingsRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }
             item {
-                SettingsSection("通用") {
-                    SettingsInlineRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
-                    SettingsDivider()
-                    SettingsInlineRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
-                    SettingsDivider()
-                    SettingsInlineRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
+                SeqraSettingsSection("通用") {
+                    SeqraSettingsRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
+                }
+            }
+            if (state.pairedServerProfiles.size > 1) {
+                item {
+                    SeqraSettingsSection("最近配对电脑") {
+                        state.pairedServerProfiles.filterNot { it.id == state.activeProfileId }.forEach { profile ->
+                            SeqraSettingsRow(
+                                icon = Icons.Filled.DesktopWindows,
+                                title = profile.displayName ?: "Seqra 电脑",
+                                subtitle = profile.serverUrl,
+                                actionTitle = "切换",
+                                enabled = !state.isWorking,
+                                onAction = { onActivatePairedProfile(profile) },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -170,10 +225,53 @@ fun SettingsScreen(
             state = state,
             onDismiss = { showPairingDialog = false },
             onTestConnection = onTestPairingAddress,
-            onSave = { ip, port ->
-                onSavePairingAddress(ip, port)
+            onScan = {
+                pairingInputError = null
                 showPairingDialog = false
+                showQrScanner = true
             },
+            onVerifyManual = { raw ->
+                val result = PairingPayloadParser.parseManual(raw)
+                if (result.isValid) {
+                    showPairingDialog = false
+                    onCheckPairingCandidate(result.payload!!)
+                } else {
+                    pairingInputError = "地址无效：${result.error}"
+                }
+            },
+            inputError = pairingInputError,
+        )
+    }
+    if (showQrScanner) {
+        Dialog(onDismissRequest = { showQrScanner = false }) {
+            SeqraQrScanner(
+                onCode = { raw ->
+                    showQrScanner = false
+                    val result = PairingPayloadParser.parseQr(raw)
+                    if (result.isValid) onCheckPairingCandidate(result.payload!!)
+                    else pairingInputError = "二维码无效：${result.error}"
+                },
+                onCancel = { showQrScanner = false },
+            )
+        }
+    }
+    if (state.pairingVerificationState == PairingVerificationState.READY_FOR_CONFIRMATION ||
+        state.pairingVerificationState == PairingVerificationState.CHECKING ||
+        state.pairingVerificationState == PairingVerificationState.SAVING) {
+        PairingConfirmationDialog(
+            state = state,
+            onConfirm = onConfirmPairing,
+            onCancel = onCancelPairingCandidate,
+        )
+    }
+    if (showUnpairConfirmation) {
+        UnpairConfirmationDialog(
+            state = state,
+            onConfirm = {
+                showUnpairConfirmation = false
+                onClearActivePairing()
+            },
+            onCancel = { showUnpairConfirmation = false },
         )
     }
 }
@@ -183,113 +281,126 @@ private fun PairedComputerCard(
     state: SyncUiState,
     onTestConnection: () -> Unit,
 ) {
-    SeqraPanel(
-        contentPadding = SeqraSpacing.lg,
-        verticalSpacing = SeqraSpacing.md,
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    val activeProfile = state.pairedServerProfiles.firstOrNull { it.id == state.activeProfileId }
+    val statusColor = when (state.connectionState) {
+        ConnectionState.CONNECTED -> SeqraColors.success
+        ConnectionState.CHECKING -> SeqraColors.warning
+        ConnectionState.IDLE,
+        ConnectionState.UNCONFIGURED -> MaterialTheme.colorScheme.secondary
+        ConnectionState.DISCONNECTED,
+        ConnectionState.ERROR -> SeqraColors.danger
+    }
+    SeqraSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(dimensions.cardCornerRadius + 8.dp),
+        shadow = 1.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(58.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
-                contentAlignment = Alignment.Center,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(dimensions.cardPadding),
+                horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
+                verticalAlignment = Alignment.Top,
             ) {
-                Icon(
-                    Icons.Filled.DesktopWindows,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(29.dp),
-                )
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SeqraComputerGlyph(Modifier.size(28.dp), contentDescription = "配对电脑")
+                }
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(activeProfile?.displayName ?: if (state.isPaired) "已配对电脑" else "未配对电脑", style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(
+                        state.pairing.hostPort.ifBlank { "尚未保存电脑地址" },
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                    SeqraStatusPill(state.connectionState.label, statusColor)
+                    state.lastCheckedAt?.let { checkedAt ->
+                        Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Text(
+                        text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
+                        color = statusColor,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                SeqraCapsuleButton("重新检测", onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh, compact = true)
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(if (state.isPaired) "已配对电脑" else "未配对电脑", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    state.pairing.hostPort.ifBlank { "尚未保存电脑地址" },
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            SeqraCapsuleButton(state.connectionStatus.label, onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh)
         }
-        val statusColor = if (state.lastError == null) SeqraColors.success else SeqraColors.danger
-        Text(
-            text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
-            color = statusColor,
-            style = MaterialTheme.typography.bodyMedium,
-        )
     }
 }
 
 @Composable
-private fun SettingsSection(
-    title: String,
+private fun SettingsDialogSurface(
+    onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-        Text(
-            title,
-            modifier = Modifier.padding(start = SeqraSpacing.xs, top = SeqraSpacing.sm),
-            style = MaterialTheme.typography.labelMedium,
-            color = SeqraColors.tertiaryText,
-            fontWeight = FontWeight.Bold,
-        )
-        SeqraSurface(
-            shape = RoundedCornerShape(26.dp),
-            shadow = 2.dp,
-        ) {
-            Column {
-            content()
-            }
-        }
+    val windowInfo = LocalSeqraWindowInfo.current
+    val minWidth = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 320.dp else 360.dp
+    val maxWidth = when (windowInfo.widthClass) {
+        SeqraWindowWidthClass.Compact -> 360.dp
+        SeqraWindowWidthClass.Medium -> 420.dp
+        SeqraWindowWidthClass.Expanded -> 480.dp
     }
-}
-
-@Composable
-private fun SettingsDivider() {
-    Box(
-        Modifier.fillMaxWidth().padding(start = 54.dp).height(1.dp)
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = .14f)),
-    )
-}
-
-@Composable
-private fun SettingsInlineRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    actionTitle: String? = null,
-    enabled: Boolean = true,
-    primary: Boolean = false,
-    onAction: (() -> Unit)? = null,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = SeqraSpacing.md, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(rowTint(icon).copy(alpha = 0.13f)),
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 24.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = rowTint(icon), modifier = Modifier.size(21.dp))
+            SeqraSurface(
+                modifier = Modifier
+                    .widthIn(min = minWidth, max = maxWidth)
+                    .wrapContentHeight(),
+                shape = RoundedCornerShape(26.dp),
+                shadow = 4.dp,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+                    content = content,
+                )
+            }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(subtitle, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
-        }
-        if (actionTitle != null && onAction != null) {
-            SeqraCapsuleButton(actionTitle, onAction, enabled = enabled, selected = primary)
-        }
+    }
+}
+
+@Composable
+private fun UnpairConfirmationDialog(
+    state: SyncUiState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val pendingTotal = state.pendingCount + state.pendingDailyPlacementCount
+    SettingsDialogSurface(onDismiss = onCancel) {
+                Text("解除当前配对？", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    if (pendingTotal > 0) {
+                        "当前有 $pendingTotal 项本地变更待同步。解除配对会保留历史配置、缓存和待同步队列。"
+                    } else {
+                        "只解除当前电脑，不会删除任务、历史配置或其他电脑的数据。"
+                    },
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    SeqraCapsuleButton("取消", onCancel, compact = true)
+                    SeqraFormActionButton("确认解除", onConfirm, modifier = Modifier.weight(1f), destructive = true)
+                }
     }
 }
 
@@ -298,21 +409,17 @@ private fun PairingDialog(
     state: SyncUiState,
     onDismiss: () -> Unit,
     onTestConnection: (String, String) -> Unit,
-    onSave: (String, String) -> Unit,
+    onScan: () -> Unit,
+    onVerifyManual: (String) -> Unit,
+    inputError: String?,
 ) {
     var ip by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.ip) }
     var port by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.port.ifBlank { "3100" }) }
 
-    Dialog(onDismissRequest = onDismiss) {
-        SeqraSurface(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
-            shape = RoundedCornerShape(26.dp),
-            shadow = 8.dp,
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+    SettingsDialogSurface(onDismiss = onDismiss) {
                 Text("配对电脑", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "输入电脑端局域网地址。扫码配对和自动发现尚未实装。",
+                    "扫码或输入电脑端局域网地址。连接会先验证，再由你确认保存。",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -328,24 +435,35 @@ private fun PairingDialog(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = "端口，例如 3100",
                 )
-                if (!state.lastError.isNullOrBlank()) {
-                    Text(state.lastError, color = SeqraColors.danger, style = MaterialTheme.typography.bodyMedium)
+                inputError?.let {
+                    Text(it, color = SeqraColors.danger, style = MaterialTheme.typography.bodyMedium)
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                SeqraCapsuleButton("测试连接", { onTestConnection(ip, port) }, enabled = !state.isWorking)
-                SeqraCapsuleButton("保存", { onSave(ip, port) }, enabled = !state.isWorking, selected = true)
-            }
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    SeqraCapsuleButton("扫码配对", onScan, enabled = !state.isWorking, selected = true)
+                    SeqraCapsuleButton("测试连接", { onTestConnection(ip, port) }, enabled = !state.isWorking)
+                    SeqraCapsuleButton("验证地址", { onVerifyManual("$ip:$port") }, enabled = !state.isWorking)
+                }
         }
     }
-}
 
 @Composable
-private fun rowTint(icon: ImageVector): Color = when (icon) {
-    Icons.Filled.CloudDownload -> MaterialTheme.colorScheme.primary
-    Icons.Filled.CloudUpload -> SeqraColors.success
-    Icons.Filled.Link -> MaterialTheme.colorScheme.tertiary
-    Icons.Filled.Delete -> SeqraColors.danger
-    Icons.Filled.Notifications -> SeqraColors.warning
-    else -> MaterialTheme.colorScheme.secondary
+private fun PairingConfirmationDialog(
+    state: SyncUiState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val candidate = state.pairingCandidate ?: return
+    SettingsDialogSurface(onDismiss = onCancel) {
+                Text("确认配对", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(candidate.serverName ?: "Seqra 电脑", style = MaterialTheme.typography.titleMedium)
+                Text(candidate.serverUrl, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    state.pairingVerificationMessage ?: "已验证服务身份。确认后会保存配置并拉取初始数据。",
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    SeqraCapsuleButton("取消", onCancel, enabled = state.pairingVerificationState != PairingVerificationState.SAVING)
+                    SeqraCapsuleButton("确认配对", onConfirm, enabled = state.pairingVerificationState == PairingVerificationState.READY_FOR_CONFIRMATION, selected = true)
+                }
+    }
 }
