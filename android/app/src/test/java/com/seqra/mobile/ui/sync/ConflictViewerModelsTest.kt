@@ -42,6 +42,12 @@ class ConflictViewerModelsTest {
         assertTrue(fields.all { it.remote == "暂无远端快照" })
     }
 
+    @Test
+    fun resolutionActionsExposeRemoteChoiceOnlyWhenSnapshotExists() {
+        assertTrue(snapshot("task-1").canKeepRemote)
+        assertTrue(!snapshot("task-2").copy(remoteTaskSnapshot = null).canKeepRemote)
+    }
+
     private fun snapshot(taskId: String, version: Int = 2): TaskConflictSnapshot {
         val local = task(taskId, version = version)
         return TaskConflictSnapshot(

@@ -47,7 +47,6 @@ import com.seqra.mobile.ui.recyclebin.RecycleBinScreen
 import com.seqra.mobile.ui.settings.SettingsScreen
 import com.seqra.mobile.ui.summary.SummaryScreen
 import com.seqra.mobile.ui.sync.SyncScreen
-import com.seqra.mobile.ui.sync.ConflictDetailScreen
 import com.seqra.mobile.ui.sync.ConflictListScreen
 import com.seqra.mobile.ui.today.TodayScreen
 import com.seqra.mobile.ui.todo.TodoScreen
@@ -69,10 +68,8 @@ object SeqraRoutes {
     const val SUMMARY = "summary"
     const val SYNC = "sync"
     const val CONFLICTS = "sync-conflicts"
-    const val CONFLICT_DETAIL = "sync-conflicts/{taskId}"
 
     fun taskEdit(taskId: String) = "task/$taskId/edit"
-    fun conflictDetail(taskId: String) = "sync-conflicts/$taskId"
 }
 
 @Composable
@@ -298,21 +295,10 @@ fun SeqraNavHost(
                         ConflictListScreen(
                             snapshots = conflictSnapshots,
                             onBack = { navController.popBackStack() },
-                            onOpenDetail = { taskId -> navController.navigate(SeqraRoutes.conflictDetail(taskId)) },
-                        )
-                    }
-                    composable(
-                        route = SeqraRoutes.CONFLICT_DETAIL,
-                        arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
-                    ) { backStackEntry ->
-                        val taskId = backStackEntry.arguments?.getString("taskId")
-                        ConflictDetailScreen(
-                            snapshot = conflictSnapshots.firstOrNull { it.taskId == taskId },
-                            onBack = { navController.popBackStack() },
                             resolving = state.isWorking,
                             errorMessage = state.lastError,
-                            onKeepLocal = { taskId?.let(onResolveConflictKeepLocal) },
-                            onKeepRemote = { taskId?.let(onResolveConflictKeepRemote) },
+                            onKeepLocal = onResolveConflictKeepLocal,
+                            onKeepRemote = onResolveConflictKeepRemote,
                         )
                     }
                 }

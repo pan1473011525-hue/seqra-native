@@ -2,6 +2,10 @@ package com.seqra.mobile.ui.sync
 
 import com.seqra.mobile.data.model.SeqraTaskSnapshot
 import com.seqra.mobile.data.model.TaskConflictSnapshot
+import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.TaskPriority
+import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.data.model.TaskSyncStatus
 
 data class ConflictListItemPresentation(
     val taskId: String,
@@ -41,3 +45,29 @@ fun TaskConflictSnapshot.toFieldPresentations(): List<ConflictFieldPresentation>
 
 private fun formatDates(snapshot: SeqraTaskSnapshot): String =
     listOfNotNull(snapshot.startDate, snapshot.dueDate).joinToString(" → ").ifBlank { "未设置" }
+
+fun TaskConflictSnapshot.toLocalTaskForDisplay(): SeqraTask = localTaskSnapshot.toTaskForDisplay()
+
+val TaskConflictSnapshot.canKeepRemote: Boolean
+    get() = remoteTaskSnapshot != null
+
+private fun SeqraTaskSnapshot.toTaskForDisplay(): SeqraTask = SeqraTask(
+    id = taskId,
+    title = title,
+    module = module,
+    owner = owner,
+    startDate = startDate,
+    dueDate = dueDate,
+    status = TaskStatus.from(status),
+    priority = priority?.let(TaskPriority::from),
+    progress = progress,
+    note = note,
+    noteColor = noteColor,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    deletedAt = deletedAt,
+    sortOrder = sortOrder,
+    version = version,
+    syncStatus = TaskSyncStatus.CONFLICT,
+    lastModifiedBy = lastModifiedBy ?: "android",
+)

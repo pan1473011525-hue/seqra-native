@@ -167,15 +167,6 @@ fun SettingsScreen(
                     )
                     SeqraSettingsDivider()
                     SeqraSettingsRow(
-                        icon = Icons.Filled.Warning,
-                        title = "同步冲突",
-                        subtitle = if (conflictSnapshots.isEmpty()) "暂无未解决冲突" else "${conflictSnapshots.size} 项任务需要查看",
-                        actionTitle = "查看",
-                        enabled = true,
-                        onAction = onOpenConflictViewer,
-                    )
-                    SeqraSettingsDivider()
-                    SeqraSettingsRow(
                         icon = Icons.Filled.QrCodeScanner,
                         title = "扫码配对",
                         subtitle = "扫描电脑端二维码连接 Seqra",
@@ -202,6 +193,15 @@ fun SettingsScreen(
             }
             item {
                 SeqraSettingsSection("数据") {
+                    SeqraSettingsRow(
+                        icon = Icons.Filled.Warning,
+                        title = "同步冲突",
+                        subtitle = if (conflictSnapshots.isEmpty()) "暂无未解决冲突" else "${conflictSnapshots.size} 项任务需要查看",
+                        actionTitle = "查看",
+                        enabled = true,
+                        onAction = onOpenConflictViewer,
+                    )
+                    SeqraSettingsDivider()
                     SeqraSettingsRow(Icons.Filled.Delete, "回收站", "${state.deletedTasks.size} 项", "查看", onAction = onRecycleBin)
                 }
             }
