@@ -6,7 +6,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val seqraVersionName = "1.4.1"
+val seqraVersionName = "1.5.1"
 
 android {
     namespace = "com.seqra.mobile"

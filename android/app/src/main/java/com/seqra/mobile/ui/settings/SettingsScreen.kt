@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.DesktopWindows
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
@@ -182,21 +181,6 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = { showQrScanner = true },
                     )
-                    if (state.pendingDailyPlacementCount > 0 || state.failedDailyPlacementCount > 0) {
-                        SeqraSettingsDivider()
-                        SeqraSettingsRow(
-                            icon = Icons.Filled.Refresh,
-                            title = "今日任务",
-                            subtitle = if (state.failedDailyPlacementCount > 0) {
-                                "同步失败，${state.pendingDailyPlacementCount} 项待重试"
-                            } else {
-                                "${state.pendingDailyPlacementCount} 项待同步"
-                            },
-                            actionTitle = "重试",
-                            enabled = !state.isWorking,
-                            onAction = onRetryDailyPlacementSync,
-                        )
-                    }
                 }
             }
             item {
