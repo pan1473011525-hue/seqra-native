@@ -122,7 +122,11 @@ fun SummaryScreen(
                     "待开始" to "${grouped[TaskStatus.TODO]?.size ?: 0}",
                     "完成率" to "$doneRate%",
                 )
-                val columns = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 3 else 6
+                val columns = when (windowInfo.widthClass) {
+                    SeqraWindowWidthClass.Compact -> 2
+                    SeqraWindowWidthClass.Medium -> 3
+                    SeqraWindowWidthClass.Expanded -> 6
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
                     stats.chunked(columns).forEach { row ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
@@ -194,9 +198,10 @@ private fun SummaryStat(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    Column(modifier = modifier.heightIn(min = if (dimensions.buttonVisualHeight <= 34.dp) 44.dp else 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, color = MaterialTheme.colorScheme.secondary.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
+        Text(label, color = MaterialTheme.colorScheme.secondary.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
     }
 }
 

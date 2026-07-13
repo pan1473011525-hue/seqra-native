@@ -46,6 +46,8 @@ import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -86,6 +88,7 @@ fun DashboardScreen(
     var completionPopoverAnchor by remember { mutableStateOf(IntRect.Zero) }
     val listState = rememberLazyListState()
     val responsive = LocalSeqraResponsiveDimensions.current
+    val windowInfo = LocalSeqraWindowInfo.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showSearchDialog || showSortPopover || showCompletionPopover)
 
@@ -119,11 +122,11 @@ fun DashboardScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("任务看板", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                        Text("任务看板", style = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text(
                             period.subtitle(today),
                             color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     }
                     SeqraCircleIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
@@ -137,7 +140,7 @@ fun DashboardScreen(
                     }
                     SeqraCircleIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
                 }
-                Spacer(Modifier.height(SeqraSpacing.sm))
+                Spacer(Modifier.height(responsive.itemSpacing))
                 SeqraSegmentedControl(
                     items = BoardPeriod.entries,
                     selected = period,

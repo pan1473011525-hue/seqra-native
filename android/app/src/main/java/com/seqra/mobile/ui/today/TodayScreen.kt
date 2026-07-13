@@ -72,6 +72,7 @@ fun TodayScreen(
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val responsive = LocalSeqraResponsiveDimensions.current
+    val windowInfo = LocalSeqraWindowInfo.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showAddSheet)
     val dateString = selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -92,27 +93,23 @@ fun TodayScreen(
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             Column(modifier = Modifier.padding(horizontal = responsive.screenHorizontalPadding, vertical = responsive.screenTopPadding)) {
-                    Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                        Text("今日任务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        if (todayItems.isNotEmpty()) {
-                            Text("${todayItems.size} 项", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            Text("今日任务", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            if (todayItems.isNotEmpty()) Text("${todayItems.size} 项", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            SeqraCapsuleButton("任务总结", onSummary, compact = true)
+                            SeqraCapsuleButton("添加", { showAddSheet = true }, icon = Icons.Filled.Add, compact = true)
                         }
                     }
                     if (pendingDailyPlacementCount > 0 || failedDailyPlacementCount > 0) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 if (failedDailyPlacementCount > 0) "同步失败 · ${pendingDailyPlacementCount} 项待同步" else "${pendingDailyPlacementCount} 项待同步",
                                 color = if (failedDailyPlacementCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                             )
                             if (failedDailyPlacementCount > 0) {
                                 Spacer(Modifier.width(SeqraSpacing.xs))
@@ -120,12 +117,23 @@ fun TodayScreen(
                             }
                         }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                        SeqraCapsuleButton("任务总结", onSummary)
-                        SeqraCapsuleButton("添加", { showAddSheet = true }, icon = Icons.Filled.Add)
+                } else {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(responsive.itemSpacing), verticalAlignment = Alignment.CenterVertically) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            Text("今日任务", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            if (todayItems.isNotEmpty()) Text("${todayItems.size} 项", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (pendingDailyPlacementCount > 0 || failedDailyPlacementCount > 0) {
+                            Text(if (failedDailyPlacementCount > 0) "同步失败 · ${pendingDailyPlacementCount} 项待同步" else "${pendingDailyPlacementCount} 项待同步", color = if (failedDailyPlacementCount > 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelMedium)
+                            if (failedDailyPlacementCount > 0) SeqraCapsuleButton("重试", onRetryDailyPlacementSync, compact = true)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            SeqraCapsuleButton("任务总结", onSummary)
+                            SeqraCapsuleButton("添加", { showAddSheet = true }, icon = Icons.Filled.Add)
+                        }
                     }
                 }
-                Spacer(Modifier.height(SeqraSpacing.sm))
+                Spacer(Modifier.height(responsive.itemSpacing))
                 SeqraDateBar(
                     label = selectedDate.format(DateTimeFormatter.ofPattern("yyyy年M月d日")),
                     onPrevious = { selectedDate = selectedDate.minusDays(1) },
