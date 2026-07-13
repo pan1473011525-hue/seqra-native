@@ -560,6 +560,59 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun resolveConflictKeepLocal(taskId: String) {
+        viewModelScope.launch {
+            runAction("已提交手机版本，等待同步", syncState = SyncState.PUSHING) {
+                val serverUrl = currentServerUrl()
+                val pairing = uiState.value.pairing
+                taskRepository.prepareConflictKeepLocal(taskId)
+                    ?: error("冲突任务不存在")
+                try {
+                    val localTasksBeforePush = taskRepository.tasks.value
+                    val result = taskRepository.pushTasks(serverUrl, pairing.deviceId)
+                    ConflictDetectionMapper.mapAndEnqueue(
+                        localTasks = localTasksBeforePush,
+                        result = result,
+                        serverUrl = serverUrl,
+                        createdAt = DateTimeFormatter.ISO_INSTANT.format(java.time.Instant.now()),
+                        queue = pendingConflictQueue,
+                    )
+                    if (result.rejected.any { it.id == taskId }) {
+                        error("电脑版本已更新，请重新选择")
+                    }
+                } catch (error: Throwable) {
+                    taskRepository.markConflict(taskId)
+                    throw error
+                }
+                pendingConflictQueue.remove(serverUrl, taskId)
+                localState.value = localState.value.copy(
+                    connectionState = ConnectionState.CONNECTED,
+                    syncState = SyncState.SUCCESS,
+                    lastStatus = "手机版本已提交",
+                    lastError = null,
+                )
+            }
+        }
+    }
+
+    fun resolveConflictKeepRemote(taskId: String) {
+        viewModelScope.launch {
+            runAction("已采用电脑版本") {
+                val serverUrl = currentServerUrl()
+                val snapshot = pendingConflictQueue.load(serverUrl).firstOrNull { it.taskId == taskId }
+                    ?: error("冲突记录不存在")
+                taskRepository.applyConflictRemote(snapshot)
+                    ?: error("暂无完整电脑版本，无法覆盖本地任务")
+                pendingConflictQueue.remove(serverUrl, taskId)
+                localState.value = localState.value.copy(
+                    syncState = SyncState.SUCCESS,
+                    lastStatus = "已采用电脑版本",
+                    lastError = null,
+                )
+            }
+        }
+    }
+
     fun showPairingPlaceholder() {
         localState.value = localState.value.copy(
             lastStatus = "请输入电脑端 IP 和端口完成配对",

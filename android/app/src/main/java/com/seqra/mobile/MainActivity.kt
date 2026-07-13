@@ -72,6 +72,8 @@ class MainActivity : ComponentActivity() {
                         onActivatePairedProfile = viewModel::activatePairedProfile,
                         onPullTasks = viewModel::pullTasks,
                         onPushTasks = viewModel::pushTasks,
+                        onResolveConflictKeepLocal = viewModel::resolveConflictKeepLocal,
+                        onResolveConflictKeepRemote = viewModel::resolveConflictKeepRemote,
                         onSaveTaskQuickEdit = viewModel::updateTaskQuickEdit,
                         onCreateTask = viewModel::createTask,
                         onUpdateTask = viewModel::updateTask,

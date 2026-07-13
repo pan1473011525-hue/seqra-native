@@ -7,6 +7,7 @@ import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.TaskConflictSnapshot
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
@@ -457,6 +458,31 @@ class TaskRepository(
         }
         saveSnapshot(_tasks.value, currentServerUrl())
         return savedTask
+    }
+
+    suspend fun prepareConflictKeepLocal(taskId: String): SeqraTask? {
+        val task = _tasks.value.firstOrNull { it.id == taskId } ?: return null
+        val prepared = ConflictResolutionMapper.prepareLocalTask(task)
+        _tasks.value = _tasks.value.map { if (it.id == taskId) prepared else it }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return prepared
+    }
+
+    suspend fun applyConflictRemote(snapshot: TaskConflictSnapshot): SeqraTask? {
+        val remoteTask = ConflictResolutionMapper.remoteSnapshotToTask(snapshot) ?: return null
+        if (_tasks.value.none { it.id == remoteTask.id }) return null
+        _tasks.value = _tasks.value.map { if (it.id == remoteTask.id) remoteTask else it }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return remoteTask
+    }
+
+    suspend fun markConflict(taskId: String): SeqraTask? {
+        var conflicted: SeqraTask? = null
+        _tasks.value = _tasks.value.map { task ->
+            if (task.id == taskId) task.copy(syncStatus = TaskSyncStatus.CONFLICT).also { conflicted = it } else task
+        }
+        saveSnapshot(_tasks.value, currentServerUrl())
+        return conflicted
     }
 
     private suspend fun saveSnapshot(tasks: List<SeqraTask>, serverUrl: String) {

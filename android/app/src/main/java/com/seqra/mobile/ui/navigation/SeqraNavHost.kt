@@ -90,6 +90,8 @@ fun SeqraNavHost(
     onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
+    onResolveConflictKeepLocal: (String) -> Unit,
+    onResolveConflictKeepRemote: (String) -> Unit,
     onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
     onCreateTask: (SeqraTask) -> Unit,
     onUpdateTask: (SeqraTask) -> Unit,
@@ -298,6 +300,10 @@ fun SeqraNavHost(
                         ConflictDetailScreen(
                             snapshot = conflictSnapshots.firstOrNull { it.taskId == taskId },
                             onBack = { navController.popBackStack() },
+                            resolving = state.isWorking,
+                            errorMessage = state.lastError,
+                            onKeepLocal = { taskId?.let(onResolveConflictKeepLocal) },
+                            onKeepRemote = { taskId?.let(onResolveConflictKeepRemote) },
                         )
                     }
                 }
