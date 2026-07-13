@@ -36,6 +36,9 @@ import com.seqra.mobile.ui.components.SeqraSummaryActionBar
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -67,6 +70,8 @@ fun SummaryScreen(
     val doneCount = grouped[TaskStatus.DONE]?.size ?: 0
     val doneRate = if (filteredTasks.isEmpty()) 0 else doneCount * 100 / filteredTasks.size
     val listState = rememberLazyListState()
+    val responsive = LocalSeqraResponsiveDimensions.current
+    val windowInfo = LocalSeqraWindowInfo.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     val navigationInset = with(androidx.compose.ui.platform.LocalDensity.current) {
         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
@@ -85,8 +90,8 @@ fun SummaryScreen(
             LazyColumn(
                 modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
-                contentPadding = PaddingValues(start = SeqraSpacing.lg, top = SeqraSpacing.lg, end = SeqraSpacing.lg, bottom = contentBottomPadding),
-                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
+                contentPadding = PaddingValues(start = responsive.screenHorizontalPadding, top = responsive.sectionSpacing, end = responsive.screenHorizontalPadding, bottom = contentBottomPadding),
+                verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
             ) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
@@ -109,13 +114,22 @@ fun SummaryScreen(
                 }
             }
             item {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                    SummaryStat("总计", "${filteredTasks.size}", modifier = Modifier.weight(1f))
-                    SummaryStat("已完成", "$doneCount", modifier = Modifier.weight(1f))
-                    SummaryStat("推进中", "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}", modifier = Modifier.weight(1f))
-                    SummaryStat("规划中", "${grouped[TaskStatus.PLANNING]?.size ?: 0}", modifier = Modifier.weight(1f))
-                    SummaryStat("待开始", "${grouped[TaskStatus.TODO]?.size ?: 0}", modifier = Modifier.weight(1f))
-                    SummaryStat("完成率", "$doneRate%", modifier = Modifier.weight(1f))
+                val stats = listOf(
+                    "总计" to "${filteredTasks.size}",
+                    "已完成" to "$doneCount",
+                    "推进中" to "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}",
+                    "规划中" to "${grouped[TaskStatus.PLANNING]?.size ?: 0}",
+                    "待开始" to "${grouped[TaskStatus.TODO]?.size ?: 0}",
+                    "完成率" to "$doneRate%",
+                )
+                val columns = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 3 else 6
+                Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
+                    stats.chunked(columns).forEach { row ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                            row.forEach { (label, value) -> SummaryStat(label, value, modifier = Modifier.weight(1f)) }
+                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
             if (filteredTasks.isEmpty()) {

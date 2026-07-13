@@ -12,6 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
@@ -59,6 +61,8 @@ fun TaskEditorScreen(
     var showDueDatePicker by remember { mutableStateOf(false) }
     var showModulePicker by remember { mutableStateOf(false) }
     val canSave = title.isNotBlank() && module.isNotBlank()
+    val responsive = LocalSeqraResponsiveDimensions.current
+    val windowInfo = com.seqra.mobile.ui.theme.LocalSeqraWindowInfo.current
 
     Scaffold(
         topBar = {
@@ -84,8 +88,8 @@ fun TaskEditorScreen(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(SeqraSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
+                .padding(horizontal = responsive.screenHorizontalPadding, vertical = responsive.sectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(responsive.sectionSpacing),
         ) {
             EditorPanel("任务信息") {
                 OutlinedTextField(
@@ -137,7 +141,12 @@ fun TaskEditorScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
+                        OutlinedButton(onClick = { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth()) { Text("开始 $startDate") }
+                        OutlinedButton(onClick = { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth()) { Text("截止 $dueDate") }
+                    }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     OutlinedButton(onClick = { showStartDatePicker = true }, modifier = Modifier.weight(1f)) {
                         Text("开始 $startDate")
                     }
@@ -213,7 +222,7 @@ fun TaskEditorScreen(
                     label = { Text("备注") },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 118.dp),
+                        .heightIn(min = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 96.dp else 118.dp),
                     maxLines = 8,
                 )
             }

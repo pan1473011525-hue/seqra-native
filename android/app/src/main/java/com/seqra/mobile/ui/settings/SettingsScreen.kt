@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,6 +61,7 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.data.model.ConnectionState
 import com.seqra.mobile.data.model.PairingPayload
 import com.seqra.mobile.data.model.PairingPayloadParser
@@ -96,6 +98,7 @@ fun SettingsScreen(
     var showQrScanner by rememberSaveable { mutableStateOf(false) }
     var pairingInputError by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
+    val responsive = LocalSeqraResponsiveDimensions.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog)
 
@@ -111,11 +114,11 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = SeqraSpacing.md)
+                .padding(horizontal = responsive.screenHorizontalPadding)
                 .nestedScroll(liquidBarController.nestedScrollConnection),
             state = listState,
             contentPadding = PaddingValues(bottom = contentBottomPadding),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
         ) {
             item {
                 Text(
@@ -414,12 +417,13 @@ private fun PairingDialog(
     onVerifyManual: (String) -> Unit,
     inputError: String?,
 ) {
+    val responsive = LocalSeqraResponsiveDimensions.current
     var ip by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.ip) }
     var port by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.port.ifBlank { "3100" }) }
 
     Dialog(onDismissRequest = onDismiss) {
         SeqraSurface(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = responsive.dialogMaxWidth).padding(responsive.screenHorizontalPadding),
             shape = RoundedCornerShape(26.dp),
             shadow = 8.dp,
         ) {
@@ -462,9 +466,10 @@ private fun PairingConfirmationDialog(
     onCancel: () -> Unit,
 ) {
     val candidate = state.pairingCandidate ?: return
+    val responsive = LocalSeqraResponsiveDimensions.current
     Dialog(onDismissRequest = onCancel) {
         SeqraSurface(
-            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            modifier = Modifier.fillMaxWidth().widthIn(max = responsive.dialogMaxWidth).padding(responsive.screenHorizontalPadding),
             shape = RoundedCornerShape(26.dp),
             shadow = 8.dp,
         ) {

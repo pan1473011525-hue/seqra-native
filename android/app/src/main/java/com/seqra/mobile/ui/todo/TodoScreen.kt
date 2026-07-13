@@ -44,6 +44,7 @@ import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -74,6 +75,7 @@ fun TodoScreen(
     var sortMode by rememberSaveable { mutableStateOf(TodoSortMode.Deadline) }
     var showSortMenu by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val responsive = LocalSeqraResponsiveDimensions.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showSearchDialog || showSortMenu)
 
@@ -104,11 +106,11 @@ fun TodoScreen(
         topBar = {
             Column(
                 modifier = Modifier.padding(
-                    start = SeqraSpacing.lg,
-                    end = SeqraSpacing.lg,
+                    start = responsive.screenHorizontalPadding,
+                    end = responsive.screenHorizontalPadding,
                     top = SeqraSpacing.md,
                 ),
-                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

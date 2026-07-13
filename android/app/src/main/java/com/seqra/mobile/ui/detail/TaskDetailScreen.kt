@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
@@ -88,14 +90,16 @@ fun TaskDetailScreen(
         var note by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(task.note.orEmpty()) }
         var savedHint by rememberSaveable(task.id, task.updatedAt) { mutableStateOf(false) }
         val colorPreset = ColorPresetMapper.fromKey(task.noteColor)
+        val responsive = LocalSeqraResponsiveDimensions.current
+        val windowInfo = com.seqra.mobile.ui.theme.LocalSeqraWindowInfo.current
 
         Column(
             modifier = Modifier
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(SeqraSpacing.md),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
+                .padding(horizontal = responsive.screenHorizontalPadding, vertical = responsive.sectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(responsive.sectionSpacing),
         ) {
             SeqraPanel {
                 Row(
@@ -132,11 +136,21 @@ fun TaskDetailScreen(
 
             SeqraPanel {
                 Text("完整信息", style = MaterialTheme.typography.titleMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
+                        DetailMetric("开始日期", task.startDate ?: "未定")
+                        DetailMetric("截止日期", task.dueDate ?: "未定")
+                    }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     DetailMetric("开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
                     DetailMetric("截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
+                    Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
+                        DetailMetric("优先级", task.priority?.label ?: "无优先级")
+                        DetailMetric("进度", task.status.label)
+                    }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                     DetailMetric("优先级", task.priority?.label ?: "无优先级", modifier = Modifier.weight(1f))
                     DetailMetric("进度", task.status.label, modifier = Modifier.weight(1f))
                 }

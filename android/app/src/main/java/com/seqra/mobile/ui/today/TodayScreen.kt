@@ -41,6 +41,7 @@ import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -63,6 +64,7 @@ fun TodayScreen(
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
+    val responsive = LocalSeqraResponsiveDimensions.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showAddSheet)
     val dateString = selectedDate.format(DateTimeFormatter.ISO_LOCAL_DATE)
@@ -82,7 +84,7 @@ fun TodayScreen(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets.statusBars,
         topBar = {
-            Column(modifier = Modifier.padding(horizontal = SeqraSpacing.lg, vertical = SeqraSpacing.sm)) {
+            Column(modifier = Modifier.padding(horizontal = responsive.screenHorizontalPadding, vertical = responsive.screenTopPadding)) {
                     Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -140,12 +142,12 @@ fun TodayScreen(
                 modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
                 contentPadding = PaddingValues(
-                    start = SeqraSpacing.lg,
-                    top = SeqraSpacing.lg,
-                    end = SeqraSpacing.lg,
+                    start = responsive.screenHorizontalPadding,
+                    top = responsive.sectionSpacing,
+                    end = responsive.screenHorizontalPadding,
                     bottom = contentBottomPadding,
                 ),
-                verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
             ) {
                 item {
                     Text(
