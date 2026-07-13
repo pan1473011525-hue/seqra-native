@@ -10,7 +10,9 @@ import com.seqra.mobile.data.model.PendingDailyPlacementMutation
 import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
+import com.seqra.mobile.data.model.TaskConflictSnapshot
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -156,6 +158,26 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun loadConflictSnapshots(serverUrl: String): List<TaskConflictSnapshot> {
+        val raw = context.seqraDataStore.data
+            .first()[stringPreferencesKey(conflictSnapshotKey(serverUrl))]
+            .orEmpty()
+        return TaskConflictSnapshotCodec.decodeAll(raw)
+    }
+
+    suspend fun saveConflictSnapshots(serverUrl: String, snapshots: List<TaskConflictSnapshot>) {
+        context.seqraDataStore.edit { prefs ->
+            prefs[stringPreferencesKey(conflictSnapshotKey(serverUrl))] =
+                TaskConflictSnapshotCodec.encodeAll(snapshots)
+        }
+    }
+
+    suspend fun clearConflictSnapshots(serverUrl: String) {
+        context.seqraDataStore.edit { prefs ->
+            prefs.remove(stringPreferencesKey(conflictSnapshotKey(serverUrl)))
+        }
+    }
+
     suspend fun saveModuleSnapshot(modules: List<SeqraModule>, serverUrl: String) {
         val key = moduleCacheKey(serverUrl)
         context.seqraDataStore.edit { prefs ->
@@ -181,6 +203,11 @@ class SettingsDataStore(private val context: Context) {
     private fun mutationCacheKey(serverUrl: String): String {
         val normalized = serverUrl.trim().trimEnd('/').lowercase().ifBlank { "unpaired" }
         return "cache_daily_mutations_${normalized.hashCode().toString(36)}"
+    }
+
+    private fun conflictSnapshotKey(serverUrl: String): String {
+        val normalized = normalizeServerUrl(serverUrl).ifBlank { "unpaired" }
+        return "conflict_snapshots_$normalized"
     }
 
     private fun normalizeServerUrl(rawValue: String): String {
