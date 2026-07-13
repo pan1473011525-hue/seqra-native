@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -74,6 +75,7 @@ import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import kotlin.math.roundToInt
 
 enum class SeqraLiquidBarState { Expanded, Collapsed }
@@ -154,20 +156,21 @@ fun SeqraLiquidBar(
     modifier: Modifier = Modifier,
     expandedContent: @Composable RowScope.() -> Unit,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val transition = updateTransition(collapsed, label = "liquid-bar")
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterEnd) {
         val width by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "width",
-        ) { if (it) 54.dp else maxWidth }
+        ) { if (it) dimensions.liquidBarCollapsedSize else maxWidth.coerceAtMost(dimensions.liquidBarMaxWidth) }
         val height by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "height",
-        ) { if (it) 54.dp else 56.dp }
+        ) { if (it) dimensions.liquidBarCollapsedSize else dimensions.liquidBarExpandedHeight }
         val radius by transition.animateDp(
             transitionSpec = { tween(200, easing = FastOutSlowInEasing) },
             label = "corner-radius",
-        ) { if (it) 27.dp else 29.dp }
+        ) { if (it) dimensions.liquidBarCollapsedSize / 2 else dimensions.liquidBarExpandedHeight / 2 }
         val expandedAlpha by transition.animateFloat(
             transitionSpec = { tween(120, easing = FastOutSlowInEasing) },
             label = "expanded-alpha",
@@ -198,14 +201,14 @@ fun SeqraLiquidBar(
             )
             Box(
                 modifier = Modifier
-                    .size(54.dp)
+                    .size(dimensions.liquidBarCollapsedSize)
                     .graphicsLayer { alpha = collapsedAlpha }
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.primary.copy(alpha = .92f))
                     .clickable { onCollapsedChange(false) },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(collapsedIcon, collapsedContentDescription, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(collapsedIcon, collapsedContentDescription, tint = Color.White, modifier = Modifier.size(dimensions.liquidBarIconSize))
             }
         }
     }
@@ -219,6 +222,7 @@ fun SeqraLiquidTabBar(
     onSelect: (SeqraTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     SeqraLiquidBar(
         collapsed = collapsed,
         onCollapsedChange = onCollapsedChange,
@@ -230,14 +234,14 @@ fun SeqraLiquidTabBar(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(46.dp)
+                    .height(dimensions.liquidBarItemHeight)
                     .clip(RoundedCornerShape(23.dp))
                     .background(if (tab == current) MaterialTheme.colorScheme.primary else Color.Transparent)
                     .clickable { onSelect(tab) },
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(18.dp), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
+                    Icon(tab.icon, contentDescription = tab.title, modifier = Modifier.size(dimensions.liquidBarIconSize), tint = if (tab == current) Color.White else SeqraColors.tabInactive)
                     Text(tab.title, style = MaterialTheme.typography.labelSmall, color = if (tab == current) Color.White else SeqraColors.tabInactive)
                 }
             }
@@ -303,33 +307,47 @@ fun SeqraLiquidActionItem(
 
 @Composable
 fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     Box(
         modifier = Modifier
-            .size(42.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .size(dimensions.iconButtonTouchSize)
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = contentDescription, tint = if (enabled) MaterialTheme.colorScheme.onSurface else SeqraColors.tertiaryText) }
+    ) {
+        Box(
+            modifier = Modifier.size(dimensions.iconButtonVisualSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(dimensions.iconButtonVisualSize * .48f), tint = if (enabled) MaterialTheme.colorScheme.onSurface else SeqraColors.tertiaryText)
+        }
+    }
 }
 
 @Composable
 fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val horizontalPad = if (compact) 10.dp else 14.dp
-    val verticalPad = if (compact) 4.dp else 8.dp
+    val verticalPad = if (compact) 3.dp else 6.dp
     val textStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
     val iconSize = if (compact) 14.dp else 16.dp
-    Row(
+    Box(
         modifier = modifier
-            .clip(SeqraRadius.pill.shape)
-            .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = horizontalPad, vertical = verticalPad),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
+        Row(
+            modifier = Modifier
+                .heightIn(min = dimensions.buttonVisualHeight)
+                .clip(SeqraRadius.pill.shape)
+                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                .padding(horizontal = horizontalPad, vertical = verticalPad),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
         if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
         Text(text, style = textStyle, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+        }
     }
 }
 
