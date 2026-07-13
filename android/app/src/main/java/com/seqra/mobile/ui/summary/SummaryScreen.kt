@@ -29,7 +29,7 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
-import com.seqra.mobile.ui.components.SeqraHeaderActionButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraSummaryActionBar
@@ -106,9 +106,9 @@ fun SummaryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeqraHeaderActionButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
+                        SeqraCircleIconButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
                         Text(period.labelFor(referenceDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        SeqraHeaderActionButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
+                        SeqraCircleIconButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
                     }
                 }
             }
@@ -179,7 +179,13 @@ fun SummaryScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                .padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                .fillMaxWidth()
+                .widthIn(max = responsive.contentMaxWidth)
+                .padding(
+                    start = responsive.screenHorizontalPadding,
+                    end = responsive.screenHorizontalPadding,
+                    bottom = responsive.sectionSpacing * .5f,
+                ),
         )
     }
 }

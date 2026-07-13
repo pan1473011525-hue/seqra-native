@@ -2,10 +2,12 @@ package com.seqra.mobile.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -311,6 +313,18 @@ fun SeqraNavHost(
         }
         }
         if (isMainTab && selectedTaskId == null) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .fillMaxWidth()
+                    .height(responsive.liquidBarExpandedHeight + responsive.sectionSpacing)
+                    .clickable(
+                        indication = null,
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        onClick = {},
+                    ),
+            )
             SeqraLiquidTabBar(
                 current = SeqraTab.entries.first { it.route == currentRoute },
                 collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,

@@ -361,11 +361,12 @@ private fun PairedComputerCard(
         shadow = 1.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(dimensions.cardPadding),
-                horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
-                verticalAlignment = Alignment.Top,
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(dimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(dimensions.itemSpacing)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -384,25 +385,32 @@ private fun PairedComputerCard(
                         maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                    modifier = Modifier.widthIn(min = 96.dp),
+                ) {
                     SeqraStatusPill(state.connectionState.label, statusColor)
                     state.lastCheckedAt?.let { checkedAt ->
-                        Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall)
+                        Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }
-                    Text(
-                        text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
-                        color = statusColor,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    SeqraCapsuleButton(
+                        "重新检测",
+                        onTestConnection,
+                        enabled = !state.isWorking && state.isPaired,
+                        icon = Icons.Filled.Refresh,
+                        compact = true,
+                        modifier = Modifier.widthIn(min = 96.dp),
                     )
                 }
-                SeqraCapsuleButton(
-                    "重新检测",
-                    onTestConnection,
-                    enabled = !state.isWorking && state.isPaired,
-                    icon = Icons.Filled.Refresh,
-                    compact = true,
-                    modifier = Modifier.widthIn(min = 96.dp),
+                }
+                Text(
+                    text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
+                    color = statusColor,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 2,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }
