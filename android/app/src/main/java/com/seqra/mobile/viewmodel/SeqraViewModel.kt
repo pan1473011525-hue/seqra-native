@@ -13,6 +13,7 @@ import com.seqra.mobile.data.local.PairingInfo
 import com.seqra.mobile.data.local.PendingConflictQueue
 import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.notification.DeadlineReminderScheduler
+import com.seqra.mobile.notification.SeqraNotificationManager
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.ConnectionFailureKind
 import com.seqra.mobile.data.model.ConnectionState
@@ -36,6 +37,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -87,6 +89,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private val taskRepository = TaskRepository(apiClient, settingsDataStore)
     private val pendingConflictQueue = PendingConflictQueue(settingsDataStore)
     private val deadlineReminderScheduler = DeadlineReminderScheduler(application, settingsDataStore)
+    private val notificationManager = SeqraNotificationManager(application)
     private val localState = MutableStateFlow(SyncUiState())
     private val healthMutex = Mutex()
     private val connectivityManager = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -377,6 +380,9 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                     lastPullText = "最近拉取：${timeFormatter.format(LocalDateTime.now())}",
                     lastError = null,
                 )
+                if (settingsDataStore.notificationPreferences.first().syncEnabled) {
+                    notificationManager.showSyncResult("同步完成", "已同步 ${remoteTasks.count { it.deletedAt == null }} 项任务")
+                }
                 syncDailyPlacementMutations(serverUrl, manual = false)
             }
         }
@@ -566,6 +572,9 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                     lastStatus = "推送完成：成功 ${result.accepted.size} 项，冲突/失败 ${result.rejected.size} 项",
                     lastError = result.rejected.firstOrNull()?.reason?.let(::friendlyServerReason),
                 )
+                if (settingsDataStore.notificationPreferences.first().syncEnabled) {
+                    notificationManager.showSyncResult("同步完成", "已同步 ${result.accepted.size} 项任务")
+                }
                 syncDailyPlacementMutations(serverUrl, manual = false)
             }
         }

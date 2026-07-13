@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -821,6 +822,42 @@ fun SeqraEmptyState(icon: ImageVector, title: String, message: String, modifier:
         Spacer(Modifier.height(if (compact) dimensions.itemSpacing else SeqraSpacing.sm))
         Text(title, style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         Text(message, color = MaterialTheme.colorScheme.secondary, style = if (compact) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun SeqraSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    contentDescription: String? = null,
+) {
+    val trackColor = if (checked) SeqraColors.success else MaterialTheme.colorScheme.outline.copy(alpha = .34f)
+    Box(
+        modifier = modifier
+            .width(64.dp)
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled) { onCheckedChange(!checked) },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(56.dp)
+                .height(32.dp)
+                .clip(RoundedCornerShape(999.dp))
+                .background(trackColor.copy(alpha = if (checked) .95f else .58f))
+                .border(1.dp, trackColor.copy(alpha = .54f), RoundedCornerShape(999.dp)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(if (checked) Alignment.CenterEnd else Alignment.CenterStart)
+                    .padding(horizontal = 3.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface),
+            )
+        }
     }
 }
 

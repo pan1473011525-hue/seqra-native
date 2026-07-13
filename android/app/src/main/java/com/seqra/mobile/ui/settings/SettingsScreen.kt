@@ -103,6 +103,8 @@ fun SettingsScreen(
     onRecycleBin: () -> Unit,
     conflictSnapshots: List<TaskConflictSnapshot> = emptyList(),
     onOpenConflictViewer: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -221,9 +223,9 @@ fun SettingsScreen(
                         onAction = { showThemeDialog = true },
                     )
                     SeqraSettingsDivider()
-                    SeqraSettingsRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
+                    SeqraSettingsRow(Icons.Filled.Notifications, "通知设置", "本地提醒", "查看", onAction = onOpenNotificationSettings)
                     SeqraSettingsDivider()
-                    SeqraSettingsRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
+                    SeqraSettingsRow(Icons.Filled.Info, "关于我们", "序格 Android", "查看", onAction = onOpenAbout)
                 }
             }
             if (state.pairedServerProfiles.size > 1) {

@@ -90,6 +90,10 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    val scheduledDeadlineTaskCount: Flow<Int> = context.seqraDataStore.data.map { prefs ->
+        prefs[scheduledDeadlineTaskIdsKey].orEmpty().split(',').count { it.isNotBlank() }
+    }
+
     suspend fun saveThemeMode(themeMode: ThemeMode) {
         context.seqraDataStore.edit { prefs ->
             prefs[themeModeKey] = themeMode.storageValue

@@ -47,6 +47,8 @@ import com.seqra.mobile.ui.detail.TaskDetailScreen
 import com.seqra.mobile.ui.editor.TaskEditorScreen
 import com.seqra.mobile.ui.recyclebin.RecycleBinScreen
 import com.seqra.mobile.ui.settings.SettingsScreen
+import com.seqra.mobile.ui.settings.NotificationSettingsScreen
+import com.seqra.mobile.ui.settings.AboutScreen
 import com.seqra.mobile.ui.summary.SummaryScreen
 import com.seqra.mobile.ui.sync.SyncScreen
 import com.seqra.mobile.ui.sync.ConflictListScreen
@@ -71,6 +73,8 @@ object SeqraRoutes {
     const val SUMMARY = "summary"
     const val SYNC = "sync"
     const val CONFLICTS = "sync-conflicts"
+    const val NOTIFICATION_SETTINGS = "notification-settings"
+    const val ABOUT = "about"
 
     fun taskEdit(taskId: String) = "task/$taskId/edit"
 }
@@ -241,6 +245,8 @@ fun SeqraNavHost(
                             onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
                             conflictSnapshots = conflictSnapshots,
                             onOpenConflictViewer = { navController.navigate(SeqraRoutes.CONFLICTS) },
+                            onOpenNotificationSettings = { navController.navigate(SeqraRoutes.NOTIFICATION_SETTINGS) },
+                            onOpenAbout = { navController.navigate(SeqraRoutes.ABOUT) },
                             onFeedbackShown = onFeedbackShown,
                         )
                     }
@@ -304,6 +310,12 @@ fun SeqraNavHost(
                             onKeepLocal = onResolveConflictKeepLocal,
                             onKeepRemote = onResolveConflictKeepRemote,
                         )
+                    }
+                    composable(SeqraRoutes.NOTIFICATION_SETTINGS) {
+                        NotificationSettingsScreen(onBack = { navController.popBackStack() })
+                    }
+                    composable(SeqraRoutes.ABOUT) {
+                        AboutScreen(onBack = { navController.popBackStack() })
                     }
                 }
             }
