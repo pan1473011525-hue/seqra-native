@@ -16,13 +16,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,6 +38,10 @@ import com.seqra.mobile.data.model.TaskSyncStatus
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.components.StatusPill
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraFormActionButton
+import com.seqra.mobile.ui.components.SeqraFormTextField
 import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
@@ -62,9 +61,7 @@ fun TaskDetailScreen(
                 title = "任务详情",
                 onBack = onBack,
                 actions = {
-                    IconButton(onClick = onEdit) {
-                        Icon(Icons.Filled.Edit, contentDescription = "编辑")
-                    }
+                    SeqraCircleIconButton(Icons.Filled.Edit, "编辑", onEdit)
                 },
             )
         },
@@ -169,11 +166,12 @@ fun TaskDetailScreen(
                     TaskStatus.entries.chunked(2).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                             row.forEach { s ->
-                                FilterChip(
-                                    modifier = Modifier.weight(1f),
-                                    selected = selectedStatus == s,
+                                SeqraCapsuleButton(
+                                    text = s.label,
                                     onClick = { selectedStatus = s },
-                                    label = { Text(s.label) },
+                                    selected = selectedStatus == s,
+                                    compact = true,
+                                    modifier = Modifier.weight(1f),
                                 )
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -187,22 +185,20 @@ fun TaskDetailScreen(
                     Text("便签", style = MaterialTheme.typography.titleMedium)
                     Text("快速更新", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                OutlinedTextField(
+                SeqraFormTextField(
                     value = note,
                     onValueChange = { note = it },
+                    label = "便签内容",
+                    placeholder = "补充任务说明、推进记录或上下文",
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 4,
-                    label = { Text("便签内容") },
-                    placeholder = { Text("补充任务说明、推进记录或上下文") },
+                    singleLine = false,
+                    maxLines = 8,
                 )
-                Button(onClick = { onSaveQuickEdit(selectedStatus, note); savedHint = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("应用调整", fontWeight = FontWeight.SemiBold)
-                }
+                SeqraFormActionButton("应用调整", { onSaveQuickEdit(selectedStatus, note); savedHint = true }, modifier = Modifier.fillMaxWidth(), selected = true)
             }
 
-            OutlinedButton(onClick = onDelete, modifier = Modifier.fillMaxWidth()) {
-                Text("删除任务", color = MaterialTheme.colorScheme.error)
-            }
+            SeqraFormActionButton("删除任务", onDelete, modifier = Modifier.fillMaxWidth(), destructive = true)
             Spacer(Modifier.height(SeqraSpacing.md))
         }
     }

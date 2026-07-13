@@ -6,11 +6,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
@@ -21,6 +27,10 @@ import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
+import com.seqra.mobile.ui.components.SeqraCapsuleButton
+import com.seqra.mobile.ui.components.SeqraCompactPopover
+import com.seqra.mobile.ui.components.SeqraFormActionButton
+import com.seqra.mobile.ui.components.SeqraFormTextField
 import com.seqra.mobile.ui.theme.ColorPresetMapper
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import java.time.Instant
@@ -60,6 +70,7 @@ fun TaskEditorScreen(
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showDueDatePicker by remember { mutableStateOf(false) }
     var showModulePicker by remember { mutableStateOf(false) }
+    var moduleAnchorBounds by remember { mutableStateOf<IntRect?>(null) }
     val canSave = title.isNotBlank() && module.isNotBlank()
     val responsive = LocalSeqraResponsiveDimensions.current
     val windowInfo = com.seqra.mobile.ui.theme.LocalSeqraWindowInfo.current
@@ -70,16 +81,17 @@ fun TaskEditorScreen(
                 title = if (isEditing) "编辑任务" else "新建任务",
                 onBack = onBack,
                 actions = {
-                    TextButton(
+                    SeqraCapsuleButton(
+                        text = "保存",
                         onClick = {
                             if (canSave) {
                                 onSave(buildTask(existingTask, title, module, owner, startDate, dueDate, status, priority, note, noteColor))
                             }
                         },
                         enabled = canSave,
-                    ) {
-                        Text("保存")
-                    }
+                        selected = true,
+                        compact = true,
+                    )
                 },
             )
         },
@@ -92,67 +104,61 @@ fun TaskEditorScreen(
             verticalArrangement = Arrangement.spacedBy(responsive.sectionSpacing),
         ) {
             EditorPanel("任务信息") {
-                OutlinedTextField(
+                SeqraFormTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("任务名称 *") },
+                    label = "任务名称 *",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
-                ExposedDropdownMenuBox(
-                    expanded = showModulePicker,
-                    onExpandedChange = {
-                        if (moduleNames.isNotEmpty()) showModulePicker = !showModulePicker
-                    },
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onGloballyPositioned { coordinates ->
+                            val bounds = coordinates.boundsInWindow()
+                            moduleAnchorBounds = IntRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
+                        }
+                        .clickable(enabled = moduleNames.isNotEmpty()) {
+                            showModulePicker = !showModulePicker
+                        },
                 ) {
-                    OutlinedTextField(
+                    SeqraFormTextField(
                         value = module.ifBlank { "暂无模块" },
                         onValueChange = {},
                         readOnly = true,
                         enabled = moduleNames.isNotEmpty(),
-                        label = { Text("模块分类") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = showModulePicker)
-                        },
-                        modifier = Modifier
-                            .menuAnchor()
-                            .fillMaxWidth(),
+                        label = "模块分类",
+                        modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
+                        trailingContent = {
+                            Icon(Icons.Filled.ExpandMore, contentDescription = "选择模块", tint = MaterialTheme.colorScheme.secondary)
+                        },
                     )
-                    ExposedDropdownMenu(
+                    SeqraCompactPopover(
                         expanded = showModulePicker,
-                        onDismissRequest = { showModulePicker = false },
+                        onDismiss = { showModulePicker = false },
+                        anchorBounds = moduleAnchorBounds,
                     ) {
                         moduleNames.forEach { option ->
-                            DropdownMenuItem(
-                                text = { Text(option) },
-                                onClick = {
-                                    module = option
-                                    showModulePicker = false
-                                },
-                            )
+                            SeqraCapsuleButton(option, { module = option; showModulePicker = false }, selected = module == option, compact = true)
                         }
                     }
                 }
-                OutlinedTextField(
+                SeqraFormTextField(
                     value = owner,
                     onValueChange = { owner = it },
-                    label = { Text("负责人") },
+                    label = "负责人",
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                 )
                 if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
                     Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
-                        OutlinedButton(onClick = { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth()) { Text("开始 $startDate") }
-                        OutlinedButton(onClick = { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth()) { Text("截止 $dueDate") }
+                        SeqraFormActionButton("开始 $startDate", { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth())
+                        SeqraFormActionButton("截止 $dueDate", { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth())
                     }
                 } else Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    OutlinedButton(onClick = { showStartDatePicker = true }, modifier = Modifier.weight(1f)) {
-                        Text("开始 $startDate")
-                    }
-                    OutlinedButton(onClick = { showDueDatePicker = true }, modifier = Modifier.weight(1f)) {
-                        Text("截止 $dueDate")
-                    }
+                    SeqraFormActionButton("开始 $startDate", { showStartDatePicker = true }, modifier = Modifier.weight(1f))
+                    SeqraFormActionButton("截止 $dueDate", { showDueDatePicker = true }, modifier = Modifier.weight(1f))
                 }
             }
 
@@ -160,21 +166,13 @@ fun TaskEditorScreen(
                 Text("优先级", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskPriority.entries.forEach { p ->
-                        FilterChip(
-                            selected = priority == p,
-                            onClick = { priority = p },
-                            label = { Text(p.label) },
-                        )
+                        SeqraCapsuleButton(p.label, { priority = p }, selected = priority == p, compact = true)
                     }
                 }
                 Text("进度", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskStatus.entries.forEach { s ->
-                        FilterChip(
-                            selected = status == s,
-                            onClick = { status = s },
-                            label = { Text(s.label) },
-                        )
+                        SeqraCapsuleButton(s.label, { status = s }, selected = status == s, compact = true)
                     }
                 }
                 Text("卡片颜色", style = MaterialTheme.typography.labelLarge)
@@ -182,29 +180,11 @@ fun TaskEditorScreen(
                     ColorPresetMapper.presets.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                             row.forEach { preset ->
-                                FilterChip(
+                                SeqraFormActionButton(
+                                    text = preset.displayName,
+                                    onClick = { noteColor = preset.key },
                                     modifier = Modifier.weight(1f),
                                     selected = noteColor == preset.key,
-                                    onClick = { noteColor = preset.key },
-                                    label = {
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xxs),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Box(
-                                                Modifier
-                                                    .size(8.dp)
-                                                    .clip(CircleShape)
-                                                    .background(preset.accent),
-                                            )
-                                            Text(preset.displayName)
-                                        }
-                                    },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = preset.background,
-                                        selectedLabelColor = preset.accent,
-                                    ),
-                                    border = BorderStroke(1.dp, if (noteColor == preset.key) preset.border else MaterialTheme.colorScheme.outline.copy(alpha = 0.46f)),
                                 )
                             }
                             repeat(3 - row.size) {
@@ -216,13 +196,16 @@ fun TaskEditorScreen(
             }
 
             EditorPanel("便签") {
-                OutlinedTextField(
+                SeqraFormTextField(
                     value = note,
                     onValueChange = { note = it },
-                    label = { Text("备注") },
+                    label = "备注",
+                    placeholder = "补充任务说明、推进记录或上下文",
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 96.dp else 118.dp),
+                    singleLine = false,
+                    minLines = 4,
                     maxLines = 8,
                 )
             }
@@ -242,7 +225,7 @@ fun TaskEditorScreen(
         DatePickerDialog(
             onDismissRequest = { showStartDatePicker = false },
             confirmButton = {
-                TextButton(onClick = {
+                SeqraCapsuleButton(text = "确定", onClick = {
                     dpState.selectedDateMillis?.let { millis ->
                         startDate = Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneOffset.UTC)
@@ -250,10 +233,10 @@ fun TaskEditorScreen(
                             .format(DateTimeFormatter.ISO_LOCAL_DATE)
                     }
                     showStartDatePicker = false
-                }) { Text("确定") }
+                }, selected = true, compact = true)
             },
             dismissButton = {
-                TextButton(onClick = { showStartDatePicker = false }) { Text("取消") }
+                SeqraCapsuleButton("取消", { showStartDatePicker = false }, compact = true)
             },
         ) {
             DatePicker(state = dpState)
@@ -272,7 +255,7 @@ fun TaskEditorScreen(
         DatePickerDialog(
             onDismissRequest = { showDueDatePicker = false },
             confirmButton = {
-                TextButton(onClick = {
+                SeqraCapsuleButton(text = "确定", onClick = {
                     dpState.selectedDateMillis?.let { millis ->
                         dueDate = Instant.ofEpochMilli(millis)
                             .atZone(java.time.ZoneOffset.UTC)
@@ -280,10 +263,10 @@ fun TaskEditorScreen(
                             .format(DateTimeFormatter.ISO_LOCAL_DATE)
                     }
                     showDueDatePicker = false
-                }) { Text("确定") }
+                }, selected = true, compact = true)
             },
             dismissButton = {
-                TextButton(onClick = { showDueDatePicker = false }) { Text("取消") }
+                SeqraCapsuleButton("取消", { showDueDatePicker = false }, compact = true)
             },
         ) {
             DatePicker(state = dpState)
