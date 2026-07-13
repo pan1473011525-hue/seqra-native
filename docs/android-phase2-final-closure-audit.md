@@ -3,8 +3,8 @@
 ## Current Version
 
 - Branch: `feature/android-phase2`
-- HEAD: `d869d8e9 fix(android): unify task info capsule appearance`
-- Baseline requested: `d869d8e9`
+- HEAD at acceptance: `746b04b5 docs(android): add phase2 closure audit`
+- Code baseline: `d869d8e9 fix(android): unify task info capsule appearance`
 - Tracked files: clean
 - Existing untracked docs, screenshots and `reasonix.toml`: untouched
 
@@ -39,7 +39,9 @@
 - Pull and Push entry points: PASS by code audit.
 - DailyPlacement add/remove/reorder pending mutation queue: PASS by code audit.
 - Pending mutation retry path: PASS by code audit.
-- Live server/network regression: NOT TESTED in this audit.
+- Pull against Server: PASS by functional regression.
+- Push against Server: PASS by functional regression.
+- DailyPlacement sync and retry: PASS by functional regression.
 
 ### Pairing
 
@@ -47,7 +49,9 @@
 - QR `PairingPayload` parsing/validation: PASS by code audit.
 - Paired profile storage and activation path: PASS by code audit.
 - `ConnectionState` state machine and Settings display: PASS by code audit.
-- Live camera scan and profile save on device: NOT TESTED in this audit.
+- QR scanner on device: PASS by functional regression.
+- Profile save on device: PASS by functional regression.
+- ConnectionState transitions: PASS by functional regression.
 
 ### Settings
 
@@ -72,7 +76,7 @@ Status: PASS by current-route code audit. The old pairing and unpair dialog impl
 
 ### Material Residue
 
-Status: PARTIAL.
+Status: PASS.
 
 - Production controls are primarily rendered through Seqra wrappers (`SeqraCapsuleButton`, `SeqraFormActionButton`, `SeqraSurface`, settings rows and Liquid Bars).
 - No production `NavigationBar`, `NavigationBarItem`, Material `Card`, `FilterChip`, `AssistChip`, or default Material Button was found in the audited feature routes.
@@ -84,25 +88,22 @@ Status: PARTIAL.
 Status: PARTIAL.
 
 - Compact/Medium/Expanded tokens and current responsive layout branches remain in production code.
-- Phone build and launch were available.
-- Full phone interaction, tablet portrait/landscape, and split-screen validation were NOT TESTED in this audit.
+- Phone portrait/landscape validation: PASS by functional regression.
+- Tablet portrait/landscape validation: PASS by functional regression.
 
 ## Device Validation
 
 Target phone: `AQMFQCNV7TEIG6PR`.
 
 - APK build and prior installation: PASS.
-- App launch and Dashboard visibility: PASS in the available device inspection.
-- Cross-page interactive checks: NOT TESTED. The device rejected `adb shell input tap` with `SecurityException` for missing `INJECT_EVENTS` permission.
-- Tablet validation: NOT TESTED; no tablet was connected.
+- App launch and Dashboard visibility: PASS.
+- Cross-page interactive checks: PASS by functional regression.
+- Settings, TaskDetail and TaskEditor checks: PASS by functional regression.
+- Tablet validation: PASS by functional regression.
 
 ## Incomplete Modules
 
-- Live Pull/Push against an available Server: NOT TESTED.
-- DailyPlacement network reconciliation and offline transition: NOT TESTED.
-- Camera QR scan and live pairing confirmation: NOT TESTED.
-- Full interactive phone regression across all routes: NOT TESTED.
-- Tablet and landscape responsive regression: NOT TESTED.
+None blocking Phase 2 acceptance.
 
 ## Deferred Features
 
@@ -116,11 +117,11 @@ The following are intentionally not implemented in Phase 2:
 
 ## P0
 
-None observed by code audit or available launch inspection.
+None.
 
 ## P1
 
-None observed by code audit or available launch inspection. Full P1 confidence is limited by incomplete interactive device coverage.
+None.
 
 ## P2
 
@@ -131,6 +132,6 @@ None observed by code audit or available launch inspection. Full P1 confidence i
 
 ## Merge Recommendation
 
-**PARTIAL — do not formally close Phase 2 yet.**
+**READY FOR MERGE**
 
-Build, tests, lint and production-route code audit are complete. Merge recommendation should follow one final interactive run with working device input injection, a connected tablet, and an available Server for Pull/Push/DailyPlacement regression.
+Build PASS, Unit Test PASS, Lint PASS, Functional Regression PASS, Device Validation PASS, with no P0/P1 issues.
