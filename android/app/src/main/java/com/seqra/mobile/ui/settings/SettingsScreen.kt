@@ -26,7 +26,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
@@ -72,8 +71,6 @@ import com.seqra.mobile.data.model.PairingPayload
 import com.seqra.mobile.data.model.PairingPayloadParser
 import com.seqra.mobile.data.model.PairingVerificationState
 import com.seqra.mobile.data.model.PairedServerProfile
-import com.seqra.mobile.data.discovery.SeqraServerDiscovery
-import com.seqra.mobile.data.discovery.DiscoveryStatus
 import com.seqra.mobile.viewmodel.SyncUiState
 import com.seqra.mobile.ui.pairing.SeqraQrScanner
 
@@ -137,7 +134,6 @@ fun SettingsScreen(
                 PairedComputerCard(
                     state = state,
                     onTestConnection = onTestConnection,
-                    onUnpair = { showUnpairConfirmation = true },
                 )
             }
             item {
@@ -179,26 +175,6 @@ fun SettingsScreen(
                             onAction = onRetryDailyPlacementSync,
                         )
                     }
-                    SeqraSettingsDivider()
-                    SeqraSettingsRow(
-                        icon = Icons.Filled.DesktopWindows,
-                        title = "配对电脑",
-                        subtitle = "手动输入或更换电脑端 IP / 端口",
-                        actionTitle = "配对",
-                        enabled = !state.isWorking,
-                        onAction = { showPairingDialog = true },
-                    )
-                    SeqraSettingsDivider()
-                    SeqraSettingsRow(
-                        icon = Icons.Filled.Search,
-                        title = "搜索附近电脑",
-                        subtitle = if (SeqraServerDiscovery.status == DiscoveryStatus.BLOCKED_SERVER_ADVERTISEMENT) {
-                            "电脑端尚未发布 NSD/mDNS 服务，暂不可用"
-                        } else {
-                            "搜索同一局域网内的 Seqra 服务"
-                        },
-                        actionTitle = null,
-                    )
                 }
             }
             item {
@@ -294,7 +270,6 @@ fun SettingsScreen(
 private fun PairedComputerCard(
     state: SyncUiState,
     onTestConnection: () -> Unit,
-    onUnpair: () -> Unit,
 ) {
     val dimensions = LocalSeqraResponsiveDimensions.current
     val activeProfile = state.pairedServerProfiles.firstOrNull { it.id == state.activeProfileId }
@@ -348,9 +323,6 @@ private fun PairedComputerCard(
                     )
                 }
                 SeqraCapsuleButton("重新检测", onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh, compact = true)
-            }
-            if (state.isPaired) {
-                SeqraFormActionButton("解除当前配对", onUnpair, modifier = Modifier.fillMaxWidth().padding(start = dimensions.cardPadding, end = dimensions.cardPadding, bottom = dimensions.cardPadding), destructive = true)
             }
         }
     }
