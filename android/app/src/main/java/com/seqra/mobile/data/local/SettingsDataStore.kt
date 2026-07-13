@@ -11,6 +11,7 @@ import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskConflictSnapshot
+import com.seqra.mobile.ui.theme.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -35,6 +36,7 @@ class SettingsDataStore(private val context: Context) {
     private val deviceIdKey = stringPreferencesKey("device_id")
     private val pairedProfilesKey = stringPreferencesKey("paired_server_profiles")
     private val activeProfileIdKey = stringPreferencesKey("active_profile_id")
+    private val themeModeKey = stringPreferencesKey("theme_mode")
 
     val pairingInfo: Flow<PairingInfo> = context.seqraDataStore.data.map { prefs ->
         PairingInfo(
@@ -48,6 +50,16 @@ class SettingsDataStore(private val context: Context) {
     }
 
     val activeProfileId: Flow<String?> = context.seqraDataStore.data.map { prefs -> prefs[activeProfileIdKey] }
+
+    val themeMode: Flow<ThemeMode> = context.seqraDataStore.data.map { prefs ->
+        ThemeMode.fromStorage(prefs[themeModeKey])
+    }
+
+    suspend fun saveThemeMode(themeMode: ThemeMode) {
+        context.seqraDataStore.edit { prefs ->
+            prefs[themeModeKey] = themeMode.storageValue
+        }
+    }
 
     fun cachedTasks(serverUrl: String): Flow<List<SeqraTask>?> =
         context.seqraDataStore.data.map { prefs ->

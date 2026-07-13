@@ -55,6 +55,7 @@ import com.seqra.mobile.ui.components.rememberSeqraLiquidBarController
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraResponsiveContent
+import com.seqra.mobile.ui.theme.ThemeMode
 import com.seqra.mobile.viewmodel.SyncUiState
 
 object SeqraRoutes {
@@ -75,6 +76,8 @@ object SeqraRoutes {
 @Composable
 fun SeqraNavHost(
     state: SyncUiState,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     onServerInput: (String) -> Unit,
     onSaveServer: () -> Unit,
     onTestConnection: () -> Unit,
@@ -219,6 +222,8 @@ fun SeqraNavHost(
                     composable(SeqraRoutes.SETTINGS) {
                         SettingsScreen(
                             state = state,
+                            themeMode = themeMode,
+                            onThemeModeChange = onThemeModeChange,
                             liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onServerInput = onServerInput,

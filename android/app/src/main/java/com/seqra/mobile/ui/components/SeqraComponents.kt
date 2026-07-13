@@ -84,6 +84,7 @@ import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.SeqraSelectionTokens
 import kotlin.math.roundToInt
 
 enum class SeqraLiquidBarState { Expanded, Collapsed }
@@ -314,19 +315,39 @@ fun SeqraLiquidActionItem(
 }
 
 @Composable
-fun SeqraCircleIconButton(icon: ImageVector, contentDescription: String, onClick: () -> Unit, enabled: Boolean = true) {
+fun SeqraCircleIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+) {
     val dimensions = LocalSeqraResponsiveDimensions.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = Modifier
             .size(dimensions.iconButtonTouchSize)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            modifier = Modifier.size(dimensions.iconButtonVisualSize).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant),
+            modifier = Modifier
+                .size(dimensions.iconButtonVisualSize)
+                .graphicsLayer { scaleX = if (pressed) SeqraSelectionTokens.pressedScale else 1f; scaleY = if (pressed) SeqraSelectionTokens.pressedScale else 1f; alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha }
+                .clip(CircleShape)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (pressed) SeqraSelectionTokens.selectedPressedSurfaceAlpha else SeqraSelectionTokens.selectedSurfaceAlpha)
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .84f),
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = SeqraSelectionTokens.selectedBorderAlpha) else MaterialTheme.colorScheme.outline.copy(alpha = .28f),
+                    shape = CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(dimensions.iconButtonVisualSize * .48f), tint = if (enabled) MaterialTheme.colorScheme.onSurface else SeqraColors.tertiaryText)
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(dimensions.iconButtonVisualSize * .48f), tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -338,23 +359,34 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
     val verticalPad = if (compact) 2.dp else 4.dp
     val textStyle = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
     val iconSize = if (compact) dimensions.capsuleIconSize - 2.dp else dimensions.capsuleIconSize
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
     Box(
         modifier = modifier
             .heightIn(min = dimensions.buttonMinTouchHeight)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .heightIn(min = dimensions.capsuleVisualHeight)
+                .graphicsLayer { scaleX = if (pressed) SeqraSelectionTokens.pressedScale else 1f; scaleY = if (pressed) SeqraSelectionTokens.pressedScale else 1f; alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha }
                 .clip(SeqraRadius.pill.shape)
-                .background(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (pressed) SeqraSelectionTokens.selectedPressedSurfaceAlpha else SeqraSelectionTokens.selectedSurfaceAlpha)
+                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .78f),
+                )
+                .border(
+                    width = 1.dp,
+                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = SeqraSelectionTokens.selectedBorderAlpha) else MaterialTheme.colorScheme.outline.copy(alpha = .28f),
+                    shape = SeqraRadius.pill.shape,
+                )
                 .padding(horizontal = horizontalPad, vertical = verticalPad),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) Color.White else MaterialTheme.colorScheme.primary)
-        Text(text, style = textStyle, color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface)
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
+        Text(text, style = textStyle, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
         }
     }
 }
@@ -556,7 +588,8 @@ fun <T> SeqraSegmentedControl(
             .fillMaxWidth()
             .height(dimensions.segmentedControlHeight)
             .clip(SeqraRadius.pill.shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .62f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .24f), SeqraRadius.pill.shape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {

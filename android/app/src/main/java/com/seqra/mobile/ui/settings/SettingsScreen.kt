@@ -68,6 +68,7 @@ import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
 import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
+import com.seqra.mobile.ui.theme.ThemeMode
 import com.seqra.mobile.data.model.ConnectionState
 import com.seqra.mobile.data.model.PairingPayload
 import com.seqra.mobile.data.model.PairingPayloadParser
@@ -80,6 +81,8 @@ import com.seqra.mobile.ui.pairing.SeqraQrScanner
 @Composable
 fun SettingsScreen(
     state: SyncUiState,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
     liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onServerInput: (String) -> Unit,
@@ -104,11 +107,12 @@ fun SettingsScreen(
     var showPairingDialog by rememberSaveable { mutableStateOf(false) }
     var showQrScanner by rememberSaveable { mutableStateOf(false) }
     var showUnpairConfirmation by rememberSaveable { mutableStateOf(false) }
+    var showThemeDialog by rememberSaveable { mutableStateOf(false) }
     var pairingInputError by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val responsive = LocalSeqraResponsiveDimensions.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
-    SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog || showUnpairConfirmation)
+    SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog || showUnpairConfirmation || showThemeDialog)
 
     LaunchedEffect(state.feedbackMessage) {
         state.feedbackMessage?.let {
@@ -207,7 +211,13 @@ fun SettingsScreen(
             }
             item {
                 SeqraSettingsSection("通用") {
-                    SeqraSettingsRow(Icons.Filled.DarkMode, "外观设置", "跟随系统，后续接入完整主题切换", null)
+                    SeqraSettingsRow(
+                        icon = Icons.Filled.DarkMode,
+                        title = "外观",
+                        subtitle = themeMode.label,
+                        actionTitle = "更改",
+                        onAction = { showThemeDialog = true },
+                    )
                     SeqraSettingsDivider()
                     SeqraSettingsRow(Icons.Filled.Notifications, "通知设置", "本地提醒", null)
                     SeqraSettingsDivider()
@@ -286,6 +296,47 @@ fun SettingsScreen(
             },
             onCancel = { showUnpairConfirmation = false },
         )
+    }
+    if (showThemeDialog) {
+        ThemeModeDialog(
+            selected = themeMode,
+            onSelect = { mode ->
+                onThemeModeChange(mode)
+                showThemeDialog = false
+            },
+            onDismiss = { showThemeDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun ThemeModeDialog(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    SettingsDialogSurface(onDismiss = onDismiss) {
+        Text("外观", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Text(
+            "选择 Seqra 的显示方式。跟随系统会随设备外观变化。",
+            color = MaterialTheme.colorScheme.secondary,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        ThemeMode.entries.forEach { mode ->
+            SeqraSettingsRow(
+                icon = Icons.Filled.DarkMode,
+                title = mode.label,
+                subtitle = when (mode) {
+                    ThemeMode.SYSTEM -> "使用设备当前外观"
+                    ThemeMode.LIGHT -> "始终使用浅色外观"
+                    ThemeMode.DARK -> "始终使用深色外观"
+                },
+                actionTitle = if (mode == selected) "已选" else "选择",
+                primary = mode == selected,
+                selected = mode == selected,
+                onAction = { onSelect(mode) },
+            )
+        }
     }
 }
 

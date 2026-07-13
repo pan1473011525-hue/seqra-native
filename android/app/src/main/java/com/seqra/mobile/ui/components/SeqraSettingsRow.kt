@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextOverflow
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraColors
+import com.seqra.mobile.ui.theme.SeqraRadius
 
 @Composable
 fun SeqraSettingsSection(
@@ -84,12 +85,15 @@ fun SeqraSettingsRow(
     enabled: Boolean = true,
     primary: Boolean = false,
     onAction: (() -> Unit)? = null,
+    selected: Boolean = false,
 ) {
     val dimensions = LocalSeqraResponsiveDimensions.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(SeqraRadius.md))
+            .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .08f) else Color.Transparent)
             .padding(horizontal = dimensions.cardPadding, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
         verticalAlignment = Alignment.CenterVertically,
