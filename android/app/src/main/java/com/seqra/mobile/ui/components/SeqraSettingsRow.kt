@@ -11,9 +11,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -27,6 +29,9 @@ import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,15 +56,15 @@ fun SeqraSettingsSection(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(dimensions.itemSpacing / 2)) {
         Text(
             title,
-            modifier = Modifier.padding(start = 4.dp, top = dimensions.itemSpacing / 2),
-            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.padding(start = 4.dp, top = dimensions.itemSpacing),
+            style = MaterialTheme.typography.titleMedium,
             color = SeqraColors.tertiaryText,
             fontWeight = FontWeight.Bold,
         )
         SeqraSurface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(dimensions.cardCornerRadius + 8.dp),
-            shadow = 1.dp,
+            shadow = .5.dp,
         ) {
             Column(content = content)
         }
@@ -92,21 +97,21 @@ fun SeqraSettingsRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
+            .heightIn(min = 72.dp)
             .clip(RoundedCornerShape(SeqraRadius.md))
             .background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = .08f) else Color.Transparent)
-            .padding(horizontal = dimensions.cardPadding, vertical = 8.dp),
+            .padding(horizontal = dimensions.cardPadding, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(12.dp))
+                .size(42.dp)
+                .clip(CircleShape)
                 .background(rowTint(icon).copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = title, tint = rowTint(icon), modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = title, tint = rowTint(icon), modifier = Modifier.size(22.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -119,7 +124,9 @@ fun SeqraSettingsRow(
                 enabled = enabled,
                 selected = primary,
                 compact = true,
-                modifier = Modifier.widthIn(min = 72.dp),
+                accentColor = rowTint(icon),
+                fillVisualWidth = true,
+                modifier = Modifier.width(104.dp),
             )
         }
     }
@@ -167,8 +174,11 @@ fun SeqraComputerGlyph(modifier: Modifier = Modifier, color: Color = MaterialThe
 private fun rowTint(icon: ImageVector): Color = when (icon) {
     Icons.Filled.CloudDownload -> MaterialTheme.colorScheme.primary
     Icons.Filled.CloudUpload -> SeqraColors.success
+    Icons.Filled.QrCodeScanner -> MaterialTheme.colorScheme.tertiary
+    Icons.Filled.Warning -> SeqraColors.warning
     Icons.Filled.Delete -> SeqraColors.danger
     Icons.Filled.Notifications -> SeqraColors.warning
+    Icons.Filled.DarkMode -> MaterialTheme.colorScheme.primary
     else -> MaterialTheme.colorScheme.secondary
 }
 

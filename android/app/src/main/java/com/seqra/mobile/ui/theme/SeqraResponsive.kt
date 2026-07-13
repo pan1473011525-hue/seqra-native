@@ -109,7 +109,7 @@ fun seqraResponsiveDimensionsFor(widthClass: SeqraWindowWidthClass): SeqraRespon
             liquidBarCollapsedSize = 50.dp,
             liquidBarItemHeight = 40.dp,
             liquidBarIconSize = 16.dp,
-            liquidBarMaxWidth = 320.dp,
+            liquidBarMaxWidth = 420.dp,
             contentMaxWidth = 720.dp,
             formMaxWidth = 560.dp,
             popoverMaxWidth = 280.dp,

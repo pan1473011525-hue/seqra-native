@@ -18,7 +18,7 @@ class SeqraResponsiveTest {
     @Test fun compactVisualButtonIsSmallerThanExpanded() = assertTrue(seqraResponsiveDimensionsFor(SeqraWindowWidthClass.Compact).buttonVisualHeight < seqraResponsiveDimensionsFor(SeqraWindowWidthClass.Expanded).buttonVisualHeight)
     @Test fun allTouchTargetsMeet48dp() = SeqraWindowWidthClass.entries.forEach { assertTrue(seqraResponsiveDimensionsFor(it).buttonMinTouchHeight >= 48.dp) }
     @Test fun iconTouchTargetMeets48dp() = SeqraWindowWidthClass.entries.forEach { assertTrue(seqraResponsiveDimensionsFor(it).iconButtonTouchSize >= 48.dp) }
-    @Test fun compactLiquidBarIsBounded() = assertTrue(seqraResponsiveDimensionsFor(SeqraWindowWidthClass.Compact).liquidBarMaxWidth <= 360.dp)
+    @Test fun compactLiquidBarIsBounded() = assertTrue(seqraResponsiveDimensionsFor(SeqraWindowWidthClass.Compact).liquidBarMaxWidth <= 420.dp)
     @Test fun expandedContentHasMaxWidth() = assertTrue(seqraResponsiveDimensionsFor(SeqraWindowWidthClass.Expanded).contentMaxWidth < 1000.dp)
     @Test fun dialogWidthIsBounded() = SeqraWindowWidthClass.entries.forEach { assertTrue(seqraResponsiveDimensionsFor(it).dialogMaxWidth <= 640.dp) }
     @Test fun mediumIsBetweenCompactAndExpanded() {

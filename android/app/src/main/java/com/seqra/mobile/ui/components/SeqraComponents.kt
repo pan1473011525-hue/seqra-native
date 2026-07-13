@@ -353,6 +353,54 @@ fun SeqraCircleIconButton(
     }
 }
 
+/**
+ * The square-glass action used by the Dashboard and Todo headers.  It keeps the
+ * iOS-style visible control substantial while its outer box preserves a 48dp+
+ * touch target.
+ */
+@Composable
+fun SeqraHeaderIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val visualSize = if (dimensions.iconButtonVisualSize <= 32.dp) 44.dp else 48.dp
+    val shape = RoundedCornerShape(18.dp)
+    Box(
+        modifier = modifier
+            .size(dimensions.iconButtonTouchSize)
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(visualSize)
+                .graphicsLayer {
+                    val scale = if (pressed) SeqraSelectionTokens.pressedScale else 1f
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha
+                }
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = .74f))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .34f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(24.dp),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}
+
 /** Fixed-size pill reserved for page header actions. */
 @Composable
 fun SeqraHeaderActionButton(
@@ -401,7 +449,17 @@ fun SeqraHeaderActionButton(
 }
 
 @Composable
-fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
+fun SeqraCapsuleButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    icon: ImageVector? = null,
+    compact: Boolean = false,
+    accentColor: Color? = null,
+    fillVisualWidth: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     val dimensions = LocalSeqraResponsiveDimensions.current
     val horizontalPad = if (compact) dimensions.capsuleHorizontalPadding - 2.dp else dimensions.capsuleHorizontalPadding
     val verticalPad = if (compact) 2.dp else 4.dp
@@ -409,6 +467,7 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
     val iconSize = if (compact) dimensions.capsuleIconSize - 2.dp else dimensions.capsuleIconSize
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
+    val accent = accentColor ?: if (selected) MaterialTheme.colorScheme.primary else null
     Box(
         modifier = modifier
             .heightIn(min = dimensions.buttonMinTouchHeight)
@@ -417,24 +476,25 @@ fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = tru
     ) {
         Row(
             modifier = Modifier
+                .then(if (fillVisualWidth) Modifier.fillMaxWidth() else Modifier)
                 .heightIn(min = dimensions.capsuleVisualHeight)
                 .graphicsLayer { scaleX = if (pressed) SeqraSelectionTokens.pressedScale else 1f; scaleY = if (pressed) SeqraSelectionTokens.pressedScale else 1f; alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha }
                 .clip(SeqraRadius.pill.shape)
                 .background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = if (pressed) SeqraSelectionTokens.selectedPressedSurfaceAlpha else SeqraSelectionTokens.selectedSurfaceAlpha)
+                    if (accent != null) accent.copy(alpha = if (pressed) SeqraSelectionTokens.selectedPressedSurfaceAlpha else SeqraSelectionTokens.selectedSurfaceAlpha)
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .78f),
                 )
                 .border(
                     width = 1.dp,
-                    color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = SeqraSelectionTokens.selectedBorderAlpha) else MaterialTheme.colorScheme.outline.copy(alpha = .28f),
+                    color = if (accent != null) accent.copy(alpha = SeqraSelectionTokens.selectedBorderAlpha) else MaterialTheme.colorScheme.outline.copy(alpha = .28f),
                     shape = SeqraRadius.pill.shape,
                 )
                 .padding(horizontal = horizontalPad, vertical = verticalPad),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary)
-        Text(text, style = textStyle, color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize), tint = accent ?: MaterialTheme.colorScheme.secondary)
+        Text(text, style = textStyle, color = accent ?: MaterialTheme.colorScheme.onSurface)
         }
     }
 }

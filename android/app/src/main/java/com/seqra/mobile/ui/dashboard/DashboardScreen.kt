@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -36,7 +38,7 @@ import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
-import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraHeaderIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
@@ -129,16 +131,16 @@ fun DashboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
-                    SeqraCircleIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
+                    SeqraHeaderIconButton(Icons.Filled.Search, "搜索任务", onClick = { showSearchDialog = true })
                     Box {
-                        SeqraCircleIconButton(Icons.AutoMirrored.Filled.Sort, "排序", onClick = { showSortPopover = true })
+                        SeqraHeaderIconButton(Icons.AutoMirrored.Filled.Sort, "排序", onClick = { showSortPopover = true })
                         SeqraCompactPopover(showSortPopover, { showSortPopover = false }) {
                             BoardSortMode.entries.forEach { mode ->
                                 SeqraCapsuleButton(mode.label, { sortMode = mode; showSortPopover = false }, selected = sortMode == mode)
                             }
                         }
                     }
-                    SeqraCircleIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
+                    SeqraHeaderIconButton(Icons.Filled.Add, "新建任务", onClick = onNewTask)
                 }
                 Spacer(Modifier.height(responsive.itemSpacing))
                 SeqraSegmentedControl(
@@ -206,18 +208,22 @@ fun DashboardScreen(
                             contentAlignment = Alignment.Center,
                         ) {
                             Row(
-                                modifier = Modifier
+                            modifier = Modifier
+                                    .height(36.dp)
                                     .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
-                                    .background(MaterialTheme.colorScheme.primary)
-                                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = .12f))
+                                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = .18f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                                    .padding(horizontal = 12.dp),
                                 horizontalArrangement = Arrangement.Center,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
                                     completionFilter.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
+                                Spacer(Modifier.width(2.dp))
+                                Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
                             }
                             SeqraCompactPopover(
                                 expanded = showCompletionPopover,

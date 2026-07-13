@@ -1,6 +1,7 @@
 package com.seqra.mobile.ui.summary
 
 import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,21 +24,19 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
-import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraSummaryActionBar
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
-import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.SeqraSpacing
-import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -75,7 +74,8 @@ fun SummaryScreen(
     val navigationInset = with(androidx.compose.ui.platform.LocalDensity.current) {
         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
     }
-    val contentBottomPadding = 56.dp + navigationInset + SeqraSpacing.sm
+    val contentBottomPadding = responsive.liquidBarExpandedHeight + navigationInset + responsive.sectionSpacing * 2
+    val pageHorizontalPadding = if (responsive.screenHorizontalPadding < 16.dp) 20.dp else responsive.screenHorizontalPadding
     val copyToClipboard: (String, String) -> Unit = { text, message ->
         clipboardManager.setText(AnnotatedString(text))
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
@@ -89,7 +89,7 @@ fun SummaryScreen(
             LazyColumn(
                 modifier = Modifier.padding(padding).nestedScroll(liquidBarController.nestedScrollConnection),
                 state = listState,
-                contentPadding = PaddingValues(start = responsive.screenHorizontalPadding, top = responsive.sectionSpacing, end = responsive.screenHorizontalPadding, bottom = contentBottomPadding),
+                contentPadding = PaddingValues(start = pageHorizontalPadding, top = responsive.sectionSpacing, end = pageHorizontalPadding, bottom = contentBottomPadding),
                 verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
             ) {
             item {
@@ -106,26 +106,23 @@ fun SummaryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeqraCircleIconButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
+                        SummaryPeriodChevron(Icons.Filled.ChevronLeft, "上一周期") { referenceDate = period.move(referenceDate, -1) }
                         Text(period.labelFor(referenceDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        SeqraCircleIconButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
+                        SummaryPeriodChevron(Icons.Filled.ChevronRight, "下一周期") { referenceDate = period.move(referenceDate, 1) }
                     }
                 }
             }
             item {
-                val progressSummary = listOf(
-                    grouped[TaskStatus.DONE]?.size ?: 0,
-                    grouped[TaskStatus.IN_PROGRESS]?.size ?: 0,
-                    grouped[TaskStatus.PLANNING]?.size ?: 0,
-                    grouped[TaskStatus.TODO]?.size ?: 0,
-                ).joinToString(" / ")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    SummaryStat("总结", "${filteredTasks.size}", modifier = Modifier.weight(1f))
-                    SummaryStat("各进度", progressSummary, modifier = Modifier.weight(1f))
-                    SummaryStat("完成率", "$doneRate%", modifier = Modifier.weight(1f))
+                    SummaryMetric("总计", "${filteredTasks.size}", Modifier.weight(1f))
+                    SummaryMetric("已完成", "${grouped[TaskStatus.DONE]?.size ?: 0}", Modifier.weight(1f))
+                    SummaryMetric("推进中", "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}", Modifier.weight(1f))
+                    SummaryMetric("规划中", "${grouped[TaskStatus.PLANNING]?.size ?: 0}", Modifier.weight(1f))
+                    SummaryMetric("待开始", "${grouped[TaskStatus.TODO]?.size ?: 0}", Modifier.weight(1f))
+                    SummaryMetric("完成率", "$doneRate%", Modifier.weight(1f))
                 }
             }
             if (filteredTasks.isEmpty()) {
@@ -153,6 +150,14 @@ fun SummaryScreen(
             }
             }
         }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
+                .fillMaxWidth()
+                .padding(start = pageHorizontalPadding, end = pageHorizontalPadding, bottom = responsive.sectionSpacing),
+            contentAlignment = Alignment.Center,
+        ) {
         SeqraSummaryActionBar(
             collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,
             onCollapsedChange = { collapsed ->
@@ -176,41 +181,39 @@ fun SummaryScreen(
             onCopyTable = {
                 copyToClipboard(buildTableText(grouped = grouped, statusOrder = statusOrder), "已复制表格")
             },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.navigationBars)
-                .fillMaxWidth()
-                .widthIn(max = responsive.contentMaxWidth)
-                .padding(
-                    start = responsive.screenHorizontalPadding,
-                    end = responsive.screenHorizontalPadding,
-                    bottom = responsive.sectionSpacing * .5f,
-                ),
+            modifier = Modifier.widthIn(max = responsive.liquidBarMaxWidth).fillMaxWidth(),
         )
+        }
     }
 }
 
 @Composable
-private fun SummaryStat(
+private fun SummaryMetric(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    SeqraSurface(
-        modifier = modifier.height(64.dp),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(SeqraRadius.md),
-        cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .56f),
-        stroke = MaterialTheme.colorScheme.outline.copy(alpha = .18f),
-        shadow = 0.dp,
+    Column(
+        modifier = modifier.padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-        }
+        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SummaryPeriodChevron(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier.size(48.dp).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription, modifier = Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
     }
 }
 

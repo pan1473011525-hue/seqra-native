@@ -313,6 +313,7 @@ fun SeqraNavHost(
         }
         }
         if (isMainTab && selectedTaskId == null) {
+            val liquidBarHorizontalInset = if (responsive.screenHorizontalPadding < SeqraSpacing.md) SeqraSpacing.md else responsive.screenHorizontalPadding
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -325,28 +326,32 @@ fun SeqraNavHost(
                         onClick = {},
                     ),
             )
-            SeqraLiquidTabBar(
-                current = SeqraTab.entries.first { it.route == currentRoute },
-                collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,
-                onCollapsedChange = { collapsed ->
-                    if (!collapsed) liquidBarController.expand()
-                },
+            Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .fillMaxWidth()
-                    .widthIn(max = responsive.liquidBarMaxWidth)
-                    .padding(start = responsive.screenHorizontalPadding, end = responsive.screenHorizontalPadding, bottom = responsive.sectionSpacing / 2),
-                onSelect = { tab ->
-                    if (currentRoute != tab.route) {
-                        navController.navigate(tab.route) {
-                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                    .padding(start = liquidBarHorizontalInset, end = liquidBarHorizontalInset, bottom = responsive.sectionSpacing / 2),
+                contentAlignment = Alignment.Center,
+            ) {
+                SeqraLiquidTabBar(
+                    current = SeqraTab.entries.first { it.route == currentRoute },
+                    collapsed = liquidBarController.state == com.seqra.mobile.ui.components.SeqraLiquidBarState.Collapsed,
+                    onCollapsedChange = { collapsed ->
+                        if (!collapsed) liquidBarController.expand()
+                    },
+                    modifier = Modifier.widthIn(max = responsive.liquidBarMaxWidth).fillMaxWidth(),
+                    onSelect = { tab ->
+                        if (currentRoute != tab.route) {
+                            navController.navigate(tab.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
                         }
-                    }
-                },
-            )
+                    },
+                )
+            }
         }
     }
 }

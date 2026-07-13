@@ -28,6 +28,8 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
@@ -46,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -53,7 +56,6 @@ import androidx.compose.ui.unit.Dp
 import com.seqra.mobile.ui.components.SeqraSettingsSection
 import com.seqra.mobile.ui.components.SeqraSettingsRow
 import com.seqra.mobile.ui.components.SeqraSettingsDivider
-import com.seqra.mobile.ui.components.SeqraStatusPill
 import com.seqra.mobile.ui.components.SeqraComputerGlyph
 import com.seqra.mobile.ui.components.SeqraFormActionButton
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
@@ -111,6 +113,7 @@ fun SettingsScreen(
     var pairingInputError by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     val responsive = LocalSeqraResponsiveDimensions.current
+    val pageHorizontalPadding = if (responsive.screenHorizontalPadding < 16.dp) 20.dp else responsive.screenHorizontalPadding
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog || showUnpairConfirmation || showThemeDialog)
 
@@ -126,7 +129,7 @@ fun SettingsScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = responsive.screenHorizontalPadding)
+                .padding(horizontal = pageHorizontalPadding)
                 .nestedScroll(liquidBarController.nestedScrollConnection),
             state = listState,
             contentPadding = PaddingValues(bottom = contentBottomPadding),
@@ -142,7 +145,6 @@ fun SettingsScreen(
             item {
                 PairedComputerCard(
                     state = state,
-                    onTestConnection = onTestConnection,
                 )
             }
             item {
@@ -343,7 +345,6 @@ private fun ThemeModeDialog(
 @Composable
 private fun PairedComputerCard(
     state: SyncUiState,
-    onTestConnection: () -> Unit,
 ) {
     val dimensions = LocalSeqraResponsiveDimensions.current
     val activeProfile = state.pairedServerProfiles.firstOrNull { it.id == state.activeProfileId }
@@ -360,60 +361,68 @@ private fun PairedComputerCard(
         shape = RoundedCornerShape(dimensions.cardCornerRadius + 8.dp),
         shadow = 1.dp,
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.fillMaxWidth().padding(dimensions.cardPadding), verticalArrangement = Arrangement.spacedBy(dimensions.itemSpacing)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(dimensions.cardPadding + 4.dp),
+            verticalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(18.dp))
                         .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.13f)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    SeqraComputerGlyph(Modifier.size(28.dp), contentDescription = "配对电脑")
+                    SeqraComputerGlyph(Modifier.size(34.dp), contentDescription = "配对电脑")
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(activeProfile?.displayName ?: if (state.isPaired) "已配对电脑" else "未配对电脑", style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                    Text(activeProfile?.displayName ?: if (state.isPaired) "已配对电脑" else "未配对电脑", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2)
                     Text(
                         state.pairing.hostPort.ifBlank { "尚未保存电脑地址" },
                         color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         maxLines = 2,
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
-                Column(
-                    horizontalAlignment = Alignment.End,
-                    verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
-                    modifier = Modifier.widthIn(min = 96.dp),
-                ) {
-                    SeqraStatusPill(state.connectionState.label, statusColor)
-                    state.lastCheckedAt?.let { checkedAt ->
-                        Text("最后检测：$checkedAt", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                    }
-                    SeqraCapsuleButton(
-                        "重新检测",
-                        onTestConnection,
-                        enabled = !state.isWorking && state.isPaired,
-                        icon = Icons.Filled.Refresh,
-                        compact = true,
-                        modifier = Modifier.widthIn(min = 96.dp),
-                    )
-                }
-                }
-                Text(
-                    text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
+                ConnectionStatusPill(
+                    text = state.connectionState.label,
                     color = statusColor,
-                    style = MaterialTheme.typography.bodySmall,
-                    maxLines = 2,
-                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    connected = state.connectionState == ConnectionState.CONNECTED,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ConnectionStatusPill(
+    text: String,
+    color: Color,
+    connected: Boolean,
+) {
+    val shape = RoundedCornerShape(999.dp)
+    Row(
+        modifier = Modifier
+            .height(40.dp)
+            .clip(shape)
+            .background(color.copy(alpha = .11f))
+            .border(1.dp, color.copy(alpha = .20f), shape)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = if (connected) Icons.Filled.Wifi else Icons.Filled.WifiOff,
+            contentDescription = null,
+            tint = color,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(text, color = color, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 

@@ -1,7 +1,7 @@
 package com.seqra.mobile.ui.editor
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -11,6 +11,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Title
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -33,7 +38,6 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskPriority
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.components.SeqraPanel
-import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCompactPopover
 import com.seqra.mobile.ui.components.SeqraFormTextField
@@ -85,23 +89,17 @@ fun TaskEditorScreen(
     val windowInfo = com.seqra.mobile.ui.theme.LocalSeqraWindowInfo.current
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            SeqraTopBar(
+            TaskEditorTopBar(
                 title = if (isEditing) "编辑任务" else "新建任务",
-                onBack = onBack,
-                actions = {
-                    SeqraCapsuleButton(
-                        text = "保存",
-                        onClick = {
-                            if (canSave) {
-                                onSave(buildTask(existingTask, title, module, owner, startDate, dueDate, status, priority, note, noteColor))
-                            }
-                        },
-                        enabled = canSave,
-                        selected = true,
-                        compact = true,
-                    )
+                onCancel = onBack,
+                onSave = {
+                    if (canSave) {
+                        onSave(buildTask(existingTask, title, module, owner, startDate, dueDate, status, priority, note, noteColor))
+                    }
                 },
+                saveEnabled = canSave,
             )
         },
     ) { padding ->
@@ -109,17 +107,17 @@ fun TaskEditorScreen(
             modifier = Modifier
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = responsive.screenHorizontalPadding, vertical = responsive.sectionSpacing),
+                .padding(horizontal = if (responsive.screenHorizontalPadding < 16.dp) 20.dp else responsive.screenHorizontalPadding, vertical = responsive.sectionSpacing),
             verticalArrangement = Arrangement.spacedBy(responsive.sectionSpacing),
         ) {
             EditorPanel("任务信息") {
-                EditorFieldRow("任务名称") {
+                EditorFieldRow(Icons.Filled.Title, "任务名称") {
                     EditorTextCapsuleField(
                         value = title,
                         onValueChange = { title = it.take(11) },
                     )
                 }
-                EditorFieldRow("模块") {
+                EditorFieldRow(Icons.Filled.Folder, "模块") {
                     Box(
                         modifier = Modifier
                             .wrapContentWidth()
@@ -145,22 +143,22 @@ fun TaskEditorScreen(
                         }
                     }
                 }
-                EditorFieldRow("负责人") {
+                EditorFieldRow(Icons.Filled.Person, "负责人") {
                     EditorTextCapsuleField(
                         value = owner,
                         onValueChange = { owner = it.take(11) },
                     )
                 }
-                EditorFieldRow("开始日期") {
+                EditorFieldRow(Icons.Filled.Event, "开始日期") {
                     EditorInfoCapsule("$startDate", { showStartDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
-                EditorFieldRow("截止日期") {
+                EditorFieldRow(Icons.Filled.CalendarToday, "截止日期") {
                     EditorInfoCapsule("$dueDate", { showDueDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
             }
 
-            EditorSection("状态") {
-                Text("优先级", style = MaterialTheme.typography.labelLarge)
+            EditorPanel("状态") {
+                EditorControlLabel("优先级")
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskPriority.entries.forEach { p ->
                         EditorOptionButton(
@@ -172,7 +170,7 @@ fun TaskEditorScreen(
                         )
                     }
                 }
-                Text("进度", style = MaterialTheme.typography.labelLarge)
+                EditorControlLabel("进度")
                 Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     TaskStatus.entries.forEach { s ->
                         EditorOptionButton(
@@ -184,7 +182,7 @@ fun TaskEditorScreen(
                         )
                     }
                 }
-                Text("卡片颜色", style = MaterialTheme.typography.labelLarge)
+                EditorControlLabel("卡片颜色")
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     ColorPresetMapper.presets.chunked(3).forEach { row ->
                         Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
@@ -195,6 +193,7 @@ fun TaskEditorScreen(
                                     color = preset.accent,
                                     backgroundColor = preset.background,
                                     selected = noteColor == preset.key,
+                                    showColorDot = true,
                                     modifier = Modifier.weight(1f),
                                 )
                             }
@@ -218,6 +217,7 @@ fun TaskEditorScreen(
                     singleLine = false,
                     minLines = 4,
                     maxLines = 8,
+                    showLabel = false,
                 )
             }
         }
@@ -275,6 +275,7 @@ fun TaskEditorScreen(
 
 @Composable
 private fun EditorFieldRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
     content: @Composable () -> Unit,
 ) {
@@ -283,7 +284,14 @@ private fun EditorFieldRow(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.labelLarge)
+        Row(
+            modifier = Modifier.width(128.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp), tint = MaterialTheme.colorScheme.secondary)
+            Text(label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+        }
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             content()
         }
@@ -306,7 +314,7 @@ private fun EditorInfoCapsule(
     ) {
         SeqraSurface(
             modifier = Modifier.wrapContentWidth().heightIn(min = dimensions.buttonVisualHeight),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(999.dp),
             cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f),
             stroke = MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .22f else .14f),
             shadow = 0.dp,
@@ -317,6 +325,7 @@ private fun EditorInfoCapsule(
                 style = MaterialTheme.typography.labelMedium,
                 color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .50f),
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 maxLines = 1,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             )
@@ -337,8 +346,8 @@ private fun EditorTextCapsuleField(
         contentAlignment = Alignment.Center,
     ) {
         SeqraSurface(
-            modifier = Modifier.wrapContentWidth().heightIn(min = dimensions.buttonVisualHeight),
-            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.widthIn(max = 218.dp).wrapContentWidth().heightIn(min = dimensions.buttonVisualHeight),
+            shape = RoundedCornerShape(999.dp),
             cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
             stroke = MaterialTheme.colorScheme.outline.copy(alpha = .22f),
             shadow = 0.dp,
@@ -353,6 +362,7 @@ private fun EditorTextCapsuleField(
                     textAlign = androidx.compose.ui.text.style.TextAlign.End,
                 ),
                 modifier = Modifier
+                    .widthIn(max = 218.dp)
                     .padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
@@ -367,24 +377,34 @@ private fun EditorOptionButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     backgroundColor: Color? = null,
+    showColorDot: Boolean = false,
 ) {
     Box(
         modifier = modifier.height(48.dp),
         contentAlignment = Alignment.Center,
     ) {
         SeqraSurface(
-            modifier = Modifier.fillMaxWidth().height(32.dp),
-            shape = RoundedCornerShape(14.dp),
-            cardBackground = backgroundColor ?: color.copy(alpha = if (selected) .24f else .12f),
-            stroke = if (selected) color.copy(alpha = .62f) else color.copy(alpha = .28f),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            shape = RoundedCornerShape(999.dp),
+            cardBackground = when {
+                selected && backgroundColor == null -> color
+                backgroundColor != null -> backgroundColor
+                else -> color.copy(alpha = .10f)
+            },
+            stroke = if (selected) color.copy(alpha = .72f) else color.copy(alpha = .24f),
             shadow = 0.dp,
             onClick = onClick,
         ) {
-            Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+            Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                if (showColorDot) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(
                     text,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = if (selected && backgroundColor == null) Color.White else color,
                     style = MaterialTheme.typography.labelMedium,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
@@ -451,12 +471,52 @@ private fun EditorPanel(
 }
 
 @Composable
-private fun EditorSection(
+private fun EditorControlLabel(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+}
+
+@Composable
+private fun TaskEditorTopBar(
     title: String,
-    content: @Composable ColumnScope.() -> Unit,
+    onCancel: () -> Unit,
+    onSave: () -> Unit,
+    saveEnabled: Boolean,
 ) {
-    Text(title, style = MaterialTheme.typography.titleMedium)
-    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm), content = content)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EditorHeaderCapsule("取消", onCancel)
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+        )
+        EditorHeaderCapsule("保存", onSave, enabled = saveEnabled)
+    }
+}
+
+@Composable
+private fun EditorHeaderCapsule(text: String, onClick: () -> Unit, enabled: Boolean = true) {
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = Modifier.width(76.dp).heightIn(min = 48.dp).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .width(76.dp)
+                .height(36.dp)
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = if (enabled) .76f else .42f))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .30f else .14f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .45f), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        }
+    }
 }
 
 private fun buildTask(
