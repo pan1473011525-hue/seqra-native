@@ -24,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -36,6 +37,8 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.PairingPayload
 import com.seqra.mobile.data.model.PairedServerProfile
+import com.seqra.mobile.data.local.PendingConflictQueue
+import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.dashboard.DashboardScreen
 import com.seqra.mobile.ui.detail.TaskDetailScreen
@@ -44,6 +47,8 @@ import com.seqra.mobile.ui.recyclebin.RecycleBinScreen
 import com.seqra.mobile.ui.settings.SettingsScreen
 import com.seqra.mobile.ui.summary.SummaryScreen
 import com.seqra.mobile.ui.sync.SyncScreen
+import com.seqra.mobile.ui.sync.ConflictDetailScreen
+import com.seqra.mobile.ui.sync.ConflictListScreen
 import com.seqra.mobile.ui.today.TodayScreen
 import com.seqra.mobile.ui.todo.TodoScreen
 import com.seqra.mobile.ui.components.SeqraLiquidTabBar
@@ -63,8 +68,11 @@ object SeqraRoutes {
     const val TODAY = "today"
     const val SUMMARY = "summary"
     const val SYNC = "sync"
+    const val CONFLICTS = "sync-conflicts"
+    const val CONFLICT_DETAIL = "sync-conflicts/{taskId}"
 
     fun taskEdit(taskId: String) = "task/$taskId/edit"
+    fun conflictDetail(taskId: String) = "sync-conflicts/$taskId"
 }
 
 @Composable
@@ -105,6 +113,22 @@ fun SeqraNavHost(
     val navigationInset = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val responsive = LocalSeqraResponsiveDimensions.current
     val contentBottomPadding = responsive.liquidBarExpandedHeight + navigationInset + responsive.sectionSpacing
+    val context = LocalContext.current.applicationContext
+    val conflictQueue = remember(context) {
+        PendingConflictQueue(SettingsDataStore(context))
+    }
+    var conflictSnapshots by remember { mutableStateOf(emptyList<com.seqra.mobile.data.model.TaskConflictSnapshot>()) }
+    val isConflictRoute = currentRoute == SeqraRoutes.SETTINGS ||
+        currentRoute == SeqraRoutes.CONFLICTS ||
+        currentRoute?.startsWith("sync-conflicts/") == true
+
+    LaunchedEffect(state.pairing.serverUrl, currentRoute, state.lastStatus) {
+        conflictSnapshots = if (isConflictRoute && state.pairing.serverUrl.isNotBlank()) {
+            conflictQueue.load(state.pairing.serverUrl)
+        } else {
+            emptyList()
+        }
+    }
 
     LaunchedEffect(currentRoute) {
         liquidBarController.expand()
@@ -203,6 +227,8 @@ fun SeqraNavHost(
                             onPushTasks = onPushTasks,
                             onRetryDailyPlacementSync = onRetryDailyPlacementSync,
                             onRecycleBin = { navController.navigate(SeqraRoutes.RECYCLE_BIN) },
+                            conflictSnapshots = conflictSnapshots,
+                            onOpenConflictViewer = { navController.navigate(SeqraRoutes.CONFLICTS) },
                             onFeedbackShown = onFeedbackShown,
                         )
                     }
@@ -254,6 +280,23 @@ fun SeqraNavHost(
                             state = state,
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
+                            onBack = { navController.popBackStack() },
+                        )
+                    }
+                    composable(SeqraRoutes.CONFLICTS) {
+                        ConflictListScreen(
+                            snapshots = conflictSnapshots,
+                            onBack = { navController.popBackStack() },
+                            onOpenDetail = { taskId -> navController.navigate(SeqraRoutes.conflictDetail(taskId)) },
+                        )
+                    }
+                    composable(
+                        route = SeqraRoutes.CONFLICT_DETAIL,
+                        arguments = listOf(navArgument("taskId") { type = NavType.StringType }),
+                    ) { backStackEntry ->
+                        val taskId = backStackEntry.arguments?.getString("taskId")
+                        ConflictDetailScreen(
+                            snapshot = conflictSnapshots.firstOrNull { it.taskId == taskId },
                             onBack = { navController.popBackStack() },
                         )
                     }

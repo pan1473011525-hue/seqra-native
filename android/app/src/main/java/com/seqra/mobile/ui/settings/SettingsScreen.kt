@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ import com.seqra.mobile.data.model.PairingPayload
 import com.seqra.mobile.data.model.PairingPayloadParser
 import com.seqra.mobile.data.model.PairingVerificationState
 import com.seqra.mobile.data.model.PairedServerProfile
+import com.seqra.mobile.data.model.TaskConflictSnapshot
 import com.seqra.mobile.viewmodel.SyncUiState
 import com.seqra.mobile.ui.pairing.SeqraQrScanner
 
@@ -94,6 +96,8 @@ fun SettingsScreen(
     onPushTasks: () -> Unit,
     onRetryDailyPlacementSync: () -> Unit,
     onRecycleBin: () -> Unit,
+    conflictSnapshots: List<TaskConflictSnapshot> = emptyList(),
+    onOpenConflictViewer: () -> Unit = {},
     onFeedbackShown: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -160,6 +164,15 @@ fun SettingsScreen(
                         actionTitle = "推送",
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
+                    )
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(
+                        icon = Icons.Filled.Warning,
+                        title = "同步冲突",
+                        subtitle = if (conflictSnapshots.isEmpty()) "暂无未解决冲突" else "${conflictSnapshots.size} 项任务需要查看",
+                        actionTitle = "查看",
+                        enabled = true,
+                        onAction = onOpenConflictViewer,
                     )
                     SeqraSettingsDivider()
                     SeqraSettingsRow(
