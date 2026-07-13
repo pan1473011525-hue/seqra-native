@@ -35,7 +35,6 @@ import com.seqra.mobile.ui.components.SeqraPanel
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCompactPopover
-import com.seqra.mobile.ui.components.SeqraFormActionButton
 import com.seqra.mobile.ui.components.SeqraFormTextField
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.ColorPresetMapper
@@ -128,18 +127,17 @@ fun TaskEditorScreen(
                 EditorFieldRow("模块") {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
+                            .wrapContentWidth()
                             .onGloballyPositioned { coordinates ->
                                 val bounds = coordinates.boundsInWindow()
                                 moduleAnchorBounds = IntRect(bounds.left.toInt(), bounds.top.toInt(), bounds.right.toInt(), bounds.bottom.toInt())
                             },
                     ) {
-                        SeqraFormActionButton(
+                        EditorCapsuleButton(
                             text = module.ifBlank { "暂无模块" },
                             onClick = { if (moduleNames.isNotEmpty()) showModulePicker = !showModulePicker },
                             enabled = moduleNames.isNotEmpty(),
-                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.wrapContentWidth(),
                         )
                         SeqraCompactPopover(
                             expanded = showModulePicker,
@@ -165,10 +163,10 @@ fun TaskEditorScreen(
                     )
                 }
                 EditorFieldRow("开始日期") {
-                    SeqraFormActionButton("$startDate", { showStartDatePicker = true }, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    EditorCapsuleButton("$startDate", { showStartDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
                 EditorFieldRow("截止日期") {
-                    SeqraFormActionButton("$dueDate", { showDueDatePicker = true }, modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+                    EditorCapsuleButton("$dueDate", { showDueDatePicker = true }, modifier = Modifier.wrapContentWidth())
                 }
             }
 
@@ -181,7 +179,7 @@ fun TaskEditorScreen(
                             color = priorityColor(p),
                             selected = priority == p,
                             onClick = { priority = p },
-                            modifier = Modifier.width(76.dp),
+                            modifier = Modifier.wrapContentWidth(),
                         )
                     }
                 }
@@ -193,14 +191,17 @@ fun TaskEditorScreen(
                             color = statusColor(s),
                             selected = status == s,
                             onClick = { status = s },
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.wrapContentWidth(),
                         )
                     }
                 }
                 Text("卡片颜色", style = MaterialTheme.typography.labelLarge)
                 Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                     ColorPresetMapper.presets.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
                             row.forEach { preset ->
                                 EditorOptionButton(
                                     text = preset.displayName,
@@ -208,11 +209,8 @@ fun TaskEditorScreen(
                                     color = preset.accent,
                                     backgroundColor = preset.background,
                                     selected = noteColor == preset.key,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.wrapContentWidth(),
                                 )
-                            }
-                            repeat(3 - row.size) {
-                                Spacer(Modifier.weight(1f))
                             }
                         }
                     }
@@ -293,12 +291,48 @@ private fun EditorFieldRow(
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, modifier = Modifier.width(80.dp), style = MaterialTheme.typography.labelLarge)
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
             content()
+        }
+    }
+}
+
+@Composable
+private fun EditorCapsuleButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
+    Box(
+        modifier = modifier
+            .heightIn(min = dimensions.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        SeqraSurface(
+            modifier = Modifier
+                .wrapContentWidth()
+                .heightIn(min = dimensions.buttonVisualHeight),
+            shape = RoundedCornerShape(14.dp),
+            cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f),
+            stroke = MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .22f else .14f),
+            shadow = 0.dp,
+        ) {
+            Text(
+                text = text,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .50f),
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            )
         }
     }
 }
@@ -313,16 +347,15 @@ private fun EditorOptionButton(
     backgroundColor: Color? = null,
 ) {
     Box(
-        modifier = modifier.height(48.dp),
+        modifier = modifier.height(48.dp).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         SeqraSurface(
-            modifier = Modifier.fillMaxWidth().height(32.dp),
+            modifier = Modifier.wrapContentWidth().height(32.dp),
             shape = RoundedCornerShape(14.dp),
             cardBackground = backgroundColor ?: color.copy(alpha = if (selected) .24f else .12f),
             stroke = if (selected) color.copy(alpha = .62f) else color.copy(alpha = .28f),
             shadow = 0.dp,
-            onClick = onClick,
         ) {
             Box(Modifier.fillMaxSize().padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 Text(
