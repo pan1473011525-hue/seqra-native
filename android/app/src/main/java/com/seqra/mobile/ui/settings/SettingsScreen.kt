@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Info
@@ -159,6 +160,15 @@ fun SettingsScreen(
                         actionTitle = "推送",
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
+                    )
+                    SeqraSettingsDivider()
+                    SeqraSettingsRow(
+                        icon = Icons.Filled.QrCodeScanner,
+                        title = "扫码配对",
+                        subtitle = "扫描电脑端二维码连接 Seqra",
+                        actionTitle = "扫码",
+                        enabled = !state.isWorking,
+                        onAction = { showQrScanner = true },
                     )
                     if (state.pendingDailyPlacementCount > 0 || state.failedDailyPlacementCount > 0) {
                         SeqraSettingsDivider()
