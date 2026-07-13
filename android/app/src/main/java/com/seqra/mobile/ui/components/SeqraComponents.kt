@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -376,6 +377,102 @@ fun SeqraSearchField(
             }
         },
     )
+}
+
+@Composable
+fun SeqraFormTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    placeholder: String? = null,
+    enabled: Boolean = true,
+    readOnly: Boolean = false,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    trailingContent: (@Composable () -> Unit)? = null,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        readOnly = readOnly,
+        singleLine = singleLine,
+        minLines = minLines,
+        maxLines = maxLines,
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f))
+            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .24f else .14f), shape)
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        decorationBox = { innerTextField ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    Box {
+                        if (value.isBlank() && !placeholder.isNullOrBlank()) {
+                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyLarge)
+                        }
+                        innerTextField()
+                    }
+                }
+                trailingContent?.invoke()
+            }
+        },
+    )
+}
+
+@Composable
+fun SeqraFormActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    selected: Boolean = false,
+    destructive: Boolean = false,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = modifier
+            .heightIn(min = LocalSeqraResponsiveDimensions.current.buttonMinTouchHeight)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = LocalSeqraResponsiveDimensions.current.buttonVisualHeight)
+                .clip(shape)
+                .background(
+                    when {
+                        selected -> MaterialTheme.colorScheme.primary
+                        destructive -> MaterialTheme.colorScheme.error.copy(alpha = .10f)
+                        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f)
+                    },
+                )
+                .border(1.dp, if (destructive) MaterialTheme.colorScheme.error.copy(alpha = .28f) else MaterialTheme.colorScheme.outline.copy(alpha = .22f), shape)
+                .padding(horizontal = 14.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text,
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    selected -> Color.White
+                    destructive -> MaterialTheme.colorScheme.error
+                    else -> MaterialTheme.colorScheme.onSurface
+                },
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
 }
 
 @Composable
