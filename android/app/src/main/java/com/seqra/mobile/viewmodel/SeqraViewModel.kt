@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.seqra.mobile.data.local.PairingInfo
+import com.seqra.mobile.data.local.PendingConflictQueue
 import com.seqra.mobile.data.local.SettingsDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.ConnectionFailureKind
@@ -27,6 +28,7 @@ import com.seqra.mobile.data.model.needsPush
 import com.seqra.mobile.data.remote.SeqraApiClient
 import com.seqra.mobile.data.remote.SeqraApiException
 import com.seqra.mobile.data.repository.PairingRepository
+import com.seqra.mobile.data.repository.ConflictDetectionMapper
 import com.seqra.mobile.data.repository.TaskRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -82,6 +84,7 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private val settingsDataStore = SettingsDataStore(application)
     private val pairingRepository = PairingRepository(settingsDataStore, apiClient)
     private val taskRepository = TaskRepository(apiClient, settingsDataStore)
+    private val pendingConflictQueue = PendingConflictQueue(settingsDataStore)
     private val localState = MutableStateFlow(SyncUiState())
     private val healthMutex = Mutex()
     private val connectivityManager = application.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -524,7 +527,27 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
             runAction("推送完成", syncState = SyncState.PUSHING) {
                 val serverUrl = currentServerUrl()
                 val pairing = uiState.value.pairing
+                val localTasksBeforePush = taskRepository.tasks.value
                 val result = taskRepository.pushTasks(serverUrl, pairing.deviceId)
+                val conflictReport = ConflictDetectionMapper.mapAndEnqueue(
+                    localTasks = localTasksBeforePush,
+                    result = result,
+                    serverUrl = serverUrl,
+                    createdAt = DateTimeFormatter.ISO_INSTANT.format(java.time.Instant.now()),
+                    queue = pendingConflictQueue,
+                )
+                if (conflictReport.missingRemoteSnapshots > 0 ||
+                    conflictReport.malformedItems > 0 ||
+                    conflictReport.unknownLocalTasks > 0
+                ) {
+                    Log.w(
+                        "SeqraSync",
+                        "Conflict mapping incomplete: " +
+                            "missingRemote=${conflictReport.missingRemoteSnapshots}, " +
+                            "malformed=${conflictReport.malformedItems}, " +
+                            "unknownLocal=${conflictReport.unknownLocalTasks}",
+                    )
+                }
                 localState.value = localState.value.copy(
                     connectionState = ConnectionState.CONNECTED,
                     lastConnectedAt = timeFormatter.format(LocalDateTime.now()),
