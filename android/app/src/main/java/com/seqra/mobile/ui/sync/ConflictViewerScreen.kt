@@ -31,8 +31,6 @@ import com.seqra.mobile.data.model.TaskConflictSnapshot
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSurface
-import com.seqra.mobile.ui.components.SeqraTaskCard
-import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraTopBar
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
@@ -105,64 +103,90 @@ private fun ConflictListItem(
     val windowInfo = LocalSeqraWindowInfo.current
     var confirmation by remember { mutableStateOf<ConflictResolutionChoice?>(null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-        SeqraTaskCard(
-            task = snapshot.toLocalTaskForDisplay(),
-            density = SeqraTaskCardDensity.Todo,
-        )
-        Text(
-            text = "冲突时间：${snapshot.createdAt} · 手机 v${snapshot.localVersion} / 电脑 v${snapshot.remoteVersion ?: "?"}",
-            modifier = Modifier.padding(horizontal = SeqraSpacing.xs),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.secondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
-            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                ConflictVersionSurface("手机版本", snapshot, local = true)
-                ConflictVersionSurface("电脑版本", snapshot, local = false)
-            }
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing)) {
-                ConflictVersionSurface("手机版本", snapshot, local = true, modifier = Modifier.weight(1f))
-                ConflictVersionSurface("电脑版本", snapshot, local = false, modifier = Modifier.weight(1f))
-            }
-        }
-        if (!errorMessage.isNullOrBlank()) {
-            Text(
-                text = errorMessage,
-                modifier = Modifier.padding(horizontal = SeqraSpacing.xs),
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm),
+    SeqraSurface(
+        modifier = Modifier.fillMaxWidth(),
+        stroke = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
+        shadow = 0.5.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(dimensions.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
         ) {
-            SeqraCapsuleButton(
-                text = "保留电脑版本",
-                onClick = { confirmation = ConflictResolutionChoice.Remote },
-                enabled = !resolving && snapshot.canKeepRemote,
-                modifier = Modifier.weight(1f),
-                compact = true,
-            )
-            SeqraCapsuleButton(
-                text = "保留手机版本",
-                onClick = { confirmation = ConflictResolutionChoice.Local },
-                enabled = !resolving,
-                modifier = Modifier.weight(1f),
-                compact = true,
-            )
-        }
-        if (snapshot.remoteTaskSnapshot == null) {
             Text(
-                text = "电脑版本快照不可用，暂不能覆盖手机版本。",
-                modifier = Modifier.padding(horizontal = SeqraSpacing.xs),
-                color = MaterialTheme.colorScheme.secondary,
-                style = MaterialTheme.typography.bodySmall,
+                text = snapshot.localTaskSnapshot.title.ifBlank { snapshot.taskId },
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
+            Text(
+                text = "冲突时间：${snapshot.createdAt} · 手机 v${snapshot.localVersion} / 电脑 v${snapshot.remoteVersion ?: "?"}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val diffs = TaskConflictDiffMapper.map(snapshot.localTaskSnapshot, snapshot.remoteTaskSnapshot)
+            if (snapshot.remoteTaskSnapshot == null) {
+                Text(
+                    text = "电脑版本快照不可用，暂不能覆盖手机版本。",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (diffs.isEmpty()) {
+                Text(
+                    text = "未发现可展示的字段差异。",
+                    color = MaterialTheme.colorScheme.secondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            } else if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) {
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    ConflictDiffSideSurface(
+                        title = "手机版本",
+                        diffs = diffs,
+                        local = true,
+                        actionText = "保留手机版本",
+                        actionEnabled = !resolving,
+                        onAction = { confirmation = ConflictResolutionChoice.Local },
+                    )
+                    ConflictDiffSideSurface(
+                        title = "电脑版本",
+                        diffs = diffs,
+                        local = false,
+                        actionText = "保留电脑版本",
+                        actionEnabled = !resolving && snapshot.canKeepRemote,
+                        onAction = { confirmation = ConflictResolutionChoice.Remote },
+                    )
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(dimensions.itemSpacing)) {
+                    ConflictDiffSideSurface(
+                        title = "手机版本",
+                        diffs = diffs,
+                        local = true,
+                        actionText = "保留手机版本",
+                        actionEnabled = !resolving,
+                        modifier = Modifier.weight(1f),
+                        onAction = { confirmation = ConflictResolutionChoice.Local },
+                    )
+                    ConflictDiffSideSurface(
+                        title = "电脑版本",
+                        diffs = diffs,
+                        local = false,
+                        actionText = "保留电脑版本",
+                        actionEnabled = !resolving && snapshot.canKeepRemote,
+                        modifier = Modifier.weight(1f),
+                        onAction = { confirmation = ConflictResolutionChoice.Remote },
+                    )
+                }
+            }
+            if (!errorMessage.isNullOrBlank()) {
+                Text(
+                    text = errorMessage,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
         }
     }
 
@@ -180,14 +204,15 @@ private fun ConflictListItem(
 }
 
 @Composable
-private fun ConflictVersionSurface(
+private fun ConflictDiffSideSurface(
     title: String,
-    snapshot: TaskConflictSnapshot,
+    diffs: List<TaskConflictDiff>,
     local: Boolean,
+    actionText: String,
+    actionEnabled: Boolean,
     modifier: Modifier = Modifier,
+    onAction: () -> Unit,
 ) {
-    val taskSnapshot = if (local) snapshot.localTaskSnapshot else snapshot.remoteTaskSnapshot
-    val fields = snapshot.toFieldPresentations()
     SeqraSurface(
         modifier = modifier.fillMaxWidth(),
         stroke = MaterialTheme.colorScheme.outline.copy(alpha = 0.24f),
@@ -198,35 +223,29 @@ private fun ConflictVersionSurface(
             verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
         ) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            if (taskSnapshot == null) {
-                Text(
-                    "暂无远端快照",
-                    color = MaterialTheme.colorScheme.secondary,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            } else {
-                fields.forEach { field ->
-                    val value = if (local) field.local else field.remote
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
-                    ) {
-                        Text(
-                            text = field.label,
-                            modifier = Modifier.widthIn(min = 42.dp),
-                            color = MaterialTheme.colorScheme.secondary,
-                            style = MaterialTheme.typography.labelSmall,
-                        )
-                        Text(
-                            text = value.ifBlank { "未设置" },
-                            modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+            diffs.forEach { diff ->
+                val value = if (local) diff.localValue else diff.remoteValue
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = diff.label,
+                        color = MaterialTheme.colorScheme.secondary,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                    Text(
+                        text = value ?: "未设置",
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
+            SeqraCapsuleButton(
+                text = actionText,
+                onClick = onAction,
+                enabled = actionEnabled,
+                modifier = Modifier.fillMaxWidth(),
+                compact = true,
+            )
         }
     }
 }
