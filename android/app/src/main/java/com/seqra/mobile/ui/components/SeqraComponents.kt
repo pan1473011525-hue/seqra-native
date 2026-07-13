@@ -32,7 +32,9 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.InsertChart
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.TableChart
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
@@ -358,11 +363,15 @@ fun SeqraSearchField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    onClear: (() -> Unit)? = null,
+    onImeAction: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onImeAction?.invoke() }),
         modifier = modifier
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f))
@@ -371,9 +380,21 @@ fun SeqraSearchField(
         singleLine = true,
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
         decorationBox = { innerTextField ->
-            Box {
-                if (value.isBlank()) Text(placeholder, color = MaterialTheme.colorScheme.secondary)
-                innerTextField()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.Search, contentDescription = "搜索", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) {
+                    if (value.isBlank()) Text(placeholder, color = MaterialTheme.colorScheme.secondary)
+                    innerTextField()
+                }
+                if (onClear != null && value.isNotBlank()) {
+                    Box(
+                        modifier = Modifier.size(48.dp).clickable(onClick = onClear),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = "清除", modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+                    }
+                }
             }
         },
     )

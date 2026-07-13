@@ -11,6 +11,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,12 +22,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
@@ -37,11 +41,14 @@ import com.seqra.mobile.ui.components.SeqraSwipeActionRow
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraDateBar
 import com.seqra.mobile.ui.components.SeqraSearchField
+import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
+import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
+import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
+import com.seqra.mobile.ui.theme.SeqraResponsiveContent
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
 import com.seqra.mobile.ui.components.SeqraLiquidBarPauseEffect
 import com.seqra.mobile.ui.theme.SeqraSpacing
-import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -220,6 +227,26 @@ private data class TodayPlacementItem(
     val task: SeqraTask,
 )
 
+internal fun filterTodayAddCandidates(
+    tasks: List<SeqraTask>,
+    todayPlacements: List<DailyTaskPlacement>,
+    query: String,
+): List<SeqraTask> {
+    val alreadyAddedIds = todayPlacements.map { it.taskId }.toSet()
+    val available = tasks.filter { task ->
+        task.deletedAt == null &&
+            task.status != TaskStatus.DONE &&
+            !alreadyAddedIds.contains(task.id)
+    }
+    val normalizedQuery = query.trim().lowercase()
+    if (normalizedQuery.isBlank()) return available
+    return available.filter { task ->
+        task.title.lowercase().contains(normalizedQuery) ||
+            task.module.lowercase().contains(normalizedQuery) ||
+            task.owner.lowercase().contains(normalizedQuery)
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddToDailyBoardSheet(
@@ -230,36 +257,32 @@ private fun AddToDailyBoardSheet(
     onAdd: (String) -> Unit,
 ) {
     var searchText by rememberSaveable { mutableStateOf("") }
-    val alreadyAddedIds = remember(todayPlacements) {
-        todayPlacements.map { it.taskId }.toSet()
+    val filteredTasks = remember(tasks, todayPlacements, searchText) {
+        filterTodayAddCandidates(tasks, todayPlacements, searchText)
     }
-    val availableTasks = remember(tasks, alreadyAddedIds) {
-        tasks.filter { task ->
-            task.deletedAt == null &&
-                task.status != TaskStatus.DONE &&
-                !alreadyAddedIds.contains(task.id)
-        }
-    }
-    val filteredTasks = remember(availableTasks, searchText) {
-        val query = searchText.trim().lowercase()
-        if (query.isBlank()) {
-            availableTasks
-        } else {
-            availableTasks.filter { task ->
-                task.title.lowercase().contains(query) ||
-                    task.module.lowercase().contains(query) ||
-                    task.owner.lowercase().contains(query)
-            }
-        }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val responsive = LocalSeqraResponsiveDimensions.current
+    val windowInfo = LocalSeqraWindowInfo.current
+    val dismissSheet = {
+        keyboardController?.hide()
+        onDismiss()
     }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = dismissSheet,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+        tonalElevation = 0.dp,
+        dragHandle = null,
+    ) {
+        SeqraResponsiveContent(maxWidth = responsive.formMaxWidth) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SeqraSpacing.lg)
-                .padding(bottom = SeqraSpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(SeqraSpacing.md),
+                .navigationBarsPadding()
+                .padding(horizontal = responsive.screenHorizontalPadding)
+                .padding(bottom = responsive.sectionSpacing),
+            verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -267,10 +290,10 @@ private fun AddToDailyBoardSheet(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column {
-                    Text("添加到今日", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                    Text(date, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
+                    Text("添加到今日", style = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text(date, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                 }
-                SeqraCapsuleButton("关闭", onDismiss)
+                SeqraCircleIconButton(Icons.Filled.Close, "关闭", dismissSheet)
             }
 
             SeqraSearchField(
@@ -278,44 +301,39 @@ private fun AddToDailyBoardSheet(
                 onValueChange = { searchText = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = "搜索任务",
+                onClear = { searchText = "" },
+                onImeAction = { keyboardController?.hide() },
             )
 
             if (filteredTasks.isEmpty()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 180.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(
-                        if (searchText.isBlank()) "暂无可添加任务" else "未找到匹配任务",
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                    Text(
-                        if (searchText.isBlank()) "所有未完成任务已在今日列表中" else "请尝试其他关键词",
-                        color = MaterialTheme.colorScheme.secondary,
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                }
+                SeqraEmptyState(
+                    icon = if (searchText.isBlank()) Icons.Filled.CalendarMonth else Icons.Filled.Search,
+                    title = if (searchText.isBlank()) "暂无可添加任务" else "未找到匹配任务",
+                    message = if (searchText.isBlank()) "所有未完成任务已在今日列表中" else "请尝试其他关键词",
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 144.dp),
+                )
             } else {
                 LazyColumn(
-                    modifier = Modifier.heightIn(max = 460.dp),
-                    verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                    modifier = Modifier.heightIn(max = if (windowInfo.widthClass == SeqraWindowWidthClass.Compact) 420.dp else 520.dp),
+                    verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing),
                 ) {
                     items(filteredTasks, key = { it.id }) { task ->
-                            SeqraSurface {
-                                Row(Modifier.fillMaxWidth().padding(SeqraSpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
-                                        Text(listOf(task.module, task.owner).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.secondary)
-                                    }
-                                    SeqraCapsuleButton("添加", { onAdd(task.id) }, selected = true)
+                        SeqraSurface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shadow = 1.dp,
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(responsive.cardPadding), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(task.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
+                                    Text(listOf(task.module, task.owner).filter { it.isNotBlank() }.joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
                                 }
+                                SeqraCapsuleButton("添加", { onAdd(task.id) }, selected = true, compact = true)
                             }
+                        }
                     }
                 }
             }
+        }
         }
     }
 }
