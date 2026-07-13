@@ -319,16 +319,23 @@ private fun EditorInfoCapsule(
             stroke = MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .22f else .14f),
             shadow = 0.dp,
         ) {
-            Text(
-                text = text,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .50f),
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                maxLines = 1,
-                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            )
+            Box(
+                modifier = Modifier
+                    .wrapContentWidth()
+                    .heightIn(min = dimensions.buttonVisualHeight)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = text,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .50f),
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -352,19 +359,26 @@ private fun EditorTextCapsuleField(
             stroke = MaterialTheme.colorScheme.outline.copy(alpha = .22f),
             shadow = 0.dp,
         ) {
-            BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
-                singleLine = true,
-                textStyle = MaterialTheme.typography.labelMedium.copy(
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.End,
-                ),
+            Box(
                 modifier = Modifier
                     .widthIn(max = 218.dp)
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-            )
+                    .wrapContentWidth()
+                    .heightIn(min = dimensions.buttonVisualHeight)
+                    .padding(horizontal = 14.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.labelMedium.copy(
+                        color = MaterialTheme.colorScheme.onSurface,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                    ),
+                    modifier = Modifier.widthIn(max = 218.dp),
+                )
+            }
         }
     }
 }

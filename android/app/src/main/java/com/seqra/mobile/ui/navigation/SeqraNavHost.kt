@@ -207,7 +207,6 @@ fun SeqraNavHost(
                             pendingDailyPlacementCount = state.pendingDailyPlacementCount,
                             failedDailyPlacementCount = state.failedDailyPlacementCount,
                             onRetryDailyPlacementSync = onRetryDailyPlacementSync,
-                            onReorderDailyPlacement = onReorderDailyPlacement,
                         )
                     }
                     composable(SeqraRoutes.TASKS) {

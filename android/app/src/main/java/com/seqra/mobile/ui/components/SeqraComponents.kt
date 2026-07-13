@@ -875,7 +875,7 @@ fun SeqraSwipeActionCard(
     val revealPx = with(density) { (116.dp + 12.dp).toPx() }
     val offset = remember(actionType) { Animatable(0f) }
     val progress = (-offset.value / revealPx).coerceIn(0f, 1f)
-    val label = if (actionType == SeqraSwipeActionType.DELETE) "删除" else "移除今日"
+    val label = if (actionType == SeqraSwipeActionType.DELETE) "删除" else "移除"
 
     Box(
         modifier = modifier.fillMaxWidth(),

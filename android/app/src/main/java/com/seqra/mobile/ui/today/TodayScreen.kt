@@ -9,8 +9,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -68,7 +66,6 @@ fun TodayScreen(
     pendingDailyPlacementCount: Int = 0,
     failedDailyPlacementCount: Int = 0,
     onRetryDailyPlacementSync: () -> Unit = {},
-    onReorderDailyPlacement: (String, List<String>) -> Unit = { _, _ -> },
 ) {
     var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
     var showAddSheet by rememberSaveable { mutableStateOf(false) }
@@ -175,45 +172,15 @@ fun TodayScreen(
                     )
                 }
                 items(todayItems, key = { it.placement.id }) { item ->
-                    val itemIndex = todayItems.indexOfFirst { it.placement.id == item.placement.id }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
-                        verticalAlignment = Alignment.CenterVertically,
+                    SeqraSwipeActionCard(
+                        actionType = SeqraSwipeActionType.REMOVE_FROM_TODAY,
+                        onAction = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
                     ) {
-                        SeqraSwipeActionCard(
-                            modifier = Modifier.weight(1f),
-                            actionType = SeqraSwipeActionType.REMOVE_FROM_TODAY,
-                            onAction = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
-                        ) {
-                            SeqraTaskCard(
-                                task = item.task,
-                                density = SeqraTaskCardDensity.Board,
-                                onClick = { onOpenTask(item.task.id) },
-                            )
-                        }
-                        if (windowInfo.widthClass != SeqraWindowWidthClass.Compact) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            SeqraCircleIconButton(
-                                Icons.Filled.KeyboardArrowUp,
-                                "上移 ${item.task.title}",
-                                enabled = itemIndex > 0,
-                                onClick = {
-                                    val ids = todayItems.map { it.placement.id }.toMutableList()
-                                    ids[itemIndex] = ids[itemIndex - 1].also { ids[itemIndex - 1] = ids[itemIndex] }
-                                    onReorderDailyPlacement(dateString, ids)
-                                },
-                            )
-                            SeqraCircleIconButton(
-                                Icons.Filled.KeyboardArrowDown,
-                                "下移 ${item.task.title}",
-                                enabled = itemIndex >= 0 && itemIndex < todayItems.lastIndex,
-                                onClick = {
-                                    val ids = todayItems.map { it.placement.id }.toMutableList()
-                                    ids[itemIndex] = ids[itemIndex + 1].also { ids[itemIndex + 1] = ids[itemIndex] }
-                                    onReorderDailyPlacement(dateString, ids)
-                                },
-                            )
-                        }
+                        SeqraTaskCard(
+                            task = item.task,
+                            density = SeqraTaskCardDensity.Board,
+                            onClick = { onOpenTask(item.task.id) },
+                        )
                     }
                 }
             }
