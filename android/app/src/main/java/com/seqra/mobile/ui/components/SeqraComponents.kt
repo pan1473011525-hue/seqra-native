@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -42,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -71,11 +71,15 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
@@ -86,6 +90,7 @@ import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
 import com.seqra.mobile.ui.theme.SeqraSelectionTokens
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 enum class SeqraLiquidBarState { Expanded, Collapsed }
 
@@ -842,27 +847,102 @@ fun SeqraSurface(
     )
 }
 
+enum class SeqraSwipeActionType {
+    DELETE,
+    REMOVE_FROM_TODAY,
+    NONE,
+}
+
+/**
+ * iOS-style reveal action: the action is a fixed layer behind the card while
+ * only the card translates left. It never takes width from the card's layout.
+ */
 @Composable
-fun SeqraSwipeActionRow(modifier: Modifier = Modifier, actionLabel: String = "移除", onSwiped: () -> Unit, content: @Composable () -> Unit) {
-    var offset by remember { mutableFloatStateOf(0f) }
+fun SeqraSwipeActionCard(
+    actionType: SeqraSwipeActionType,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    actionHeight: Dp = 132.dp,
+    content: @Composable () -> Unit,
+) {
+    if (actionType == SeqraSwipeActionType.NONE) {
+        Box(modifier = modifier) { content() }
+        return
+    }
+
+    val density = LocalDensity.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val revealPx = with(density) { (116.dp + 12.dp).toPx() }
+    val offset = remember(actionType) { Animatable(0f) }
+    val progress = (-offset.value / revealPx).coerceIn(0f, 1f)
+    val label = if (actionType == SeqraSwipeActionType.DELETE) "删除" else "移除今日"
+
     Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(SeqraRadius.lg))
-            .background(SeqraColors.danger.copy(alpha = .12f))
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onHorizontalDrag = { _, drag -> offset = (offset + drag).coerceIn(-160f, 0f) },
-                    onDragEnd = { if (offset < -90f) onSwiped(); offset = 0f },
-                )
-            },
+        modifier = modifier.fillMaxWidth(),
         contentAlignment = Alignment.CenterEnd,
     ) {
-        Row(Modifier.padding(end = 18.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.DeleteOutline, contentDescription = actionLabel, tint = SeqraColors.danger)
-            Text(actionLabel, color = SeqraColors.danger, style = MaterialTheme.typography.labelMedium)
+        SeqraSwipeActionBlock(
+            label = label,
+            modifier = Modifier
+                .width(116.dp)
+                .height(actionHeight)
+                .graphicsLayer {
+                    alpha = .35f + progress * .65f
+                    scaleX = .92f + progress * .08f
+                    scaleY = .92f + progress * .08f
+                },
+            onClick = onAction,
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .offset { IntOffset(offset.value.roundToInt(), 0) }
+                .pointerInput(actionType) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { scope.launch { offset.stop() } },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch { offset.snapTo((offset.value + dragAmount).coerceIn(-revealPx, 0f)) }
+                        },
+                        onDragEnd = {
+                            scope.launch {
+                                offset.animateTo(
+                                    if (offset.value <= -revealPx * .45f) -revealPx else 0f,
+                                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy),
+                                )
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch {
+                                offset.animateTo(0f, animationSpec = spring(stiffness = Spring.StiffnessMediumLow, dampingRatio = Spring.DampingRatioMediumBouncy))
+                            }
+                        },
+                    )
+                },
+        ) { content() }
+    }
+}
+
+@Composable
+private fun SeqraSwipeActionBlock(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(22.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(SeqraColors.danger.copy(alpha = .92f))
+            .border(1.dp, SeqraColors.danger.copy(alpha = .72f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Icon(Icons.Filled.DeleteOutline, contentDescription = label, modifier = Modifier.size(28.dp), tint = Color.White)
+            Spacer(Modifier.height(8.dp))
+            Text(label, color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
-        Box(Modifier.fillMaxWidth().then(Modifier.padding(start = (-offset).roundToInt().dp))) { content() }
     }
 }
 

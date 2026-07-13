@@ -63,7 +63,6 @@ fun TaskDetailScreen(
     onBack: () -> Unit,
     onSaveQuickEdit: (TaskStatus, String?) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
 ) {
     Scaffold(
         containerColor = Color.Transparent,
@@ -161,7 +160,6 @@ fun TaskDetailScreen(
                 )
                 SeqraFormActionButton("编辑完整信息", onEdit, modifier = Modifier.weight(1f))
             }
-            SeqraFormActionButton("删除任务", onDelete, modifier = Modifier.fillMaxWidth(), destructive = true)
             Spacer(Modifier.height(SeqraSpacing.md))
         }
     }

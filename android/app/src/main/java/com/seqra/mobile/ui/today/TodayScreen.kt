@@ -38,7 +38,8 @@ import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
-import com.seqra.mobile.ui.components.SeqraSwipeActionRow
+import com.seqra.mobile.ui.components.SeqraSwipeActionCard
+import com.seqra.mobile.ui.components.SeqraSwipeActionType
 import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.components.SeqraDateBar
 import com.seqra.mobile.ui.components.SeqraSearchField
@@ -180,9 +181,10 @@ fun TodayScreen(
                         horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeqraSwipeActionRow(
+                        SeqraSwipeActionCard(
                             modifier = Modifier.weight(1f),
-                            onSwiped = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
+                            actionType = SeqraSwipeActionType.REMOVE_FROM_TODAY,
+                            onAction = { onRemoveDailyPlacement(item.placement.id, item.placement.date, item.task.id) },
                         ) {
                             SeqraTaskCard(
                                 task = item.task,

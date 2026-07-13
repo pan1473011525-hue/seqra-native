@@ -37,6 +37,8 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTaskCardDensity
+import com.seqra.mobile.ui.components.SeqraSwipeActionCard
+import com.seqra.mobile.ui.components.SeqraSwipeActionType
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraHeaderIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
@@ -79,6 +81,7 @@ fun DashboardScreen(
     contentBottomPadding: Dp = 0.dp,
     onNewTask: () -> Unit,
     onOpenTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
 ) {
     var period by rememberSaveable { mutableStateOf(BoardPeriod.Week) }
     var sortMode by rememberSaveable { mutableStateOf(BoardSortMode.Deadline) }
@@ -242,7 +245,12 @@ fun DashboardScreen(
                     }
                 }
                 items(periodTasks, key = { it.id }) { task ->
-                    SeqraTaskCard(task = task, density = SeqraTaskCardDensity.Board, onClick = { onOpenTask(task.id) })
+                    SeqraSwipeActionCard(
+                        actionType = SeqraSwipeActionType.DELETE,
+                        onAction = { onDeleteTask(task.id) },
+                    ) {
+                        SeqraTaskCard(task = task, density = SeqraTaskCardDensity.Board, onClick = { onOpenTask(task.id) })
+                    }
                 }
             }
         }

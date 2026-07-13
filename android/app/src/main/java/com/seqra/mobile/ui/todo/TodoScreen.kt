@@ -33,6 +33,8 @@ import com.seqra.mobile.data.model.SeqraDateFormats
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
+import com.seqra.mobile.ui.components.SeqraSwipeActionCard
+import com.seqra.mobile.ui.components.SeqraSwipeActionType
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraHeaderIconButton
@@ -69,6 +71,7 @@ fun TodoScreen(
     liquidBarController: SeqraLiquidBarController,
     contentBottomPadding: Dp = 0.dp,
     onOpenTask: (String) -> Unit,
+    onDeleteTask: (String) -> Unit,
 ) {
     var filter by rememberSaveable { mutableStateOf(TodoFilter.All) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
@@ -186,7 +189,13 @@ fun TodoScreen(
                         }
                     }
                     items(groupTasks, key = { it.id }) { task ->
-                        SeqraTaskCard(task, onClick = { onOpenTask(task.id) })
+                        SeqraSwipeActionCard(
+                            actionType = SeqraSwipeActionType.DELETE,
+                            actionHeight = 124.dp,
+                            onAction = { onDeleteTask(task.id) },
+                        ) {
+                            SeqraTaskCard(task, onClick = { onOpenTask(task.id) })
+                        }
                     }
                 }
             }

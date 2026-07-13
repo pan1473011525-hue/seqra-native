@@ -175,10 +175,6 @@ fun SeqraNavHost(
                         selectedTaskId = null
                         navController.navigate(SeqraRoutes.taskEdit(detailTaskId))
                     },
-                    onDelete = {
-                        onSoftDeleteTask(detailTaskId)
-                        selectedTaskId = null
-                    },
                 )
             } else {
                 NavHost(
@@ -195,6 +191,7 @@ fun SeqraNavHost(
                             contentBottomPadding = contentBottomPadding,
                             onNewTask = { navController.navigate(SeqraRoutes.TASK_NEW) },
                             onOpenTask = { selectedTaskId = it },
+                            onDeleteTask = onSoftDeleteTask,
                         )
                     }
                     composable(SeqraRoutes.TODAY) {
@@ -219,6 +216,7 @@ fun SeqraNavHost(
                             liquidBarController = liquidBarController,
                             contentBottomPadding = contentBottomPadding,
                             onOpenTask = { selectedTaskId = it },
+                            onDeleteTask = onSoftDeleteTask,
                         )
                     }
                     composable(SeqraRoutes.SETTINGS) {
