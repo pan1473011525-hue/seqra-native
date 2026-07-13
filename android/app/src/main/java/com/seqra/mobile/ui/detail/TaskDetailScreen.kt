@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -28,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
@@ -132,37 +137,37 @@ fun TaskDetailScreen(
                 }
             }
 
-            SeqraPanel {
-                Text("完整信息", style = MaterialTheme.typography.titleMedium)
-                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                        DetailMetric("模块", task.module, modifier = Modifier.weight(1f))
-                        DetailMetric("负责人", task.owner, modifier = Modifier.weight(1f))
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
-                        DetailMetric("开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
-                        DetailMetric("截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
-                    }
+            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    DetailMetric(Icons.Filled.CalendarToday, "开始日期", task.startDate ?: "未定", modifier = Modifier.weight(1f))
+                    DetailMetric(Icons.Filled.CalendarToday, "截止日期", task.dueDate ?: "未定", modifier = Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                    DetailMetric(Icons.Filled.Flag, "优先级", task.priority?.label ?: "无优先级", modifier = Modifier.weight(1f))
+                    DetailMetric(Icons.Filled.Person, "负责人", task.owner, modifier = Modifier.weight(1f))
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text("状态", style = MaterialTheme.typography.titleMedium)
-                    Text("完整修改请点编辑", color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyMedium)
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
-                ) {
-                    TaskStatus.entries.forEach { status ->
-                        DetailStatusButton(
-                            text = status.label,
-                            color = statusColor(status),
-                            selected = selectedStatus == status,
-                            onClick = { selectedStatus = status },
-                            modifier = Modifier.weight(1f),
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    TaskStatus.entries.chunked(2).forEach { row ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                        ) {
+                            row.forEach { status ->
+                                DetailStatusButton(
+                                    text = status.label,
+                                    color = statusColor(status),
+                                    selected = selectedStatus == status,
+                                    onClick = { selectedStatus = status },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -193,12 +198,13 @@ fun TaskDetailScreen(
 
 @Composable
 private fun DetailMetric(
+    icon: ImageVector,
     label: String,
     value: String,
     modifier: Modifier = Modifier,
 ) {
     SeqraSurface(
-        modifier = modifier.height(72.dp),
+        modifier = modifier.height(92.dp),
         shape = RoundedCornerShape(SeqraRadius.md),
         cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .72f),
         stroke = MaterialTheme.colorScheme.outline.copy(alpha = .20f),
@@ -208,6 +214,12 @@ private fun DetailMetric(
             modifier = Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.Center,
         ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(18.dp),
+                tint = MaterialTheme.colorScheme.secondary,
+            )
             Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelMedium)
             Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }

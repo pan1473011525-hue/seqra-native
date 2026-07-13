@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -414,6 +415,8 @@ fun SeqraFormTextField(
     singleLine: Boolean = true,
     minLines: Int = 1,
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
+    showLabel: Boolean = true,
+    textAlign: TextAlign = TextAlign.Start,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
@@ -431,14 +434,16 @@ fun SeqraFormTextField(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .24f else .14f), shape)
             .padding(horizontal = 14.dp, vertical = 9.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = textAlign),
         decorationBox = { innerTextField ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    if (showLabel && label.isNotBlank()) {
+                        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+                    }
                     Box {
                         if (value.isBlank() && !placeholder.isNullOrBlank()) {
-                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyLarge)
+                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyLarge, textAlign = textAlign, modifier = Modifier.fillMaxWidth())
                         }
                         innerTextField()
                     }
@@ -457,6 +462,7 @@ fun SeqraFormActionButton(
     enabled: Boolean = true,
     selected: Boolean = false,
     destructive: Boolean = false,
+    textAlign: TextAlign = TextAlign.Center,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Box(
@@ -479,7 +485,7 @@ fun SeqraFormActionButton(
                 )
                 .border(1.dp, if (destructive) MaterialTheme.colorScheme.error.copy(alpha = .28f) else MaterialTheme.colorScheme.outline.copy(alpha = .22f), shape)
                 .padding(horizontal = 14.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = if (textAlign == TextAlign.End) Arrangement.End else Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
@@ -491,6 +497,7 @@ fun SeqraFormActionButton(
                     else -> MaterialTheme.colorScheme.onSurface
                 },
                 fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                textAlign = textAlign,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
