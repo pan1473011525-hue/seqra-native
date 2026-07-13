@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.os.Build
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -18,6 +19,9 @@ import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.SyncState
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.TaskSyncStatus
+import com.seqra.mobile.data.model.PairingPayload
+import com.seqra.mobile.data.model.PairedServerProfile
+import com.seqra.mobile.data.model.PairingVerificationState
 import com.seqra.mobile.data.model.defaultProgress
 import com.seqra.mobile.data.model.needsPush
 import com.seqra.mobile.data.remote.SeqraApiClient
@@ -58,6 +62,11 @@ data class SyncUiState(
     val dailyPlacementSyncError: String? = null,
     val lastPullText: String? = null,
     val feedbackMessage: String? = null,
+    val pairingCandidate: PairingPayload? = null,
+    val pairingVerificationState: PairingVerificationState = PairingVerificationState.IDLE,
+    val pairingVerificationMessage: String? = null,
+    val pairedServerProfiles: List<PairedServerProfile> = emptyList(),
+    val activeProfileId: String? = null,
 ) {
     val isPaired: Boolean get() = pairing.serverUrl.isNotBlank()
     val isConnected: Boolean get() = connectionState == ConnectionState.CONNECTED
@@ -81,6 +90,10 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     private var serverGeneration = 0L
     private var isForeground = false
     private var lastHealthCheckAtMs = 0L
+    private val profileState = combine(
+        settingsDataStore.pairedServerProfiles,
+        settingsDataStore.activeProfileId,
+    ) { profiles, activeId -> profiles to activeId }
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             if (isForeground) checkConnectionInBackground()
@@ -144,11 +157,14 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<SyncUiState> = combine(
         baseUiState,
         taskRepository.pendingDailyPlacementMutations,
-    ) { state, mutations ->
+        profileState,
+    ) { state, mutations, profiles ->
         state.copy(
             pendingDailyPlacementCount = mutations.count { it.state != com.seqra.mobile.data.model.MutationState.SYNCING },
             failedDailyPlacementCount = mutations.count { it.state == com.seqra.mobile.data.model.MutationState.FAILED },
             dailyPlacementSyncError = mutations.firstOrNull { it.state == com.seqra.mobile.data.model.MutationState.FAILED }?.lastError,
+            pairedServerProfiles = profiles.first,
+            activeProfileId = profiles.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SyncUiState())
 
@@ -215,6 +231,124 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
         localState.value = localState.value.copy(serverInput = url)
         viewModelScope.launch {
             checkConnection(url, manual = true, expectedGeneration = serverGeneration, updateCurrentState = url == activeServerUrl)
+        }
+    }
+
+    fun checkPairingCandidate(payload: PairingPayload) {
+        localState.value = localState.value.copy(
+            pairingCandidate = null,
+            pairingVerificationState = PairingVerificationState.CHECKING,
+            pairingVerificationMessage = "正在验证电脑端服务…",
+            lastError = null,
+        )
+        viewModelScope.launch {
+            runCatching { pairingRepository.testConnection(payload.serverUrl) }
+                .onSuccess { health ->
+                    val identity = health.serverId?.let { " · $it" }.orEmpty()
+                    localState.value = localState.value.copy(
+                        pairingCandidate = payload,
+                        pairingVerificationState = PairingVerificationState.READY_FOR_CONFIRMATION,
+                        pairingVerificationMessage = "已找到 Seqra 服务${identity}，请确认配对",
+                        lastError = null,
+                    )
+                }
+                .onFailure { error ->
+                    val message = friendlyError(error)
+                    localState.value = localState.value.copy(
+                        pairingCandidate = null,
+                        pairingVerificationState = PairingVerificationState.REJECTED,
+                        pairingVerificationMessage = message,
+                        lastError = message,
+                    )
+                }
+        }
+    }
+
+    fun confirmPairingCandidate() {
+        val candidate = localState.value.pairingCandidate ?: return
+        localState.value = localState.value.copy(
+            pairingVerificationState = PairingVerificationState.SAVING,
+            pairingVerificationMessage = "正在保存配对…",
+            lastError = null,
+        )
+        viewModelScope.launch {
+            runCatching {
+                val verification = candidate.pairingCode?.let {
+                    pairingRepository.verifyPairing(candidate.serverUrl, it, Build.MODEL)
+                }
+                val now = timeFormatter.format(LocalDateTime.now())
+                val health = pairingRepository.testConnection(candidate.serverUrl)
+                settingsDataStore.savePairedServerProfile(
+                    PairedServerProfile(
+                        id = health.serverId ?: candidate.serverUrl,
+                        serverUrl = candidate.serverUrl,
+                        displayName = candidate.serverName,
+                        instanceId = health.serverId,
+                        lastConnectedAt = now,
+                        lastUsedAt = now,
+                        createdAt = now,
+                    ),
+                    verification?.deviceId,
+                )
+                taskRepository.restoreCachedTasks()
+                candidate.serverUrl to now
+            }.onSuccess { (url, checkedAt) ->
+                activeServerUrl = url
+                serverGeneration += 1
+                localState.value = localState.value.copy(
+                    pairingCandidate = null,
+                    pairingVerificationState = PairingVerificationState.IDLE,
+                    pairingVerificationMessage = "配对成功，正在拉取初始数据",
+                    serverInput = url,
+                    connectionState = ConnectionState.CONNECTED,
+                    lastCheckedAt = checkedAt,
+                    lastConnectedAt = checkedAt,
+                    lastError = null,
+                    lastStatus = "配对成功",
+                    feedbackMessage = "配对成功",
+                )
+                pullTasks()
+            }.onFailure { error ->
+                val message = friendlyError(error)
+                localState.value = localState.value.copy(
+                    pairingVerificationState = PairingVerificationState.REJECTED,
+                    pairingVerificationMessage = message,
+                    lastError = message,
+                )
+            }
+        }
+    }
+
+    fun cancelPairingCandidate() {
+        localState.value = localState.value.copy(
+            pairingCandidate = null,
+            pairingVerificationState = PairingVerificationState.IDLE,
+            pairingVerificationMessage = null,
+        )
+    }
+
+    fun clearActivePairing() {
+        viewModelScope.launch {
+            settingsDataStore.clearActivePairing()
+            taskRepository.restoreCachedTasks()
+            localState.value = localState.value.copy(
+                pairingCandidate = null,
+                pairingVerificationState = PairingVerificationState.IDLE,
+                pairingVerificationMessage = null,
+                lastStatus = "已解除当前配对",
+                feedbackMessage = "已解除当前配对，历史配置和缓存已保留",
+            )
+        }
+    }
+
+    fun activatePairedProfile(profile: PairedServerProfile) {
+        viewModelScope.launch {
+            settingsDataStore.activatePairedServerProfile(profile)
+            taskRepository.restoreCachedTasks()
+            localState.value = localState.value.copy(
+                lastStatus = "已切换电脑，正在检测",
+                feedbackMessage = "已切换电脑",
+            )
         }
     }
 

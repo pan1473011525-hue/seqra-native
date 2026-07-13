@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.PendingDailyPlacementMutation
+import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.data.model.SeqraModule
 import com.seqra.mobile.data.model.SeqraTask
 import kotlinx.coroutines.flow.Flow
@@ -30,6 +31,8 @@ data class PairingInfo(
 class SettingsDataStore(private val context: Context) {
     private val serverUrlKey = stringPreferencesKey("server_url")
     private val deviceIdKey = stringPreferencesKey("device_id")
+    private val pairedProfilesKey = stringPreferencesKey("paired_server_profiles")
+    private val activeProfileIdKey = stringPreferencesKey("active_profile_id")
 
     val pairingInfo: Flow<PairingInfo> = context.seqraDataStore.data.map { prefs ->
         PairingInfo(
@@ -37,6 +40,12 @@ class SettingsDataStore(private val context: Context) {
             deviceId = prefs[deviceIdKey].orEmpty(),
         )
     }
+
+    val pairedServerProfiles: Flow<List<PairedServerProfile>> = context.seqraDataStore.data.map { prefs ->
+        PairedServerProfileCodec.decode(prefs[pairedProfilesKey].orEmpty())
+    }
+
+    val activeProfileId: Flow<String?> = context.seqraDataStore.data.map { prefs -> prefs[activeProfileIdKey] }
 
     fun cachedTasks(serverUrl: String): Flow<List<SeqraTask>?> =
         context.seqraDataStore.data.map { prefs ->
@@ -90,6 +99,33 @@ class SettingsDataStore(private val context: Context) {
             if (prefs[deviceIdKey].isNullOrBlank()) {
                 prefs[deviceIdKey] = "android-${UUID.randomUUID()}"
             }
+        }
+    }
+
+    suspend fun savePairedServerProfile(profile: PairedServerProfile, deviceId: String?) {
+        val normalized = normalizeServerUrl(profile.serverUrl)
+        context.seqraDataStore.edit { prefs ->
+            val existing = PairedServerProfileCodec.decode(prefs[pairedProfilesKey].orEmpty())
+            val next = existing
+                .filterNot { it.id == profile.id || it.serverUrl == normalized || (profile.instanceId != null && it.instanceId == profile.instanceId) }
+                .plus(profile.copy(serverUrl = normalized))
+            prefs[pairedProfilesKey] = PairedServerProfileCodec.encode(next)
+            prefs[activeProfileIdKey] = profile.id
+            prefs[serverUrlKey] = normalized
+            if (!deviceId.isNullOrBlank()) prefs[deviceIdKey] = deviceId
+            else if (prefs[deviceIdKey].isNullOrBlank()) prefs[deviceIdKey] = "android-${UUID.randomUUID()}"
+        }
+    }
+
+    suspend fun activatePairedServerProfile(profile: PairedServerProfile, deviceId: String? = null) {
+        savePairedServerProfile(profile, deviceId)
+    }
+
+    suspend fun clearActivePairing() {
+        context.seqraDataStore.edit { prefs ->
+            prefs.remove(serverUrlKey)
+            prefs.remove(deviceIdKey)
+            prefs.remove(activeProfileIdKey)
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -60,7 +61,14 @@ import com.seqra.mobile.ui.theme.SeqraColors
 import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.SeqraSpacing
 import com.seqra.mobile.data.model.ConnectionState
+import com.seqra.mobile.data.model.PairingPayload
+import com.seqra.mobile.data.model.PairingPayloadParser
+import com.seqra.mobile.data.model.PairingVerificationState
+import com.seqra.mobile.data.model.PairedServerProfile
+import com.seqra.mobile.data.discovery.SeqraServerDiscovery
+import com.seqra.mobile.data.discovery.DiscoveryStatus
 import com.seqra.mobile.viewmodel.SyncUiState
+import com.seqra.mobile.ui.pairing.SeqraQrScanner
 
 @Composable
 fun SettingsScreen(
@@ -72,6 +80,11 @@ fun SettingsScreen(
     onTestConnection: () -> Unit,
     onTestPairingAddress: (String, String) -> Unit,
     onSavePairingAddress: (String, String) -> Unit,
+    onCheckPairingCandidate: (PairingPayload) -> Unit,
+    onConfirmPairing: () -> Unit,
+    onCancelPairingCandidate: () -> Unit,
+    onClearActivePairing: () -> Unit,
+    onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onRetryDailyPlacementSync: () -> Unit,
@@ -80,6 +93,8 @@ fun SettingsScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showPairingDialog by rememberSaveable { mutableStateOf(false) }
+    var showQrScanner by rememberSaveable { mutableStateOf(false) }
+    var pairingInputError by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     SeqraLiquidScrollEffect(listState, liquidBarController)
     SeqraLiquidBarPauseEffect(liquidBarController, showPairingDialog)
@@ -113,6 +128,7 @@ fun SettingsScreen(
                 PairedComputerCard(
                     state = state,
                     onTestConnection = onTestConnection,
+                    onUnpair = onClearActivePairing,
                 )
             }
             item {
@@ -163,6 +179,17 @@ fun SettingsScreen(
                         enabled = !state.isWorking,
                         onAction = { showPairingDialog = true },
                     )
+                    SettingsDivider()
+                    SettingsInlineRow(
+                        icon = Icons.Filled.Search,
+                        title = "搜索附近电脑",
+                        subtitle = if (SeqraServerDiscovery.status == DiscoveryStatus.BLOCKED_SERVER_ADVERTISEMENT) {
+                            "电脑端尚未发布 NSD/mDNS 服务，暂不可用"
+                        } else {
+                            "搜索同一局域网内的 Seqra 服务"
+                        },
+                        actionTitle = null,
+                    )
                 }
             }
             item {
@@ -179,6 +206,22 @@ fun SettingsScreen(
                     SettingsInlineRow(Icons.Filled.Info, "关于我们", "序格 Android v1.4.1", null)
                 }
             }
+            if (state.pairedServerProfiles.size > 1) {
+                item {
+                    SettingsSection("最近配对电脑") {
+                        state.pairedServerProfiles.filterNot { it.id == state.activeProfileId }.forEach { profile ->
+                            SettingsInlineRow(
+                                icon = Icons.Filled.DesktopWindows,
+                                title = profile.displayName ?: "Seqra 电脑",
+                                subtitle = profile.serverUrl,
+                                actionTitle = "切换",
+                                enabled = !state.isWorking,
+                                onAction = { onActivatePairedProfile(profile) },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -187,10 +230,43 @@ fun SettingsScreen(
             state = state,
             onDismiss = { showPairingDialog = false },
             onTestConnection = onTestPairingAddress,
-            onSave = { ip, port ->
-                onSavePairingAddress(ip, port)
+            onScan = {
+                pairingInputError = null
                 showPairingDialog = false
+                showQrScanner = true
             },
+            onVerifyManual = { raw ->
+                val result = PairingPayloadParser.parseManual(raw)
+                if (result.isValid) {
+                    showPairingDialog = false
+                    onCheckPairingCandidate(result.payload!!)
+                } else {
+                    pairingInputError = "地址无效：${result.error}"
+                }
+            },
+            inputError = pairingInputError,
+        )
+    }
+    if (showQrScanner) {
+        Dialog(onDismissRequest = { showQrScanner = false }) {
+            SeqraQrScanner(
+                onCode = { raw ->
+                    showQrScanner = false
+                    val result = PairingPayloadParser.parseQr(raw)
+                    if (result.isValid) onCheckPairingCandidate(result.payload!!)
+                    else pairingInputError = "二维码无效：${result.error}"
+                },
+                onCancel = { showQrScanner = false },
+            )
+        }
+    }
+    if (state.pairingVerificationState == PairingVerificationState.READY_FOR_CONFIRMATION ||
+        state.pairingVerificationState == PairingVerificationState.CHECKING ||
+        state.pairingVerificationState == PairingVerificationState.SAVING) {
+        PairingConfirmationDialog(
+            state = state,
+            onConfirm = onConfirmPairing,
+            onCancel = onCancelPairingCandidate,
         )
     }
 }
@@ -199,6 +275,7 @@ fun SettingsScreen(
 private fun PairedComputerCard(
     state: SyncUiState,
     onTestConnection: () -> Unit,
+    onUnpair: () -> Unit,
 ) {
     SeqraPanel(
         contentPadding = SeqraSpacing.lg,
@@ -246,6 +323,9 @@ private fun PairedComputerCard(
             color = statusColor,
             style = MaterialTheme.typography.bodyMedium,
         )
+        if (state.isPaired) {
+            SeqraCapsuleButton("解除当前配对", onUnpair, enabled = !state.isWorking)
+        }
         Text(
             text = listOfNotNull(state.lastError ?: state.lastStatus, state.lastPullText).joinToString(" · "),
             color = statusColor,
@@ -330,7 +410,9 @@ private fun PairingDialog(
     state: SyncUiState,
     onDismiss: () -> Unit,
     onTestConnection: (String, String) -> Unit,
-    onSave: (String, String) -> Unit,
+    onScan: () -> Unit,
+    onVerifyManual: (String) -> Unit,
+    inputError: String?,
 ) {
     var ip by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.ip) }
     var port by rememberSaveable(state.pairing.hostPort) { mutableStateOf(state.pairing.port.ifBlank { "3100" }) }
@@ -344,7 +426,7 @@ private fun PairingDialog(
             Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
                 Text("配对电脑", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "输入电脑端局域网地址。扫码配对和自动发现尚未实装。",
+                    "扫码或输入电脑端局域网地址。连接会先验证，再由你确认保存。",
                     color = MaterialTheme.colorScheme.secondary,
                     style = MaterialTheme.typography.bodyMedium,
                 )
@@ -360,13 +442,44 @@ private fun PairingDialog(
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = "端口，例如 3100",
                 )
-                if (!state.lastError.isNullOrBlank()) {
-                    Text(state.lastError, color = SeqraColors.danger, style = MaterialTheme.typography.bodyMedium)
+                inputError?.let {
+                    Text(it, color = SeqraColors.danger, style = MaterialTheme.typography.bodyMedium)
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                SeqraCapsuleButton("扫码配对", onScan, enabled = !state.isWorking, selected = true)
                 SeqraCapsuleButton("测试连接", { onTestConnection(ip, port) }, enabled = !state.isWorking)
-                SeqraCapsuleButton("保存", { onSave(ip, port) }, enabled = !state.isWorking, selected = true)
+                SeqraCapsuleButton("验证地址", { onVerifyManual("$ip:$port") }, enabled = !state.isWorking)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PairingConfirmationDialog(
+    state: SyncUiState,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val candidate = state.pairingCandidate ?: return
+    Dialog(onDismissRequest = onCancel) {
+        SeqraSurface(
+            modifier = Modifier.fillMaxWidth().padding(24.dp),
+            shape = RoundedCornerShape(26.dp),
+            shadow = 8.dp,
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(SeqraSpacing.sm)) {
+                Text("确认配对", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(candidate.serverName ?: "Seqra 电脑", style = MaterialTheme.typography.titleMedium)
+                Text(candidate.serverUrl, color = MaterialTheme.colorScheme.secondary)
+                Text(
+                    state.pairingVerificationMessage ?: "已验证服务身份。确认后会保存配置并拉取初始数据。",
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
+                    SeqraCapsuleButton("取消", onCancel, enabled = state.pairingVerificationState != PairingVerificationState.SAVING)
+                    SeqraCapsuleButton("确认配对", onConfirm, enabled = state.pairingVerificationState == PairingVerificationState.READY_FOR_CONFIRMATION, selected = true)
+                }
             }
         }
     }

@@ -29,6 +29,14 @@ data class HealthResult(
     val name: String,
     val version: String,
     val syncGuardVersion: String,
+    val serverId: String? = null,
+)
+
+data class PairingVerificationResult(
+    val deviceId: String,
+    val serverUrl: String,
+    val deviceName: String,
+    val pairedAt: String,
 )
 
 data class PushItemResult(
@@ -78,6 +86,7 @@ class SeqraApiClient {
             name = data.optString("name", data.optString("service", "seqra-lan-server")),
             version = data.optString("version"),
             syncGuardVersion = data.optString("syncGuardVersion"),
+            serverId = data.optString("serverId").ifBlank { null },
         )
     }
 
@@ -114,6 +123,27 @@ class SeqraApiClient {
         )
         return body.optJSONObject("data")?.toDailyTaskPlacement()
             ?: throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "添加今日任务响应缺少 placement")
+    }
+
+    suspend fun verifyPairing(serverUrl: String, pairingCode: String, deviceName: String): PairingVerificationResult {
+        val body = postJson(
+            "$serverUrl/api/v1/pairing/verify",
+            JSONObject()
+                .put("pairingCode", pairingCode)
+                .put("deviceName", deviceName)
+                .put("platform", "android"),
+        )
+        val data = body.optJSONObject("data")
+            ?: throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "配对响应缺少 data")
+        val deviceId = data.optString("deviceId").ifBlank {
+            throw SeqraApiException(ConnectionFailureKind.PROTOCOL, "配对响应缺少 deviceId")
+        }
+        return PairingVerificationResult(
+            deviceId = deviceId,
+            serverUrl = data.optString("serverURL", serverUrl),
+            deviceName = data.optString("deviceName", deviceName),
+            pairedAt = data.optString("pairedAt"),
+        )
     }
 
     suspend fun removeDailyPlacement(serverUrl: String, placementId: String) {

@@ -33,6 +33,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
+import com.seqra.mobile.data.model.PairingPayload
+import com.seqra.mobile.data.model.PairedServerProfile
 import com.seqra.mobile.navigation.SeqraTab
 import com.seqra.mobile.ui.dashboard.DashboardScreen
 import com.seqra.mobile.ui.detail.TaskDetailScreen
@@ -70,6 +72,11 @@ fun SeqraNavHost(
     onTestConnection: () -> Unit,
     onTestPairingAddress: (String, String) -> Unit,
     onSavePairingAddress: (String, String) -> Unit,
+    onCheckPairingCandidate: (PairingPayload) -> Unit,
+    onConfirmPairing: () -> Unit,
+    onCancelPairingCandidate: () -> Unit,
+    onClearActivePairing: () -> Unit,
+    onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
     onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
@@ -180,6 +187,11 @@ fun SeqraNavHost(
                             onTestConnection = onTestConnection,
                             onTestPairingAddress = onTestPairingAddress,
                             onSavePairingAddress = onSavePairingAddress,
+                            onCheckPairingCandidate = onCheckPairingCandidate,
+                            onConfirmPairing = onConfirmPairing,
+                            onCancelPairingCandidate = onCancelPairingCandidate,
+                            onClearActivePairing = onClearActivePairing,
+                            onActivatePairedProfile = onActivatePairedProfile,
                             onPullTasks = onPullTasks,
                             onPushTasks = onPushTasks,
                             onRetryDailyPlacementSync = onRetryDailyPlacementSync,
