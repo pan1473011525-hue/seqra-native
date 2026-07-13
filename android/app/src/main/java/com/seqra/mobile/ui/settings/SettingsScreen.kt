@@ -396,7 +396,14 @@ private fun PairedComputerCard(
                         overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
                 }
-                SeqraCapsuleButton("重新检测", onTestConnection, enabled = !state.isWorking && state.isPaired, icon = Icons.Filled.Refresh, compact = true)
+                SeqraCapsuleButton(
+                    "重新检测",
+                    onTestConnection,
+                    enabled = !state.isWorking && state.isPaired,
+                    icon = Icons.Filled.Refresh,
+                    compact = true,
+                    modifier = Modifier.widthIn(min = 96.dp),
+                )
             }
         }
     }

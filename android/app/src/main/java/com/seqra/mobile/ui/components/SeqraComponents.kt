@@ -367,7 +367,7 @@ fun SeqraHeaderActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = RoundedCornerShape(SeqraRadius.pill)
-    val headerWidth = dimensions.liquidBarItemHeight + if (text == null) 28.dp else 52.dp
+    val headerWidth = if (text == null) 72.dp else 96.dp
     Box(
         modifier = modifier
             .width(headerWidth)
@@ -386,16 +386,15 @@ fun SeqraHeaderActionButton(
                     alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha
                 }
                 .clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .78f))
-                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .30f), shape)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = if (pressed) .82f else 1f))
                 .padding(horizontal = dimensions.capsuleHorizontalPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(dimensions.liquidBarIconSize), tint = Color.White)
             if (text != null) {
                 Spacer(Modifier.width(5.dp))
-                Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, style = MaterialTheme.typography.labelSmall, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
