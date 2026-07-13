@@ -1,4 +1,5 @@
 import java.util.Locale
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,6 +8,13 @@ plugins {
 }
 
 val seqraVersionName = "1.5.1"
+val signingPropertiesFile = rootProject.file("signing.properties")
+val signingProperties = Properties().apply {
+    require(signingPropertiesFile.isFile) {
+        "Missing local release signing configuration: ${signingPropertiesFile.absolutePath}"
+    }
+    signingPropertiesFile.inputStream().use(::load)
+}
 
 android {
     namespace = "com.seqra.mobile"
@@ -18,6 +26,21 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = seqraVersionName
+    }
+
+    signingConfigs {
+        create("release") {
+            storeFile = file(signingProperties.getProperty("storeFile"))
+            storePassword = signingProperties.getProperty("storePassword")
+            keyAlias = signingProperties.getProperty("keyAlias")
+            keyPassword = signingProperties.getProperty("keyPassword")
+        }
+    }
+
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+        }
     }
 
     buildFeatures {

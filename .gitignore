@@ -21,3 +21,6 @@ build/icon-normalized.png
 server/data/*.sqlite*
 !server/data/.gitkeep
 .reasonix/
+android/signing.properties
+*.jks
+*.keystore
