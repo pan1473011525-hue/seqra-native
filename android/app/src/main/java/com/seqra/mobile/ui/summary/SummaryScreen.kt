@@ -35,10 +35,10 @@ import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraSummaryActionBar
 import com.seqra.mobile.ui.components.SeqraLiquidBarController
 import com.seqra.mobile.ui.components.SeqraLiquidScrollEffect
+import com.seqra.mobile.ui.components.SeqraSurface
 import com.seqra.mobile.ui.theme.SeqraSpacing
+import com.seqra.mobile.ui.theme.SeqraRadius
 import com.seqra.mobile.ui.theme.LocalSeqraResponsiveDimensions
-import com.seqra.mobile.ui.theme.LocalSeqraWindowInfo
-import com.seqra.mobile.ui.theme.SeqraWindowWidthClass
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -71,7 +71,6 @@ fun SummaryScreen(
     val doneRate = if (filteredTasks.isEmpty()) 0 else doneCount * 100 / filteredTasks.size
     val listState = rememberLazyListState()
     val responsive = LocalSeqraResponsiveDimensions.current
-    val windowInfo = LocalSeqraWindowInfo.current
     SeqraLiquidScrollEffect(listState, liquidBarController)
     val navigationInset = with(androidx.compose.ui.platform.LocalDensity.current) {
         androidx.compose.foundation.layout.WindowInsets.navigationBars.getBottom(this).toDp()
@@ -114,26 +113,19 @@ fun SummaryScreen(
                 }
             }
             item {
-                val stats = listOf(
-                    "总计" to "${filteredTasks.size}",
-                    "已完成" to "$doneCount",
-                    "推进中" to "${grouped[TaskStatus.IN_PROGRESS]?.size ?: 0}",
-                    "规划中" to "${grouped[TaskStatus.PLANNING]?.size ?: 0}",
-                    "待开始" to "${grouped[TaskStatus.TODO]?.size ?: 0}",
-                    "完成率" to "$doneRate%",
-                )
-                val columns = when (windowInfo.widthClass) {
-                    SeqraWindowWidthClass.Compact -> 2
-                    SeqraWindowWidthClass.Medium -> 3
-                    SeqraWindowWidthClass.Expanded -> 6
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(responsive.itemSpacing)) {
-                    stats.chunked(columns).forEach { row ->
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs)) {
-                            row.forEach { (label, value) -> SummaryStat(label, value, modifier = Modifier.weight(1f)) }
-                            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
-                        }
-                    }
+                val progressSummary = listOf(
+                    grouped[TaskStatus.DONE]?.size ?: 0,
+                    grouped[TaskStatus.IN_PROGRESS]?.size ?: 0,
+                    grouped[TaskStatus.PLANNING]?.size ?: 0,
+                    grouped[TaskStatus.TODO]?.size ?: 0,
+                ).joinToString(" / ")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(SeqraSpacing.xs),
+                ) {
+                    SummaryStat("总结", "${filteredTasks.size}", modifier = Modifier.weight(1f))
+                    SummaryStat("各进度", progressSummary, modifier = Modifier.weight(1f))
+                    SummaryStat("完成率", "$doneRate%", modifier = Modifier.weight(1f))
                 }
             }
             if (filteredTasks.isEmpty()) {
@@ -198,10 +190,21 @@ private fun SummaryStat(
     value: String,
     modifier: Modifier = Modifier,
 ) {
-    val dimensions = LocalSeqraResponsiveDimensions.current
-    Column(modifier = modifier.heightIn(min = if (dimensions.buttonVisualHeight <= 34.dp) 44.dp else 40.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, color = MaterialTheme.colorScheme.secondary.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    SeqraSurface(
+        modifier = modifier.height(64.dp),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(SeqraRadius.md),
+        cardBackground = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .56f),
+        stroke = MaterialTheme.colorScheme.outline.copy(alpha = .18f),
+        shadow = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(label, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        }
     }
 }
 
