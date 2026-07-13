@@ -29,7 +29,7 @@ import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.data.model.dueLocalDate
 import com.seqra.mobile.ui.components.SeqraTaskCard
 import com.seqra.mobile.ui.components.SeqraTopBar
-import com.seqra.mobile.ui.components.SeqraCircleIconButton
+import com.seqra.mobile.ui.components.SeqraHeaderActionButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
 import com.seqra.mobile.ui.components.SeqraSegmentedControl
 import com.seqra.mobile.ui.components.SeqraSummaryActionBar
@@ -106,9 +106,9 @@ fun SummaryScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        SeqraCircleIconButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
+                        SeqraHeaderActionButton(Icons.Filled.ChevronLeft, "上一周期", onClick = { referenceDate = period.move(referenceDate, -1) })
                         Text(period.labelFor(referenceDate), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                        SeqraCircleIconButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
+                        SeqraHeaderActionButton(Icons.Filled.ChevronRight, "下一周期", onClick = { referenceDate = period.move(referenceDate, 1) })
                     }
                 }
             }

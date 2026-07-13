@@ -352,6 +352,52 @@ fun SeqraCircleIconButton(
     }
 }
 
+/** Fixed-size pill reserved for page header actions. */
+@Composable
+fun SeqraHeaderActionButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    text: String? = null,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val shape = RoundedCornerShape(SeqraRadius.pill)
+    Box(
+        modifier = modifier
+            .width(64.dp)
+            .heightIn(min = 48.dp)
+            .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier
+                .width(64.dp)
+                .height(36.dp)
+                .graphicsLayer {
+                    val scale = if (pressed) SeqraSelectionTokens.pressedScale else 1f
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = if (enabled) 1f else SeqraSelectionTokens.disabledAlpha
+                }
+                .clip(shape)
+                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .78f))
+                .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .30f), shape)
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = contentDescription, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.secondary)
+            if (text != null) {
+                Spacer(Modifier.width(5.dp))
+                Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
 @Composable
 fun SeqraCapsuleButton(text: String, onClick: () -> Unit, enabled: Boolean = true, selected: Boolean = false, icon: ImageVector? = null, compact: Boolean = false, modifier: Modifier = Modifier) {
     val dimensions = LocalSeqraResponsiveDimensions.current
