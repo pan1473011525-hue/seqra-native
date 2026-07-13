@@ -529,9 +529,11 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                 val pairing = uiState.value.pairing
                 val localTasksBeforePush = taskRepository.tasks.value
                 val result = taskRepository.pushTasks(serverUrl, pairing.deviceId)
+                val remoteTasksForConflicts = fetchRemoteTasksForConflictEnrichment(serverUrl, result)
                 val conflictReport = ConflictDetectionMapper.mapAndEnqueue(
                     localTasks = localTasksBeforePush,
                     result = result,
+                    remoteTasks = remoteTasksForConflicts,
                     serverUrl = serverUrl,
                     createdAt = DateTimeFormatter.ISO_INSTANT.format(java.time.Instant.now()),
                     queue = pendingConflictQueue,
@@ -558,6 +560,39 @@ class SeqraViewModel(application: Application) : AndroidViewModel(application) {
                 syncDailyPlacementMutations(serverUrl, manual = false)
             }
         }
+    }
+
+    fun refreshConflictSnapshots() {
+        viewModelScope.launch {
+            val serverUrl = runCatching { currentServerUrl() }.getOrNull() ?: return@launch
+            val existing = pendingConflictQueue.load(serverUrl)
+            if (existing.none { it.remoteTaskSnapshot == null }) return@launch
+            val remoteTasks = runCatching { apiClient.fetchTasks(serverUrl).tasks }
+                .onFailure { Log.w("SeqraSync", "Conflict remote snapshot refresh failed", it) }
+                .getOrNull()
+                ?: return@launch
+            val enriched = ConflictDetectionMapper.enrichRemoteSnapshots(existing, remoteTasks)
+            enriched.filterIndexed { index, snapshot ->
+                existing[index].remoteTaskSnapshot == null && snapshot.remoteTaskSnapshot != null
+            }.forEach { snapshot -> pendingConflictQueue.upsert(serverUrl, snapshot) }
+            val filled = enriched.count { it.remoteTaskSnapshot != null } - existing.count { it.remoteTaskSnapshot != null }
+            if (filled > 0) {
+                localState.value = localState.value.copy(
+                    lastStatus = "已补齐 $filled 项冲突远端版本",
+                    lastError = null,
+                )
+            }
+        }
+    }
+
+    private suspend fun fetchRemoteTasksForConflictEnrichment(
+        serverUrl: String,
+        result: com.seqra.mobile.data.remote.PushResult,
+    ): List<SeqraTask> {
+        if (result.rejected.none(ConflictDetectionMapper::isVersionConflict)) return emptyList()
+        return runCatching { apiClient.fetchTasks(serverUrl).tasks }
+            .onFailure { Log.w("SeqraSync", "Conflict remote snapshot enrichment failed", it) }
+            .getOrDefault(emptyList())
     }
 
     fun resolveConflictKeepLocal(taskId: String) {

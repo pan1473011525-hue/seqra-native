@@ -90,6 +90,7 @@ fun SeqraNavHost(
     onActivatePairedProfile: (PairedServerProfile) -> Unit,
     onPullTasks: () -> Unit,
     onPushTasks: () -> Unit,
+    onRefreshConflictSnapshots: () -> Unit,
     onResolveConflictKeepLocal: (String) -> Unit,
     onResolveConflictKeepRemote: (String) -> Unit,
     onSaveTaskQuickEdit: (String, TaskStatus, String?) -> Unit,
@@ -123,12 +124,20 @@ fun SeqraNavHost(
     val isConflictRoute = currentRoute == SeqraRoutes.SETTINGS ||
         currentRoute == SeqraRoutes.CONFLICTS ||
         currentRoute?.startsWith("sync-conflicts/") == true
+    val isConflictViewerRoute = currentRoute == SeqraRoutes.CONFLICTS ||
+        currentRoute?.startsWith("sync-conflicts/") == true
 
     LaunchedEffect(state.pairing.serverUrl, currentRoute, state.lastStatus) {
         conflictSnapshots = if (isConflictRoute && state.pairing.serverUrl.isNotBlank()) {
             conflictQueue.load(state.pairing.serverUrl)
         } else {
             emptyList()
+        }
+    }
+
+    LaunchedEffect(state.pairing.serverUrl, currentRoute) {
+        if (isConflictViewerRoute && state.pairing.serverUrl.isNotBlank()) {
+            onRefreshConflictSnapshots()
         }
     }
 

@@ -3,6 +3,7 @@ package com.seqra.mobile.data.repository
 import com.seqra.mobile.data.local.PendingConflictQueue
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskConflictSnapshot
+import com.seqra.mobile.data.model.toConflictSnapshot
 import com.seqra.mobile.data.remote.PushItemResult
 import com.seqra.mobile.data.remote.PushResult
 
@@ -22,8 +23,10 @@ object ConflictDetectionMapper {
         localTasks: List<SeqraTask>,
         result: PushResult,
         createdAt: String,
+        remoteTasks: List<SeqraTask> = emptyList(),
     ): ConflictMappingReport {
         val localById = localTasks.associateBy { it.id }
+        val remoteById = remoteTasks.associateBy { it.id }
         val snapshots = mutableListOf<TaskConflictSnapshot>()
         var missingRemoteSnapshots = 0
         var malformedItems = 0
@@ -44,7 +47,7 @@ object ConflictDetectionMapper {
                 return@forEach
             }
 
-            val remote = item.task?.takeIf { it.id == taskId }
+            val remote = item.task?.takeIf { it.id == taskId } ?: remoteById[taskId]
             if (remote == null) missingRemoteSnapshots += 1
 
             snapshots += TaskConflictSnapshot.from(
@@ -63,6 +66,30 @@ object ConflictDetectionMapper {
         )
     }
 
+    fun enrichRemoteSnapshots(
+        snapshots: List<TaskConflictSnapshot>,
+        remoteTasks: List<SeqraTask>,
+    ): List<TaskConflictSnapshot> {
+        val remoteById = remoteTasks.associateBy { it.id }
+        return snapshots.map { snapshot ->
+            if (snapshot.remoteTaskSnapshot != null) {
+                snapshot
+            } else {
+                val remote = remoteById[snapshot.taskId]
+                if (remote == null) {
+                    snapshot
+                } else {
+                    snapshot.copy(
+                        remoteVersion = remote.version,
+                        remoteUpdatedAt = remote.updatedAt,
+                        remoteTaskSnapshot = remote.toConflictSnapshot(),
+                        remoteDevice = remote.lastModifiedBy,
+                    )
+                }
+            }
+        }
+    }
+
     fun isVersionConflict(item: PushItemResult): Boolean {
         val reason = item.reason?.lowercase()
         val status = item.status?.lowercase()
@@ -76,11 +103,12 @@ object ConflictDetectionMapper {
     suspend fun mapAndEnqueue(
         localTasks: List<SeqraTask>,
         result: PushResult,
+        remoteTasks: List<SeqraTask> = emptyList(),
         serverUrl: String,
         createdAt: String,
         queue: PendingConflictQueue,
     ): ConflictMappingReport {
-        val report = mapPushResult(localTasks, result, createdAt)
+        val report = mapPushResult(localTasks, result, createdAt, remoteTasks)
         report.snapshots.forEach { snapshot ->
             queue.upsert(serverUrl, snapshot)
         }
