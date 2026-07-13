@@ -6,7 +6,7 @@
 
 - 产品真源：iOS 原生同步实现。
 - 参考：`docs/ios-feature-sync-architecture-audit.md`。
-- Android 基线：Phase 2 已完成并冻结；本次实际核对仓库为 `main`，HEAD 为 `f16205aa5d08ae797c90b9a3cdbe364474bef5eb`。
+- Android 基线：Phase 2 已完成并冻结；统一开发基线为 `main`，HEAD 为 `6a3bd122`（`docs(android): add phase3 sync conflict design spec`）。
 - 本轮只定义本地冲突快照、队列、检测映射、UI 和解决流程。
 
 禁止本阶段修改：Android/iOS 业务代码、Server、API、数据库 schema、同步字段、JSON wire format、DailyPlacement 语义和既有连接/同步状态机。
