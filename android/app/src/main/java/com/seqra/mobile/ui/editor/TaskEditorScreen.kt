@@ -120,6 +120,7 @@ fun TaskEditorScreen(
                         label = "",
                         showLabel = false,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        inputTextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )
@@ -158,6 +159,7 @@ fun TaskEditorScreen(
                         label = "",
                         showLabel = false,
                         textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                        inputTextStyle = MaterialTheme.typography.labelMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold),
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
                     )

@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -417,9 +418,11 @@ fun SeqraFormTextField(
     maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE,
     showLabel: Boolean = true,
     textAlign: TextAlign = TextAlign.Start,
+    inputTextStyle: TextStyle? = null,
     trailingContent: (@Composable () -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(14.dp)
+    val resolvedTextStyle = inputTextStyle ?: MaterialTheme.typography.bodyLarge
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -434,7 +437,7 @@ fun SeqraFormTextField(
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (enabled) .72f else .40f))
             .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) .24f else .14f), shape)
             .padding(horizontal = 14.dp, vertical = 9.dp),
-        textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = textAlign),
+        textStyle = resolvedTextStyle.copy(color = MaterialTheme.colorScheme.onSurface, textAlign = textAlign),
         decorationBox = { innerTextField ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -443,7 +446,7 @@ fun SeqraFormTextField(
                     }
                     Box {
                         if (value.isBlank() && !placeholder.isNullOrBlank()) {
-                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodyLarge, textAlign = textAlign, modifier = Modifier.fillMaxWidth())
+                            Text(placeholder, color = MaterialTheme.colorScheme.secondary, style = resolvedTextStyle.copy(color = MaterialTheme.colorScheme.secondary, textAlign = textAlign), modifier = Modifier.fillMaxWidth())
                         }
                         innerTextField()
                     }
