@@ -296,6 +296,7 @@ fun SeqraLiquidActionItem(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     Row(
@@ -362,20 +363,22 @@ fun SeqraHeaderActionButton(
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val dimensions = LocalSeqraResponsiveDimensions.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val shape = RoundedCornerShape(SeqraRadius.pill)
+    val headerWidth = dimensions.liquidBarItemHeight + if (text == null) 28.dp else 52.dp
     Box(
         modifier = modifier
-            .width(64.dp)
+            .width(headerWidth)
             .heightIn(min = 48.dp)
             .clickable(enabled = enabled, interactionSource = interactionSource, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
-                .width(64.dp)
-                .height(36.dp)
+                .width(headerWidth)
+                .height(dimensions.liquidBarItemHeight)
                 .graphicsLayer {
                     val scale = if (pressed) SeqraSelectionTokens.pressedScale else 1f
                     scaleX = scale
@@ -385,7 +388,7 @@ fun SeqraHeaderActionButton(
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (pressed) .62f else .78f))
                 .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = .30f), shape)
-                .padding(horizontal = 10.dp),
+                .padding(horizontal = dimensions.capsuleHorizontalPadding),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {

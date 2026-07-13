@@ -34,6 +34,7 @@ import com.seqra.mobile.data.model.DailyTaskPlacement
 import com.seqra.mobile.data.model.SeqraTask
 import com.seqra.mobile.data.model.TaskStatus
 import com.seqra.mobile.ui.components.SeqraTaskCard
+import com.seqra.mobile.ui.components.SeqraTaskCardDensity
 import com.seqra.mobile.ui.components.SeqraCapsuleButton
 import com.seqra.mobile.ui.components.SeqraCircleIconButton
 import com.seqra.mobile.ui.components.SeqraEmptyState
@@ -185,10 +186,11 @@ fun TodayScreen(
                         ) {
                             SeqraTaskCard(
                                 task = item.task,
+                                density = SeqraTaskCardDensity.Board,
                                 onClick = { onOpenTask(item.task.id) },
                             )
                         }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        if (windowInfo.widthClass != SeqraWindowWidthClass.Compact) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             SeqraCircleIconButton(
                                 Icons.Filled.KeyboardArrowUp,
                                 "上移 ${item.task.title}",

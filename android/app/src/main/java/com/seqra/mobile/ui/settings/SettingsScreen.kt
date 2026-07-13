@@ -151,7 +151,7 @@ fun SettingsScreen(
                         icon = Icons.Filled.CloudDownload,
                         title = "拉取任务",
                         subtitle = "从电脑拉取最新任务到手机",
-                        actionTitle = "拉取",
+                        actionTitle = "拉取任务",
                         enabled = !state.isWorking,
                         primary = true,
                         onAction = onPullTasks,
@@ -165,7 +165,7 @@ fun SettingsScreen(
                         } else {
                             "将手机任务变更推送到电脑"
                         },
-                        actionTitle = "推送",
+                        actionTitle = "推送到电脑",
                         enabled = !state.isWorking,
                         onAction = onPushTasks,
                     )
@@ -174,7 +174,7 @@ fun SettingsScreen(
                         icon = Icons.Filled.QrCodeScanner,
                         title = "扫码配对",
                         subtitle = "扫描电脑端二维码连接 Seqra",
-                        actionTitle = "扫码",
+                        actionTitle = "扫码配对",
                         enabled = !state.isWorking,
                         onAction = { showQrScanner = true },
                     )
