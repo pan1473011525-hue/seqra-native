@@ -241,7 +241,7 @@ export function SettingsPanel(props: {
           <InfoGrid items={[
             ["应用名称", "序格"],
             ["英文名", "Seqra"],
-            ["版本", "1.5.1-dev"],
+            ["版本", "1.5.1"],
             ["当前平台", "Windows"],
             ["外观模式", themeOptions.find((item) => item.value === props.themeMode)?.label ?? "跟随系统"],
           ]} />
@@ -340,7 +340,7 @@ export function SettingsPanel(props: {
       <SettingsSection title="关于">
         <InfoGrid items={[
             ["Seqra", "序格"],
-            ["Version", "1.5.1-dev"],
+            ["Version", "1.5.1"],
             ["Platform", "Windows"],
             ["Build", "Tauri"],
             ["数据模式", "本地 SQLite"],

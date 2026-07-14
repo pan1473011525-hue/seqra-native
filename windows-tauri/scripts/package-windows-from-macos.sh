@@ -7,7 +7,7 @@ PACKAGE_DIR="$ROOT/安装包"
 MAC_PROJECT="$ROOT/native-mac/Seqra.xcodeproj/project.pbxproj"
 MAC_VERSION="$(sed -n 's/.*MARKETING_VERSION = \([^;]*\);/\1/p' "$MAC_PROJECT" | head -n 1)"
 PACKAGE_VERSION="$(node -p "require('$APP/package.json').version")"
-VERSION="${MAC_VERSION}-dev"
+VERSION="$MAC_VERSION"
 TARGET="x86_64-pc-windows-msvc"
 LOCAL_HOMEBREW="/Users/monarch/.homebrew"
 LOCAL_LLVM="/Users/monarch/.local/toolchains/LLVM-22.1.6-macOS-ARM64"
@@ -23,7 +23,7 @@ if [[ -z "$MAC_VERSION" ]]; then
 fi
 
 if [[ "$PACKAGE_VERSION" != "$VERSION" ]]; then
-  echo "Windows package version ($PACKAGE_VERSION) must match Mac MARKETING_VERSION ($MAC_VERSION) with -dev suffix ($VERSION)." >&2
+  echo "Windows package version ($PACKAGE_VERSION) must match Mac MARKETING_VERSION ($MAC_VERSION)." >&2
   exit 1
 fi
 

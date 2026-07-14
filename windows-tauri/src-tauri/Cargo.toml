@@ -1,6 +1,6 @@
 [package]
 name = "seqra-windows-tauri"
-version = "1.5.1-dev"
+version = "1.5.1"
 description = "序格 Seqra Windows Tauri client"
 authors = ["Seqra"]
 edition = "2021"
