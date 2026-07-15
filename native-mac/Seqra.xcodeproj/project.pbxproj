@@ -12,6 +12,7 @@
 		B10000000000000000000002 /* PlannerModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000012 /* PlannerModels.swift */; };
 		B10000000000000000000003 /* PlannerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* PlannerStore.swift */; };
 		B10000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ContentView.swift */; };
+		B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* RouteWorkspaceView.swift */; };
 		B10000000000000000000005 /* TaskCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TaskCardView.swift */; };
 		B10000000000000000000006 /* AddTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AddTaskView.swift */; };
 		B10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* Assets.xcassets */; };
@@ -37,7 +38,12 @@
 		B1000000000000000000003B /* SQLiteDailyBoardRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003D /* SQLiteDailyBoardRepository.swift */; };
 		B1000000000000000000003E /* DailyBoardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000003F /* DailyBoardView.swift */; };
 		B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000042 /* AddToDailyBoardSheet.swift */; };
-		B10000000000000000000043 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* SummaryView.swift */; };
+			B10000000000000000000043 /* SummaryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000044 /* SummaryView.swift */; };
+			B10000000000000000000045 /* AppShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000046 /* AppShell.swift */; };
+			B10000000000000000000047 /* SidebarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000048 /* SidebarView.swift */; };
+			B10000000000000000000049 /* TodayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000004A /* TodayView.swift */; };
+			B1000000000000000000004B /* ContextPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000004C /* ContextPanelView.swift */; };
+			B1000000000000000000004D /* AppState.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000004E /* AppState.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -45,6 +51,7 @@
 		B10000000000000000000012 /* PlannerModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerModels.swift; sourceTree = "<group>"; };
 		B10000000000000000000013 /* PlannerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B10000000000000000000053 /* RouteWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteWorkspaceView.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* TaskCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* AddTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskView.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -72,6 +79,11 @@
 		B1000000000000000000003F /* DailyBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyBoardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000042 /* AddToDailyBoardSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddToDailyBoardSheet.swift; sourceTree = "<group>"; };
 		B10000000000000000000044 /* SummaryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryView.swift; sourceTree = "<group>"; };
+		B10000000000000000000046 /* AppShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppShell.swift; sourceTree = "<group>"; };
+		B10000000000000000000048 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
+		B1000000000000000000004A /* TodayView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayView.swift; sourceTree = "<group>"; };
+		B1000000000000000000004C /* ContextPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextPanelView.swift; sourceTree = "<group>"; };
+		B1000000000000000000004E /* AppState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppState.swift; sourceTree = "<group>"; };
 		B10000000000000000000020 /* Seqra.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Seqra.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -95,6 +107,7 @@
 				B1000000000000000000002F /* SeqraMotion.swift */,
 				B10000000000000000000039 /* SeqraTheme.swift */,
 				B10000000000000000000014 /* ContentView.swift */,
+				B10000000000000000000053 /* RouteWorkspaceView.swift */,
 				B10000000000000000000037 /* SettingsView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
 				B10000000000000000000029 /* TaskCanvasModels.swift */,
@@ -103,6 +116,11 @@
 				B1000000000000000000003F /* DailyBoardView.swift */,
 				B10000000000000000000042 /* AddToDailyBoardSheet.swift */,
 				B10000000000000000000044 /* SummaryView.swift */,
+				B10000000000000000000046 /* AppShell.swift */,
+				B10000000000000000000048 /* SidebarView.swift */,
+				B1000000000000000000004A /* TodayView.swift */,
+				B1000000000000000000004C /* ContextPanelView.swift */,
+				B1000000000000000000004E /* AppState.swift */,
 				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
 			);
@@ -210,6 +228,7 @@
 				B10000000000000000000002 /* PlannerModels.swift in Sources */,
 				B10000000000000000000003 /* PlannerStore.swift in Sources */,
 				B10000000000000000000004 /* ContentView.swift in Sources */,
+				B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */,
 				B10000000000000000000005 /* TaskCardView.swift in Sources */,
 				B10000000000000000000006 /* AddTaskView.swift in Sources */,
 				B10000000000000000000008 /* PlannerRepository.swift in Sources */,
@@ -236,6 +255,11 @@
 				B1000000000000000000003E /* DailyBoardView.swift in Sources */,
 				B10000000000000000000041 /* AddToDailyBoardSheet.swift in Sources */,
 				B10000000000000000000043 /* SummaryView.swift in Sources */,
+				B10000000000000000000045 /* AppShell.swift in Sources */,
+				B10000000000000000000047 /* SidebarView.swift in Sources */,
+				B10000000000000000000049 /* TodayView.swift in Sources */,
+				B1000000000000000000004B /* ContextPanelView.swift in Sources */,
+				B1000000000000000000004D /* AppState.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

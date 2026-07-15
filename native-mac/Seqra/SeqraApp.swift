@@ -6,6 +6,7 @@ struct SeqraApp: App {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
     @StateObject private var store: PlannerStore
+    @StateObject private var appState = AppState()
     private let canvasRepository: TaskCanvasRepository
     let dailyBoardRepository: DailyBoardRepository
 
@@ -28,6 +29,7 @@ struct SeqraApp: App {
             let resolvedAppearance = SeqraAppearanceMode(rawValue: appearanceMode) ?? .system
             ContentView(canvasRepository: canvasRepository, dailyBoardRepository: dailyBoardRepository)
                 .environmentObject(store)
+                .environmentObject(appState)
                 .frame(minWidth: 1120, minHeight: 720)
                 .preferredColorScheme(resolvedAppearance.colorScheme)
                 .onAppear {

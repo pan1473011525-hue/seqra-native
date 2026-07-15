@@ -13,6 +13,7 @@ struct TaskCardView: View {
     @State private var task: PlannerTask
     let onEdit: (PlannerTask) -> Void
     let onOpenCanvas: (PlannerTask) -> Void
+    let onSelect: (PlannerTask) -> Void
     @State private var isPriorityPickerPresented = false
     @State private var isConfirmingPermanentDelete = false
     @State private var isOwnerEditing = false
@@ -32,12 +33,14 @@ struct TaskCardView: View {
     init(
         task: PlannerTask,
         onEdit: @escaping (PlannerTask) -> Void = { _ in },
-        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in }
+        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in },
+        onSelect: @escaping (PlannerTask) -> Void = { _ in }
     ) {
         self.sourceTask = task
         _task = State(initialValue: task)
         self.onEdit = onEdit
         self.onOpenCanvas = onOpenCanvas
+        self.onSelect = onSelect
     }
 
     var body: some View {
@@ -155,6 +158,9 @@ struct TaskCardView: View {
             .padding(.trailing, 8)
         }
         .contentShape(Rectangle())
+        .simultaneousGesture(TapGesture().onEnded {
+            onSelect(task)
+        })
         .onChange(of: sourceTask) { _, newValue in
             syncFromSourceTask(newValue)
         }
@@ -735,17 +741,20 @@ struct CompactTaskCardView: View {
     @State private var task: PlannerTask
     let onEdit: (PlannerTask) -> Void
     let onOpenCanvas: (PlannerTask) -> Void
+    let onSelect: (PlannerTask) -> Void
     @State private var isConfirmingPermanentDelete = false
 
     init(
         task: PlannerTask,
         onEdit: @escaping (PlannerTask) -> Void = { _ in },
-        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in }
+        onOpenCanvas: @escaping (PlannerTask) -> Void = { _ in },
+        onSelect: @escaping (PlannerTask) -> Void = { _ in }
     ) {
         self.sourceTask = task
         _task = State(initialValue: task)
         self.onEdit = onEdit
         self.onOpenCanvas = onOpenCanvas
+        self.onSelect = onSelect
     }
 
     var body: some View {
@@ -808,6 +817,9 @@ struct CompactTaskCardView: View {
         .frame(minHeight: 142, alignment: .topLeading)
         .background(taskCardBackground)
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(cardStrokeColor))
+        .simultaneousGesture(TapGesture().onEnded {
+            onSelect(task)
+        })
         .contextMenu {
             if task.isDeleted {
                 Button {
