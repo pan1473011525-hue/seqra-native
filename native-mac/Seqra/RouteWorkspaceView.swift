@@ -185,9 +185,11 @@ struct RouteWorkspaceView: View {
             case .cycle:
                 CycleView()
             case .task:
-                TaskWorkspaceView {
-                    TaskPlaceholderView()
-                }
+                TaskWorkspaceView(
+                    onAddTask: presentAddTask,
+                    onEditTask: presentEditTask,
+                    onOpenCanvas: { canvasTask = $0 }
+                )
             case .space:
                 SpaceView()
             }
@@ -2226,7 +2228,7 @@ struct DateSelectorButton: View {
     }
 }
 
-private struct TaskReorderDropDelegate: DropDelegate {
+struct TaskReorderDropDelegate: DropDelegate {
     let targetTask: PlannerTask
     let visibleTasks: [PlannerTask]
     @Binding var draggingTaskID: UUID?

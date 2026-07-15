@@ -56,19 +56,6 @@ struct TodayWorkspaceView<Content: View>: View {
     }
 }
 
-/// 任务中心的独立页面边界，Phase 1.3 暂时复用旧任务工作区。
-struct TaskWorkspaceView<Content: View>: View {
-    private let content: Content
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    var body: some View {
-        content
-    }
-}
-
 struct TodayFocusSection: View {
     let tasks: [PlannerTask]
     let onSelect: (PlannerTask) -> Void

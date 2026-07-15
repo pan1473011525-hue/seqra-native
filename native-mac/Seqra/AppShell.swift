@@ -64,12 +64,6 @@ struct CyclePlaceholderView: View {
     }
 }
 
-struct TaskPlaceholderView: View {
-    var body: some View {
-        RoutePlaceholderView(title: "任务", systemImage: "checklist", message: "任务中心将集中管理任务执行、筛选和上下文。")
-    }
-}
-
 private struct RoutePlaceholderView: View {
     let title: String
     let systemImage: String
