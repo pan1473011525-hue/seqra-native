@@ -13,6 +13,8 @@
 		B10000000000000000000003 /* PlannerStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000013 /* PlannerStore.swift */; };
 		B10000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000014 /* ContentView.swift */; };
 		B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* RouteWorkspaceView.swift */; };
+		B10000000000000000000054 /* CycleCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000055 /* CycleCalculator.swift */; };
+		B10000000000000000000056 /* CycleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000057 /* CycleView.swift */; };
 		B10000000000000000000005 /* TaskCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000015 /* TaskCardView.swift */; };
 		B10000000000000000000006 /* AddTaskView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000016 /* AddTaskView.swift */; };
 		B10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* Assets.xcassets */; };
@@ -52,6 +54,8 @@
 		B10000000000000000000013 /* PlannerStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannerStore.swift; sourceTree = "<group>"; };
 		B10000000000000000000014 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
 		B10000000000000000000053 /* RouteWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteWorkspaceView.swift; sourceTree = "<group>"; };
+		B10000000000000000000055 /* CycleCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CycleCalculator.swift; sourceTree = "<group>"; };
+		B10000000000000000000057 /* CycleView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CycleView.swift; sourceTree = "<group>"; };
 		B10000000000000000000015 /* TaskCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCardView.swift; sourceTree = "<group>"; };
 		B10000000000000000000016 /* AddTaskView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AddTaskView.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -108,6 +112,8 @@
 				B10000000000000000000039 /* SeqraTheme.swift */,
 				B10000000000000000000014 /* ContentView.swift */,
 				B10000000000000000000053 /* RouteWorkspaceView.swift */,
+				B10000000000000000000055 /* CycleCalculator.swift */,
+				B10000000000000000000057 /* CycleView.swift */,
 				B10000000000000000000037 /* SettingsView.swift */,
 				B10000000000000000000015 /* TaskCardView.swift */,
 				B10000000000000000000029 /* TaskCanvasModels.swift */,
@@ -229,6 +235,8 @@
 				B10000000000000000000003 /* PlannerStore.swift in Sources */,
 				B10000000000000000000004 /* ContentView.swift in Sources */,
 				B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */,
+				B10000000000000000000054 /* CycleCalculator.swift in Sources */,
+				B10000000000000000000056 /* CycleView.swift in Sources */,
 				B10000000000000000000005 /* TaskCardView.swift in Sources */,
 				B10000000000000000000006 /* AddTaskView.swift in Sources */,
 				B10000000000000000000008 /* PlannerRepository.swift in Sources */,

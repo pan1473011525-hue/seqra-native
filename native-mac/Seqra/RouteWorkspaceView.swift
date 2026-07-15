@@ -183,7 +183,7 @@ struct RouteWorkspaceView: View {
                     )
                 }
             case .cycle:
-                CyclePlaceholderView()
+                CycleView()
             case .task:
                 TaskWorkspaceView {
                     TaskPlaceholderView()

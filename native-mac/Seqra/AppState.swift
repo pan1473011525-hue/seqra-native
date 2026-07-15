@@ -41,6 +41,7 @@ enum SeqraTodaySubpage: String {
 final class AppState: ObservableObject {
     @Published var route: SeqraRoute = .today
     @Published var selectedTask: PlannerTask?
+    @Published var selectedCycle = CycleSelection(type: .week, referenceDate: Date())
     @Published var currentCycleMode: PlannerViewMode
     @Published var currentCycleDate: Date = Date().startOfDay
     @Published var isContextPanelVisible = true
