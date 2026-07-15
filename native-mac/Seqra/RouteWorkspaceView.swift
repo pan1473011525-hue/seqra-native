@@ -199,6 +199,9 @@ struct RouteWorkspaceView: View {
             contextPanel: {
                 ContextPanelView(
                     selectedTask: selectedTaskForContext,
+                    currentRoute: appState.route,
+                    selectedCycle: appState.selectedCycle,
+                    tasks: store.tasks,
                     onEdit: presentEditTask,
                     onClose: { appState.isContextPanelVisible = false }
                 )

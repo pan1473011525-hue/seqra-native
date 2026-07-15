@@ -39,7 +39,7 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                         Divider()
 
                         contextPanel
-                            .frame(width: 276)
+                            .frame(width: 300)
                     }
                 }
 
@@ -55,35 +55,5 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 }
             }
         }
-    }
-}
-
-struct CyclePlaceholderView: View {
-    var body: some View {
-        RoutePlaceholderView(title: "周期", systemImage: "calendar", message: "Cycle 周期系统将在此建立日、周、月、季度、半年和年度视图。")
-    }
-}
-
-private struct RoutePlaceholderView: View {
-    let title: String
-    let systemImage: String
-    let message: String
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: systemImage)
-                .font(.system(size: 28, weight: .semibold))
-                .foregroundStyle(SeqraTheme.accent)
-            Text(title)
-                .font(.title2.weight(.bold))
-            Text(message)
-                .font(.callout)
-                .foregroundStyle(SeqraTheme.secondaryText)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 420)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .padding(32)
-        .background(SeqraTheme.appBackground)
     }
 }
