@@ -50,13 +50,29 @@ final class SpaceViewState: ObservableObject {
         nodes[index].position.y += translation.height / zoomScale
     }
 
-    func resetLayout() {
+    func arrangeLayout() {
         nodes = nodes.enumerated().map { index, node in
-            var resetNode = node
-            resetNode.position = defaultPosition(for: index)
-            return resetNode
+            var arrangedNode = node
+            arrangedNode.position = defaultPosition(for: index)
+            return arrangedNode
         }
+    }
+
+    func zoomIn() {
+        zoomScale = min(1.3, zoomScale + 0.1)
+    }
+
+    func zoomOut() {
+        zoomScale = max(0.7, zoomScale - 0.1)
+    }
+
+    func resetZoom() {
         zoomScale = 1
+    }
+
+    func resetLayout() {
+        arrangeLayout()
+        resetZoom()
     }
 
     private func defaultPosition(for index: Int) -> CGPoint {

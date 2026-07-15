@@ -26,6 +26,7 @@ struct SpaceView: View {
             VStack(alignment: .leading, spacing: 16) {
                 SpaceHeader()
                 SpaceOverview(taskCount: tasks.count, activeTaskCount: activeTaskCount)
+                SpaceCycleContext(tasks: tasks, selection: appState.selectedCycle)
                 SpaceVisualContext(
                     tasks: tasks,
                     viewState: viewState,
@@ -125,11 +126,24 @@ struct SpaceVisualContext: View {
 
                 Spacer()
 
-                Button("重置布局") {
+                Button("自动整理") {
+                    viewState.arrangeLayout()
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: false, height: 30, cornerRadius: 7))
+                .disabled(viewState.nodes.isEmpty)
+
+                Button("重置") {
                     viewState.resetLayout()
                 }
                 .buttonStyle(FlatGlassTextButtonStyle(isActive: false, height: 30, cornerRadius: 7))
                 .disabled(viewState.nodes.isEmpty)
+
+                HStack(spacing: 4) {
+                    Button { viewState.zoomOut() } label: { Image(systemName: "minus") }
+                    Button("\(Int(viewState.zoomScale * 100))%") { viewState.resetZoom() }
+                    Button { viewState.zoomIn() } label: { Image(systemName: "plus") }
+                }
+                .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 6))
             }
 
             if viewState.nodes.isEmpty {
@@ -165,6 +179,81 @@ struct SpaceVisualContext: View {
         .padding(14)
         .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+    }
+}
+
+private struct SpaceCycleContext: View {
+    let tasks: [PlannerTask]
+    let selection: CycleSelection
+
+    private var cycleTasks: [PlannerTask] {
+        let range = selection.range
+        return tasks.filter { $0.start <= range.upperBound && $0.end >= range.lowerBound }
+    }
+
+    private var completedCount: Int {
+        cycleTasks.filter { $0.status == .done }.count
+    }
+
+    private var progress: Double {
+        guard !cycleTasks.isEmpty else { return 0 }
+        return Double(completedCount) / Double(cycleTasks.count)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("周期观察")
+                        .font(.headline)
+                    Text("Space 观察当前任务的时间推进，不改变任务归属")
+                        .font(.caption)
+                        .foregroundStyle(SeqraTheme.secondaryText)
+                }
+                Spacer()
+                Text(selection.type.chineseTitle)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(SeqraTheme.accent)
+            }
+
+            HStack(spacing: 18) {
+                SpaceCycleMetric(title: "周期任务", value: cycleTasks.count)
+                SpaceCycleMetric(title: "已完成", value: completedCount)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("推进")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(SeqraTheme.secondaryText)
+                        Spacer()
+                        Text("\(Int(progress * 100))%")
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(SeqraTheme.accent)
+                    }
+                    ProgressView(value: progress)
+                        .tint(SeqraTheme.accent)
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(14)
+        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+    }
+}
+
+private struct SpaceCycleMetric: View {
+    let title: String
+    let value: Int
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(SeqraTheme.secondaryText)
+            Text("\(value)")
+                .font(.title3.weight(.bold).monospacedDigit())
+        }
+        .frame(minWidth: 64, alignment: .leading)
     }
 }
 
@@ -215,6 +304,8 @@ private struct SpaceNodeCard: View {
     let onMove: (CGSize) -> Void
 
     @State private var dragTranslation: CGSize = .zero
+    @State private var isHovering = false
+    @State private var isDragging = false
 
     var body: some View {
         Button(action: onSelect) {
@@ -249,18 +340,32 @@ private struct SpaceNodeCard: View {
                 RoundedRectangle(cornerRadius: 10)
                     .stroke(isSelected ? SeqraTheme.accent : SeqraTheme.divider, lineWidth: isSelected ? 1.5 : 1)
             )
-            .shadow(color: .black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 6 : 2, y: 2)
+            .overlay {
+                RoundedRectangle(cornerRadius: 10)
+                    .fill(SeqraTheme.controlFill.opacity(isHovering || isDragging ? 0.35 : 0))
+                    .allowsHitTesting(false)
+            }
+            .shadow(color: .black.opacity(isSelected || isDragging ? 0.10 : 0.04), radius: isSelected || isDragging ? 6 : 2, y: 2)
         }
         .buttonStyle(.plain)
         .offset(dragTranslation)
+        .onHover { hovering in
+            withAnimation(SeqraMotion.hover) {
+                isHovering = hovering
+            }
+        }
         .simultaneousGesture(
             DragGesture()
                 .onChanged { value in
+                    isDragging = true
                     dragTranslation = value.translation
                 }
                 .onEnded { value in
                     onMove(value.translation)
                     dragTranslation = .zero
+                    withAnimation(SeqraMotion.press) {
+                        isDragging = false
+                    }
                 }
         )
     }
@@ -314,6 +419,10 @@ private struct SpaceEmptyState: View {
             Text("Space 会在现有 PlannerTask 出现后生成临时视觉节点。")
                 .font(.caption)
                 .foregroundStyle(SeqraTheme.secondaryText)
+            Label("未来 Canvas：用于空间级视觉组织", systemImage: "sparkles.rectangle.stack")
+                .font(.caption)
+                .foregroundStyle(SeqraTheme.accent)
+                .padding(.top, 4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 18)
