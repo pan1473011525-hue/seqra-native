@@ -70,12 +70,6 @@ struct TaskPlaceholderView: View {
     }
 }
 
-struct SpacePlaceholderView: View {
-    var body: some View {
-        RoutePlaceholderView(title: "空间", systemImage: "square.grid.2x2", message: "Space 项目空间将在此承载 Canvas、节点关系和任务关联。")
-    }
-}
-
 private struct RoutePlaceholderView: View {
     let title: String
     let systemImage: String

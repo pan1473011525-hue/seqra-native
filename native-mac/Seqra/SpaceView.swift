@@ -3,6 +3,7 @@ import SwiftUI
 struct SpaceView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @StateObject private var viewState = SpaceViewState()
 
     private var tasks: [PlannerTask] {
         store.tasks
@@ -10,6 +11,10 @@ struct SpaceView: View {
             .sorted { lhs, rhs in
                 lhs.start == rhs.start ? lhs.order < rhs.order : lhs.start < rhs.start
             }
+    }
+
+    private var taskIDs: [UUID] {
+        tasks.map(\.id)
     }
 
     private var activeTaskCount: Int {
@@ -21,13 +26,27 @@ struct SpaceView: View {
             VStack(alignment: .leading, spacing: 16) {
                 SpaceHeader()
                 SpaceOverview(taskCount: tasks.count, activeTaskCount: activeTaskCount)
-                SpaceTaskArea(tasks: tasks, selectedTask: appState.selectedTask, onSelect: appState.selectTask)
-                SpaceCanvasPlaceholder()
+                SpaceVisualContext(
+                    tasks: tasks,
+                    viewState: viewState,
+                    onSelectTask: appState.selectTask
+                )
+                SpaceTaskArea(
+                    tasks: tasks,
+                    selectedTask: appState.selectedTask,
+                    onSelect: appState.selectTask
+                )
             }
             .padding(20)
             .padding(.bottom, 24)
         }
         .background(SeqraTheme.appBackground)
+        .onAppear {
+            viewState.synchronize(taskIDs: taskIDs)
+        }
+        .onChange(of: taskIDs) { _, newTaskIDs in
+            viewState.synchronize(taskIDs: newTaskIDs)
+        }
     }
 }
 
@@ -79,6 +98,76 @@ struct SpaceOverview: View {
     }
 }
 
+struct SpaceVisualContext: View {
+    let tasks: [PlannerTask]
+    @ObservedObject var viewState: SpaceViewState
+    let onSelectTask: (PlannerTask) -> Void
+
+    private var taskByID: [UUID: PlannerTask] {
+        Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+    }
+
+    private var canvasHeight: CGFloat {
+        let rowCount = max((viewState.nodes.count + 1) / 2, 1)
+        return max(420, CGFloat(rowCount) * 150 + 70)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("视觉上下文")
+                        .font(.headline)
+                    Text("任务节点仅用于当前会话的空间观察")
+                        .font(.caption)
+                        .foregroundStyle(SeqraTheme.secondaryText)
+                }
+
+                Spacer()
+
+                Button("重置布局") {
+                    viewState.resetLayout()
+                }
+                .buttonStyle(FlatGlassTextButtonStyle(isActive: false, height: 30, cornerRadius: 7))
+                .disabled(viewState.nodes.isEmpty)
+            }
+
+            if viewState.nodes.isEmpty {
+                SpaceEmptyState()
+            } else {
+                ZStack(alignment: .topLeading) {
+                    SeqraTheme.appBackground
+
+                    ForEach(viewState.nodes) { node in
+                        if let task = taskByID[node.taskID] {
+                            SpaceNodeCard(
+                                task: task,
+                                node: node,
+                                isSelected: viewState.selectedNodeID == node.id,
+                                onSelect: {
+                                    viewState.selectNode(node.id)
+                                    onSelectTask(task)
+                                },
+                                onMove: { translation in
+                                    viewState.moveNode(node.id, by: translation)
+                                }
+                            )
+                            .position(node.position)
+                        }
+                    }
+                }
+                .scaleEffect(viewState.zoomScale, anchor: .topLeading)
+                .frame(maxWidth: .infinity, minHeight: canvasHeight, alignment: .topLeading)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.divider))
+            }
+        }
+        .padding(14)
+        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+    }
+}
+
 struct SpaceTaskArea: View {
     let tasks: [PlannerTask]
     let selectedTask: PlannerTask?
@@ -87,7 +176,7 @@ struct SpaceTaskArea: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("空间任务")
+                Text("任务索引")
                     .font(.headline)
                 Spacer()
                 Text("PlannerTask · 只读展示")
@@ -96,11 +185,7 @@ struct SpaceTaskArea: View {
             }
 
             if tasks.isEmpty {
-                Text("暂无可展示任务")
-                    .font(.callout)
-                    .foregroundStyle(SeqraTheme.secondaryText)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 18)
+                SpaceEmptyState()
             } else {
                 LazyVStack(spacing: 0) {
                     ForEach(tasks) { task in
@@ -122,39 +207,62 @@ struct SpaceTaskArea: View {
     }
 }
 
-struct SpaceCanvasPlaceholder: View {
+private struct SpaceNodeCard: View {
+    let task: PlannerTask
+    let node: SpaceNode
+    let isSelected: Bool
+    let onSelect: () -> Void
+    let onMove: (CGSize) -> Void
+
+    @State private var dragTranslation: CGSize = .zero
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("空间画布")
-                    .font(.headline)
-                Spacer()
-                Text("未来入口")
+        Button(action: onSelect) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Circle()
+                        .fill(task.priority.stripColor)
+                        .frame(width: 8, height: 8)
+                    Text(task.module)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(SeqraTheme.secondaryText)
+                        .lineLimit(1)
+                    Spacer()
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.caption2)
+                        .foregroundStyle(SeqraTheme.secondaryText)
+                }
+
+                Text(task.title)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(SeqraTheme.text)
+                    .lineLimit(2)
+
+                Text(task.status.rawValue)
                     .font(.caption)
                     .foregroundStyle(SeqraTheme.secondaryText)
             }
-
-            HStack(spacing: 14) {
-                Image(systemName: "square.grid.2x2")
-                    .font(.title2)
-                    .foregroundStyle(SeqraTheme.accent)
-                    .frame(width: 38, height: 38)
-                    .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 9))
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("视觉关系将在这里展开")
-                        .font(.subheadline.weight(.semibold))
-                    Text("Phase 3.1 只建立入口占位，不接入任务级 TaskCanvas 数据。")
-                        .font(.caption)
-                        .foregroundStyle(SeqraTheme.secondaryText)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
+            .padding(12)
+            .frame(width: node.size.width, height: node.size.height, alignment: .topLeading)
+            .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(isSelected ? SeqraTheme.accent : SeqraTheme.divider, lineWidth: isSelected ? 1.5 : 1)
+            )
+            .shadow(color: .black.opacity(isSelected ? 0.10 : 0.04), radius: isSelected ? 6 : 2, y: 2)
         }
-        .padding(14)
-        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+        .buttonStyle(.plain)
+        .offset(dragTranslation)
+        .simultaneousGesture(
+            DragGesture()
+                .onChanged { value in
+                    dragTranslation = value.translation
+                }
+                .onEnded { value in
+                    onMove(value.translation)
+                    dragTranslation = .zero
+                }
+        )
     }
 }
 
@@ -192,6 +300,23 @@ private struct SpaceTaskRow: View {
         }
         .buttonStyle(.plain)
         .background(isSelected ? SeqraTheme.controlFill : .clear, in: RoundedRectangle(cornerRadius: 7))
+    }
+}
+
+private struct SpaceEmptyState: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Image(systemName: "square.grid.2x2")
+                .font(.title2)
+                .foregroundStyle(SeqraTheme.accent)
+            Text("暂无可展示任务")
+                .font(.subheadline.weight(.semibold))
+            Text("Space 会在现有 PlannerTask 出现后生成临时视觉节点。")
+                .font(.caption)
+                .foregroundStyle(SeqraTheme.secondaryText)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 18)
     }
 }
 
