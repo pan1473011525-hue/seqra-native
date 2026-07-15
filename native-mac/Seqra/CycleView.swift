@@ -8,10 +8,9 @@ struct CycleView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 CycleHeader(selection: selectionBinding)
-                CycleSummary(tasks: cycleTasks)
-                CycleProgress(tasks: cycleTasks)
-                CycleModuleDistribution(tasks: cycleTasks)
+                CycleOverview(tasks: cycleTasks)
                 CycleTaskList(tasks: cycleTasks, onSelect: appState.selectTask)
+                CycleModuleDistribution(tasks: cycleTasks)
             }
             .padding(20)
             .padding(.bottom, 24)
@@ -115,6 +114,35 @@ struct CycleSummary: View {
     }
 }
 
+struct CycleOverview: View {
+    let tasks: [PlannerTask]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("周期推进")
+                    .font(.headline)
+                Spacer()
+                Text("当前周期")
+                    .font(.caption)
+                    .foregroundStyle(SeqraTheme.secondaryText)
+            }
+
+            HStack(alignment: .top, spacing: 18) {
+                CycleSummary(tasks: tasks)
+
+                Divider()
+
+                CycleProgress(tasks: tasks)
+                    .frame(maxWidth: 250)
+            }
+        }
+        .padding(16)
+        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+    }
+}
+
 struct CycleTaskList: View {
     let tasks: [PlannerTask]
     let onSelect: (PlannerTask) -> Void
@@ -171,8 +199,6 @@ struct CycleTaskList: View {
                                         }
                                     }
                                 }
-                                .padding(.horizontal, 10)
-                                .background(SeqraTheme.appBackground, in: RoundedRectangle(cornerRadius: 8))
                             }
                         }
                     }
@@ -197,10 +223,9 @@ struct CycleProgress: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("周期 Progress")
-                    .font(.headline)
-                Spacer()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("完成率")
+                    .font(.subheadline.weight(.semibold))
                 Text("\(completedCount) / \(totalCount)")
                     .font(.callout.weight(.bold).monospacedDigit())
                     .foregroundStyle(SeqraTheme.accent)
@@ -211,9 +236,6 @@ struct CycleProgress: View {
                 .font(.caption)
                 .foregroundStyle(SeqraTheme.secondaryText)
         }
-        .padding(14)
-        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
     }
 }
 
@@ -230,8 +252,14 @@ struct CycleModuleDistribution: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("模块任务分布")
-                .font(.headline)
+            HStack(alignment: .firstTextBaseline) {
+                Text("模块任务分布")
+                    .font(.headline)
+                Spacer()
+                Text("辅助观察")
+                    .font(.caption)
+                    .foregroundStyle(SeqraTheme.secondaryText)
+            }
 
             if moduleGroups.isEmpty {
                 Text("当前周期还没有模块分布")
@@ -305,8 +333,6 @@ private struct CycleMetric: View {
                 .font(.title2.weight(.bold).monospacedDigit())
         }
         .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
-        .padding(.horizontal, 12)
-        .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(SeqraTheme.divider))
+        .padding(.horizontal, 2)
     }
 }
