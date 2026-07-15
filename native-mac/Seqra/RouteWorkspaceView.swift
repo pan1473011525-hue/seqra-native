@@ -189,7 +189,7 @@ struct RouteWorkspaceView: View {
                     TaskPlaceholderView()
                 }
             case .space:
-                SpacePlaceholderView()
+                SpaceView()
             }
             },
             isContextPanelVisible: appState.isContextPanelVisible && appState.route != .settings,
