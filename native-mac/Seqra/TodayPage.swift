@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// Seqra 2.0 Today — personal daily workspace（spec §2.3 复刻）。
+/// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
 ///
-/// 区块顺序：问候头 → 日期范围行 → 今日重点 → 今日任务 → 今日时间线 → 本周推进。
-/// 今日重点引用 store.todayFocusTaskIDs（不复制，任务删除自动消失）；
-/// 日期范围行联动 AppState.cycleAnchorDate（强制 week 模式）；
-/// 所有统计过滤子任务（executionTasks / tasks(in:) 已滤）。
+/// 区块顺序：主标题行（今日重点 🔥 20 bold + 日期/农历副文本）→ 按天日期导航行 →
+/// 今日重点卡片 → 今日任务 → 本周推进。
+/// v2-11：问候头已删除；日期导航按天（appState.todayDate），今日重点按天隔离；
+/// v2-5：今日时间线区块已删除；v2-3：今日重点任务不再重复出现在今日任务等其他区块。
 struct TodayPage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
@@ -18,11 +18,10 @@ struct TodayPage: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-                greetingHeader
-                dateRangeRow
+                titleRow
+                dayNavigationRow
                 focusSection
                 todayTasksSection
-                timelineSection
                 weeklySection
             }
             .frame(maxWidth: 860, alignment: .leading)
@@ -30,8 +29,9 @@ struct TodayPage: View {
             .padding(.horizontal, SeqraTheme.spacing24)
             .padding(.vertical, SeqraTheme.spacing20)
         }
+        .seqraPlainScroll()
         .background(SeqraTheme.appBackground)
-        .onAppear { store.loadTodayFocus() }
+        .onAppear { store.loadTodayFocus(date: appState.todayDate) }
         .alert(
             "移到回收站？",
             isPresented: Binding(
@@ -49,45 +49,55 @@ struct TodayPage: View {
         }
     }
 
-    // MARK: - 1. 问候头
+    // MARK: - 1. 主标题行（今日重点 🔥 + 日期副文本）
 
-    private var greetingHeader: some View {
-        let now = Date()
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing4) {
-            Text("你好，\(userName) 👋")
-                .font(.system(size: 22, weight: .bold))
+    /// 页面顶部主标题行（v2-11）：左 "今日重点 🔥" 20 bold（含进行中状态胶囊），
+    /// 右 "{M月d日} · 周X · 农历{X月X日}" 12 secondary（字号与农历计算沿用原版）。
+    private var titleRow: some View {
+        let viewingDate = appState.todayDate
+        return HStack(alignment: .firstTextBaseline, spacing: SeqraTheme.spacing12) {
+            Text("今日重点 🔥")
+                .font(.system(size: 20, weight: .bold))
                 .foregroundStyle(SeqraTheme.textPrimary)
-            Text("\(monthDay(now)) · \(weekdayText(now)) · 农历\(lunarText(now))")
+
+            if focusTasks.contains(where: { $0.status == .active }) {
+                Text("进行中")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(SeqraTheme.success, in: Capsule())
+            }
+
+            Spacer()
+
+            Text("\(monthDay(viewingDate)) · \(weekdayText(viewingDate)) · 农历\(lunarText(viewingDate))")
                 .font(.system(size: 12))
                 .foregroundStyle(SeqraTheme.textSecondary)
         }
     }
 
-    private var userName: String {
-        let owner = AppSettings.defaultTaskOwner.trimmingCharacters(in: .whitespacesAndNewlines)
-        return owner.isEmpty ? "朋友" : owner
-    }
+    // MARK: - 2. 按天日期导航行
 
-    // MARK: - 2. 日期范围行
-
-    private var dateRangeRow: some View {
+    /// `<` `>` = 前一天/后一天；中间 📅 + 当前查看日期；查看非今天时右侧出现"回到今天"。
+    private var dayNavigationRow: some View {
         HStack(spacing: SeqraTheme.spacing12) {
-            weekNavButton(systemName: "chevron.left") { shiftWeek(-1) }
-            weekNavButton(systemName: "chevron.right") { shiftWeek(1) }
+            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
+            dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
 
             HStack(spacing: 6) {
                 Image(systemName: "calendar")
                     .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textSecondary)
-                Text(weekDerived.displayText)
+                Text(dayNavText)
                     .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textSecondary)
             }
 
             Spacer()
 
-            if !isCurrentWeek {
-                Button("回到今天") { backToToday() }
+            if !isViewingToday {
+                Button("回到今天") { appState.goToToday() }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(SeqraTheme.accent)
                     .buttonStyle(.plain)
@@ -95,16 +105,18 @@ struct TodayPage: View {
         }
     }
 
-    /// 日期范围行锚定周：强制 week 模式派生（与 AppState 周期单一源联动）。
-    private var weekDerived: DerivedCycle {
-        CycleDerivation.derive(mode: .week, anchor: appState.cycleAnchorDate)
+    private var isViewingToday: Bool {
+        appState.todayDate == Date().startOfDay
     }
 
-    private var isCurrentWeek: Bool {
-        weekDerived.range.contains(Date().startOfDay)
+    /// 查看今天显示 "今天，M月d日 周X"；查看其他日期显示 "M月d日 周X"。
+    private var dayNavText: String {
+        let date = appState.todayDate
+        let base = "\(monthDay(date)) \(weekdayText(date))"
+        return isViewingToday ? "今天，\(base)" : base
     }
 
-    private func weekNavButton(systemName: String, action: @escaping () -> Void) -> some View {
+    private func dayNavButton(systemName: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 11, weight: .semibold))
@@ -118,42 +130,15 @@ struct TodayPage: View {
         .buttonStyle(.plain)
     }
 
-    private func shiftWeek(_ direction: Int) {
-        appState.cycleMode = .week
-        appState.cycleAnchorDate = CycleDerivation.shiftedAnchor(
-            mode: .week, anchor: appState.cycleAnchorDate, direction: direction
-        )
-    }
-
-    private func backToToday() {
-        appState.cycleMode = .week
-        appState.goToCurrentCycle()
-    }
-
-    // MARK: - 3. 今日重点
+    // MARK: - 3. 今日重点（按 appState.todayDate 隔离）
 
     private var focusSection: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            HStack {
-                Text("今日重点 🔥")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                Spacer()
-                if focusTasks.contains(where: { $0.status == .active }) {
-                    Text("进行中")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(SeqraTheme.success, in: Capsule())
-                }
-            }
-
             if focusTasks.isEmpty {
                 EmptyStateView(
                     icon: "flame",
-                    text: "还没有今日重点",
-                    detail: "在任意任务上右键 → 设为今日重点"
+                    text: "这一天还没有重点任务",
+                    detail: "在任务上右键 → 设为今日重点"
                 )
             } else {
                 if let hero = focusTasks.first {
@@ -166,7 +151,7 @@ struct TodayPage: View {
         }
     }
 
-    /// 今日重点：按 todayFocusTaskIDs 顺序引用原任务（不复制）。
+    /// 今日重点：按 todayFocusTaskIDs 顺序引用原任务（不复制，已随 todayDate 自动刷新）。
     private var focusTasks: [PlannerTask] {
         let alive = store.executionTasks().filter { !$0.isDeleted }
         return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
@@ -181,7 +166,7 @@ struct TodayPage: View {
         return HStack(alignment: .center, spacing: SeqraTheme.spacing16) {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
                 HStack(spacing: 10) {
-                    TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 20)
+                    TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 20, priority: task.priority)
                     Text(task.title)
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
@@ -244,7 +229,7 @@ struct TodayPage: View {
         return Double(done) / Double(steps.count)
     }
 
-    /// Hero 诚实辅助行：仅在确有逾期 / 今日截止时显示（11 danger），不编造工时。
+    /// Hero 诚实辅助行：仅在确有逾期 / 查看日截止时显示（11 danger），不编造工时。
     private func heroAlertLine(_ task: PlannerTask) -> String? {
         guard task.status != .done else { return nil }
         let today = Date().startOfDay
@@ -253,7 +238,9 @@ struct TodayPage: View {
             let days = Calendar.planner.dateComponents([.day], from: endDay, to: today).day ?? 0
             return "已逾期 \(max(1, days)) 天"
         }
-        if endDay == today { return "今天截止" }
+        if endDay == appState.todayDate {
+            return isViewingToday ? "今天截止" : "当日截止"
+        }
         return nil
     }
 
@@ -309,7 +296,7 @@ struct TodayPage: View {
     @ViewBuilder
     private func focusContextMenu(_ task: PlannerTask) -> some View {
         Button("取消今日重点") {
-            store.toggleFocus(taskID: task.id)
+            store.toggleFocus(taskID: task.id, date: appState.todayDate)
         }
         Button("编辑") {
             // 编辑由 Context Panel 承担：选中即可。
@@ -321,12 +308,12 @@ struct TodayPage: View {
         }
     }
 
-    // MARK: - 4. 今日任务
+    // MARK: - 4. 今日任务（与查看日重叠，排除今日重点）
 
     private var todayTasksSection: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
             HStack(spacing: 6) {
-                Text("今日任务")
+                Text(isViewingToday ? "今日任务" : "当日任务")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Text("\(activeTodayTasks.count + completedTodayTasks.count)")
@@ -336,7 +323,7 @@ struct TodayPage: View {
             }
 
             if activeTodayTasks.isEmpty && completedTodayTasks.isEmpty {
-                Text("今天没有安排任务。")
+                Text("这一天没有安排任务。")
                     .font(.system(size: 11))
                     .foregroundStyle(SeqraTheme.textTertiary)
             } else {
@@ -369,11 +356,18 @@ struct TodayPage: View {
         }
     }
 
-    /// 今日任务 = 起止日期覆盖今天的执行任务（未删除），按优先级 高→中→低。
+    /// 今日任务 = 起止日期覆盖查看日（appState.todayDate）的执行任务（未删除），
+    /// 按优先级 高→中→低；v2-3 去重：排除已是今日重点的任务。
     private var todayTasks: [PlannerTask] {
-        let today = Date().startOfDay
+        let day = appState.todayDate
+        let focusIDs = Set(store.todayFocusTaskIDs)
         return store.executionTasks()
-            .filter { !$0.isDeleted && $0.start.startOfDay <= today && $0.end.startOfDay >= today }
+            .filter {
+                !$0.isDeleted
+                    && !focusIDs.contains($0.id)
+                    && $0.start.startOfDay <= day
+                    && $0.end.startOfDay >= day
+            }
             .sorted { priorityRank($0.priority) < priorityRank($1.priority) }
     }
 
@@ -399,14 +393,9 @@ struct TodayPage: View {
 
     @ViewBuilder
     private func todayTaskContextMenu(_ task: PlannerTask) -> some View {
-        if store.isFocus(task.id) {
-            Button("取消今日重点") {
-                store.toggleFocus(taskID: task.id)
-            }
-        } else {
-            Button("设为今日重点") {
-                store.toggleFocus(taskID: task.id)
-            }
+        // 今日任务列表已排除重点任务（v2-3），此处只会是"设为今日重点"。
+        Button("设为今日重点") {
+            store.toggleFocus(taskID: task.id, date: appState.todayDate)
         }
         Button("编辑") {
             appState.selectTask(task)
@@ -417,109 +406,7 @@ struct TodayPage: View {
         }
     }
 
-    // MARK: - 5. 今日时间线
-
-    private var timelineSection: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            Text("今日时间线")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textPrimary)
-
-            if timelineTasks.isEmpty {
-                Text("今天还没有安排带具体时间的任务。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            } else {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(timelineTasks.enumerated()), id: \.element.id) { index, task in
-                        timelineRow(task)
-                        if index < timelineTasks.count - 1 {
-                            Rectangle()
-                                .fill(SeqraTheme.divider)
-                                .frame(height: 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    /// 时间线 = 今日任务中带开始时间（start 非当日零点）的执行任务，按时间排序。
-    private var timelineTasks: [PlannerTask] {
-        todayTasks
-            .filter { $0.start != $0.start.startOfDay }
-            .sorted { $0.start < $1.start }
-    }
-
-    private func timelineRow(_ task: PlannerTask) -> some View {
-        HStack(spacing: 10) {
-            Text(timeText(task.start))
-                .font(.system(size: 11))
-                .foregroundStyle(SeqraTheme.textTertiary)
-                .monospacedDigit()
-                .frame(width: 38, alignment: .leading)
-
-            Circle()
-                .fill(timelineDotColor(task))
-                .frame(width: 8, height: 8)
-
-            Text(task.title)
-                .font(.system(size: 12))
-                .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                .strikethrough(task.status == .done)
-                .lineLimit(1)
-
-            if let spaceName = spaceName(for: task) {
-                TagChip(spaceName, key: spaceName)
-            }
-
-            Spacer(minLength: 8)
-
-            if let duration = durationText(task) {
-                Text(duration)
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                    .monospacedDigit()
-            }
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10))
-                .foregroundStyle(SeqraTheme.textTertiary)
-        }
-        .padding(.vertical, 9)
-        .padding(.horizontal, 4)
-        .contentShape(Rectangle())
-        .onTapGesture { appState.selectTask(task) }
-    }
-
-    /// 时间线圆点色：Space 自定义色 > Space 名色板 > 优先级色。
-    private func timelineDotColor(_ task: PlannerTask) -> Color {
-        if let spaceID = task.spaceID,
-           let space = store.spaces.first(where: { $0.id == spaceID }) {
-            if let hex = space.color, let color = Color(hexString: hex) {
-                return color
-            }
-            return SeqraTheme.tagPalette(for: space.name).text
-        }
-        return SeqraTheme.priorityColor(task.priority)
-    }
-
-    /// 时长：起止都有时间且 end > start 时显示，否则 nil。
-    private func durationText(_ task: PlannerTask) -> String? {
-        let hasStartTime = task.start != task.start.startOfDay
-        let hasEndTime = task.end != task.end.startOfDay
-        guard hasStartTime, hasEndTime, task.end > task.start else { return nil }
-        let minutes = Int(task.end.timeIntervalSince(task.start) / 60)
-        if minutes >= 60 {
-            let hours = Double(minutes) / 60
-            return hours.truncatingRemainder(dividingBy: 1) == 0
-                ? "\(Int(hours)) 小时"
-                : String(format: "%.1f 小时", hours)
-        }
-        return minutes > 0 ? "\(minutes) 分钟" : nil
-    }
-
-    // MARK: - 6. 本周推进
+    // MARK: - 5. 本周推进（仍按周派生，数据源不变）
 
     private var weeklySection: some View {
         let comparison = store.cycleStats(mode: .week, anchor: appState.cycleAnchorDate)
@@ -583,6 +470,11 @@ struct TodayPage: View {
                 }
             }
         }
+    }
+
+    /// 本周推进锚定周：强制 week 模式派生（与 AppState 周期单一源联动）。
+    private var weekDerived: DerivedCycle {
+        CycleDerivation.derive(mode: .week, anchor: appState.cycleAnchorDate)
     }
 
     /// 较上周完成率趋势：升绿降红；上周无数据时如实标注。

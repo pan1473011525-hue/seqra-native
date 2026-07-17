@@ -12,6 +12,13 @@ struct RouteWorkspaceView: View {
 
     var body: some View {
         plannerShell
+            .onAppear {
+                store.loadTodayFocus(date: appState.todayDate)
+            }
+            .onChange(of: appState.todayDate) { _, newDate in
+                // 今日重点按天隔离（v2-11）：日期切换即重载对应日期的 placements。
+                store.loadTodayFocus(date: newDate)
+            }
     }
 
     private var plannerShell: some View {

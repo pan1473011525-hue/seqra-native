@@ -79,8 +79,27 @@ final class AppState: ObservableObject {
     func goToCurrentCycle() {
         cycleAnchorDate = Date().startOfDay
     }
+
+    // MARK: - 今日页日期导航（v2-11 按天隔离）
+
+    /// 今日页当前查看的日期（startOfDay）。今日重点按此日期隔离加载。
+    @Published var todayDate: Date = Date().startOfDay
+
+    func goToPreviousDay() {
+        todayDate = (Calendar.planner.date(byAdding: .day, value: -1, to: todayDate) ?? todayDate).startOfDay
+    }
+
+    func goToNextDay() {
+        todayDate = (Calendar.planner.date(byAdding: .day, value: 1, to: todayDate) ?? todayDate).startOfDay
+    }
+
+    func goToToday() {
+        todayDate = Date().startOfDay
+    }
+
     // 今日重点由 PlannerStore.todayFocusTaskIDs 持有并持久化（P0-4），
-    // AppState 不再保留内存态副本。
+    // AppState 不再保留内存态副本；todayDate 变化时由外层视图联动
+    // store.loadTodayFocus(date: todayDate)。
 
     func selectTask(_ task: PlannerTask) {
         selectedTask = task

@@ -15,6 +15,7 @@
 		B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000053 /* RouteWorkspaceView.swift */; };
 		B100000000000000000000B1 /* CycleDerivation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000B2 /* CycleDerivation.swift */; };
 		B100000000000000000000C1 /* SeqraComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C2 /* SeqraComponents.swift */; };
+		B100000000000000000000D1 /* ThemeManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000D2 /* ThemeManager.swift */; };
 		B100000000000000000000C3 /* TrashPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C4 /* TrashPage.swift */; };
 		B100000000000000000000C5 /* TaskEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000C6 /* TaskEditSheet.swift */; };
 		B10000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000017 /* Assets.xcassets */; };
@@ -69,6 +70,7 @@
 		B10000000000000000000053 /* RouteWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteWorkspaceView.swift; sourceTree = "<group>"; };
 		B100000000000000000000B2 /* CycleDerivation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CycleDerivation.swift; sourceTree = "<group>"; };
 		B100000000000000000000C2 /* SeqraComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeqraComponents.swift; sourceTree = "<group>"; };
+		B100000000000000000000D2 /* ThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThemeManager.swift; sourceTree = "<group>"; };
 		B100000000000000000000C4 /* TrashPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrashPage.swift; sourceTree = "<group>"; };
 		B100000000000000000000C6 /* TaskEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskEditSheet.swift; sourceTree = "<group>"; };
 		B10000000000000000000017 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -150,6 +152,7 @@
 				B1000000000000000000007B /* PlannerGlass.swift */,
 				B100000000000000000000B2 /* CycleDerivation.swift */,
 				B100000000000000000000C2 /* SeqraComponents.swift */,
+				B100000000000000000000D2 /* ThemeManager.swift */,
 				B100000000000000000000C4 /* TrashPage.swift */,
 				B100000000000000000000C6 /* TaskEditSheet.swift */,
 				B10000000000000000000037 /* SettingsView.swift */,
@@ -278,6 +281,7 @@
 			B1000000000000000000007A /* PlannerGlass.swift in Sources */,
 				B100000000000000000000B1 /* CycleDerivation.swift in Sources */,
 				B100000000000000000000C1 /* SeqraComponents.swift in Sources */,
+				B100000000000000000000D1 /* ThemeManager.swift in Sources */,
 				B100000000000000000000C3 /* TrashPage.swift in Sources */,
 				B100000000000000000000C5 /* TaskEditSheet.swift in Sources */,
 				B10000000000000000000008 /* PlannerRepository.swift in Sources */,

@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// Seqra 2.0 Sidebar（spec §2.2）— 品牌区 / 一级导航 / 我的空间 / 底部系统区。
+/// Seqra 2.0 Sidebar（spec §2.2 + v2 第 6/7/8 条）— 品牌区 / 一级导航 / 我的空间 / 底部系统区。
 ///
-/// 自上而下：品牌区 → 5 项导航 → "我的空间"（+ 新建）→ 弹性留白 →
-/// 设置｜回收站 半宽双按钮 → 用户行 → "本地模式已连接" 状态行。
+/// 自上而下：品牌区（SidebarIcon + 序格）→ 5 项导航（行高 ~34）→ "我的空间"（+ 新建）→
+/// 弹性留白 → 设置｜回收站 半宽双按钮（贴底）。
+/// v2-6：用户行与"本地模式已连接"状态行已删除。
 struct SeqraSidebarView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
@@ -26,17 +27,13 @@ struct SeqraSidebarView: View {
             primaryNavigation
 
             mySpacesSection
-                .padding(.top, SeqraTheme.spacing20)
+                .padding(.top, SeqraTheme.spacing16)
 
             Spacer(minLength: SeqraTheme.spacing20)
 
             bottomActions
-
-            userRow
-                .padding(.top, SeqraTheme.spacing12)
-
-            statusRow
-                .padding(.top, SeqraTheme.spacing8)
+                // SidebarView 外壳自带 vertical 22；内收 10 使底部按钮视觉贴底（padding 12，v2-6）。
+                .padding(.bottom, -10)
         }
         .sheet(isPresented: $isAddingSpace) {
             SpaceCreateSheet(isPresented: $isAddingSpace) { newSpaceID in
@@ -49,19 +46,16 @@ struct SeqraSidebarView: View {
 
     // MARK: - Brand
 
-    /// 品牌区：紫底圆角方块 logo（白 "S"）+ "Seqra 2.0" 15 semibold。
+    /// 品牌区（v2-8）：SidebarIcon 图片 logo（30×30，圆角 7 裁切）+ "序格" 15 semibold（无 "2.0"）。
     private var brand: some View {
         HStack(spacing: 10) {
-            RoundedRectangle(cornerRadius: 8)
-                .fill(SeqraTheme.accent)
-                .frame(width: 28, height: 28)
-                .overlay {
-                    Text("S")
-                        .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(.white)
-                }
+            Image("SidebarIcon")
+                .resizable()
+                .scaledToFill()
+                .frame(width: 30, height: 30)
+                .clipShape(RoundedRectangle(cornerRadius: 7))
 
-            Text("Seqra 2.0")
+            Text(AppBrand.nameCN)
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
 
@@ -73,14 +67,14 @@ struct SeqraSidebarView: View {
     // MARK: - Primary Navigation
 
     private var primaryNavigation: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 5) {
             ForEach(primaryRoutes) { route in
                 navButton(route)
             }
         }
     }
 
-    /// 导航项：icon(16) + 文字(13)，左右 padding 12/8；
+    /// 导航项（v2-7 加大）：icon(17) + 文字(13)，左右 padding 12/8（行高 ~34），项间距 5；
     /// 选中 = accentSoft 底 + accentDeep 文字图标；未选中 = textSecondary；hover 浅灰底（spec §1.4）。
     private func navButton(_ route: SeqraRoute) -> some View {
         let isActive = appState.route == route
@@ -90,8 +84,8 @@ struct SeqraSidebarView: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: route.systemImage)
-                    .font(.system(size: 16))
-                    .frame(width: 20)
+                    .font(.system(size: 17))
+                    .frame(width: 22)
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                 Spacer(minLength: 4)
@@ -132,7 +126,11 @@ struct SeqraSidebarView: View {
     private var mySpacesSection: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                SectionLabel("我的空间")
+                // 区标题加大半号（11 → 12，v2-7）。
+                Text("我的空间")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .padding(.horizontal, 8)
                 Spacer()
                 Button {
                     isAddingSpace = true
@@ -159,7 +157,7 @@ struct SeqraSidebarView: View {
         store.spaces.filter { $0.deletedAt == nil }
     }
 
-    /// 空间列表项：彩色圆点（取 ProjectRecord.color，无则按序循环）+ 名称；选中高亮。
+    /// 空间列表项（行高 ~28，v2-7）：彩色圆点（取 ProjectRecord.color，无则按序循环）+ 名称；选中高亮。
     private func spaceRow(_ space: ProjectRecord, index: Int) -> some View {
         let isActive = appState.route == .space && appState.selectedSpaceID == space.id
         let isHovered = hoveredSpaceID == space.id
@@ -172,14 +170,14 @@ struct SeqraSidebarView: View {
             HStack(spacing: 9) {
                 Circle()
                     .fill(dotColor)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 8, height: 8)
                 Text(space.name)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                     .lineLimit(1)
                 Spacer(minLength: 4)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 6)
+            .padding(.vertical, 5)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
             .background(
                 isActive
@@ -193,7 +191,7 @@ struct SeqraSidebarView: View {
         .onHover { hoveredSpaceID = $0 ? space.id : nil }
     }
 
-    // MARK: - Bottom Actions（设置｜回收站 半宽双按钮）
+    // MARK: - Bottom Actions（设置｜回收站 半宽双按钮，贴底）
 
     private var bottomActions: some View {
         HStack(spacing: 8) {
@@ -227,62 +225,6 @@ struct SeqraSidebarView: View {
         }
         .buttonStyle(.plain)
         .onHover { hoveredBottom = $0 ? route : nil }
-    }
-
-    // MARK: - User Row
-
-    /// 用户行：圆形头像(28, 紫底白字取首字) + 用户名/"个人空间" + 右侧 chevron。
-    private var userRow: some View {
-        let name = Self.localUserName
-        return HStack(spacing: 10) {
-            Circle()
-                .fill(SeqraTheme.accent)
-                .frame(width: 28, height: 28)
-                .overlay {
-                    Text(String(name.prefix(1)))
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.white)
-                }
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(name)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                    .lineLimit(1)
-                Text("个人空间")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
-
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textTertiary)
-        }
-        .padding(.horizontal, 8)
-    }
-
-    /// 用户名：读 AppSettings 默认负责人，空则静态 "本地用户"。
-    private static var localUserName: String {
-        let owner = AppSettings.defaultTaskOwner.trimmingCharacters(in: .whitespacesAndNewlines)
-        return owner.isEmpty ? "本地用户" : owner
-    }
-
-    // MARK: - Status Row
-
-    /// 最底状态行：绿点 + "本地模式已连接"(10 tertiary)。
-    private var statusRow: some View {
-        HStack(spacing: 6) {
-            Circle()
-                .fill(SeqraTheme.success)
-                .frame(width: 6, height: 6)
-            Text("本地模式已连接")
-                .font(.system(size: 10))
-                .foregroundStyle(SeqraTheme.textTertiary)
-            Spacer()
-        }
-        .padding(.horizontal, 8)
     }
 }
 

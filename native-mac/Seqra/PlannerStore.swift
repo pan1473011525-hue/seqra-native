@@ -329,8 +329,12 @@ final class PlannerStore: ObservableObject {
 
     // MARK: - Today Focus (P0-4)
 
+    /// 当前今日重点所对应的日期（随 loadTodayFocus 更新，供数据刷新时按原日期重载）。
+    private(set) var focusDate: Date = Date().startOfDay
+
     /// 从 daily_task_placements 表加载指定日期的今日重点。
     func loadTodayFocus(date: Date = Date()) {
+        focusDate = date.startOfDay
         guard let dailyBoardRepository else {
             todayFocusTaskIDs = []
             return
@@ -637,7 +641,7 @@ final class PlannerStore: ObservableObject {
             cycles = []
         }
         normalizeWorkspaceSelection()
-        loadTodayFocus()
+        loadTodayFocus(date: focusDate)
     }
 
     private func stamp(_ task: inout PlannerTask) {

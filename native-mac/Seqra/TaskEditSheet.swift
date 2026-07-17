@@ -3,7 +3,8 @@ import SwiftUI
 /// Seqra 2.0 任务编辑弹窗（spec §2.8）— 替代 1.x EditTaskView。
 ///
 /// 可编辑：标题 / 备注 / 状态 / 优先级 / 负责人 / 起止日期 /
-/// Space（含"暂不关联"）/ 分支（随 Space 联动过滤，含"暂不分配"）/ 周期关联（含"不关联"）。
+/// Space（含"暂不关联"）/ 分支（随 Space 联动过滤，含"暂不分配"）。
+/// v2-1：周期纯按时间派生，不再提供周期关联编辑；cycleID 字段保留不读写。
 /// 保存走 store.updateTask；UI 用原生 Picker + Form 风格排版，视觉按规范 token。
 struct TaskEditSheet: View {
     @EnvironmentObject private var store: PlannerStore
@@ -20,7 +21,6 @@ struct TaskEditSheet: View {
     @State private var endDate: Date
     @State private var selectedSpaceID: UUID?
     @State private var selectedModuleID: UUID?
-    @State private var selectedCycleID: UUID?
 
     init(task: PlannerTask) {
         self.task = task
@@ -33,7 +33,6 @@ struct TaskEditSheet: View {
         _endDate = State(initialValue: task.end)
         _selectedSpaceID = State(initialValue: task.spaceID)
         _selectedModuleID = State(initialValue: task.spaceModuleID)
-        _selectedCycleID = State(initialValue: task.cycleID)
     }
 
     var body: some View {
@@ -48,7 +47,7 @@ struct TaskEditSheet: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(SeqraTheme.textSecondary)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.top, 20)
             .padding(.bottom, 12)
 
@@ -60,19 +59,21 @@ struct TaskEditSheet: View {
                     noteField
                     spaceField
                     moduleField
-                    cycleField
                     statusAndPriorityFields
                     ownerField
                     dateFields
                 }
-                .padding(24)
+                .padding(20)
             }
+            .seqraPlainScroll()
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer
+            // Footer：取消 次按钮 + 保存 主按钮，与内容区间距 16 不贴边（v2-13）
             HStack {
                 Spacer()
+                Button("取消") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle(height: 30))
                 Button("保存修改") {
                     saveChanges()
                 }
@@ -80,10 +81,10 @@ struct TaskEditSheet: View {
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
-        .frame(width: 520, height: 660)
+        .frame(minWidth: 540, idealWidth: 540, maxWidth: 560, minHeight: 540, idealHeight: 640, maxHeight: 720)
         .background(SeqraTheme.panelBackground)
     }
 
@@ -147,20 +148,6 @@ struct TaskEditSheet: View {
         }
     }
 
-    /// 周期关联：列出 store.cycles 选项 + "不关联"。
-    private var cycleField: some View {
-        fieldContainer("周期") {
-            Picker("周期", selection: $selectedCycleID) {
-                Text("不关联").tag(nil as UUID?)
-                ForEach(store.cycles) { cycle in
-                    Text(cycleLabel(cycle)).tag(cycle.id as UUID?)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-        }
-    }
-
     private var statusAndPriorityFields: some View {
         HStack(spacing: 16) {
             fieldContainer("状态") {
@@ -208,12 +195,12 @@ struct TaskEditSheet: View {
         }
     }
 
-    /// Form 风格字段容器：label(12 semibold) + 内容。
+    /// Form 风格字段容器：label(11 semibold secondary) + 内容（v2-9 token）。
     private func fieldContainer<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(label)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textPrimary)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -226,13 +213,6 @@ struct TaskEditSheet: View {
         return store.spaceModules
             .filter { $0.spaceID == sid && $0.deletedAt == nil }
             .sorted { $0.sortOrder < $1.sortOrder }
-    }
-
-    private func cycleLabel(_ cycle: CycleRecord) -> String {
-        let start = store.shortDateLabel(cycle.startDate)
-        let end = store.shortDateLabel(cycle.endDate)
-        let type = cycle.type == "week" ? "周" : cycle.type == "month" ? "月" : cycle.type
-        return "\(type) (\(start) — \(end))"
     }
 
     // MARK: - Save
@@ -252,7 +232,7 @@ struct TaskEditSheet: View {
         updated.end = max(endDate.startOfDay, startDate.startOfDay)
         updated.spaceID = selectedSpaceID
         updated.spaceModuleID = selectedSpaceID == nil ? nil : selectedModuleID
-        updated.cycleID = selectedCycleID
+        // cycleID 不在此读写（v2-1：周期纯按时间派生）。
 
         store.updateTask(updated)
         dismiss()

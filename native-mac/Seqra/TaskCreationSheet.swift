@@ -1,6 +1,8 @@
 import SwiftUI
 
-/// Seqra 2.0 task creation sheet — aligned with the Space/Cycle/Task data model.
+/// Seqra 2.0 新建任务弹窗（v2-9/13：min 宽 540、padding 20、内容滚动防裁切、
+/// 底部 取消次按钮 + 创建主按钮）。视觉统一 2.0 token：标签 11 semibold secondary、
+/// 输入框 fieldBackground/fieldStroke radius 8、Picker 统一 .menu。
 struct TaskCreationSheet: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
@@ -10,7 +12,6 @@ struct TaskCreationSheet: View {
     @State private var note = ""
     @State private var selectedSpaceID: UUID? = nil
     @State private var selectedModuleID: UUID? = nil
-    @State private var selectedCycleID: UUID? = nil
     @State private var status: TaskStatus = .todo
     @State private var priority: TaskPriority = .medium
     @State private var startDate = Date().startOfDay
@@ -25,159 +26,150 @@ struct TaskCreationSheet: View {
             // Header
             HStack {
                 Text("新建任务")
-                    .font(.title2.weight(.bold))
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
                 Button("取消") { isPresented = false }
                     .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.secondaryText)
+                    .foregroundStyle(SeqraTheme.textSecondary)
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.top, 20)
             .padding(.bottom, 12)
 
-            Divider()
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
                     // Title
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("标题").font(.callout.weight(.semibold))
+                    fieldContainer("标题") {
                         TextField("输入任务标题", text: $title)
                             .textFieldStyle(.plain)
-                            .font(.body)
+                            .font(.system(size: 12))
                             .padding(10)
-                            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
+                            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                            .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
                     }
 
                     // Note
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("备注").font(.callout.weight(.semibold))
+                    fieldContainer("备注") {
                         TextEditor(text: $note)
-                            .font(.callout)
+                            .font(.system(size: 12))
                             .scrollContentBackground(.hidden)
-                            .frame(height: 72)
+                            .frame(height: 64)
                             .padding(6)
-                            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.fieldStroke))
+                            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                            .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
                     }
 
                     // Space picker
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("分类").font(.callout.weight(.semibold))
+                    fieldContainer("Space") {
                         Picker("Space", selection: $selectedSpaceID) {
-                            Text("不分类").tag(nil as UUID?)
+                            Text("暂不关联").tag(nil as UUID?)
                             ForEach(store.spaces.filter { $0.deletedAt == nil }) { space in
                                 Text(space.name).tag(space.id as UUID?)
                             }
                         }
                         .pickerStyle(.menu)
+                        .labelsHidden()
                         .onChange(of: selectedSpaceID) {
                             selectedModuleID = nil
                         }
                     }
 
-                    // Space Module picker (only when Space is selected)
+                    // 分支 picker（选 Space 且有分支时显示）
                     if selectedSpaceID != nil, !modulesForSelectedSpace.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("模块").font(.callout.weight(.semibold))
-                            Picker("Module", selection: $selectedModuleID) {
-                                Text("不选择").tag(nil as UUID?)
+                        fieldContainer("分支") {
+                            Picker("分支", selection: $selectedModuleID) {
+                                Text("暂不分配").tag(nil as UUID?)
                                 ForEach(modulesForSelectedSpace) { mod in
                                     Text(mod.name).tag(mod.id as UUID?)
                                 }
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
                         }
-                    }
-
-                    // Cycle picker
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("周期").font(.callout.weight(.semibold))
-                        Picker("Cycle", selection: $selectedCycleID) {
-                            ForEach(store.cycles) { cycle in
-                                Text(cycleLabel(cycle)).tag(cycle.id as UUID?)
-                            }
-                        }
-                        .pickerStyle(.menu)
                     }
 
                     // Status + Priority
                     HStack(spacing: 16) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("状态").font(.callout.weight(.semibold))
-                            Picker("Status", selection: $status) {
+                        fieldContainer("状态") {
+                            Picker("状态", selection: $status) {
                                 ForEach(TaskStatus.allCases) { s in
                                     Text(s.rawValue).tag(s)
                                 }
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("优先级").font(.callout.weight(.semibold))
-                            Picker("Priority", selection: $priority) {
+                        fieldContainer("优先级") {
+                            Picker("优先级", selection: $priority) {
                                 ForEach(TaskPriority.allCases) { p in
                                     Text(p.rawValue).tag(p)
                                 }
                             }
                             .pickerStyle(.menu)
+                            .labelsHidden()
                         }
                     }
 
                     // Dates
                     HStack(spacing: 16) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("开始日期").font(.callout.weight(.semibold))
+                        fieldContainer("开始日期") {
                             DatePicker("", selection: $startDate, displayedComponents: .date)
                                 .labelsHidden()
                         }
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("截止日期").font(.callout.weight(.semibold))
+                        fieldContainer("截止日期") {
                             DatePicker("", selection: $endDate, displayedComponents: .date)
                                 .labelsHidden()
                         }
                     }
                 }
-                .padding(24)
+                .padding(20)
             }
+            .seqraPlainScroll()
 
-            Divider()
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer
+            // Footer：取消 次按钮 + 创建 主按钮，与内容区间距 16 不贴边（v2-13）
             HStack {
                 Spacer()
+                Button("取消") { isPresented = false }
+                    .buttonStyle(SecondaryButtonStyle(height: 30))
                 Button("创建任务") {
                     createTask()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(SeqraTheme.accent)
+                .buttonStyle(PrimaryButtonStyle(height: 30))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
-            .padding(.horizontal, 24)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
         }
-        .frame(width: 520, height: 620)
+        .frame(minWidth: 540, idealWidth: 540, maxWidth: 560, minHeight: 520, idealHeight: 600, maxHeight: 680)
         .background(SeqraTheme.panelBackground)
         .onAppear {
             selectedSpaceID = appState.selectedSpaceID ?? store.currentSpaceID
-            selectedCycleID = appState.selectedCycleID ?? store.currentCycleID
         }
     }
 
     // MARK: - Helpers
 
+    /// Form 风格字段容器：label(11 semibold secondary) + 内容（v2-9 token）。
+    private func fieldContainer<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var modulesForSelectedSpace: [SpaceModuleRecord] {
         guard let sid = selectedSpaceID else { return [] }
         return store.spaceModules.filter { $0.spaceID == sid && $0.deletedAt == nil }
-    }
-
-    private func cycleLabel(_ cycle: CycleRecord) -> String {
-        let s = store.shortDateLabel(cycle.startDate)
-        let e = store.shortDateLabel(cycle.endDate)
-        let t = cycle.type == "week" ? "本周" : cycle.type == "month" ? "本月" : cycle.type
-        return "\(t) (\(s) — \(e))"
     }
 
     private func createTask() {
@@ -198,7 +190,7 @@ struct TaskCreationSheet: View {
             deletedAt: nil,
             spaceID: selectedSpaceID,
             spaceModuleID: selectedModuleID,
-            cycleID: selectedCycleID
+            cycleID: nil
         )
         store.addTask(task)
         isPresented = false

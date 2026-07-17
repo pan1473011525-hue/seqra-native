@@ -4,9 +4,6 @@ import SwiftUI
 struct SeqraApp: App {
     @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
-    @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
-    @AppStorage(AppSettings.Keys.colorPreset) private var colorPreset = SeqraColorPreset.lilac.rawValue
-    @AppStorage(AppSettings.Keys.surfacePreset) private var surfacePreset = SeqraSurfacePreset.mist.rawValue
     @StateObject private var store: PlannerStore
     @StateObject private var appState = AppState()
 
@@ -27,28 +24,14 @@ struct SeqraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            let selectedSurface = SeqraSurfacePreset(rawValue: surfacePreset) ?? .mist
-            let resolvedAppearance = selectedSurface == .night
-                ? SeqraAppearanceMode.dark
-                : (SeqraAppearanceMode(rawValue: appearanceMode) ?? .system)
+            // 2.0 动态主题（v2-14）：外观由 ThemeManager 三元模型驱动，
+            // 旧浅/暗 appearanceMode / colorPreset / surfacePreset 装配已删除；
+            // 换主题整树重建由 ContentView 内 `.id(theme.revision)` 承担（G1）。
             ContentView()
                 .environmentObject(store)
                 .environmentObject(appState)
-                // Recreate static token consumers as one visual system when a
-                // palette changes; application data objects stay intact.
-                .id(colorPreset)
+                .environmentObject(ThemeManager.shared)
                 .frame(minWidth: 1120, minHeight: 720)
-                .preferredColorScheme(resolvedAppearance.colorScheme)
-                .onAppear {
-                    AppSettings.applyAppearanceMode(resolvedAppearance)
-                }
-                .onChange(of: appearanceMode) { _, newValue in
-                    AppSettings.applyAppearanceMode(SeqraAppearanceMode(rawValue: newValue) ?? .system)
-                }
-                .onChange(of: surfacePreset) { _, newValue in
-                    let surface = SeqraSurfacePreset(rawValue: newValue) ?? .mist
-                    AppSettings.applyAppearanceMode(surface == .night ? .dark : (SeqraAppearanceMode(rawValue: appearanceMode) ?? .system))
-                }
                 .background(SeqraWindowConfigurator(role: .main))
         }
         .windowStyle(.hiddenTitleBar)
@@ -72,6 +55,7 @@ struct SeqraApp: App {
 
         Window("设置", id: "settings") {
             SettingsView()
+                .environmentObject(ThemeManager.shared)
         }
         .windowResizability(.contentSize)
     }

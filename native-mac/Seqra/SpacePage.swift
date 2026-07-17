@@ -38,10 +38,8 @@ struct SpacePage: View {
     @State private var deletingModule: SpaceModuleRecord?
     @State private var addingBranchSpaceID: UUID?
     @State private var branchNameDraft = ""
-    /// 正在内联输入新任务的列 key（分支 id 字符串或 "unassigned"）。
-    @State private var addingTaskColumnKey: String?
-    @State private var newTaskTitle = ""
-    @FocusState private var newTaskFieldFocused: Bool
+    /// 分支列 "+ 添加任务" 弹窗目标（v2-2：二选一 sheet，替代内联输入）。
+    @State private var addTaskTarget: BranchAddTaskTarget?
 
     // MARK: - 画布几何常量
 
@@ -51,7 +49,6 @@ struct SpacePage: View {
     private let connectorHeight: CGFloat = 48
     /// 连接曲线灰（规范允许的局部常量 #D8DAE6）。
     private let connectorColor = Color(hexString: "D8DAE6") ?? Color.gray
-    private let unassignedColumnKey = "unassigned"
 
     // MARK: - Body
 
@@ -79,6 +76,10 @@ struct SpacePage: View {
         }
         .sheet(item: $editingSpace) { space in
             SpaceEditSheet(space: space)
+                .environmentObject(store)
+        }
+        .sheet(item: $addTaskTarget) { target in
+            BranchAddTaskSheet(spaceID: target.spaceID, moduleID: target.moduleID)
                 .environmentObject(store)
         }
         .alert(
@@ -244,6 +245,7 @@ struct SpacePage: View {
             }
             .padding(SeqraTheme.spacing24)
         }
+        .seqraPlainScroll()
     }
 
     private func overviewCard(space: ProjectRecord, index: Int) -> some View {
@@ -408,6 +410,7 @@ struct SpacePage: View {
                 )
                 .padding(SeqraTheme.spacing24)
             }
+            .seqraPlainScroll()
         }
     }
 
@@ -534,7 +537,7 @@ struct SpacePage: View {
                 taskCard(task)
             }
 
-            addTaskRow(columnKey: module.id.uuidString, spaceID: space.id, moduleID: module.id)
+            addTaskRow(spaceID: space.id, moduleID: module.id)
         }
         .padding(SeqraTheme.spacing8)
         .frame(width: columnWidth, alignment: .top)
@@ -559,7 +562,7 @@ struct SpacePage: View {
                 taskCard(task)
             }
 
-            addTaskRow(columnKey: unassignedColumnKey, spaceID: space.id, moduleID: nil)
+            addTaskRow(spaceID: space.id, moduleID: nil)
         }
         .padding(SeqraTheme.spacing8)
         .frame(width: columnWidth, alignment: .top)
@@ -703,81 +706,24 @@ struct SpacePage: View {
         .contextMenu { taskContextMenu(task) }
     }
 
-    // MARK: - 列底 "+ 添加任务"（虚线框 → 内联输入）
+    // MARK: - 列底 "+ 添加任务"（v2-2：点击弹出二选一 sheet）
 
-    private func addTaskRow(columnKey: String, spaceID: UUID, moduleID: UUID?) -> some View {
-        Group {
-            if addingTaskColumnKey == columnKey {
-                HStack(spacing: 6) {
-                    TextField("任务标题", text: $newTaskTitle)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 11))
-                        .focused($newTaskFieldFocused)
-                        .onSubmit { commitNewTask(spaceID: spaceID, moduleID: moduleID) }
-                    Button("添加") { commitNewTask(spaceID: spaceID, moduleID: moduleID) }
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SeqraTheme.accentDeep)
-                        .disabled(newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                        .buttonStyle(.plain)
-                    Button("取消") {
-                        addingTaskColumnKey = nil
-                        newTaskTitle = ""
-                    }
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 7)
-                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+    private func addTaskRow(spaceID: UUID, moduleID: UUID?) -> some View {
+        Button {
+            addTaskTarget = BranchAddTaskTarget(spaceID: spaceID, moduleID: moduleID)
+        } label: {
+            Text("＋ 添加任务")
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textTertiary)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
                 .overlay(
                     RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                        .strokeBorder(SeqraTheme.accent.opacity(0.4), lineWidth: 1)
+                        .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                        .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
                 )
-                .onAppear { newTaskFieldFocused = true }
-            } else {
-                Button {
-                    newTaskTitle = ""
-                    addingTaskColumnKey = columnKey
-                } label: {
-                    Text("＋ 添加任务")
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textTertiary)
-                        .frame(maxWidth: .infinity)
-                        .frame(height: 30)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                                .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
-                        )
-                }
-                .buttonStyle(.plain)
-            }
         }
-    }
-
-    private func commitNewTask(spaceID: UUID, moduleID: UUID?) {
-        let title = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { return }
-        let order = (store.tasks.map(\.order).max() ?? 0) + 10
-        let task = PlannerTask(
-            id: UUID(),
-            title: title,
-            owner: "我",
-            start: Date().startOfDay,
-            end: Date().startOfDay,
-            order: order,
-            priority: .medium,
-            status: .todo,
-            noteColor: .paper,
-            note: "",
-            deletedAt: nil,
-            spaceID: spaceID,
-            spaceModuleID: moduleID
-        )
-        store.addTask(task)
-        newTaskTitle = ""
-        addingTaskColumnKey = nil
+        .buttonStyle(.plain)
     }
 
     // MARK: - 任务通用（右键菜单 / 状态切换 / 日期文案）
@@ -861,6 +807,7 @@ struct SpacePage: View {
             }
             .padding(SeqraTheme.spacing24)
         }
+        .seqraPlainScroll()
     }
 
     private func spaceListHeaderRow(space: ProjectRecord) -> some View {
@@ -1126,6 +1073,243 @@ struct SpaceEditSheet: View {
             description: trimmedDescription.isEmpty ? nil : trimmedDescription,
             color: selectedColorHex
         )
+        dismiss()
+    }
+}
+
+// MARK: - 分支加任务弹窗（v2-2：选择未分类任务 / 新建任务 二选一）
+
+/// "+ 添加任务" 弹窗目标：目标 Space + 分支（nil = 未分配分支列）。
+struct BranchAddTaskTarget: Identifiable {
+    let spaceID: UUID
+    let moduleID: UUID?
+
+    var id: String { "\(spaceID.uuidString)-\(moduleID?.uuidString ?? "unassigned")" }
+}
+
+/// 分支列 "+ 添加任务" 弹窗（spec v2-2 / v2-13）。
+/// 「选择未分类任务」：多选 spaceID == nil 的未删除执行任务后挂入该分支；
+/// 「新建任务」：标题 + 可选备注，创建时直接写入 spaceID / spaceModuleID，开始日期默认今天。
+struct BranchAddTaskSheet: View {
+    @EnvironmentObject private var store: PlannerStore
+    @Environment(\.dismiss) private var dismiss
+
+    let spaceID: UUID
+    let moduleID: UUID?
+
+    @State private var mode = 0
+    @State private var selectedIDs: Set<UUID> = []
+    @State private var newTitle = ""
+    @State private var newNote = ""
+    @FocusState private var newTitleFocused: Bool
+
+    /// 未分类执行任务（spaceID == nil、未删除、非子任务）。
+    private var unclassifiedTasks: [PlannerTask] {
+        store.executionTasks()
+            .filter { !$0.isDeleted && $0.spaceID == nil }
+            .sorted { $0.order < $1.order }
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // Header
+            HStack {
+                Text("添加任务")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Button("取消") { dismiss() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            Picker("添加方式", selection: $mode) {
+                Text("选择未分类任务").tag(0)
+                Text("新建任务").tag(1)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .padding(.horizontal, 20)
+            .padding(.bottom, 14)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            if mode == 0 {
+                pickExistingContent
+            } else {
+                createNewContent
+            }
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            // Footer：与内容区间距 16，不贴边（v2-13）
+            HStack {
+                Spacer()
+                Button("取消") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle(height: 30))
+                if mode == 0 {
+                    Button("添加 \(selectedIDs.count) 项到分支") { attachSelected() }
+                        .buttonStyle(PrimaryButtonStyle(height: 30))
+                        .disabled(selectedIDs.isEmpty)
+                } else {
+                    Button("创建并添加") { createAndAttach() }
+                        .buttonStyle(PrimaryButtonStyle(height: 30))
+                        .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .keyboardShortcut(.return, modifiers: [.command])
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+        }
+        .frame(width: 520, height: 480)
+        .background(SeqraTheme.panelBackground)
+        .onChange(of: mode) { _, newMode in
+            if newMode == 1 { newTitleFocused = true }
+        }
+    }
+
+    // MARK: - 选择未分类任务
+
+    private var pickExistingContent: some View {
+        ScrollView {
+            if unclassifiedTasks.isEmpty {
+                VStack(spacing: 8) {
+                    Image(systemName: "tray")
+                        .font(.system(size: 22))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                    Text("没有可关联的未分类任务")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.top, 60)
+            } else {
+                VStack(spacing: 4) {
+                    ForEach(unclassifiedTasks) { task in
+                        pickRow(task)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+            }
+        }
+        .seqraPlainScroll()
+    }
+
+    private func pickRow(_ task: PlannerTask) -> some View {
+        let isSelected = selectedIDs.contains(task.id)
+        return Button {
+            if isSelected {
+                selectedIDs.remove(task.id)
+            } else {
+                selectedIDs.insert(task.id)
+            }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 15))
+                    .foregroundStyle(isSelected ? SeqraTheme.accent : SeqraTheme.textTertiary)
+                Text(task.title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: 8)
+                Circle()
+                    .fill(SeqraTheme.priorityColor(task.priority))
+                    .frame(width: 6, height: 6)
+                Text(task.priority.rawValue)
+                    .font(.system(size: 10))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(
+                isSelected ? SeqraTheme.accentSoft.opacity(0.6) : Color.clear,
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 新建任务
+
+    private var createNewContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("标题")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    TextField("输入任务标题", text: $newTitle)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .focused($newTitleFocused)
+                        .padding(10)
+                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("备注（可选）")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    TextField("一句话备注", text: $newNote)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(10)
+                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                }
+
+                Text("任务将挂到当前分支，开始日期默认为今天。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(20)
+        }
+        .seqraPlainScroll()
+        .onAppear { newTitleFocused = true }
+    }
+
+    // MARK: - Actions
+
+    /// 把选中的未分类任务挂到该 Space + 分支。
+    private func attachSelected() {
+        let tasks = unclassifiedTasks.filter { selectedIDs.contains($0.id) }
+        for task in tasks {
+            var updated = task
+            updated.spaceID = spaceID
+            updated.spaceModuleID = moduleID
+            store.updateTask(updated)
+        }
+        dismiss()
+    }
+
+    /// 新建任务并直接挂到该 Space + 分支（开始日期默认今天）。
+    private func createAndAttach() {
+        let title = newTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        let order = (store.tasks.map(\.order).max() ?? 0) + 10
+        let task = PlannerTask(
+            id: UUID(),
+            title: title,
+            owner: AppSettings.defaultTaskOwner,
+            start: Date().startOfDay,
+            end: Date().startOfDay,
+            order: order,
+            priority: .medium,
+            status: .todo,
+            noteColor: .paper,
+            note: newNote.trimmingCharacters(in: .whitespacesAndNewlines),
+            deletedAt: nil,
+            spaceID: spaceID,
+            spaceModuleID: moduleID
+        )
+        store.addTask(task)
         dismiss()
     }
 }

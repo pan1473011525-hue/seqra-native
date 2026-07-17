@@ -1,20 +1,24 @@
 import SwiftUI
 
-/// Seqra 2.0 Cycle 页（spec §2.4，参考图 3）。
+/// Seqra 2.0 Cycle 页（v2 修订第 1 条：统一甘特式时间轴）。
 ///
-/// 顶部控制区固定（视图切换 + 范围导航 + 4 张统计卡），下方 ScrollView
-/// 按 cycleMode 渲染 周视图 / 月视图 / 季度视图；周视图底部附待处理表。
+/// 顶部控制区固定（视图切换 + 范围导航 + 4 张统计卡），中段为甘特视图：
+/// 左侧固定任务列 + 右侧按可用宽度均分的时间轴（周=7 天列 / 月=当月天数列 /
+/// 季度=13 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
+/// 已是重叠语义），bar 从 max(start, 范围起) 画到 min(end, 范围尾) 按格子取整。
 /// 数据统一走 AppState 派生周期（cycleMode + cycleAnchorDate）+ PlannerStore
 /// 的 tasks(in:) / cycleStats(mode:anchor:)（已过滤已删任务与子任务）。
 struct CyclePage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
 
+    @State private var trashTarget: PlannerTask?
+
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var calendar: Calendar { Calendar.planner }
     private var today: Date { Date().startOfDay }
 
-    /// 当前范围内的执行任务（未删除、非子任务）。
+    /// 当前范围内的执行任务（未删除、非子任务、与范围任意重叠）。
     private var rangeTasks: [PlannerTask] {
         store.tasks(in: derived.interval)
     }
@@ -24,21 +28,37 @@ struct CyclePage: View {
             controlArea
 
             ScrollView {
-                Group {
-                    switch appState.cycleMode {
-                    case .week:
-                        weekView
-                    case .month:
-                        monthView
-                    case .quarter:
-                        quarterView
-                    }
-                }
-                .padding(.horizontal, SeqraTheme.spacing24)
-                .padding(.bottom, SeqraTheme.spacing24)
+                ganttSection
+                    .padding(.horizontal, SeqraTheme.spacing24)
+                    .padding(.bottom, SeqraTheme.spacing24)
             }
+            .seqraPlainScroll()
         }
         .background(SeqraTheme.appBackground)
+        .confirmationDialog(
+            "移到回收站",
+            isPresented: trashConfirmPresented,
+            titleVisibility: .visible
+        ) {
+            Button("移到回收站", role: .destructive) {
+                if let task = trashTarget {
+                    store.moveToTrash(task)
+                }
+                trashTarget = nil
+            }
+            Button("取消", role: .cancel) {
+                trashTarget = nil
+            }
+        } message: {
+            Text("「\(trashTarget?.title ?? "")」将移入回收站。")
+        }
+    }
+
+    private var trashConfirmPresented: Binding<Bool> {
+        Binding(
+            get: { trashTarget != nil },
+            set: { if !$0 { trashTarget = nil } }
+        )
     }
 
     // MARK: - 顶部控制区
@@ -216,296 +236,114 @@ struct CyclePage: View {
         rangeTasks.filter { $0.start.startOfDay <= day && $0.end.startOfDay >= day }.count
     }
 
-    // MARK: - §2.4-4 周视图
+    // MARK: - 甘特视图（v2 第 1 条）
 
-    private var weekView: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-            GeometryReader { geo in
-                let columnWidth = max((geo.size.width - 6 * 10) / 7, 0)
-                HStack(alignment: .top, spacing: 10) {
-                    ForEach(0..<7, id: \.self) { offset in
-                        let day = calendar.date(byAdding: .day, value: offset, to: derived.interval.start) ?? derived.interval.start
-                        weekDayColumn(day: day)
-                            .frame(width: columnWidth, alignment: .topLeading)
-                    }
-                }
+    /// 甘特时间轴列：start/end 均为 startOfDay，end 为含当天闭区间。
+    private struct GanttColumn: Identifiable {
+        let id: Int
+        let start: Date
+        let end: Date
+        let containsToday: Bool
+    }
+
+    private static let taskColumnWidth: CGFloat = 200
+    private static let rowHeight: CGFloat = 30
+    private static let headerHeight: CGFloat = 38
+    private static let barHeight: CGFloat = 18
+
+    /// 甘特列定义：周/月 = 逐日列；季度 = 13 个 7 天周格（末格截断到季度尾）。
+    private var ganttColumns: [GanttColumn] {
+        let rangeStart = derived.interval.start.startOfDay
+        let rangeEnd = derived.interval.end.startOfDay
+        var columns: [GanttColumn] = []
+
+        switch appState.cycleMode {
+        case .week, .month:
+            var day = rangeStart
+            var index = 0
+            while day <= rangeEnd {
+                columns.append(GanttColumn(id: index, start: day, end: day, containsToday: day == today))
+                index += 1
+                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+                day = next
             }
-            .frame(minHeight: 380)
+        case .quarter:
+            var weekStart = rangeStart
+            var index = 0
+            while weekStart <= rangeEnd, index < 13 {
+                let rawEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+                let weekEnd = min(rawEnd, rangeEnd)
+                columns.append(GanttColumn(
+                    id: index,
+                    start: weekStart,
+                    end: weekEnd,
+                    containsToday: today >= weekStart && today <= weekEnd
+                ))
+                index += 1
+                guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
+                weekStart = next
+            }
+        }
+        return columns
+    }
 
-            pendingTable
+    /// 甘特任务行排序：start 升序，同 start 按优先级 高→低。
+    private var ganttTasks: [PlannerTask] {
+        rangeTasks.sorted { lhs, rhs in
+            let l = lhs.start.startOfDay
+            let r = rhs.start.startOfDay
+            if l != r { return l < r }
+            return priorityRank(lhs.priority) < priorityRank(rhs.priority)
         }
     }
 
-    private func weekDayColumn(day: Date) -> some View {
-        let isToday = day.startOfDay == today
-        let dayTasks = tasks(on: day)
-
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            // 列头：周X / M/d / n 个任务；今日高亮。
-            VStack(alignment: .leading, spacing: 2) {
-                Text(weekdayTitle(day))
-                    .font(.system(size: 11))
-                    .foregroundStyle(isToday ? SeqraTheme.accent : SeqraTheme.textSecondary)
-                Text("\(calendar.component(.month, from: day))/\(calendar.component(.day, from: day))")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isToday ? SeqraTheme.accent : SeqraTheme.textPrimary)
-                Text("\(dayTasks.count) 个任务")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
-            .padding(SeqraTheme.spacing8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                isToday ? SeqraTheme.accentSoft : Color.clear,
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-            )
-
-            // 列体：按分类（Space 名 / 未分类）分组。
-            ForEach(groupedByCategory(dayTasks), id: \.name) { group in
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(spacing: 6) {
-                        TagChip(group.name, key: group.name == "未分类" ? "default" : group.name)
-                        Text("\(group.tasks.count)")
-                            .font(.system(size: 10))
-                            .foregroundStyle(SeqraTheme.textTertiary)
-                    }
-                    ForEach(group.tasks) { task in
-                        weekTaskRow(task)
-                    }
-                }
-            }
-
-            if dayTasks.isEmpty {
-                Text("暂无任务")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .padding(.horizontal, 6)
-            }
-
-            // 列底：+ 添加任务（开始日期 = 该日）。
-            Button {
-                addTask(on: day)
-            } label: {
-                Text("+ 添加任务")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Spacer(minLength: 0)
-        }
+    /// 任务 bar 覆盖的列区间（含端点列下标）。tasks(in:) 已保证与范围重叠，正常必有值。
+    private func barSpan(for task: PlannerTask, in columns: [GanttColumn]) -> (first: Int, last: Int)? {
+        let taskStart = task.start.startOfDay
+        let taskEnd = task.end.startOfDay
+        guard let first = columns.firstIndex(where: { $0.end >= taskStart }),
+              let last = columns.lastIndex(where: { $0.start <= taskEnd })
+        else { return nil }
+        return (first, last)
     }
 
-    /// 周列任务行：checkbox + 标题（完成态灰删除线，一行截断）；点击选中；右键菜单。
-    private func weekTaskRow(_ task: PlannerTask) -> some View {
-        let isDone = task.status == .done
-        return Button {
-            appState.selectTask(task)
-        } label: {
-            HStack(spacing: 6) {
-                TaskCheckbox(isDone: isDone, onToggle: {
-                    store.cycleToggleDone(task)
-                }, size: 14)
-                Text(task.title)
-                    .font(.system(size: 12))
-                    .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                    .strikethrough(isDone)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
-            .background(
-                appState.selectedTask?.id == task.id ? SeqraTheme.accentSoft : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6)
-            )
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .contextMenu { taskContextMenu(task) }
+    /// 未完成且截止日早于今天。
+    private func isOverdue(_ task: PlannerTask) -> Bool {
+        task.status != .done && task.end.startOfDay < today
     }
 
-    @ViewBuilder
-    private func taskContextMenu(_ task: PlannerTask) -> some View {
-        Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
-            store.toggleFocus(taskID: task.id)
-        }
-        Divider()
-        Button("移到回收站", role: .destructive) {
-            store.moveToTrash(task)
-        }
-    }
+    private var ganttSection: some View {
+        let columns = ganttColumns
+        let tasks = ganttTasks
 
-    /// 某日覆盖的执行任务：未完成在前，同级按 order/start。
-    private func tasks(on day: Date) -> [PlannerTask] {
-        rangeTasks
-            .filter { $0.start.startOfDay <= day && $0.end.startOfDay >= day }
-            .sorted { lhs, rhs in
-                let lhsDone = lhs.status == .done
-                let rhsDone = rhs.status == .done
-                if lhsDone != rhsDone { return !lhsDone }
-                if lhs.order != rhs.order { return lhs.order < rhs.order }
-                return lhs.start < rhs.start
-            }
-    }
-
-    /// 按分类（Space 名 / 未分类）分组，未分类排最后。
-    private func groupedByCategory(_ tasks: [PlannerTask]) -> [(name: String, tasks: [PlannerTask])] {
-        var groups: [String: [PlannerTask]] = [:]
-        for task in tasks {
-            groups[store.cycleSpaceName(for: task) ?? "未分类", default: []].append(task)
-        }
-        return groups
-            .map { (name: $0.key, tasks: $0.value) }
-            .sorted { lhs, rhs in
-                if lhs.name == "未分类" { return false }
-                if rhs.name == "未分类" { return true }
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-            }
-    }
-
-    // MARK: - §2.4-5 月视图
-
-    private var monthView: some View {
-        let monthStart = derived.interval.start
-        let monthEnd = derived.interval.end
-        let leadingDelta = (calendar.component(.weekday, from: monthStart) + 5) % 7
-        let gridStart = calendar.date(byAdding: .day, value: -leadingDelta, to: monthStart) ?? monthStart
-        let trailingDelta = 6 - (calendar.component(.weekday, from: monthEnd) + 5) % 7
-        let totalCells = leadingDelta + ((calendar.dateComponents([.day], from: monthStart, to: monthEnd).day ?? 0) + 1) + trailingDelta
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 7)
-
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            // 表头：周一 ~ 周日。
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(0..<7, id: \.self) { index in
-                    Text(weekdayTitle(at: index))
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                }
-            }
-
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(0..<max(totalCells, 0), id: \.self) { offset in
-                    let day = calendar.date(byAdding: .day, value: offset, to: gridStart) ?? gridStart
-                    monthCell(day: day, inMonth: day >= monthStart && day <= monthEnd)
-                }
-            }
-        }
-    }
-
-    private func monthCell(day: Date, inMonth: Bool) -> some View {
-        let dayStart = day.startOfDay
-        let isToday = dayStart == today
-        let dayTasks = tasks(on: dayStart)
-        let overflow = max(dayTasks.count - 3, 0)
-
-        return VStack(alignment: .leading, spacing: 3) {
-            // 日期号：今天 = accent 底白字圆；非本月 tertiary。
-            if isToday {
-                Text("\(calendar.component(.day, from: day))")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
-                    .background(SeqraTheme.accent, in: Circle())
+        return Group {
+            if tasks.isEmpty {
+                EmptyStateView(icon: "calendar", text: "本周期暂无任务")
             } else {
-                Text("\(calendar.component(.day, from: day))")
-                    .font(.system(size: 11))
-                    .foregroundStyle(inMonth ? SeqraTheme.textPrimary : SeqraTheme.textTertiary)
-                    .frame(width: 20, height: 20)
-            }
-
-            // 最多 3 条任务点（优先级色点 + 截断标题）。
-            ForEach(Array(dayTasks.prefix(3))) { task in
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(SeqraTheme.priorityColor(task.priority))
-                        .frame(width: 4, height: 4)
-                    Text(task.title)
-                        .font(.system(size: 10))
-                        .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-
-            if overflow > 0 {
-                Text("+\(overflow)")
-                    .font(.system(size: 9))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
-        }
-        .padding(6)
-        .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        )
-        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .onTapGesture {
-            if let first = dayTasks.first {
-                appState.selectTask(first)
-            }
-        }
-    }
-
-    // MARK: - §2.4-6 季度视图
-
-    private var quarterView: some View {
-        HStack(alignment: .top, spacing: SeqraTheme.spacing12) {
-            ForEach(0..<3, id: \.self) { offset in
-                let monthStart = calendar.date(byAdding: .month, value: offset, to: derived.interval.start) ?? derived.interval.start
-                quarterMonthColumn(monthStart: monthStart)
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
-            }
-        }
-    }
-
-    private func quarterMonthColumn(monthStart: Date) -> some View {
-        let monthEnd = calendar.date(byAdding: DateComponents(month: 1, day: -1), to: monthStart) ?? monthStart
-        let monthTasks = rangeTasks.filter { $0.start.startOfDay <= monthEnd && $0.end.startOfDay >= monthStart }
-        let weeks = weeksInMonth(monthStart: monthStart, monthEnd: monthEnd)
-
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            // 列头：M月 + n 个任务。
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("\(calendar.component(.month, from: monthStart))月")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                Text("\(monthTasks.count) 个任务")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
-
-            if monthTasks.isEmpty {
-                Text("暂无任务")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            } else {
-                ForEach(weeks, id: \.start) { week in
-                    let weekTasks = monthTasks
-                        .filter { $0.start.startOfDay <= week.end && $0.end.startOfDay >= week.start }
-                        .sorted { lhs, rhs in
-                            if lhs.start != rhs.start { return lhs.start < rhs.start }
-                            return lhs.order < rhs.order
+                HStack(alignment: .top, spacing: 0) {
+                    // 左侧固定任务列。
+                    VStack(spacing: 0) {
+                        ganttCornerHeader
+                        ForEach(tasks) { task in
+                            ganttTitleCell(task)
                         }
-                    if !weekTasks.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            // 组头：第N周 M/d–M/d。
-                            Text("第\(calendar.component(.weekOfYear, from: week.start))周 \(monthDayShort(week.start))–\(monthDayShort(week.end))")
-                                .font(.system(size: 11))
-                                .foregroundStyle(SeqraTheme.textSecondary)
+                    }
+                    .frame(width: Self.taskColumnWidth)
 
-                            ForEach(weekTasks) { task in
-                                quarterTaskRow(task)
+                    // 右侧时间轴区：横向不滚动，按可用宽度均分列宽。
+                    GeometryReader { geo in
+                        let colWidth = columns.isEmpty ? 0 : geo.size.width / CGFloat(columns.count)
+                        ZStack(alignment: .topLeading) {
+                            ganttColumnBackdrops(columns: columns, colWidth: colWidth)
+                            VStack(spacing: 0) {
+                                ganttHeaderRow(columns: columns, colWidth: colWidth)
+                                ForEach(tasks) { task in
+                                    ganttBarRow(task, columns: columns, colWidth: colWidth)
+                                }
                             }
                         }
                     }
+                    .frame(height: Self.headerHeight + CGFloat(tasks.count) * Self.rowHeight)
                 }
             }
         }
@@ -517,182 +355,175 @@ struct CyclePage: View {
         )
     }
 
-    /// 月内按自然周（周一起）切分。
-    private func weeksInMonth(monthStart: Date, monthEnd: Date) -> [(start: Date, end: Date)] {
-        let leadingDelta = (calendar.component(.weekday, from: monthStart) + 5) % 7
-        var weekStart = calendar.date(byAdding: .day, value: -leadingDelta, to: monthStart) ?? monthStart
-        var weeks: [(start: Date, end: Date)] = []
-        while weekStart <= monthEnd {
-            let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-            weeks.append((weekStart, weekEnd))
-            guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
-            weekStart = next
-        }
-        return weeks
+    /// 左上角格：任务列表头。
+    private var ganttCornerHeader: some View {
+        Text("任务")
+            .font(.system(size: 11))
+            .foregroundStyle(SeqraTheme.textTertiary)
+            .padding(.horizontal, 10)
+            .frame(width: Self.taskColumnWidth, height: Self.headerHeight, alignment: .leading)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(SeqraTheme.divider)
+                    .frame(height: 1)
+            }
     }
 
-    /// 季度任务行：M/d 前缀 + checkbox + 标题截断，点击选中。
-    private func quarterTaskRow(_ task: PlannerTask) -> some View {
+    /// 左侧任务列单元格：标题 12 medium 一行截断，完成态灰删除线；逾期加 danger 小圆点。
+    private func ganttTitleCell(_ task: PlannerTask) -> some View {
         let isDone = task.status == .done
+        let isSelected = appState.selectedTask?.id == task.id
+
         return Button {
             appState.selectTask(task)
         } label: {
             HStack(spacing: 6) {
-                Text(monthDayShort(task.start))
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .monospacedDigit()
-                TaskCheckbox(isDone: isDone, onToggle: {
-                    store.cycleToggleDone(task)
-                }, size: 14)
                 Text(task.title)
-                    .font(.system(size: 12))
+                    .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
                     .strikethrough(isDone)
                     .lineLimit(1)
                 Spacer(minLength: 0)
+                if isOverdue(task) {
+                    Circle()
+                        .fill(SeqraTheme.danger)
+                        .frame(width: 5, height: 5)
+                }
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .background(
-                appState.selectedTask?.id == task.id ? SeqraTheme.accentSoft : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6)
-            )
+            .padding(.horizontal, 10)
+            .frame(width: Self.taskColumnWidth, height: Self.rowHeight, alignment: .leading)
+            .background(isSelected ? SeqraTheme.accentSoft : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .contextMenu { taskContextMenu(task) }
     }
 
-    // MARK: - §2.4-7 底部待处理表（仅周视图）
-
-    private var pendingTasks: [PlannerTask] {
-        rangeTasks
-            .filter { $0.status != .done }
-            .sorted { lhs, rhs in
-                let lhsRank = priorityRank(lhs.priority)
-                let rhsRank = priorityRank(rhs.priority)
-                if lhsRank != rhsRank { return lhsRank < rhsRank }
-                return lhs.end < rhs.end
-            }
-    }
-
-    private var pendingTable: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            SectionLabel("本周待处理任务 (\(pendingTasks.count))")
-
-            if pendingTasks.isEmpty {
-                EmptyStateView(icon: "checklist", text: "本周暂无待处理任务")
-            } else {
-                // 表头行。
-                HStack(spacing: 10) {
-                    Text("任务")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text("优先级")
-                        .frame(width: 70, alignment: .leading)
-                    Text("截止时间")
-                        .frame(width: 80, alignment: .leading)
-                    Text("所属")
-                        .frame(width: 100, alignment: .leading)
-                    Color.clear
-                        .frame(width: 12)
-                }
-                .font(.system(size: 11))
-                .foregroundStyle(SeqraTheme.textTertiary)
-                .padding(.horizontal, 12)
-
-                ForEach(pendingTasks) { task in
-                    pendingRow(task)
-                }
+    /// 时间轴区列底衬：今天所在列 accentSoft 浅底 + 细分隔线。
+    private func ganttColumnBackdrops(columns: [GanttColumn], colWidth: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(columns) { column in
+                Rectangle()
+                    .fill(column.containsToday ? SeqraTheme.accentSoft : Color.clear)
+                    .frame(width: colWidth)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(SeqraTheme.divider)
+                            .frame(width: 1)
+                    }
             }
         }
     }
 
-    private func pendingRow(_ task: PlannerTask) -> some View {
-        let category = store.cycleSpaceName(for: task) ?? "未分类"
-        let overdue = task.end.startOfDay < today
+    /// 时间轴刻度行：周=周X + M/d；月=d 号（列窄时每 5 天显示）；季度=M/d 周起始。
+    private func ganttHeaderRow(columns: [GanttColumn], colWidth: CGFloat) -> some View {
+        HStack(spacing: 0) {
+            ForEach(columns) { column in
+                ganttHeaderCell(column, colWidth: colWidth)
+                    .frame(width: colWidth, height: Self.headerHeight)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(SeqraTheme.divider)
+                .frame(height: 1)
+        }
+    }
+
+    private func ganttHeaderCell(_ column: GanttColumn, colWidth: CGFloat) -> some View {
+        let primary = column.containsToday ? SeqraTheme.accent : SeqraTheme.textPrimary
+        let secondary = column.containsToday ? SeqraTheme.accent : SeqraTheme.textSecondary
+
+        return Group {
+            switch appState.cycleMode {
+            case .week:
+                VStack(spacing: 1) {
+                    Text(weekdayTitle(column.start))
+                        .font(.system(size: 10))
+                        .foregroundStyle(secondary)
+                    Text(monthDayShort(column.start))
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(primary)
+                        .monospacedDigit()
+                }
+            case .month:
+                let dayNumber = calendar.component(.day, from: column.start)
+                // 列宽 <16px 时仅显示 1 号与每 5 天刻度，避免文字挤叠。
+                if colWidth >= 16 || dayNumber == 1 || dayNumber % 5 == 0 {
+                    Text("\(dayNumber)")
+                        .font(.system(size: 9))
+                        .foregroundStyle(secondary)
+                        .monospacedDigit()
+                }
+            case .quarter:
+                Text(monthDayShort(column.start))
+                    .font(.system(size: 9))
+                    .foregroundStyle(secondary)
+                    .monospacedDigit()
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+            }
+        }
+    }
+
+    /// 单个任务的时间轴行：bar 从 max(start, 范围起) 到 min(end, 范围尾) 按格子取整。
+    private func ganttBarRow(_ task: PlannerTask, columns: [GanttColumn], colWidth: CGFloat) -> some View {
+        let isSelected = appState.selectedTask?.id == task.id
+
+        return ZStack(alignment: .leading) {
+            if let span = barSpan(for: task, in: columns) {
+                let x = CGFloat(span.first) * colWidth + 2
+                let width = max(CGFloat(span.last - span.first + 1) * colWidth - 4, 4)
+                ganttBar(task, width: width, showLabel: colWidth >= 14 && width >= 56)
+                    .offset(x: x)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: Self.rowHeight)
+        .background(isSelected ? SeqraTheme.accentSoft : Color.clear)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            appState.selectTask(task)
+        }
+        .contextMenu { taskContextMenu(task) }
+    }
+
+    /// 甘特 bar：圆角 4 矩形；未完成 = Space 色（无 Space 用 accent），完成 = success 绿；
+    /// 列宽 ≥14 且 bar 够宽时内嵌白色 10 号截断标题，否则退化为纯色块。
+    private func ganttBar(_ task: PlannerTask, width: CGFloat, showLabel: Bool) -> some View {
+        let isDone = task.status == .done
+        let color = isDone ? SeqraTheme.success : store.cycleSpaceColor(for: task)
 
         return Button {
             appState.selectTask(task)
         } label: {
-            HStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    TaskCheckbox(isDone: false, onToggle: {
-                        store.cycleToggleDone(task)
-                    }, size: 14)
+            ZStack(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(color)
+                if showLabel {
                     Text(task.title)
-                        .font(.system(size: 12))
-                        .foregroundStyle(SeqraTheme.textPrimary)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.white)
                         .lineLimit(1)
-                    TagChip(category, key: category == "未分类" ? "default" : category)
+                        .padding(.horizontal, 6)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                HStack(spacing: 4) {
-                    Circle()
-                        .fill(SeqraTheme.priorityColor(task.priority))
-                        .frame(width: 6, height: 6)
-                    Text(task.priority.rawValue)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                }
-                .frame(width: 70, alignment: .leading)
-
-                Text(monthDayText(task.end))
-                    .font(.system(size: 11))
-                    .foregroundStyle(overdue ? SeqraTheme.danger : SeqraTheme.textTertiary)
-                    .monospacedDigit()
-                    .frame(width: 80, alignment: .leading)
-
-                Text(store.cycleSpaceName(for: task) ?? "未分类")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                    .lineLimit(1)
-                    .frame(width: 100, alignment: .leading)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .frame(width: 12)
             }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 40)
-            .background(
-                appState.selectedTask?.id == task.id ? SeqraTheme.accentSoft : SeqraTheme.cardBackground,
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                    .strokeBorder(
-                        appState.selectedTask?.id == task.id ? Color.clear : SeqraTheme.cardBorder,
-                        lineWidth: 1
-                    )
-            )
-            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .frame(width: width, height: Self.barHeight)
+            .contentShape(RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
-        .contextMenu { taskContextMenu(task) }
     }
 
-    // MARK: - 操作
-
-    /// 列底 "+ 添加任务"：标题默认"新任务"，开始/截止日期 = 该日，创建后选中。
-    private func addTask(on day: Date) {
-        let task = PlannerTask(
-            id: UUID(),
-            title: "新任务",
-            owner: "我",
-            start: day.startOfDay,
-            end: day.startOfDay,
-            order: (store.tasks.map(\.order).max() ?? 0) + 10,
-            priority: .medium,
-            status: .todo,
-            noteColor: .paper,
-            note: "",
-            deletedAt: nil
-        )
-        store.addTask(task)
-        appState.selectTask(task)
+    /// 右键菜单：设为/取消今日重点 + 移到回收站（弹确认）。
+    @ViewBuilder
+    private func taskContextMenu(_ task: PlannerTask) -> some View {
+        Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
+            store.toggleFocus(taskID: task.id, date: Date())
+        }
+        Divider()
+        Button("移到回收站", role: .destructive) {
+            trashTarget = task
+        }
     }
 
     // MARK: - 文案 / 格式化
@@ -709,11 +540,6 @@ struct CyclePage: View {
     /// "M/d"。
     private func monthDayShort(_ date: Date) -> String {
         "\(calendar.component(.month, from: date))/\(calendar.component(.day, from: date))"
-    }
-
-    /// "M月d日"。
-    private func monthDayText(_ date: Date) -> String {
-        "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
     }
 
     private func priorityRank(_ priority: TaskPriority) -> Int {
@@ -790,16 +616,13 @@ private struct CycleStatCard: View {
 // MARK: - Cycle 页专用 Store 辅助（带 cycle 前缀，避免与并行工程师的扩展冲突）
 
 extension PlannerStore {
-    /// Cycle 页专用：任务的 Space 名（无归属或 Space 已删时返回 nil）。
-    func cycleSpaceName(for task: PlannerTask) -> String? {
-        guard let spaceID = task.spaceID else { return nil }
-        return spaces.first(where: { $0.id == spaceID && $0.deletedAt == nil })?.name
-    }
-
-    /// Cycle 页专用：checkbox 完成态切换（done ↔ todo）。
-    func cycleToggleDone(_ task: PlannerTask) {
-        var updated = task
-        updated.status = task.status == .done ? .todo : .done
-        updateTask(updated)
+    /// Cycle 页专用：任务的 Space 色（ProjectRecord.color hex；无 Space/无色/非法 hex 用 accent）。
+    func cycleSpaceColor(for task: PlannerTask) -> Color {
+        guard let spaceID = task.spaceID,
+              let space = spaces.first(where: { $0.id == spaceID && $0.deletedAt == nil }),
+              let hex = space.color,
+              let color = Color(hexString: hex)
+        else { return SeqraTheme.accent }
+        return color
     }
 }

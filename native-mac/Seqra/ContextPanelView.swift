@@ -28,6 +28,7 @@ struct ContextPanelView: View {
             }
         }
         .background(SeqraTheme.panelBackground)
+        .seqraPlainScroll()
         .sheet(item: $editingTask) { task in
             TaskEditSheet(task: task)
                 .environmentObject(store)
@@ -69,7 +70,8 @@ struct ContextPanelView: View {
         let stats = store.cycleStats(in: derived.interval)
         let completion = stats.total > 0 ? Int(Double(stats.done) / Double(stats.total) * 100) : 0
 
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+        // v2-12：区间距 14（SeqraTheme 无 spacing14 token，本文件内用字面量）。
+        return VStack(alignment: .leading, spacing: 14) {
             Text("当前周期")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
@@ -145,13 +147,14 @@ struct ContextPanelView: View {
         }
     }
 
-    // MARK: - Task Detail（选中任务）
+    // MARK: - Task Detail（选中任务，v2-12 分区卡片流）
 
     private func taskDetail(_ task: PlannerTask) -> some View {
         let liveTask = store.tasks.first(where: { $0.id == task.id }) ?? task
         let isFocus = store.isFocus(liveTask.id)
 
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+        // v2-12：顶行 + 标题区 / 元信息卡 / 备注卡 / 子任务卡 / 底部操作行，区间距 14。
+        return VStack(alignment: .leading, spacing: 14) {
             // 顶行：任务详情 + ⚡今日重点 + ✕清除选中
             HStack(spacing: 8) {
                 Text("任务详情")
@@ -187,70 +190,98 @@ struct ContextPanelView: View {
                 .help("清除选中")
             }
 
-            // 分类 chip（Space 名自动取色板）
-            if let spaceName = spaceName(for: liveTask) {
-                TagChip(spaceName, key: spaceName)
-            }
-
-            // 标题 + 右侧进度环
-            HStack(alignment: .top, spacing: 12) {
-                Text(liveTask.title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                detailRing(for: liveTask)
-            }
-
-            // 日期行 / 负责人行
-            VStack(alignment: .leading, spacing: 6) {
-                Label(dateLine(liveTask), systemImage: "calendar")
-                    .font(.system(size: 12))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                Label(liveTask.owner.isEmpty ? "我" : liveTask.owner, systemImage: "person")
-                    .font(.system(size: 12))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-            }
-
-            // 标签 chips：优先级 + Space + 分支 + 周期范围；全无归属时显示"暂不分类"
-            tagChips(liveTask)
-
-            // 备注
-            if !liveTask.note.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("备注")
-                        .font(.system(size: 13, weight: .semibold))
+            // 标题区：分类 chip + 标题 17 semibold + 右侧进度环
+            VStack(alignment: .leading, spacing: 8) {
+                if let spaceName = spaceName(for: liveTask) {
+                    TagChip(spaceName, key: spaceName)
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    Text(liveTask.title)
+                        .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textPrimary)
-                    Text(liveTask.note)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    detailRing(for: liveTask)
                 }
             }
+            .panelCard()
 
-            Button("编辑任务") {
-                editingTask = liveTask
+            metaCard(liveTask)
+
+            // 备注卡（有备注才显示）
+            if !liveTask.note.isEmpty {
+                Text(liveTask.note)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .panelCard()
             }
-            .buttonStyle(SecondaryButtonStyle())
 
-            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
-
+            // 子任务卡
             stepSection(liveTask)
+                .panelCard()
 
             Spacer(minLength: 8)
 
-            // 底部危险区
-            Button {
-                showTrashConfirm = true
-            } label: {
-                Label("移到回收站", systemImage: "trash")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(SeqraTheme.danger)
+            // 底部操作行：编辑任务 / 移到回收站 同一行 50/50（v2-12，不再单独危险区）
+            HStack(spacing: 10) {
+                Button("编辑任务") {
+                    editingTask = liveTask
+                }
+                .buttonStyle(SecondaryButtonStyle(height: 30))
+                .frame(maxWidth: .infinity)
+
+                Button {
+                    showTrashConfirm = true
+                } label: {
+                    Label("移到回收站", systemImage: "trash")
+                }
+                .buttonStyle(DangerButtonStyle(height: 30))
+                .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.plain)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 元信息卡：label-value 行（11 secondary label 宽 56，值 12）。
+    /// 无值行不显示；Space / 分支全无归属时以一行"暂不分类"代替。
+    @ViewBuilder
+    private func metaCard(_ task: PlannerTask) -> some View {
+        let spaceName = spaceName(for: task)
+        let moduleName = moduleName(for: task)
+
+        VStack(alignment: .leading, spacing: 8) {
+            metaRow(label: "📅 日期", value: dateLine(task), valueColor: SeqraTheme.textPrimary)
+            if !task.owner.isEmpty {
+                metaRow(label: "👤 负责人", value: task.owner, valueColor: SeqraTheme.textPrimary)
+            }
+            metaRow(label: "🏷 优先级", value: task.priority.rawValue, valueColor: SeqraTheme.priorityColor(task.priority))
+            if let spaceName {
+                metaRow(label: "⌂ Space", value: spaceName, valueColor: SeqraTheme.textPrimary)
+            }
+            if let moduleName {
+                metaRow(label: "⑂ 分支", value: moduleName, valueColor: SeqraTheme.textPrimary)
+            }
+            if spaceName == nil && moduleName == nil {
+                metaRow(label: "⌂ 归属", value: "暂不分类", valueColor: SeqraTheme.textTertiary)
+            }
+        }
+        .panelCard()
+    }
+
+    private func metaRow(label: String, value: String, valueColor: Color) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+                .frame(width: 56, alignment: .leading)
+            Text(value)
+                .font(.system(size: 12))
+                .foregroundStyle(valueColor)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
     }
 
     /// 右侧进度环：有子任务 = 子任务完成率；无子任务 = 状态色环。
@@ -269,35 +300,7 @@ struct ContextPanelView: View {
         }
     }
 
-    /// 标签 chips：优先级 + Space 名 + 分支名 + 周期范围。
-    private func tagChips(_ task: PlannerTask) -> some View {
-        let spaceName = spaceName(for: task)
-        let moduleName = moduleName(for: task)
-        let cycleRange = cycleRangeLabel(for: task)
-        let priorityColor = SeqraTheme.priorityColor(task.priority)
-
-        return FlowLayout(spacing: 6, rowSpacing: 6) {
-            TagChip(
-                "\(task.priority.rawValue)优先级",
-                background: priorityColor.opacity(0.12),
-                textColor: priorityColor
-            )
-            if let spaceName {
-                TagChip(spaceName, key: spaceName)
-            }
-            if let moduleName {
-                TagChip(moduleName, key: moduleName)
-            }
-            if let cycleRange {
-                TagChip(cycleRange, key: "default")
-            }
-            if spaceName == nil && moduleName == nil && cycleRange == nil {
-                TagChip("暂不分类", key: "default")
-            }
-        }
-    }
-
-    // MARK: - Task Steps（子任务区）
+    // MARK: - Task Steps（子任务卡内容）
 
     private func stepSection(_ task: PlannerTask) -> some View {
         let steps = store.steps(for: task)
@@ -305,15 +308,9 @@ struct ContextPanelView: View {
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                Text("子任务")
+                Text(progress.total > 0 ? "子任务 \(progress.completed)/\(progress.total)" : "子任务")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
-                if progress.total > 0 {
-                    Text("\(progress.completed)/\(progress.total)")
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textTertiary)
-                        .monospacedDigit()
-                }
                 Spacer()
             }
 
@@ -323,9 +320,7 @@ struct ContextPanelView: View {
 
             ForEach(steps) { step in
                 HStack(spacing: 8) {
-                    TaskCheckbox(isDone: step.status == .done) {
-                        toggleStep(step)
-                    }
+                    TaskCheckbox(isDone: step.status == .done, onToggle: { toggleStep(step) }, priority: step.priority)
 
                     Text(step.title)
                         .font(.system(size: 12))
@@ -395,7 +390,7 @@ struct ContextPanelView: View {
             deletedAt: nil,
             spaceID: parent.spaceID,
             spaceModuleID: parent.spaceModuleID,
-            cycleID: parent.cycleID,
+            cycleID: nil,
             parentTaskID: parent.id,
             stepOrder: maxOrder + 10
         )
@@ -412,7 +407,7 @@ struct ContextPanelView: View {
         let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
         let spaceColor = space.color.flatMap { Color(hexString: $0) } ?? SeqraTheme.accent
 
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+        return VStack(alignment: .leading, spacing: 14) {
             // icon + 名 + "项目空间" chip
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
@@ -554,13 +549,6 @@ struct ContextPanelView: View {
         return store.spaceModules.first(where: { $0.id == mid })?.name
     }
 
-    /// 周期范围 chip 文案（任务关联 cycles 表记录时显示其日期范围）。
-    private func cycleRangeLabel(for task: PlannerTask) -> String? {
-        guard let cid = task.cycleID,
-              let cycle = store.cycles.first(where: { $0.id == cid }) else { return nil }
-        return "\(monthDayText(cycle.startDate)) – \(monthDayText(cycle.endDate))"
-    }
-
     /// 日期行：📅 M月d日 周X HH:mm–HH:mm；无时间则只日期；跨天显示范围。
     private func dateLine(_ task: PlannerTask) -> String {
         let startDay = task.start.startOfDay
@@ -609,6 +597,30 @@ struct ContextPanelView: View {
             get: { stepPendingDelete != nil },
             set: { if !$0 { stepPendingDelete = nil } }
         )
+    }
+}
+
+// MARK: - Danger Button Style
+
+/// 白底红字红描边危险按钮（v2-12 底部操作行"移到回收站"用，不再单独危险区）。
+struct DangerButtonStyle: ButtonStyle {
+    var height: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(SeqraTheme.danger)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(
+                SeqraTheme.cardBackground.opacity(configuration.isPressed ? 0.6 : 1),
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .strokeBorder(SeqraTheme.danger.opacity(0.65), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
     }
 }
 

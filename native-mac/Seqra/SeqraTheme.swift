@@ -3,78 +3,89 @@ import AppKit
 
 /// Seqra 2.0 设计 Token（唯一标准：docs/seqra-2.0-macos-ui-spec.md §1）。
 ///
-/// 浅色值严格按规范；深色按同明度梯度近似派生。
-/// 1.x canvas/glass/taskCard 旧 token 已随 Phase F 死代码清理移除。
+/// v2-14 起为 ThemeManager 兼容层：全部颜色 token 从
+/// `ThemeManager.shared.palette` 派生（accent + background + foreground 三元模型），
+/// 视图代码继续以 `SeqraTheme.xxx` 静态方式引用，零改动。
+/// 换主题由根视图 `.id(theme.revision)` 整树重建使运行期生效。
+/// radius / spacing / 宽度常量为固定值，不随主题变化。
+@MainActor
 enum SeqraTheme {
-    // MARK: - 2.0 Core Colors (spec §1.1)
+    /// 当前色板（ThemeManager 单例）。
+    private static var palette: ThemePalette { ThemeManager.shared.palette }
 
-    /// 工作区底色 #F6F7FB
-    static let appBackground = adaptive(light: .hex(0xF6F7FB), dark: .hex(0x15161B))
-    /// 侧栏底色 #FBFBFD
-    static let sidebarBackground = adaptive(light: .hex(0xFBFBFD), dark: .hex(0x1B1C22))
-    /// 右侧 Context Panel 底色 #FFFFFF
-    static let panelBackground = adaptive(light: .hex(0xFFFFFF), dark: .hex(0x1F2027))
-    /// 卡片底色 #FFFFFF
-    static let cardBackground = adaptive(light: .hex(0xFFFFFF), dark: .hex(0x1F2027))
-    /// 卡片 1px 描边 #EBECF2
-    static let cardBorder = adaptive(light: .hex(0xEBECF2), dark: .hex(0x2C2E38))
-    /// 分栏线 #ECEDF3
-    static let divider = adaptive(light: .hex(0xECEDF3), dark: .hex(0x2A2B35))
-    /// 主文本 #20242F
-    static let textPrimary = adaptive(light: .hex(0x20242F), dark: .hex(0xF2F3F7))
-    /// 次文本 #8B90A2
-    static let textSecondary = adaptive(light: .hex(0x8B90A2), dark: .hex(0x9BA0AF))
-    /// 弱文本/占位 #B6BAC7
-    static let textTertiary = adaptive(light: .hex(0xB6BAC7), dark: .hex(0x6E7280))
-    /// 主紫（按钮、进度、链接、选中）#7C6CF0
-    static let accent = adaptive(light: .hex(0x7C6CF0), dark: .hex(0x8B7CF5))
-    /// 选中态文字/图标 #6A5AE0
-    static let accentDeep = adaptive(light: .hex(0x6A5AE0), dark: .hex(0xA79CF8))
-    /// 选中胶囊底、强调浅底 #EFECFE
-    static let accentSoft = adaptive(light: .hex(0xEFECFE), dark: .hex(0x37324F))
+    // MARK: - 2.0 Core Colors（spec §1.1 → v2-14 palette 派生）
+
+    /// 工作区底色 = 主题背景色
+    static var appBackground: Color { palette.appBackground }
+    /// 侧栏底色 = 背景色微调
+    static var sidebarBackground: Color { palette.sidebarBackground }
+    /// 右侧 Context Panel 底色 = 主题前景色（表面）
+    static var panelBackground: Color { palette.panelBackground }
+    /// 卡片底色 = 主题前景色（表面）
+    static var cardBackground: Color { palette.cardBackground }
+    /// 卡片 1px 描边
+    static var cardBorder: Color { palette.cardBorder }
+    /// 分栏线
+    static var divider: Color { palette.divider }
+    /// 主文本
+    static var textPrimary: Color { palette.textPrimary }
+    /// 次文本
+    static var textSecondary: Color { palette.textSecondary }
+    /// 弱文本/占位
+    static var textTertiary: Color { palette.textTertiary }
+    /// 主题色（按钮、进度、链接、选中）
+    static var accent: Color { palette.accent }
+    /// 选中态文字/图标（accent 压暗 10%）
+    static var accentDeep: Color { palette.accentDeep }
+    /// 选中胶囊底、强调浅底（accent 12% 混合）
+    static var accentSoft: Color { palette.accentSoft }
+
+    // MARK: - 语义色（固定，不随主题变化）
+
     /// 完成/进行中绿 #34C08B
-    static let success = adaptive(light: .hex(0x34C08B), dark: .hex(0x3BC491))
+    static let success = Color.hex(0x34C08B)
     /// 中优先级/预警 #F5A623
-    static let warning = adaptive(light: .hex(0xF5A623), dark: .hex(0xF5B04A))
+    static let warning = Color.hex(0xF5A623)
     /// 高优先级/逾期/删除 #F2635B
-    static let danger = adaptive(light: .hex(0xF2635B), dark: .hex(0xF4746C))
+    static let danger = Color.hex(0xF2635B)
     /// 蓝标签 #4C8DFF
-    static let info = adaptive(light: .hex(0x4C8DFF), dark: .hex(0x5B97FF))
+    static let info = Color.hex(0x4C8DFF)
 
-    /// 进度条/进度环轨道 #EFF0F6（spec §1.4）
-    static let progressTrack = adaptive(light: .hex(0xEFF0F6), dark: .hex(0x2A2B35))
+    /// 进度条/进度环轨道（文字色低不透明度派生）
+    static var progressTrack: Color { palette.progressTrack }
 
     // MARK: - 兼容映射（旧语义 token → 2.0 token）
 
     /// 旧 `text` → textPrimary
-    static let text = textPrimary
+    static var text: Color { textPrimary }
     /// 旧 `secondaryText` → textSecondary
-    static let secondaryText = textSecondary
+    static var secondaryText: Color { textSecondary }
     /// 表单字段底
-    static let fieldBackground = adaptive(light: NSColor.white.withAlphaComponent(0.86), dark: NSColor.white.withAlphaComponent(0.08))
+    static var fieldBackground: Color { palette.fieldBackground }
     /// 表单字段描边
-    static let fieldStroke = adaptive(light: .hex(0xD8DAE6), dark: NSColor.white.withAlphaComponent(0.15))
+    static var fieldStroke: Color { palette.fieldStroke }
     /// 控件浅底（进度轨道同色系）
-    static let controlFill = adaptive(light: .hex(0xEFF0F6), dark: NSColor.white.withAlphaComponent(0.10))
+    static var controlFill: Color { palette.controlFill }
     /// 控件描边
-    static let controlStroke = adaptive(light: .hex(0xD8DAE6), dark: NSColor.white.withAlphaComponent(0.13))
+    static var controlStroke: Color { palette.controlStroke }
 
-    // MARK: - 标签色板（spec §1.1，浅色底 + 深文字）
+    // MARK: - 标签色板（v2-14：标签色文字 + 同色 14% 不透明度底，暗表面也可读）
 
     struct TagPalette {
         let background: Color
         let text: Color
     }
 
-    private static let tagPalettes: [String: TagPalette] = [
-        "blue": TagPalette(background: .hex(0xE7F0FF), text: .hex(0x3D7BFA)),
-        "green": TagPalette(background: .hex(0xE5F7EE), text: .hex(0x2FA46F)),
-        "purple": TagPalette(background: .hex(0xF0EBFE), text: .hex(0x7A5AF8)),
-        "teal": TagPalette(background: .hex(0xE6F7F6), text: .hex(0x1FA9A0)),
-        "orange": TagPalette(background: .hex(0xFFF1E4), text: .hex(0xE8842B)),
-        "pink": TagPalette(background: .hex(0xFDEBF3), text: .hex(0xE15A9B)),
-        "yellow": TagPalette(background: .hex(0xFFF7E0), text: .hex(0xC99A18)),
-        "gray": TagPalette(background: .hex(0xEEF0F4), text: .hex(0x6B7288))
+    /// 标签文字色（固定色，明暗表面均可读）；底色由文字色 14% 不透明度派生。
+    private static let tagTextColors: [String: Color] = [
+        "blue": .hex(0x3D7BFA),
+        "green": .hex(0x2FA46F),
+        "purple": .hex(0x7A5AF8),
+        "teal": .hex(0x1FA9A0),
+        "orange": .hex(0xE8842B),
+        "pink": .hex(0xE15A9B),
+        "yellow": .hex(0xC99A18),
+        "gray": .hex(0x6B7288)
     ]
 
     private static let tagKeyMap: [String: String] = [
@@ -89,9 +100,11 @@ enum SeqraTheme {
     ]
 
     /// 按分类 key 取标签色板；未知 key 回落到 default（灰）。
+    /// 底色 = 标签文字色 14% 不透明度（v2-14，暗表面也能看）。
     static func tagPalette(for key: String) -> TagPalette {
         let paletteKey = tagKeyMap[key] ?? tagKeyMap["default"] ?? "gray"
-        return tagPalettes[paletteKey] ?? tagPalettes["gray"]!
+        let textColor = tagTextColors[paletteKey] ?? tagTextColors["gray"]!
+        return TagPalette(background: textColor.opacity(0.14), text: textColor)
     }
 
     // MARK: - 优先级色（高= danger，中= warning，低= success）
@@ -104,12 +117,12 @@ enum SeqraTheme {
         }
     }
 
-    // MARK: - 状态色（进行中=绿，规划中/待开始=灰蓝，已完成=灰，逾期=红）
+    // MARK: - 状态色（进行中=绿，规划中/待开始=次文本灰，已完成=弱文本灰，逾期=红）
 
     static func statusColor(_ status: TaskStatus) -> Color {
         switch status {
         case .active: return success
-        case .planning, .todo: return adaptive(light: .hex(0x6B7288), dark: .hex(0x9BA0AF))
+        case .planning, .todo: return textSecondary
         case .done: return textTertiary
         }
     }
@@ -124,13 +137,9 @@ enum SeqraTheme {
         branchHeaderColors[abs(index) % branchHeaderColors.count]
     }
 
-    // MARK: - Hero 渐变（今日重点卡：135deg #C9B8FF → #8F7BFA）
+    // MARK: - Hero 渐变（今日重点卡：accent 提亮 → accent 压暗）
 
-    static let heroGradient = LinearGradient(
-        colors: [.hex(0xC9B8FF), .hex(0x8F7BFA)],
-        startPoint: .topLeading,
-        endPoint: .bottomTrailing
-    )
+    static var heroGradient: LinearGradient { palette.heroGradient }
 
     // MARK: - 圆角（spec §1.3）
 
@@ -153,7 +162,7 @@ enum SeqraTheme {
     static let sidebarWidth: CGFloat = 220
     static let panelWidth: CGFloat = 320
 
-    // MARK: - Adaptive
+    // MARK: - Adaptive（旧机制保留；v2-14 新 token 不再使用）
 
     static func adaptive(light: NSColor, dark: NSColor) -> Color {
         Color(NSColor(name: nil) { appearance in

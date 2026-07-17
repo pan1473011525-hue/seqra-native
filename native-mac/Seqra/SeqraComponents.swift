@@ -216,12 +216,22 @@ struct ProgressRing: View {
 
 // MARK: - TaskCheckbox
 
-/// 任务 checkbox：未完成 = 灰描边圆；完成 = accent 实底白勾（spec §1.4）。
-/// `onToggle` 为 nil 时退化为纯展示。
+/// 任务 checkbox：未完成 = 优先级色描边圆环（v2-4：高红/中黄/低绿）；
+/// 完成 = accent 实底白勾（spec §1.4，实底白勾保持 accent——完成态统一
+/// 收敛为 accent 比"优先级色实底"更稳：整列完成行不会出现红/黄/绿实底噪声，
+/// 且与"完成=进行中绿"的状态色语义不冲突）。
+/// `priority` 为 nil 时按中（warning）。`onToggle` 为 nil 时退化为纯展示。
 struct TaskCheckbox: View {
     let isDone: Bool
     var onToggle: (() -> Void)? = nil
     var size: CGFloat = 16
+    /// 任务优先级；nil 按中（无优先级场景，如子任务未指定时）。
+    var priority: TaskPriority? = nil
+
+    /// 未完成态圆环色 = 优先级色。
+    private var ringColor: Color {
+        SeqraTheme.priorityColor(priority ?? .medium)
+    }
 
     var body: some View {
         Button {
@@ -236,7 +246,7 @@ struct TaskCheckbox: View {
                         .foregroundStyle(.white)
                 } else {
                     Circle()
-                        .strokeBorder(SeqraTheme.textTertiary, lineWidth: 1.5)
+                        .strokeBorder(ringColor, lineWidth: 1.5)
                 }
             }
             .frame(width: size, height: size)
@@ -264,6 +274,8 @@ struct TaskRow<ContextMenuContent: View>: View {
     var dateText: String? = nil
     var showsPriorityDot: Bool = true
     var isSelected: Bool = false
+    /// checkbox 圆环优先级；nil 时用 task.priority（子任务等可显式传 nil 按中）。
+    var checkboxPriority: TaskPriority? = nil
     /// checkbox 回调；nil 时 checkbox 不可点。
     var onToggle: (() -> Void)? = nil
     var onSelect: () -> Void
@@ -276,6 +288,7 @@ struct TaskRow<ContextMenuContent: View>: View {
         dateText: String? = nil,
         showsPriorityDot: Bool = true,
         isSelected: Bool = false,
+        checkboxPriority: TaskPriority? = nil,
         onToggle: (() -> Void)? = nil,
         onSelect: @escaping () -> Void,
         @ViewBuilder contextMenu: @escaping () -> ContextMenuContent
@@ -286,6 +299,7 @@ struct TaskRow<ContextMenuContent: View>: View {
         self.dateText = dateText
         self.showsPriorityDot = showsPriorityDot
         self.isSelected = isSelected
+        self.checkboxPriority = checkboxPriority
         self.onToggle = onToggle
         self.onSelect = onSelect
         self.contextMenu = contextMenu
@@ -303,7 +317,7 @@ struct TaskRow<ContextMenuContent: View>: View {
     private var rowButton: some View {
         Button(action: onSelect) {
             HStack(spacing: 10) {
-                TaskCheckbox(isDone: task.status == .done, onToggle: onToggle)
+                TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, priority: checkboxPriority ?? task.priority)
 
                 Text(task.title)
                     .font(.system(size: 12))
@@ -359,6 +373,7 @@ extension TaskRow where ContextMenuContent == EmptyView {
         dateText: String? = nil,
         showsPriorityDot: Bool = true,
         isSelected: Bool = false,
+        checkboxPriority: TaskPriority? = nil,
         onToggle: (() -> Void)? = nil,
         onSelect: @escaping () -> Void
     ) {
@@ -369,6 +384,7 @@ extension TaskRow where ContextMenuContent == EmptyView {
             dateText: dateText,
             showsPriorityDot: showsPriorityDot,
             isSelected: isSelected,
+            checkboxPriority: checkboxPriority,
             onToggle: onToggle,
             onSelect: onSelect,
             contextMenu: { EmptyView() }
@@ -565,6 +581,16 @@ struct FlowLayout: Layout {
             currentX += size.width + spacing
             rowHeight = max(rowHeight, size.height)
         }
+    }
+}
+
+// MARK: - 滚动条弱化（v2-10）
+
+extension View {
+    /// 隐藏滚动指示器的统一入口：全局 ScrollView 用 `.seqraPlainScroll()`
+    /// 替代直接 `.scrollIndicators(.hidden)`，便于后续统一调整。
+    func seqraPlainScroll() -> some View {
+        scrollIndicators(.hidden)
     }
 }
 
