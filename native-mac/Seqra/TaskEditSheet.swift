@@ -1,11 +1,21 @@
 import SwiftUI
 
-/// Seqra 2.0 任务编辑弹窗（spec §2.8）— 替代 1.x EditTaskView。
+/// Seqra 2.0 任务编辑弹窗（spec §2.8 + v3 实测反馈重设计）。
 ///
 /// 可编辑：标题 / 备注 / 状态 / 优先级 / 负责人 / 起止日期 /
 /// Space（含"暂不关联"）/ 分支（随 Space 联动过滤，含"暂不分配"）。
 /// v2-1：周期纯按时间派生，不再提供周期关联编辑；cycleID 字段保留不读写。
-/// 保存走 store.updateTask；UI 用原生 Picker + Form 风格排版，视觉按规范 token。
+/// 保存走 store.updateTask。
+///
+/// v3：替代系统 Form/Picker/DatePicker 堆砌——
+/// - 选择器统一为自绘菜单字段 `SeqraMenuField`（与输入框同底同描边同圆角，
+///   语义着色：状态=statusColor、优先级=priorityColor、Space=Space 色圆点、分支=⑂）；
+/// - 日期用自绘 `SeqraDateField` + `SeqraCalendarPopover`（288 宽日历弹层）；
+/// - Space｜分支、状态｜优先级、开始｜截止 三行均为两列等宽网格，杜绝宽窄不一。
+///
+/// 本文件同时承载 TaskCreationSheet 复用的全部私有组件：
+/// `SeqraSheetField` / `seqraInputChrome()` / `SeqraDotLabel` /
+/// `SeqraMenuField` / `SeqraDateField` / `SeqraCalendarPopover`。
 struct TaskEditSheet: View {
     @EnvironmentObject private var store: PlannerStore
     @Environment(\.dismiss) private var dismiss
@@ -57,8 +67,7 @@ struct TaskEditSheet: View {
                 VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
                     titleField
                     noteField
-                    spaceField
-                    moduleField
+                    spaceAndModuleFields
                     statusAndPriorityFields
                     ownerField
                     dateFields
@@ -69,150 +78,187 @@ struct TaskEditSheet: View {
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer：取消 次按钮 + 保存 主按钮，与内容区间距 16 不贴边（v2-13）
-            HStack {
+            // Footer：取消 次按钮 + 保存 主按钮（同高 32），与内容区间距 16（v2-13）
+            HStack(spacing: 8) {
                 Spacer()
                 Button("取消") { dismiss() }
-                    .buttonStyle(SecondaryButtonStyle(height: 30))
+                    .buttonStyle(SecondaryButtonStyle(height: 32))
                 Button("保存修改") {
                     saveChanges()
                 }
-                .buttonStyle(PrimaryButtonStyle(height: 30))
+                .buttonStyle(PrimaryButtonStyle(height: 32))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
-        .frame(minWidth: 540, idealWidth: 540, maxWidth: 560, minHeight: 540, idealHeight: 640, maxHeight: 720)
+        .frame(minWidth: 560, idealWidth: 560, maxWidth: 620, minHeight: 560, idealHeight: 660, maxHeight: 760)
         .background(SeqraTheme.panelBackground)
+        // 截止 ≥ 开始：实时联动（保存时仍做最终钳制，双保险）
+        .onChange(of: startDate) { _, newValue in
+            if endDate < newValue { endDate = newValue }
+        }
+        .onChange(of: endDate) { _, newValue in
+            if newValue < startDate { endDate = startDate }
+        }
     }
 
     // MARK: - Fields
 
     private var titleField: some View {
-        fieldContainer("标题") {
+        SeqraSheetField("标题") {
             TextField("输入任务标题", text: $title)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
-                .padding(10)
-                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                .seqraInputChrome()
         }
     }
 
     private var noteField: some View {
-        fieldContainer("备注") {
+        SeqraSheetField("备注") {
             TextEditor(text: $note)
                 .font(.system(size: 12))
                 .scrollContentBackground(.hidden)
-                .frame(height: 64)
                 .padding(6)
+                .frame(minHeight: 68)
                 .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke, lineWidth: 1))
         }
     }
 
-    /// Space：含"暂不关联"；变更时分支联动过滤（不在新 Space 下的分支被清空）。
-    private var spaceField: some View {
-        fieldContainer("Space") {
-            Picker("Space", selection: $selectedSpaceID) {
-                Text("暂不关联").tag(nil as UUID?)
-                ForEach(store.spaces.filter { $0.deletedAt == nil }) { space in
-                    Text(space.name).tag(space.id as UUID?)
+    /// Space｜分支：一行两列等宽。Space 含"暂不关联"；分支随 Space 联动过滤，含"暂不分配"。
+    private var spaceAndModuleFields: some View {
+        HStack(spacing: 16) {
+            SeqraSheetField("Space") {
+                SeqraMenuField {
+                    if let space = selectedSpace {
+                        SeqraDotLabel(color: spaceColor(space), text: space.name)
+                    } else {
+                        SeqraDotLabel(text: "暂不关联", placeholder: true)
+                    }
+                } content: {
+                    Button { selectedSpaceID = nil } label: {
+                        SeqraMenuItemLabel(text: "暂不关联", isSelected: selectedSpaceID == nil)
+                    }
+                    ForEach(activeSpaces) { space in
+                        Button { selectedSpaceID = space.id } label: {
+                            SeqraMenuItemLabel(text: space.name, dotColor: spaceColor(space), isSelected: selectedSpaceID == space.id)
+                        }
+                    }
+                }
+                .onChange(of: selectedSpaceID) { _, _ in
+                    if let mid = selectedModuleID,
+                       !modulesForSelectedSpace.contains(where: { $0.id == mid }) {
+                        selectedModuleID = nil
+                    }
                 }
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .onChange(of: selectedSpaceID) { _, _ in
-                if let mid = selectedModuleID,
-                   !modulesForSelectedSpace.contains(where: { $0.id == mid }) {
-                    selectedModuleID = nil
+
+            SeqraSheetField("分支") {
+                SeqraMenuField(isDisabled: selectedSpaceID == nil) {
+                    if let module = selectedModule {
+                        SeqraDotLabel(text: "⑂ \(module.name)")
+                    } else {
+                        SeqraDotLabel(text: "暂不分配", placeholder: true)
+                    }
+                } content: {
+                    Button { selectedModuleID = nil } label: {
+                        SeqraMenuItemLabel(text: "暂不分配", isSelected: selectedModuleID == nil)
+                    }
+                    ForEach(modulesForSelectedSpace) { module in
+                        Button { selectedModuleID = module.id } label: {
+                            SeqraMenuItemLabel(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id)
+                        }
+                    }
                 }
             }
         }
     }
 
-    /// 分支：随 Space 联动过滤，含"暂不分配"；未选 Space 时只有"暂不分配"。
-    private var moduleField: some View {
-        fieldContainer("分支") {
-            Picker("分支", selection: $selectedModuleID) {
-                Text("暂不分配").tag(nil as UUID?)
-                ForEach(modulesForSelectedSpace) { module in
-                    Text(module.name).tag(module.id as UUID?)
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .disabled(selectedSpaceID == nil)
-        }
-    }
-
+    /// 状态｜优先级：一行两列等宽，语义着色圆点（statusColor / priorityColor）。
     private var statusAndPriorityFields: some View {
         HStack(spacing: 16) {
-            fieldContainer("状态") {
-                Picker("状态", selection: $status) {
+            SeqraSheetField("状态") {
+                SeqraMenuField {
+                    SeqraDotLabel(color: SeqraTheme.statusColor(status), text: status.rawValue)
+                } content: {
                     ForEach(TaskStatus.allCases) { s in
-                        Text(s.rawValue).tag(s)
+                        Button { status = s } label: {
+                            SeqraMenuItemLabel(text: s.rawValue, dotColor: SeqraTheme.statusColor(s), isSelected: status == s)
+                        }
                     }
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
             }
-            fieldContainer("优先级") {
-                Picker("优先级", selection: $priority) {
+
+            SeqraSheetField("优先级") {
+                SeqraMenuField {
+                    SeqraDotLabel(color: SeqraTheme.priorityColor(priority), text: priority.rawValue)
+                } content: {
                     ForEach(TaskPriority.allCases) { p in
-                        Text(p.rawValue).tag(p)
+                        Button { priority = p } label: {
+                            SeqraMenuItemLabel(text: p.rawValue, dotColor: SeqraTheme.priorityColor(p), isSelected: priority == p)
+                        }
                     }
                 }
-                .pickerStyle(.menu)
-                .labelsHidden()
             }
         }
     }
 
     private var ownerField: some View {
-        fieldContainer("负责人") {
+        SeqraSheetField("负责人") {
             TextField("负责人", text: $owner)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
-                .padding(10)
-                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                .seqraInputChrome()
         }
     }
 
+    /// 开始｜截止：一行两列等宽，自绘日历字段。
+    /// 「清除」= 合理默认：开始 → 今天；截止 → 开始日期。
     private var dateFields: some View {
         HStack(spacing: 16) {
-            fieldContainer("开始日期") {
-                DatePicker("", selection: $startDate, displayedComponents: .date)
-                    .labelsHidden()
+            SeqraSheetField("开始日期") {
+                SeqraDateField(date: $startDate, onClear: {
+                    startDate = Date().startOfDay
+                })
             }
-            fieldContainer("截止日期") {
-                DatePicker("", selection: $endDate, displayedComponents: .date)
-                    .labelsHidden()
+            SeqraSheetField("截止日期") {
+                SeqraDateField(date: $endDate, onClear: {
+                    endDate = startDate
+                })
             }
         }
-    }
-
-    /// Form 风格字段容器：label(11 semibold secondary) + 内容（v2-9 token）。
-    private func fieldContainer<Content: View>(_ label: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textSecondary)
-            content()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Data
+
+    private var activeSpaces: [ProjectRecord] {
+        store.spaces.filter { $0.deletedAt == nil }
+    }
+
+    private var selectedSpace: ProjectRecord? {
+        activeSpaces.first { $0.id == selectedSpaceID }
+    }
+
+    private var selectedModule: SpaceModuleRecord? {
+        modulesForSelectedSpace.first { $0.id == selectedModuleID }
+    }
 
     private var modulesForSelectedSpace: [SpaceModuleRecord] {
         guard let sid = selectedSpaceID else { return [] }
         return store.spaceModules
             .filter { $0.spaceID == sid && $0.deletedAt == nil }
             .sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。
+    private func spaceColor(_ space: ProjectRecord) -> Color {
+        if let hex = space.color, let color = Color(hexString: hex) {
+            return color
+        }
+        let index = activeSpaces.firstIndex(where: { $0.id == space.id }) ?? 0
+        return SeqraTheme.branchHeaderColor(at: index)
     }
 
     // MARK: - Save
@@ -236,5 +282,384 @@ struct TaskEditSheet: View {
 
         store.updateTask(updated)
         dismiss()
+    }
+}
+
+// MARK: - 共享弹窗组件（TaskEditSheet / TaskCreationSheet 同模块复用）
+
+/// 字段容器：上方 label（11 semibold，textSecondary）+ 下方控件（v3 统一字段节奏，字段间距 16 由父级控制）。
+struct SeqraSheetField<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: () -> Content
+
+    init(_ label: String, @ViewBuilder content: @escaping () -> Content) {
+        self.label = label
+        self.content = content
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(label)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
+            content()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+extension View {
+    /// 输入框 chrome：高 34、fieldBackground 底 + fieldStroke 1px 描边、radius 8、水平 padding 10。
+    func seqraInputChrome(height: CGFloat = 34) -> some View {
+        self
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .stroke(SeqraTheme.fieldStroke, lineWidth: 1)
+            )
+    }
+}
+
+/// 菜单字段当前值：语义小圆点（可空）+ 文字（12）。
+/// `placeholder` = true 用于"暂不关联 / 暂不分配"等占位项（textSecondary）。
+struct SeqraDotLabel: View {
+    var color: Color? = nil
+    let text: String
+    var placeholder: Bool = false
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let color {
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+            }
+            Text(text)
+                .font(.system(size: 12))
+                .foregroundStyle(placeholder ? SeqraTheme.textSecondary : SeqraTheme.textPrimary)
+                .lineLimit(1)
+        }
+    }
+}
+
+/// Menu 下拉项：圆点（可空）+ 文字 + 选中对勾。
+struct SeqraMenuItemLabel: View {
+    let text: String
+    var dotColor: Color? = nil
+    var isSelected: Bool = false
+
+    var body: some View {
+        HStack {
+            SeqraDotLabel(color: dotColor, text: text)
+            if isSelected {
+                Image(systemName: "checkmark")
+            }
+        }
+    }
+}
+
+/// 自绘菜单字段（v3 选择器统一形态）：与输入框同底同描边同圆角，高 34。
+/// 内部左 = 当前值（`label`，语义着色由调用方注入），右 = chevron.up.chevron.down（tertiary）；点击弹 Menu。
+struct SeqraMenuField<Label: View, Content: View>: View {
+    var isDisabled: Bool = false
+    @ViewBuilder var label: () -> Label
+    @ViewBuilder var content: () -> Content
+
+    init(
+        isDisabled: Bool = false,
+        @ViewBuilder label: @escaping () -> Label,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.isDisabled = isDisabled
+        self.label = label
+        self.content = content
+    }
+
+    var body: some View {
+        Menu {
+            content()
+        } label: {
+            HStack(spacing: 8) {
+                label()
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .disabled(isDisabled)
+        .opacity(isDisabled ? 0.55 : 1)
+        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .stroke(SeqraTheme.fieldStroke, lineWidth: 1)
+        )
+    }
+}
+
+// MARK: - SeqraDateField（自绘日期选择器，v3 核心）
+
+/// 日期字段：外观与菜单字段一致（高 34）——左 📅 图标（secondary）+
+/// "2026年7月19日 周日"（12），右 chevron.down（tertiary）；点击弹 288 宽自绘日历弹层。
+///
+/// - `date`：非空绑定（PlannerTask.start/end 均为非可选 Date）。
+/// - `onClear`：「清除」按钮行为；nil 时不显示清除按钮。由调用方决定合理默认
+///   （开始日期清除 = 今天；截止日期清除 = 开始日期）。
+struct SeqraDateField: View {
+    @Binding var date: Date
+    var onClear: (() -> Void)? = nil
+
+    @State private var isCalendarPresented = false
+
+    /// "2026年7月19日 周日"（zh_CN，EEE → 周日/周一…）。
+    private static let displayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月d日 EEE"
+        return formatter
+    }()
+
+    var body: some View {
+        Button {
+            isCalendarPresented = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                Text(Self.displayFormatter.string(from: date))
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(height: 34)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .stroke(SeqraTheme.fieldStroke, lineWidth: 1)
+        )
+        .popover(isPresented: $isCalendarPresented, arrowEdge: .bottom) {
+            SeqraCalendarPopover(
+                selection: $date,
+                onClear: onClear,
+                onDone: { isCalendarPresented = false }
+            )
+        }
+    }
+}
+
+/// 自绘日历弹层（宽 288）：
+/// - 头部：`<` "2026年7月" `>` 月导航（12 semibold，按钮圆描边）；
+/// - 星期行：veryShortWeekdaySymbols（日 一 二 …）按系统当前「日起始」日历排序（10 tertiary）；
+/// - 日期网格 7 列：日期号 12，单元格高 32；非本月 tertiary；今天 = accent 细描边圆；
+///   选中 = accent 实底白字圆角 8；hover 浅底；点选即写回并关闭；
+/// - 底部快捷行：「今天」（accent 文字按钮）+「清除」（可选）。
+/// 全部走 SeqraTheme token，暗色主题同样成立。
+struct SeqraCalendarPopover: View {
+    @Binding var selection: Date
+    var onClear: (() -> Void)? = nil
+    var onDone: () -> Void
+
+    /// 与系统当前「日起始」日历保持一致（zh_CN 环境为周日起始）。
+    private let calendar = Calendar.current
+
+    /// 当前展示月份（该月 1 日 00:00）。
+    @State private var displayedMonth: Date = Date()
+    @State private var hoveredDay: Date? = nil
+
+    private let gridColumns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
+
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy年M月"
+        return formatter
+    }()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header
+                .padding(.bottom, 10)
+
+            weekdayRow
+                .padding(.bottom, 4)
+
+            dayGrid
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+                .padding(.vertical, 10)
+
+            footer
+        }
+        .padding(12)
+        .frame(width: 288)
+        .onAppear {
+            displayedMonth = monthStart(of: selection)
+        }
+    }
+
+    // MARK: Header（月导航）
+
+    private var header: some View {
+        HStack {
+            monthNavButton(systemName: "chevron.left") { shiftMonth(by: -1) }
+            Spacer()
+            Text(Self.monthFormatter.string(from: displayedMonth))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+            Spacer()
+            monthNavButton(systemName: "chevron.right") { shiftMonth(by: 1) }
+        }
+    }
+
+    /// 月导航按钮：24×24 圆描边。
+    private func monthNavButton(systemName: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
+                .frame(width: 24, height: 24)
+                .overlay(Circle().stroke(SeqraTheme.fieldStroke, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: 星期行
+
+    /// 按系统 firstWeekday 旋转的星期符号（周日→周六 源数组）。
+    private var orderedWeekdaySymbols: [String] {
+        let symbols = calendar.veryShortWeekdaySymbols
+        let offset = calendar.firstWeekday - 1
+        return Array(symbols[offset...] + symbols[..<offset])
+    }
+
+    private var weekdayRow: some View {
+        LazyVGrid(columns: gridColumns, spacing: 0) {
+            ForEach(orderedWeekdaySymbols, id: \.self) { symbol in
+                Text(symbol)
+                    .font(.system(size: 10))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 20)
+            }
+        }
+    }
+
+    // MARK: 日期网格
+
+    /// 当前展示月的网格日期（含前后月补位，整周填满）。
+    private var gridDays: [Date] {
+        let firstOfMonth = monthStart(of: displayedMonth)
+        let weekday = calendar.component(.weekday, from: firstOfMonth)
+        let leading = (weekday - calendar.firstWeekday + 7) % 7
+        guard let gridStart = calendar.date(byAdding: .day, value: -leading, to: firstOfMonth),
+              let dayRange = calendar.range(of: .day, in: .month, for: firstOfMonth) else {
+            return []
+        }
+        let total = ((leading + dayRange.count + 6) / 7) * 7
+        return (0..<total).compactMap { calendar.date(byAdding: .day, value: $0, to: gridStart) }
+    }
+
+    private var dayGrid: some View {
+        LazyVGrid(columns: gridColumns, spacing: 0) {
+            ForEach(gridDays, id: \.self) { day in
+                dayCell(day)
+            }
+        }
+    }
+
+    private func dayCell(_ day: Date) -> some View {
+        let inMonth = calendar.isDate(day, equalTo: displayedMonth, toGranularity: .month)
+        let isToday = calendar.isDateInToday(day)
+        let isSelected = calendar.isDate(day, inSameDayAs: selection)
+        let isHovered = hoveredDay == day
+
+        return Button {
+            selection = day
+            onDone()
+        } label: {
+            Text("\(calendar.component(.day, from: day))")
+                .font(.system(size: 12))
+                .foregroundStyle(
+                    isSelected ? Color.white : (inMonth ? SeqraTheme.textPrimary : SeqraTheme.textTertiary)
+                )
+                .frame(maxWidth: .infinity)
+                .frame(height: 32)
+                .background {
+                    if isSelected {
+                        RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                            .fill(SeqraTheme.accent)
+                    } else if isHovered {
+                        RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                            .fill(SeqraTheme.textPrimary.opacity(0.06))
+                    }
+                }
+                .overlay {
+                    if isToday && !isSelected {
+                        Circle()
+                            .stroke(SeqraTheme.accent, lineWidth: 1)
+                            .frame(width: 24, height: 24)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            hoveredDay = hovering ? day : nil
+        }
+    }
+
+    // MARK: 底部快捷行
+
+    private var footer: some View {
+        HStack {
+            Button("今天") {
+                selection = calendar.startOfDay(for: Date())
+                onDone()
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12))
+            .foregroundStyle(SeqraTheme.accent)
+
+            Spacer()
+
+            if let onClear {
+                Button("清除") {
+                    onClear()
+                    onDone()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: 12))
+                .foregroundStyle(SeqraTheme.textSecondary)
+            }
+        }
+    }
+
+    // MARK: 月份计算
+
+    private func monthStart(of date: Date) -> Date {
+        calendar.date(from: calendar.dateComponents([.year, .month], from: date)) ?? date
+    }
+
+    private func shiftMonth(by delta: Int) {
+        displayedMonth = calendar.date(byAdding: .month, value: delta, to: displayedMonth) ?? displayedMonth
     }
 }

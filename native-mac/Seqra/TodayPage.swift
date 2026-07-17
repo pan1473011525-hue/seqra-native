@@ -610,6 +610,8 @@ struct TodayPage: View {
 
 /// 本周推进专用统计卡：布局与 StatCard 一致（label 11 / 大数字 26 bold / 趋势 / 柱图），
 /// 但允许 trend 与 miniBars 同时显示（StatCard 二者互斥，不能满足 §2.3-5 卡 1 的口径）。
+/// v3：四卡等宽（maxWidth .infinity）等高（110）；label 顶对齐、大数字固定位、
+/// 趋势小字（左）与迷你柱图（右）收进固定 22 高的底部行底对齐，卡片尺寸不再随内容漂移。
 private struct TodayStatCard: View {
     let label: String
     let value: String
@@ -624,6 +626,7 @@ private struct TodayStatCard: View {
             Text(label)
                 .font(.system(size: 11))
                 .foregroundStyle(SeqraTheme.textSecondary)
+                .lineLimit(1)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
@@ -639,21 +642,28 @@ private struct TodayStatCard: View {
                 }
             }
 
-            if let trendText {
-                Text(trendText)
-                    .font(.system(size: 11))
-                    .foregroundStyle(trendColor)
-            }
+            Spacer(minLength: 0)
 
-            if let bars, !bars.isEmpty {
-                TodayMiniBars(bars: bars, color: barColor)
-            } else if trendText == nil {
-                Text(" ")
-                    .font(.system(size: 11))
+            // 底部行（固定 22 高）：趋势小字居左、迷你柱图居右，底对齐；
+            // 两者皆无时为空白占位，保持四卡节奏一致。
+            HStack(alignment: .bottom, spacing: 6) {
+                if let trendText {
+                    Text(trendText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(trendColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                }
+                Spacer(minLength: 0)
+                if let bars, !bars.isEmpty {
+                    TodayMiniBars(bars: bars, color: barColor)
+                }
             }
+            .frame(height: 22, alignment: .bottom)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: 110)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)

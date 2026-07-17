@@ -395,8 +395,12 @@ extension TaskRow where ContextMenuContent == EmptyView {
 // MARK: - Button Styles
 
 /// 主按钮：accent 实底白字，radius 8，高 28（spec §1.4，如 "＋ 新建任务"）。
+/// v3：显式 `SeqraTheme.accent` 实底（不走 controlFill / 系统 tint）；
+/// 显式处理 disabled 态（自定义 ButtonStyle 默认不呈现禁用外观，易被误认为"灰色主按钮"）。
 struct PrimaryButtonStyle: ButtonStyle {
     var height: CGFloat = 28
+
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -408,6 +412,7 @@ struct PrimaryButtonStyle: ButtonStyle {
                 SeqraTheme.accent.opacity(configuration.isPressed ? 0.82 : 1),
                 in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
             )
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
     }
 }
@@ -415,6 +420,8 @@ struct PrimaryButtonStyle: ButtonStyle {
 /// 次按钮：白底 + cardBorder 描边 + textPrimary 文字，radius 8（spec §1.4）。
 struct SecondaryButtonStyle: ButtonStyle {
     var height: CGFloat = 28
+
+    @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -430,6 +437,7 @@ struct SecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                     .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
             )
+            .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
     }
 }

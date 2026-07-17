@@ -295,7 +295,7 @@ struct SettingsView: View {
                         }
                     }
 
-                    Divider().opacity(0.42).padding(.vertical, 4)
+                    Rectangle().fill(SeqraTheme.divider).frame(height: 1).padding(.vertical, 4)
 
                     HStack(spacing: 10) {
                         Button {
@@ -342,13 +342,20 @@ struct SettingsView: View {
                     .padding(.vertical, 10)
                 }
             }
-            .padding(20)
+            .frame(maxWidth: 860, alignment: .leading)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, SeqraTheme.spacing24)
+            .padding(.vertical, SeqraTheme.spacing20)
         }
         .seqraPlainScroll()
-        .frame(width: 620)
+        // v3：删除固定 .frame(width: 620)——内容列与其他页一致（max 860 居中 + 24/20 padding），
+        // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
         .frame(minHeight: 680)
         .background(SeqraTheme.appBackground)
         .background(SeqraWindowConfigurator(role: .settings))
+        // v3：设置窗口不走 ContentView 的 .id(theme.revision) 重建，tint 在页内装配；
+        // body 读取 theme.presetID（预设卡选中态），换主题时本页重渲染，tint 同步刷新。
+        .tint(SeqraTheme.accent)
         .onAppear {
             syncSlotsFromTheme()
             detectNetwork()
@@ -720,7 +727,7 @@ struct SettingsView: View {
         }
         .padding(.vertical, 10)
         .overlay(alignment: .bottom) {
-            Divider().opacity(0.42)
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
         }
     }
 
@@ -1213,6 +1220,8 @@ private extension View {
 struct SettingsActionButtonStyle: ButtonStyle {
     var isPrimary = false
 
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 11, weight: .semibold))
@@ -1220,10 +1229,16 @@ struct SettingsActionButtonStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(
-                isPrimary ? SeqraTheme.accent.opacity(0.92) : SeqraTheme.controlFill,
+                // v3：主操作 = accent 实底（与 PrimaryButtonStyle 一致），不再叠 controlStroke 描边。
+                isPrimary ? SeqraTheme.accent : SeqraTheme.controlFill,
                 in: RoundedRectangle(cornerRadius: 8)
             )
-            .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.controlStroke, lineWidth: 1))
+            .overlay {
+                if !isPrimary {
+                    RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.controlStroke, lineWidth: 1)
+                }
+            }
+            .opacity(isEnabled ? 1 : 0.45)
             .offset(y: configuration.isPressed ? 1 : 0)
             .scaleEffect(configuration.isPressed ? 0.995 : 1)
             .animation(SeqraMotion.press, value: configuration.isPressed)

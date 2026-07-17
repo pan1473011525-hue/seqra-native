@@ -89,9 +89,6 @@ struct SeqraSidebarView: View {
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                 Spacer(minLength: 4)
-                if route == .space {
-                    betaBadge
-                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -106,19 +103,6 @@ struct SeqraSidebarView: View {
         }
         .buttonStyle(.plain)
         .onHover { hoveredRoute = $0 ? route : nil }
-    }
-
-    /// 空间导航项右侧的 "Beta" 小胶囊。
-    private var betaBadge: some View {
-        Text("Beta")
-            .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(SeqraTheme.accentDeep)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(SeqraTheme.accentSoft, in: Capsule())
-            .overlay(
-                Capsule().strokeBorder(SeqraTheme.accentDeep.opacity(0.25), lineWidth: 0.5)
-            )
     }
 
     // MARK: - 我的空间

@@ -59,6 +59,18 @@ struct ThemeRGB {
         return ThemeRGB(r: r * (1 - t), g: g * (1 - t), b: b * (1 - t))
     }
 
+    /// 向另一颜色实心混合 fraction（v3：结构色派生用）。
+    /// 半透明色画在无衬底区域（如 AppShell 分栏缝）会透出窗口默认白底——
+    /// 暗色主题下浅墨色 8% 不透明度叠在白底上呈"白条"；实心混合后无此问题。
+    func blended(toward other: ThemeRGB, by fraction: Double) -> ThemeRGB {
+        let t = max(0, min(1, fraction))
+        return ThemeRGB(
+            r: r + (other.r - r) * t,
+            g: g + (other.g - g) * t,
+            b: b + (other.b - b) * t
+        )
+    }
+
     /// 规范化为 "#RRGGBB" 大写。
     var hexString: String {
         let ri = Int((r * 255).rounded())
@@ -163,12 +175,12 @@ struct ThemePalette {
     /// textPrimary 38% 不透明度。
     let textTertiary: Color
 
-    // 结构色（文字色低不透明度，随主题自动适配明暗表面）
+    // 结构色（v3：表面色向文字色实心低比例混合——明暗主题下均为"仅可辨识"，且不再透出窗口底色）
     let divider: Color
     let cardBorder: Color
     let progressTrack: Color
 
-    // 表单控件（文字色低不透明度，任意主题下可读）
+    // 表单控件（表面色向文字色实心低比例混合，任意主题下可读）
     let fieldBackground: Color
     let fieldStroke: Color
     let controlFill: Color
@@ -202,14 +214,14 @@ struct ThemePalette {
         textSecondary = ink.color.opacity(0.62)
         textTertiary = ink.color.opacity(0.38)
 
-        divider = ink.color.opacity(0.08)
-        cardBorder = ink.color.opacity(0.09)
-        progressTrack = ink.color.opacity(0.06)
+        divider = foregroundRGB.blended(toward: ink, by: 0.08).color
+        cardBorder = foregroundRGB.blended(toward: ink, by: 0.09).color
+        progressTrack = foregroundRGB.blended(toward: ink, by: 0.06).color
 
-        fieldBackground = ink.color.opacity(0.045)
-        fieldStroke = ink.color.opacity(0.16)
-        controlFill = ink.color.opacity(0.06)
-        controlStroke = ink.color.opacity(0.14)
+        fieldBackground = foregroundRGB.blended(toward: ink, by: 0.045).color
+        fieldStroke = foregroundRGB.blended(toward: ink, by: 0.16).color
+        controlFill = foregroundRGB.blended(toward: ink, by: 0.06).color
+        controlStroke = foregroundRGB.blended(toward: ink, by: 0.14).color
     }
 
     /// Hero 渐变：accent 提亮 28% → accent 压暗 12%（135° 视觉）。

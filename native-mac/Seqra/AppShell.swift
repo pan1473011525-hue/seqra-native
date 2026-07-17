@@ -44,5 +44,8 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .frame(maxHeight: .infinity)
                 .background(SeqraTheme.panelBackground)
         }
+        // v3：整壳衬底——分栏缝/圆角抗锯齿等任何 1px 缝隙都透出主题底色，
+        // 而不是 macOS 窗口默认白底（暗色主题"白条"根因之一）。
+        .background(SeqraTheme.appBackground)
     }
 }

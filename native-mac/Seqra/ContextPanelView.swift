@@ -224,20 +224,30 @@ struct ContextPanelView: View {
             Spacer(minLength: 8)
 
             // 底部操作行：编辑任务 / 移到回收站 同一行 50/50（v2-12，不再单独危险区）
+            // v3：两按钮同高 32、同 radius 8、同字号字重（12 medium）；
+            // 编辑 = PrimaryButtonStyle（accent 实底白字，主操作）；
+            // 删除 = DangerButtonStyle（白底红字红描边，同尺寸）。
+            // label 内 .frame(maxWidth: .infinity) 使按钮背景填满半宽
+            // （frame 放在 buttonStyle 之外只会撑开点击区、背景仍包裹文字，导致两按钮视觉大小不一）。
             HStack(spacing: 10) {
-                Button("编辑任务") {
+                Button {
                     editingTask = liveTask
+                } label: {
+                    Text("编辑任务")
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(SecondaryButtonStyle(height: 30))
-                .frame(maxWidth: .infinity)
+                .buttonStyle(PrimaryButtonStyle(height: 32))
 
                 Button {
                     showTrashConfirm = true
                 } label: {
-                    Label("移到回收站", systemImage: "trash")
+                    HStack(spacing: 5) {
+                        Image(systemName: "trash")
+                        Text("移到回收站")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(DangerButtonStyle(height: 30))
-                .frame(maxWidth: .infinity)
+                .buttonStyle(DangerButtonStyle(height: 32))
             }
         }
         .padding(16)
