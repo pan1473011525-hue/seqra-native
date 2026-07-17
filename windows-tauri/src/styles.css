@@ -1527,6 +1527,20 @@ body.theme-dark .swatch.note-wheat { --note-bg: oklch(36% 0.062 82); }
 .settings-lan-card > strong { color: var(--ink); font-size: 13px; font-weight: 820; }
 .settings-lan-card small { color: var(--muted); font-size: 12px; font-weight: 680; overflow-wrap: anywhere; }
 .settings-lan-card-title { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.settings-lan-feedback {
+  margin: 2px 0 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background: var(--selection-fill);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.settings-lan-feedback.error {
+  background: var(--toast-error-bg);
+  color: var(--toast-error-ink);
+}
 .settings-lan-status-dot { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: var(--line); }
 .settings-lan-status-dot.running { background: oklch(62% 0.14 150); box-shadow: 0 0 0 3px oklch(62% 0.14 150 / 0.16); }
 .settings-actions button svg { vertical-align: -2px; margin-right: 4px; }

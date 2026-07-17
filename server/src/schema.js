@@ -1,6 +1,7 @@
 const crypto = require("node:crypto");
 
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 4;
+const MIN_SYNC_PROTOCOL_VERSION = 2;
 
 /**
  * Creates all application tables if they do not already exist.
@@ -33,7 +34,10 @@ function createTables(db) {
       created_by  TEXT,
       created_at  TEXT NOT NULL,
       updated_at  TEXT NOT NULL,
-      deleted_at  TEXT
+      deleted_at  TEXT,
+      version     INTEGER NOT NULL DEFAULT 1,
+      last_modified_by TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced'
     );
 
     CREATE TABLE IF NOT EXISTS project_members (
@@ -64,6 +68,9 @@ function createTables(db) {
       owner_id         TEXT NOT NULL,
       owner_name       TEXT NOT NULL,
       project_id       TEXT,
+      space_module_id  TEXT,
+      parent_task_id   TEXT,
+      step_order       REAL NOT NULL DEFAULT 0,
       start_date       TEXT NOT NULL,
       due_date         TEXT NOT NULL,
       created_at       TEXT NOT NULL,
@@ -73,6 +80,20 @@ function createTables(db) {
       last_modified_by TEXT,
       sync_status      TEXT NOT NULL DEFAULT 'synced',
       sort_order       REAL NOT NULL DEFAULT 0
+    );
+
+    CREATE TABLE IF NOT EXISTS space_modules (
+      id         TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      name       TEXT NOT NULL,
+      sort_order REAL NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      deleted_at TEXT,
+      version INTEGER NOT NULL DEFAULT 1,
+      last_modified_by TEXT,
+      sync_status TEXT NOT NULL DEFAULT 'synced',
+      FOREIGN KEY(project_id) REFERENCES projects(id)
     );
 
     CREATE TABLE IF NOT EXISTS sync_events (
@@ -105,6 +126,58 @@ function createTables(db) {
       deleted_at TEXT,
       UNIQUE(date, task_id)
     );
+
+  `);
+}
+
+/** Creates v3 integrity triggers only after legacy columns have been migrated. */
+function createIntegrityTriggers(db) {
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS seqra_tasks_validate_insert
+    BEFORE INSERT ON tasks
+    BEGIN
+      SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM space_modules WHERE id = NEW.space_module_id AND deleted_at IS NULL)
+        THEN RAISE(ABORT, 'Space Module 不存在或已删除') END;
+      SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+        AND COALESCE(NEW.project_id, '') != COALESCE((SELECT project_id FROM space_modules WHERE id = NEW.space_module_id), '')
+        THEN RAISE(ABORT, 'Space Module 必须属于任务所属 Space') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL AND NEW.parent_task_id = NEW.id
+        THEN RAISE(ABORT, 'Task Step 不能指向自身') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND deleted_at IS NULL)
+        THEN RAISE(ABORT, '父任务不存在或已删除') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND parent_task_id IS NOT NULL)
+        THEN RAISE(ABORT, 'Seqra 2.0 仅支持一层 Task Step') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND (COALESCE(NEW.project_id, '') != COALESCE((SELECT project_id FROM tasks WHERE id = NEW.parent_task_id), '')
+          OR COALESCE(NEW.space_module_id, '') != COALESCE((SELECT space_module_id FROM tasks WHERE id = NEW.parent_task_id), ''))
+        THEN RAISE(ABORT, 'Task Step 必须继承父任务所属 Space 与 Module') END;
+    END;
+
+    CREATE TRIGGER IF NOT EXISTS seqra_tasks_validate_update
+    BEFORE UPDATE OF project_id, space_module_id, parent_task_id ON tasks
+    BEGIN
+      SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM space_modules WHERE id = NEW.space_module_id AND deleted_at IS NULL)
+        THEN RAISE(ABORT, 'Space Module 不存在或已删除') END;
+      SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+        AND COALESCE(NEW.project_id, '') != COALESCE((SELECT project_id FROM space_modules WHERE id = NEW.space_module_id), '')
+        THEN RAISE(ABORT, 'Space Module 必须属于任务所属 Space') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL AND NEW.parent_task_id = NEW.id
+        THEN RAISE(ABORT, 'Task Step 不能指向自身') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND deleted_at IS NULL)
+        THEN RAISE(ABORT, '父任务不存在或已删除') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND parent_task_id IS NOT NULL)
+        THEN RAISE(ABORT, 'Seqra 2.0 仅支持一层 Task Step') END;
+      SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+        AND (COALESCE(NEW.project_id, '') != COALESCE((SELECT project_id FROM tasks WHERE id = NEW.parent_task_id), '')
+          OR COALESCE(NEW.space_module_id, '') != COALESCE((SELECT space_module_id FROM tasks WHERE id = NEW.parent_task_id), ''))
+        THEN RAISE(ABORT, 'Task Step 必须继承父任务所属 Space 与 Module') END;
+    END;
   `);
 }
 
@@ -115,6 +188,8 @@ function createIndexes(db) {
   db.exec(`
     CREATE INDEX IF NOT EXISTS idx_tasks_owner_id     ON tasks(owner_id);
     CREATE INDEX IF NOT EXISTS idx_tasks_project_id   ON tasks(project_id);
+    CREATE INDEX IF NOT EXISTS idx_tasks_space_module ON tasks(space_module_id, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_tasks_parent_order ON tasks(parent_task_id, step_order, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_tasks_dates        ON tasks(start_date, due_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_updated_at   ON tasks(updated_at);
     CREATE INDEX IF NOT EXISTS idx_tasks_deleted_at   ON tasks(deleted_at);
@@ -126,6 +201,7 @@ function createIndexes(db) {
     CREATE INDEX IF NOT EXISTS idx_devices_user_id    ON devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_task_date ON daily_task_placements(date, task_id);
+    CREATE INDEX IF NOT EXISTS idx_space_modules_project ON space_modules(project_id, sort_order, deleted_at);
   `);
 }
 
@@ -141,6 +217,15 @@ function runMigrations(db) {
     "ALTER TABLE tasks ADD COLUMN last_modified_by TEXT",
     "ALTER TABLE tasks ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
     "ALTER TABLE tasks ADD COLUMN sort_order REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE tasks ADD COLUMN space_module_id TEXT",
+    "ALTER TABLE tasks ADD COLUMN parent_task_id TEXT",
+    "ALTER TABLE tasks ADD COLUMN step_order REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE projects ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE projects ADD COLUMN last_modified_by TEXT",
+    "ALTER TABLE projects ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
+    "ALTER TABLE space_modules ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+    "ALTER TABLE space_modules ADD COLUMN last_modified_by TEXT",
+    "ALTER TABLE space_modules ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
   ];
 
   for (const sql of migrations) {
@@ -169,6 +254,7 @@ function seedDefaultData(db) {
   `);
 
   upsertMeta.run("schema_version", String(SCHEMA_VERSION), now);
+  upsertMeta.run("minimum_sync_protocol_version", String(MIN_SYNC_PROTOCOL_VERSION), now);
 
   const existingId = db.prepare("SELECT value FROM server_meta WHERE key = ?").get("server_id");
   if (!existingId) {
@@ -213,14 +299,15 @@ function seedDefaultData(db) {
 }
 
 /**
- * Runs full schema initialization: tables → indexes → default data.
+ * Runs full schema initialization: tables → migrations → integrity → indexes → default data.
  * Idempotent — safe to call on every server start.
  */
 function initializeSchema(db) {
   createTables(db);
   runMigrations(db);
+  createIntegrityTriggers(db);
   createIndexes(db);
   seedDefaultData(db);
 }
 
-module.exports = { initializeSchema, SCHEMA_VERSION };
+module.exports = { initializeSchema, SCHEMA_VERSION, MIN_SYNC_PROTOCOL_VERSION };

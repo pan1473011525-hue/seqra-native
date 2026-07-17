@@ -43,6 +43,37 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         return placements
     }
 
+    /// Server and local entries share the date+task identity. A newer server row wins
+    /// only when it represents the same relation, so a remote Focus never creates a duplicate.
+    func mergeRemoteDailyPlacements(_ placements: [DailyTaskPlacement]) throws {
+        try transaction {
+            for placement in placements {
+                guard let local = try findPlacement(date: placement.date, taskId: placement.taskId), local.updatedAt > placement.updatedAt else {
+                    let sql = """
+                    INSERT INTO daily_task_placements (id, date, task_id, sort_order, created_at, updated_at, deleted_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(date, task_id) DO UPDATE SET
+                        id = excluded.id,
+                        sort_order = excluded.sort_order,
+                        updated_at = excluded.updated_at,
+                        deleted_at = excluded.deleted_at;
+                    """
+                    let statement = try prepare(sql)
+                    defer { sqlite3_finalize(statement) }
+                    try bind(placement.id, to: statement, at: 1)
+                    try bind(placement.date, to: statement, at: 2)
+                    try bind(placement.taskId, to: statement, at: 3)
+                    try bind(placement.sortOrder, to: statement, at: 4)
+                    try bind(date: placement.createdAt, to: statement, at: 5)
+                    try bind(date: placement.updatedAt, to: statement, at: 6)
+                    try bind(placement.deletedAt.map { timestampFormatter.string(from: $0) }, to: statement, at: 7)
+                    try stepDone(statement)
+                    continue
+                }
+            }
+        }
+    }
+
     func fetchDailyTaskItems(date: Date) throws -> [DailyTaskItem] {
         let placements = try fetchDailyPlacements(date: date)
         guard !placements.isEmpty else { return [] }
@@ -114,6 +145,9 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
                 }
             }
         }
+        if let placement = try findPlacement(date: dayString, taskId: taskId) {
+            DailyFocusMutationQueue.enqueue(DailyFocusMutation(operation: .add, placement: placement))
+        }
     }
 
     func removeTaskFromDailyBoard(taskId: String, date: Date) throws {
@@ -133,6 +167,9 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         try bind(dayString, to: statement, at: 3)
         try bind(taskId, to: statement, at: 4)
         try stepDone(statement)
+        if let placement = try findPlacement(date: dayString, taskId: taskId) {
+            DailyFocusMutationQueue.enqueue(DailyFocusMutation(operation: .remove, placement: placement))
+        }
     }
 
     func updateDailyOrder(date: Date, orderedTaskIds: [String]) throws {
@@ -157,6 +194,14 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
                 try stepDone(statement)
             }
         }
+        let orderItems = try fetchDailyPlacements(date: date).map {
+            DailyFocusMutation.OrderItem(id: $0.id, sortOrder: $0.sortOrder)
+        }
+        DailyFocusMutationQueue.enqueue(DailyFocusMutation(
+            operation: .reorder,
+            date: dayString,
+            orderItems: orderItems
+        ))
     }
 
     // MARK: - Private Helpers
@@ -182,7 +227,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
 
         let placeholders = ids.map { _ in "?" }.joined(separator: ",")
         let sql = """
-        SELECT id, title, description, module, status, priority, note_color,
+        SELECT id, title, description, status, priority, note_color,
                owner_id, owner_name, project_id, start_date, due_date,
                created_at, updated_at, deleted_at, version, last_modified_by,
                sync_status, sort_order
@@ -201,21 +246,20 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
             let task = PlannerTask(
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
-                module: requiredText(statement, 3),
-                owner: requiredText(statement, 8),
-                start: decodeDate(requiredText(statement, 10)),
-                end: decodeDate(requiredText(statement, 11)),
-                createdAt: decodeDate(requiredText(statement, 12)),
-                order: sqlite3_column_double(statement, 18),
-                priority: TaskPriority(rawValue: requiredText(statement, 5)) ?? .medium,
-                status: TaskStatus(rawValue: requiredText(statement, 4)) ?? .todo,
-                noteColor: NoteColor(rawValue: requiredText(statement, 6)) ?? .paper,
+                owner: requiredText(statement, 7),
+                start: decodeDate(requiredText(statement, 9)),
+                end: decodeDate(requiredText(statement, 10)),
+                createdAt: decodeDate(requiredText(statement, 11)),
+                order: sqlite3_column_double(statement, 17),
+                priority: TaskPriority(rawValue: requiredText(statement, 4)) ?? .medium,
+                status: TaskStatus(rawValue: requiredText(statement, 3)) ?? .todo,
+                noteColor: NoteColor(rawValue: requiredText(statement, 5)) ?? .paper,
                 note: requiredText(statement, 2),
-                deletedAt: optionalText(statement, 14).map(decodeDate),
-                updatedAt: decodeDate(requiredText(statement, 13)),
-                version: Int(sqlite3_column_int(statement, 15)),
-                syncStatus: SyncStatus(rawValue: requiredText(statement, 17)) ?? .synced,
-                lastModifiedBy: requiredText(statement, 16)
+                deletedAt: optionalText(statement, 13).map(decodeDate),
+                updatedAt: decodeDate(requiredText(statement, 12)),
+                version: Int(sqlite3_column_int(statement, 14)),
+                syncStatus: SyncStatus(rawValue: requiredText(statement, 16)) ?? .synced,
+                lastModifiedBy: requiredText(statement, 15)
             )
             tasks[task.id.uuidString] = task
         }

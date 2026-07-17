@@ -1,59 +1,48 @@
 import SwiftUI
 
-/// Seqra 2.0 的 macOS 三段式 UI 壳层。
+/// Seqra 2.0 fixed three-column shell.
 ///
-/// Phase 1 只负责布局边界：业务数据仍由现有 ContentView 和 PlannerStore 提供，
-/// 不在壳层中引入新的数据请求或持久化逻辑。
+/// ┌────────┬────────────────────┬──────────────┐
+/// │ Sidebar│    Workspace       │ Context      │
+/// │ 220px  │    flexible        │ Panel 320px  │
+/// └────────┴────────────────────┴──────────────┘
+///
+/// Context Panel is always visible; no show/hide toggle needed.
+/// 宽度使用 SeqraTheme token（spec §1.3：Sidebar 220 / Context Panel 320）。
 struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: View>: View {
     private let sidebar: SidebarContent
     private let workspace: WorkspaceContent
     private let contextPanel: ContextContent
-    private let isContextPanelVisible: Bool
-    private let onShowContextPanel: (() -> Void)?
 
     init(
         @ViewBuilder sidebar: () -> SidebarContent,
         @ViewBuilder workspace: () -> WorkspaceContent,
-        isContextPanelVisible: Bool = true,
-        onShowContextPanel: (() -> Void)? = nil,
         @ViewBuilder contextPanel: () -> ContextContent
     ) {
         self.sidebar = sidebar()
         self.workspace = workspace()
         self.contextPanel = contextPanel()
-        self.isContextPanelVisible = isContextPanelVisible
-        self.onShowContextPanel = onShowContextPanel
     }
 
     var body: some View {
-        NavigationSplitView {
+        HStack(spacing: 0) {
             sidebar
-                .navigationSplitViewColumnWidth(min: 260, ideal: 286, max: 320)
-        } detail: {
-            ZStack(alignment: .topTrailing) {
-                HStack(spacing: 0) {
-                    workspace
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(width: SeqraTheme.sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background(SeqraTheme.sidebarBackground)
 
-                    if isContextPanelVisible {
-                        Divider()
+            Rectangle().fill(SeqraTheme.divider).frame(width: 1)
 
-                        contextPanel
-                            .frame(width: 300)
-                    }
-                }
+            workspace
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(SeqraTheme.appBackground)
 
-                if !isContextPanelVisible, let onShowContextPanel {
-                    Button {
-                        onShowContextPanel()
-                    } label: {
-                        Label("显示上下文", systemImage: "sidebar.right")
-                    }
-                    .buttonStyle(FlatGlassTextButtonStyle(isActive: false, height: 34, cornerRadius: 8))
-                    .help("显示任务上下文面板")
-                    .padding(14)
-                }
-            }
+            Rectangle().fill(SeqraTheme.divider).frame(width: 1)
+
+            contextPanel
+                .frame(width: SeqraTheme.panelWidth)
+                .frame(maxHeight: .infinity)
+                .background(SeqraTheme.panelBackground)
         }
     }
 }

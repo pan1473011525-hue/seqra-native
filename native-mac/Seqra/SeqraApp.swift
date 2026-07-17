@@ -5,19 +5,20 @@ struct SeqraApp: App {
     @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
     @Environment(\.openWindow) private var openWindow
     @AppStorage(AppSettings.Keys.appearanceMode) private var appearanceMode = SeqraAppearanceMode.system.rawValue
+    @AppStorage(AppSettings.Keys.colorPreset) private var colorPreset = SeqraColorPreset.lilac.rawValue
+    @AppStorage(AppSettings.Keys.surfacePreset) private var surfacePreset = SeqraSurfacePreset.mist.rawValue
     @StateObject private var store: PlannerStore
     @StateObject private var appState = AppState()
-    private let canvasRepository: TaskCanvasRepository
-    let dailyBoardRepository: DailyBoardRepository
 
     init() {
         AppSettings.registerDefaults()
         AppBrandMigration.migrateSupportDirectoryIfNeeded()
         let legacyRepository = LegacyJSONPlannerRepository()
         let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
-        canvasRepository = Self.makeTaskCanvasRepository()
-        dailyBoardRepository = Self.makeDailyBoardRepository()
-        _store = StateObject(wrappedValue: PlannerStore(repository: repository))
+        // task_canvas_items 表由 SQLiteDatabase 统一补建；2.0 无画布 UI，
+        // 画布仓库仅保留 Data 层代码，启动期不再实例化。
+        let dailyBoard = Self.makeDailyBoardRepository()
+        _store = StateObject(wrappedValue: PlannerStore(repository: repository, dailyBoardRepository: dailyBoard))
 
         #if DEBUG
         runDebugMigrationVerificationIfRequested()
@@ -26,10 +27,16 @@ struct SeqraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            let resolvedAppearance = SeqraAppearanceMode(rawValue: appearanceMode) ?? .system
-            ContentView(canvasRepository: canvasRepository, dailyBoardRepository: dailyBoardRepository)
+            let selectedSurface = SeqraSurfacePreset(rawValue: surfacePreset) ?? .mist
+            let resolvedAppearance = selectedSurface == .night
+                ? SeqraAppearanceMode.dark
+                : (SeqraAppearanceMode(rawValue: appearanceMode) ?? .system)
+            ContentView()
                 .environmentObject(store)
                 .environmentObject(appState)
+                // Recreate static token consumers as one visual system when a
+                // palette changes; application data objects stay intact.
+                .id(colorPreset)
                 .frame(minWidth: 1120, minHeight: 720)
                 .preferredColorScheme(resolvedAppearance.colorScheme)
                 .onAppear {
@@ -37,6 +44,10 @@ struct SeqraApp: App {
                 }
                 .onChange(of: appearanceMode) { _, newValue in
                     AppSettings.applyAppearanceMode(SeqraAppearanceMode(rawValue: newValue) ?? .system)
+                }
+                .onChange(of: surfacePreset) { _, newValue in
+                    let surface = SeqraSurfacePreset(rawValue: newValue) ?? .mist
+                    AppSettings.applyAppearanceMode(surface == .night ? .dark : (SeqraAppearanceMode(rawValue: appearanceMode) ?? .system))
                 }
                 .background(SeqraWindowConfigurator(role: .main))
         }
@@ -89,7 +100,7 @@ private extension SeqraApp {
                 )
             NSLog("[PlannerStorage] SQLite startup repository ready.")
             NSLog("[PlannerStorage] Migration status: \(result.status.rawValue)")
-            NSLog("[PlannerStorage] Migrated tasks: \(result.taskCount), modules: \(result.moduleCount)")
+            NSLog("[PlannerStorage] Migrated tasks: \(result.taskCount)")
             NSLog("[PlannerStorage] Backup path: \(result.backupURL?.path ?? "none")")
             NSLog("[PlannerBackup] Directory: \(backupService.backupDirectoryURL.path)")
             NSLog("[PlannerBackup] Daily backup status: \(backupResult.status)")
@@ -101,15 +112,6 @@ private extension SeqraApp {
             NSLog("[PlannerStorage] SQLite backups directory: \(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL.path)")
             NSLog("[PlannerStorage] Backup restore is not automatic; choose-backup restore is reserved for a later phase.")
             return legacyRepository
-        }
-    }
-
-    static func makeTaskCanvasRepository() -> TaskCanvasRepository {
-        do {
-            return try SQLiteTaskCanvasRepository()
-        } catch {
-            NSLog("[TaskCanvas] SQLite repository unavailable: \(error.localizedDescription)")
-            return DisabledTaskCanvasRepository(error: error)
         }
     }
 
@@ -142,7 +144,7 @@ private extension SeqraApp {
             NSLog("[PlannerMigration] SQLite had data: \(result.sqliteHadData)")
             NSLog("[PlannerMigration] Status: \(result.status.rawValue)")
             NSLog("[PlannerMigration] Migrated tasks: \(result.taskCount)")
-            NSLog("[PlannerMigration] Migrated modules: \(result.moduleCount)")
+            NSLog("[PlannerMigration] Migrated tasks: \(result.taskCount)")
             NSLog("[PlannerMigration] Backup path: \(result.backupURL?.path ?? "none")")
             NSLog("[PlannerMigration] Message: \(result.message)")
         } catch {

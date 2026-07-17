@@ -11,7 +11,6 @@ enum PlannerMigration {
     struct MigrationResult: Equatable {
         var status: MigrationStatus
         var taskCount: Int
-        var moduleCount: Int
         var backupURL: URL?
         var legacyFileExists: Bool
         var sqliteHadData: Bool
@@ -27,7 +26,6 @@ enum PlannerMigration {
             return MigrationResult(
                 status: .skippedLegacyFileMissing,
                 taskCount: 0,
-                moduleCount: 0,
                 backupURL: nil,
                 legacyFileExists: false,
                 sqliteHadData: false,
@@ -36,12 +34,10 @@ enum PlannerMigration {
         }
 
         let legacyData = try legacyRepository.exportLegacyJSON()
-        let modules = unique(legacyData.modules + legacyData.tasks.map(\.module))
-        guard !legacyData.tasks.isEmpty || !modules.isEmpty else {
+        guard !legacyData.tasks.isEmpty else {
             return MigrationResult(
                 status: .skippedLegacyDataEmpty,
                 taskCount: 0,
-                moduleCount: 0,
                 backupURL: nil,
                 legacyFileExists: true,
                 sqliteHadData: false,
@@ -55,24 +51,21 @@ enum PlannerMigration {
             return MigrationResult(
                 status: .skippedSQLiteAlreadyHasData,
                 taskCount: legacyData.tasks.count,
-                moduleCount: modules.count,
                 backupURL: nil,
                 legacyFileExists: true,
                 sqliteHadData: true,
-                message: "SQLite 已有任务或模块，跳过迁移。"
+                message: "SQLite 已有任务，跳过迁移。"
             )
         }
 
-        let normalizedData = PlannerData(tasks: legacyData.tasks, modules: modules)
         let backupURL = backupURL(for: legacyRepository.dataFileURL, fileManager: fileManager)
-        try sqliteRepository.importLegacyJSON(normalizedData) {
+        try sqliteRepository.importLegacyJSON(legacyData) {
             try fileManager.copyItem(at: legacyRepository.dataFileURL, to: backupURL)
         }
 
         return MigrationResult(
             status: .migrated,
-            taskCount: normalizedData.tasks.count,
-            moduleCount: normalizedData.modules.count,
+            taskCount: legacyData.tasks.count,
             backupURL: backupURL,
             legacyFileExists: true,
             sqliteHadData: false,
@@ -93,13 +86,5 @@ enum PlannerMigration {
         formatter.dateFormat = "yyyyMMdd-HHmmss"
 
         return folder.appendingPathComponent("native-planner.legacy_backup-\(formatter.string(from: Date())).json")
-    }
-
-    private static func unique(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .filter { seen.insert($0).inserted }
     }
 }

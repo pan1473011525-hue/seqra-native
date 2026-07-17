@@ -3,17 +3,34 @@ import Foundation
 @MainActor
 final class PlannerStore: ObservableObject {
     @Published var tasks: [PlannerTask] = []
-    @Published var modules: [String] = []
 
-    let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
+    // MARK: - Seqra 2.0 Workspace State
+
+    /// Product-level Spaces. Persisted in the projects table.
+    @Published var spaces: [ProjectRecord] = []
+    /// One-level Space Modules across all Spaces.
+    @Published var spaceModules: [SpaceModuleRecord] = []
+    /// Execution cycles across all Spaces.
+    @Published var cycles: [CycleRecord] = []
+    /// Default Space used when the UI has no explicit selection.
+    @Published var currentSpaceID: UUID?
+    /// Default Cycle used when the UI has no explicit selection.
+    @Published var currentCycleID: UUID?
+    /// 今日重点任务 ID（P0-4，持久化在 daily_task_placements 表，重启保留）。
+    @Published private(set) var todayFocusTaskIDs: [UUID] = []
+
+    private static let demoSeedKey = "seqra2_seed_data_v2"
     private let trashRetentionDays = 15
     private let repository: PlannerRepository
+    private let dailyBoardRepository: DailyBoardRepository?
     private var databaseChangeToken = ""
     private var autoReloadTask: Task<Void, Never>?
 
-    init(repository: PlannerRepository? = nil) {
+    init(repository: PlannerRepository? = nil, dailyBoardRepository: DailyBoardRepository? = nil) {
         self.repository = repository ?? Self.makeDefaultRepository()
+        self.dailyBoardRepository = dailyBoardRepository
         load()
+        seedDemoData()
         cleanExpiredTrash()
         refreshDatabaseChangeToken()
         startAutoReloadingExternalChanges()
@@ -33,13 +50,14 @@ final class PlannerStore: ObservableObject {
         LegacyJSONPlannerRepository.defaultDataFileURL
     }
 
+    // MARK: - Task CRUD
+
     func addTask(_ task: PlannerTask) {
-        ensureModule(task.module)
         var stamped = task
         stamp(&stamped)
         tasks.append(stamped)
         normalizeOrder()
-        save()
+        persistTasks { try $0.saveTasks(tasks) }
     }
 
     func updateTask(_ task: PlannerTask) {
@@ -47,8 +65,12 @@ final class PlannerStore: ObservableObject {
         var stamped = task
         stamp(&stamped)
         tasks[index] = stamped
-        ensureModule(stamped.module)
-        save()
+        persistTasks { try $0.saveTask(stamped) }
+    }
+
+    /// Soft-deletes a task. Alias for `moveToTrash` kept for CRUD symmetry.
+    func deleteTask(_ task: PlannerTask) {
+        moveToTrash(task)
     }
 
     func reorderTasks(visibleTasks: [PlannerTask], dragging draggedTaskID: UUID, target targetTaskID: UUID) {
@@ -63,67 +85,362 @@ final class PlannerStore: ObservableObject {
         let movedID = reorderedIDs.remove(at: fromIndex)
         reorderedIDs.insert(movedID, at: toIndex)
 
+        var affected: [PlannerTask] = []
         for (index, taskID) in reorderedIDs.enumerated() {
             guard let taskIndex = tasks.firstIndex(where: { $0.id == taskID }) else { continue }
             tasks[taskIndex].order = Double((index + 1) * 10)
+            affected.append(tasks[taskIndex])
         }
 
-        save()
+        persistTasks { try $0.saveTasks(affected) }
     }
 
     func moveToTrash(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         tasks[index].deletedAt = Date().startOfDay
         stamp(&tasks[index])
-        save()
+        persistTasks { try $0.deleteTask(id: task.id) }
     }
 
     func restore(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         tasks[index].deletedAt = nil
         stamp(&tasks[index])
-        save()
+        let updated = tasks[index]
+        persistTasks { try $0.saveTask(updated) }
     }
 
     func permanentlyDelete(_ task: PlannerTask) {
         tasks.removeAll { $0.id == task.id }
-        save()
+        persistTasks { try $0.permanentlyDeleteTask(id: task.id) }
     }
 
-    func ensureModule(_ name: String) {
+    /// 单任务/小批量增量写库（P0：替代 importLegacyJSON 全量重写）。
+    /// 失败时回退全量重写，保证 Legacy JSON 路径仍然可用。
+    private func persistTasks(_ write: (PlannerRepository) throws -> Void) {
+        do {
+            try write(repository)
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Incremental task save failed, falling back to full rewrite: \(error.localizedDescription)")
+            save()
+        }
+    }
+
+    // MARK: - Space / Module Management
+
+    func addSpace(name: String, description: String? = nil, color: String? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !modules.contains(trimmed) else { return }
-        modules.append(trimmed)
-        save()
+        guard !trimmed.isEmpty else { return }
+
+        let now = Date()
+        let space = ProjectRecord(
+            id: UUID(),
+            name: trimmed,
+            description: description,
+            color: color,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: nil
+        )
+
+        do {
+            try repository.saveSpace(space)
+            spaces.append(space)
+            if currentSpaceID == nil {
+                currentSpaceID = space.id
+            }
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to add space: \(error.localizedDescription)")
+        }
     }
 
-    func renameModule(_ oldName: String, to newName: String) {
-        let trimmed = newName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, oldName != trimmed, !modules.contains(trimmed) else { return }
-        modules = modules.map { $0 == oldName ? trimmed : $0 }
-        tasks = tasks.map { task in
-            var copy = task
-            if copy.module == oldName {
-                copy.module = trimmed
-            }
-            return copy
+    /// 重命名 Space。
+    func renameSpace(_ id: UUID, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = spaces.firstIndex(where: { $0.id == id }) else { return }
+
+        spaces[index].name = trimmed
+        spaces[index].updatedAt = Date()
+        let updated = spaces[index]
+        do {
+            try repository.saveSpace(updated)
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to rename space: \(error.localizedDescription)")
         }
-        save()
     }
 
-    func deleteModulePreset(_ name: String, replacingTasksWith replacement: String? = nil) {
-        if let replacement {
-            tasks = tasks.map { task in
-                var copy = task
-                if copy.module == name {
-                    copy.module = replacement
-                }
-                return copy
+    /// 删除 Space（软删，遵循 repository deleted_at 惯例）：
+    /// 其下任务改为"暂不分类"（spaceID 置 nil、分支关联解除），其下分支一并软删。
+    func deleteSpace(_ id: UUID) {
+        guard let index = spaces.firstIndex(where: { $0.id == id }) else { return }
+        let now = Date()
+
+        spaces[index].deletedAt = now
+        spaces[index].updatedAt = now
+        let deletedSpace = spaces[index]
+
+        var deletedModules: [SpaceModuleRecord] = []
+        for mIndex in spaceModules.indices where spaceModules[mIndex].spaceID == id && spaceModules[mIndex].deletedAt == nil {
+            spaceModules[mIndex].deletedAt = now
+            spaceModules[mIndex].updatedAt = now
+            deletedModules.append(spaceModules[mIndex])
+        }
+
+        var affectedTasks: [PlannerTask] = []
+        for tIndex in tasks.indices where tasks[tIndex].spaceID == id {
+            tasks[tIndex].spaceID = nil
+            tasks[tIndex].spaceModuleID = nil
+            stamp(&tasks[tIndex])
+            affectedTasks.append(tasks[tIndex])
+        }
+
+        do {
+            try repository.saveSpace(deletedSpace)
+            for module in deletedModules {
+                try repository.saveSpaceModule(module)
+            }
+            if !affectedTasks.isEmpty {
+                try repository.saveTasks(affectedTasks)
+            }
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to delete space: \(error.localizedDescription)")
+        }
+
+        normalizeWorkspaceSelection()
+    }
+
+    /// 重命名分支（Space Module）。
+    func renameSpaceModule(_ id: UUID, name: String) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let index = spaceModules.firstIndex(where: { $0.id == id }) else { return }
+
+        spaceModules[index].name = trimmed
+        spaceModules[index].updatedAt = Date()
+        let updated = spaceModules[index]
+        do {
+            try repository.saveSpaceModule(updated)
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to rename space module: \(error.localizedDescription)")
+        }
+    }
+
+    /// 删除分支（软删）：其下任务 moduleID 置 nil（保留 Space 归属）。
+    func deleteSpaceModule(_ id: UUID) {
+        guard let index = spaceModules.firstIndex(where: { $0.id == id }) else { return }
+        let now = Date()
+
+        spaceModules[index].deletedAt = now
+        spaceModules[index].updatedAt = now
+        let deletedModule = spaceModules[index]
+
+        var affectedTasks: [PlannerTask] = []
+        for tIndex in tasks.indices where tasks[tIndex].spaceModuleID == id {
+            tasks[tIndex].spaceModuleID = nil
+            stamp(&tasks[tIndex])
+            affectedTasks.append(tasks[tIndex])
+        }
+
+        do {
+            try repository.saveSpaceModule(deletedModule)
+            if !affectedTasks.isEmpty {
+                try repository.saveTasks(affectedTasks)
+            }
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to delete space module: \(error.localizedDescription)")
+        }
+    }
+
+    func addSpaceModule(name: String, to spaceID: UUID) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        let now = Date()
+        let siblings = spaceModules.filter { $0.spaceID == spaceID && $0.deletedAt == nil }
+        let nextOrder = (siblings.map(\.sortOrder).max() ?? 0) + 10
+        let module = SpaceModuleRecord(
+            id: UUID(),
+            spaceID: spaceID,
+            name: trimmed,
+            sortOrder: nextOrder,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: nil
+        )
+
+        do {
+            try repository.saveSpaceModule(module)
+            spaceModules.append(module)
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to add space module: \(error.localizedDescription)")
+        }
+    }
+
+    /// Merges Space and Space Module records pulled from a sync server into
+    /// the local workspace. Last-writer-wins by `updatedAt`; unknown records
+    /// are inserted as-is.
+    func mergeRemoteWorkspace(
+        spaces remoteSpaces: [ProjectRecord],
+        spaceModules remoteModules: [SpaceModuleRecord]
+    ) {
+        var didChange = false
+
+        for remote in remoteSpaces {
+            if let index = spaces.firstIndex(where: { $0.id == remote.id }) {
+                guard remote.updatedAt > spaces[index].updatedAt else { continue }
+                spaces[index] = remote
+            } else {
+                spaces.append(remote)
+            }
+            do {
+                try repository.saveSpace(remote)
+                didChange = true
+            } catch {
+                NSLog("Failed to merge remote space \(remote.id): \(error.localizedDescription)")
             }
         }
-        modules.removeAll { $0 == name }
-        save()
+
+        for remote in remoteModules {
+            if let index = spaceModules.firstIndex(where: { $0.id == remote.id }) {
+                guard remote.updatedAt > spaceModules[index].updatedAt else { continue }
+                spaceModules[index] = remote
+            } else {
+                spaceModules.append(remote)
+            }
+            do {
+                try repository.saveSpaceModule(remote)
+                didChange = true
+            } catch {
+                NSLog("Failed to merge remote space module \(remote.id): \(error.localizedDescription)")
+            }
+        }
+
+        if didChange {
+            normalizeWorkspaceSelection()
+            refreshDatabaseChangeToken()
+        }
     }
+
+    // MARK: - Today Focus (P0-4)
+
+    /// 从 daily_task_placements 表加载指定日期的今日重点。
+    func loadTodayFocus(date: Date = Date()) {
+        guard let dailyBoardRepository else {
+            todayFocusTaskIDs = []
+            return
+        }
+        do {
+            let placements = try dailyBoardRepository.fetchDailyPlacements(date: date)
+            todayFocusTaskIDs = placements.compactMap { UUID(uuidString: $0.taskId) }
+        } catch {
+            NSLog("Failed to load today focus: \(error.localizedDescription)")
+            todayFocusTaskIDs = []
+        }
+    }
+
+    func isFocus(_ taskID: UUID) -> Bool {
+        todayFocusTaskIDs.contains(taskID)
+    }
+
+    /// 设为 / 取消今日重点，写入 daily_task_placements 表。
+    func toggleFocus(taskID: UUID, date: Date = Date()) {
+        guard let dailyBoardRepository else { return }
+        do {
+            if isFocus(taskID) {
+                try dailyBoardRepository.removeTaskFromDailyBoard(taskId: taskID.uuidString, date: date)
+            } else {
+                try dailyBoardRepository.addTaskToDailyBoard(taskId: taskID.uuidString, date: date)
+            }
+        } catch {
+            // 重复添加等幂等冲突视为成功，仅记录日志。
+            NSLog("Failed to toggle today focus: \(error.localizedDescription)")
+        }
+        loadTodayFocus(date: date)
+    }
+
+    // MARK: - Cycle Queries
+
+    /// 自然周期派生（P0-3）：统计统一走 DateInterval，且只统计执行任务（过滤子任务）。
+    func cycleStats(for cycle: CycleRecord) -> (total: Int, done: Int, overdue: Int) {
+        cycleStats(in: DateInterval(start: cycle.startDate.startOfDay, end: cycle.endDate.startOfDay))
+    }
+
+    /// 给定日期范围内的执行任务（parentTaskID == nil），未删除。
+    func tasks(in interval: DateInterval) -> [PlannerTask] {
+        let range = interval.start.startOfDay...interval.end.startOfDay
+        return tasks.filter { !$0.isDeleted && isExecutionTask($0) && taskOverlaps($0, range: range) }
+    }
+
+    /// 给定日期范围的周期统计（过滤子任务）。
+    func cycleStats(in interval: DateInterval) -> (total: Int, done: Int, overdue: Int) {
+        let related = tasks(in: interval)
+        let done = related.filter { $0.status == .done }.count
+        let today = Date().startOfDay
+        let overdue = related.filter { $0.status != .done && $0.end.startOfDay < today }.count
+        return (related.count, done, overdue)
+    }
+
+    /// 上一期同一范围的统计（用于"较上周 ±x%"等趋势对比）。
+    func cycleStats(mode: CycleMode, anchor: Date) -> (current: (total: Int, done: Int, overdue: Int), previous: (total: Int, done: Int, overdue: Int)) {
+        let derived = CycleDerivation.derive(mode: mode, anchor: anchor)
+        let previous = CycleDerivation.derive(mode: mode, anchor: derived.previousAnchor)
+        return (cycleStats(in: derived.interval), cycleStats(in: previous.interval))
+    }
+
+    // MARK: - Task Filtering (2.0)
+
+    /// 指定 Space 下的所有未删除任务。
+    func tasks(in space: ProjectRecord) -> [PlannerTask] {
+        tasks.filter { !$0.isDeleted && $0.spaceID == space.id }
+    }
+
+    /// 指定 Space Module 下的所有未删除任务。
+    func tasks(in module: SpaceModuleRecord) -> [PlannerTask] {
+        tasks.filter { !$0.isDeleted && $0.spaceModuleID == module.id }
+    }
+
+    /// 指定 Cycle 日期范围内的所有未删除任务。
+    func tasks(in cycle: CycleRecord) -> [PlannerTask] {
+        let range = cycle.startDate.startOfDay...cycle.endDate.startOfDay
+        return tasks.filter { !$0.isDeleted && taskOverlaps($0, range: range) }
+    }
+
+    /// Space 级别统计。
+    func spaceStats(for space: ProjectRecord) -> (total: Int, active: Int, done: Int) {
+        let ts = tasks(in: space).filter(isExecutionTask)
+        return (ts.count, ts.filter { $0.status == .active }.count, ts.filter { $0.status == .done }.count)
+    }
+
+    // MARK: - Execution / Step Helpers
+
+    /// Task 是唯一执行对象；Task Step 是子任务，不进入任务列表。
+    func isExecutionTask(_ task: PlannerTask) -> Bool {
+        task.parentTaskID == nil
+    }
+
+    func executionTasks(from source: [PlannerTask]? = nil) -> [PlannerTask] {
+        (source ?? tasks).filter(isExecutionTask)
+    }
+
+    /// 子任务（Task Step）列表。
+    func steps(for task: PlannerTask) -> [PlannerTask] {
+        tasks.filter { !$0.isDeleted && $0.parentTaskID == task.id }
+            .sorted { $0.stepOrder < $1.stepOrder }
+    }
+
+    func stepProgress(for task: PlannerTask) -> (completed: Int, total: Int) {
+        let s = steps(for: task)
+        return (s.filter { $0.status == .done }.count, s.count)
+    }
+
+
+    // MARK: - Date Ranges
 
     func range(for mode: PlannerViewMode, anchor: Date) -> ClosedRange<Date> {
         let calendar = Calendar.planner
@@ -166,6 +483,8 @@ final class PlannerStore: ObservableObject {
         task.start.startOfDay <= range.upperBound && task.end.startOfDay >= range.lowerBound
     }
 
+    // MARK: - Task Queries
+
     func visibleTasks(
         mode: PlannerViewMode,
         quickView: PlannerQuickView,
@@ -197,15 +516,21 @@ final class PlannerStore: ObservableObject {
                         && (mode == .all || taskOverlaps(task, range: range))
                 }
             }
-            .filter { activeModule == "全部" || $0.module == activeModule }
+            .filter { activeModule == "全部" || moduleName(for: $0) == activeModule }
             .filter { task in
                 guard !normalizedQuery.isEmpty else { return true }
-                return [task.title, task.module, task.owner, task.status.rawValue, task.note]
+                return [task.title, moduleName(for: task), task.owner, task.status.rawValue, task.note]
                     .joined(separator: " ")
                     .lowercased()
                     .contains(normalizedQuery)
             }
             .sorted { isTask($0, orderedBefore: $1, mode: sortMode, direction: sortDirection) }
+    }
+
+    /// Resolves the Space Module display name for a task, or "" when unset.
+    func moduleName(for task: PlannerTask) -> String {
+        guard let moduleID = task.spaceModuleID else { return "" }
+        return spaceModules.first { $0.id == moduleID }?.name ?? ""
     }
 
     private func isTask(
@@ -245,10 +570,6 @@ final class PlannerStore: ObservableObject {
             let rhsRank = statusRank(rhs.status)
             guard lhsRank != rhsRank else { return nil }
             return lhsRank < rhsRank
-        case .module:
-            let comparison = lhs.module.localizedStandardCompare(rhs.module)
-            guard comparison != .orderedSame else { return nil }
-            return comparison == .orderedAscending
         case .owner:
             let comparison = lhs.owner.localizedStandardCompare(rhs.owner)
             guard comparison != .orderedSame else { return nil }
@@ -291,24 +612,32 @@ final class PlannerStore: ObservableObject {
 
         let active = tasks.filter { $0.status == .active }.count
         let done = tasks.filter { $0.status == .done }.count
-        let modules = Array(Set(tasks.map(\.module))).sorted().joined(separator: "、")
+        let moduleNames = Array(Set(tasks.map { moduleName(for: $0) }.filter { !$0.isEmpty })).sorted()
+        let coverage = moduleNames.isEmpty ? "未分组事项" : moduleNames.joined(separator: "、")
         let high = tasks.filter { $0.priority == .high }.map(\.title).joined(separator: "、")
         if mode == .all {
-            return "全览 共 \(tasks.count) 项任务，覆盖 \(modules)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
+            return "全览 共 \(tasks.count) 项任务，覆盖 \(coverage)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
         }
-        return "\(mode.rawValue)排期 共 \(tasks.count) 项任务，覆盖 \(modules)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
+        return "\(mode.rawValue)排期 共 \(tasks.count) 项任务，覆盖 \(coverage)。推进中 \(active) 项，已完成 \(done) 项。重点关注 \(high.isEmpty ? "常规事项" : high)。"
     }
+
+    // MARK: - Persistence
 
     private func load() {
         do {
-            let loadedTasks = try repository.loadTasks()
-            tasks = loadedTasks
-            modules = unique(try repository.loadModules() + loadedTasks.map(\.module) + defaultModules)
+            tasks = try repository.loadTasks()
+            spaces = try repository.loadSpaces()
+            spaceModules = try repository.loadSpaceModules(spaceID: nil)
+            cycles = try repository.loadCycles(spaceID: nil)
         } catch {
-            tasks = Self.seedTasks
-            modules = defaultModules
-            save()
+            NSLog("Failed to load planner data: \(error.localizedDescription)")
+            tasks = []
+            spaces = []
+            spaceModules = []
+            cycles = []
         }
+        normalizeWorkspaceSelection()
+        loadTodayFocus()
     }
 
     private func stamp(_ task: inout PlannerTask) {
@@ -319,7 +648,7 @@ final class PlannerStore: ObservableObject {
 
     func save() {
         do {
-            try repository.importLegacyJSON(PlannerData(tasks: tasks, modules: modules))
+            try repository.importLegacyJSON(PlannerData(tasks: tasks))
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to save planner data: \(error.localizedDescription)")
@@ -328,6 +657,9 @@ final class PlannerStore: ObservableObject {
 
     func reloadFromDatabase() {
         load()
+        if spaces.count <= 1 {
+            seedDemoData()
+        }
         refreshDatabaseChangeToken()
     }
 
@@ -370,9 +702,7 @@ final class PlannerStore: ObservableObject {
     func importData(from url: URL) {
         do {
             try repository.importLegacyJSON(from: url)
-            let loadedTasks = try repository.loadTasks()
-            tasks = loadedTasks
-            modules = unique(try repository.loadModules() + loadedTasks.map(\.module) + defaultModules)
+            tasks = try repository.loadTasks()
             cleanExpiredTrash()
             save()
         } catch {
@@ -383,13 +713,16 @@ final class PlannerStore: ObservableObject {
     private func cleanExpiredTrash() {
         let calendar = Calendar.planner
         let cutoff = calendar.date(byAdding: .day, value: -trashRetentionDays, to: Date().startOfDay) ?? Date().startOfDay
-        let cleaned = tasks.filter { task in
-            guard let deletedAt = task.deletedAt else { return true }
-            return deletedAt >= cutoff
+        let expired = tasks.filter { task in
+            guard let deletedAt = task.deletedAt else { return false }
+            return deletedAt < cutoff
         }
-        if cleaned.count != tasks.count {
-            tasks = cleaned
-            save()
+        guard !expired.isEmpty else { return }
+        tasks.removeAll { task in expired.contains { $0.id == task.id } }
+        persistTasks { repository in
+            for task in expired {
+                try repository.permanentlyDeleteTask(id: task.id)
+            }
         }
     }
 
@@ -407,12 +740,97 @@ final class PlannerStore: ObservableObject {
             }
     }
 
-    private func unique(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .filter { seen.insert($0).inserted }
+    /// Keeps `currentSpaceID` / `currentCycleID` pointing at records that
+    /// still exist after a load or merge.
+    private func normalizeWorkspaceSelection() {
+        let activeSpaces = spaces.filter { $0.deletedAt == nil }
+        if currentSpaceID == nil || !activeSpaces.contains(where: { $0.id == currentSpaceID }) {
+            currentSpaceID = activeSpaces.first?.id
+        }
+
+        if currentCycleID == nil || !cycles.contains(where: { $0.id == currentCycleID }) {
+            let today = Date().startOfDay
+            let containingToday = cycles.first {
+                $0.startDate.startOfDay <= today && today <= $0.endDate.startOfDay
+            }
+            currentCycleID = (containingToday ?? cycles.first)?.id
+        }
+    }
+
+    // MARK: - Demo Data
+
+    /// Seeds two demo Spaces (with Space Modules) and six tasks bound to the
+    /// default cycle. Safe to call repeatedly: it runs at most once per
+    /// installation and only while the workspace holds no user-created Space.
+    func seedDemoData() {
+        guard !UserDefaults.standard.bool(forKey: Self.demoSeedKey) else { return }
+        guard spaces.count <= 1 else {
+            UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
+            return
+        }
+        guard let cycle = cycles.first else { return }
+
+        // ── Space 1: Seqra 2.0 产品升级 ──
+        var beforeCount = spaces.count
+        addSpace(name: "Seqra 2.0 产品升级", description: "Mac 端 2.0 架构重构与功能升级")
+        guard spaces.count > beforeCount, let space1ID = spaces.last?.id else { return }
+
+        addSpaceModule(name: "产品设计", to: space1ID)
+        addSpaceModule(name: "开发实现", to: space1ID)
+        addSpaceModule(name: "测试发布", to: space1ID)
+        let mods1 = spaceModules.filter { $0.spaceID == space1ID && $0.deletedAt == nil }
+
+        // ── Space 2: 小马可 IP 体系 ──
+        beforeCount = spaces.count
+        addSpace(name: "小马可 IP 体系", description: "品牌 IP 形象设计与内容生产")
+        guard spaces.count > beforeCount, let space2ID = spaces.last?.id else { return }
+
+        addSpaceModule(name: "形象设计", to: space2ID)
+        addSpaceModule(name: "内容生产", to: space2ID)
+        addSpaceModule(name: "商业应用", to: space2ID)
+        let mods2 = spaceModules.filter { $0.spaceID == space2ID && $0.deletedAt == nil }
+
+        guard mods1.count >= 3, mods2.count >= 3 else {
+            UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
+            return
+        }
+
+        let weekStart = cycle.startDate.startOfDay
+        let weekEnd = cycle.endDate.startOfDay
+
+        let demoTasks: [(title: String, note: String, status: TaskStatus, priority: TaskPriority, color: NoteColor, spaceID: UUID, moduleID: UUID)] = [
+            ("完成新版 Dashboard 设计", "优先完成信息架构和视觉稿，周五前内审。", .active, .high, .sage, space1ID, mods1[0].id),
+            ("完成 SQLite 同步改造", "将 Sync 层从 JSON 迁移到 SQLite 直读。", .planning, .high, .sky, space1ID, mods1[1].id),
+            ("完成 Beta 测试准备", "整理测试用例，准备内部 Beta 环境。", .todo, .medium, .lavender, space1ID, mods1[2].id),
+            ("新版角色卡优化", "优化角色卡布局和交互细节。", .active, .high, .peach, space2ID, mods2[0].id),
+            ("表情包系列制作", "制作 12 款日常表情包。", .planning, .medium, .wheat, space2ID, mods2[1].id),
+            ("门店展示方案设计", "为线下门店设计 IP 展示方案。", .todo, .low, .paper, space2ID, mods2[2].id)
+        ]
+
+        let baseOrder = tasks.map(\.order).max() ?? 0
+        for (index, item) in demoTasks.enumerated() {
+            let task = PlannerTask(
+                id: UUID(),
+                title: item.title,
+                owner: "我",
+                start: weekStart,
+                end: weekEnd,
+                order: baseOrder + Double((index + 1) * 10),
+                priority: item.priority,
+                status: item.status,
+                noteColor: item.color,
+                note: item.note,
+                deletedAt: nil,
+                spaceID: item.spaceID,
+                spaceModuleID: item.moduleID,
+                cycleID: cycle.id
+            )
+            tasks.append(task)
+        }
+
+        save()
+        UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
+        NSLog("[PlannerStore] Seeded demo workspace: \(spaces.count) spaces, \(tasks.count) tasks.")
     }
 
     private static func makeDefaultRepository() -> PlannerRepository {
@@ -423,51 +841,6 @@ final class PlannerStore: ObservableObject {
             return LegacyJSONPlannerRepository()
         }
     }
-
-    static let seedTasks: [PlannerTask] = [
-        PlannerTask(
-            id: UUID(),
-            title: "短视频素材排期",
-            module: "内容生产",
-            owner: "我",
-            start: DateFormatter.plannerDay.date(from: "2026-06-15") ?? Date(),
-            end: DateFormatter.plannerDay.date(from: "2026-06-18") ?? Date(),
-            order: 10,
-            priority: .high,
-            status: .active,
-            noteColor: .sage,
-            note: "优先确认脚本和封面风格，周三前冻结选题。",
-            deletedAt: nil
-        ),
-        PlannerTask(
-            id: UUID(),
-            title: "客户复盘报告",
-            module: "客户交付",
-            owner: "我",
-            start: DateFormatter.plannerDay.date(from: "2026-06-19") ?? Date(),
-            end: DateFormatter.plannerDay.date(from: "2026-06-24") ?? Date(),
-            order: 20,
-            priority: .medium,
-            status: .todo,
-            noteColor: .sky,
-            note: "整理过程数据，拆成问题、动作、结果三段。",
-            deletedAt: nil
-        ),
-        PlannerTask(
-            id: UUID(),
-            title: "自动化表格模板",
-            module: "效率工具",
-            owner: "我",
-            start: DateFormatter.plannerDay.date(from: "2026-07-01") ?? Date(),
-            end: DateFormatter.plannerDay.date(from: "2026-07-12") ?? Date(),
-            order: 30,
-            priority: .high,
-            status: .planning,
-            noteColor: .lavender,
-            note: "先做最小可用版，减少手工重复录入。",
-            deletedAt: nil
-        )
-    ]
 }
 
 extension Notification.Name {

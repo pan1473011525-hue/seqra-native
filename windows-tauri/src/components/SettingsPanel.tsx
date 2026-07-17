@@ -50,6 +50,7 @@ export function SettingsPanel(props: {
   const [lanLoading, setLanLoading] = useState<"test" | "pull" | "push" | "resolve" | null>(null);
   const [localNetwork, setLocalNetwork] = useState<LocalNetworkInfo | null>(null);
   const [localServer, setLocalServer] = useState<LocalLanServerStatus | null>(null);
+  const [lanServiceError, setLanServiceError] = useState<string | null>(null);
   const [pairing, setPairing] = useState<LanPairingInfo | null>(null);
   const [lanServiceLoading, setLanServiceLoading] = useState<"start" | "stop" | "refresh" | "pair" | null>(null);
 
@@ -132,6 +133,8 @@ export function SettingsPanel(props: {
 
   async function refreshLocalNetwork() {
     setLanServiceLoading("refresh");
+    setLanServiceError(null);
+    setLanStatus("正在刷新局域网服务…");
     try {
       const [network, status] = await Promise.all([
         localNetworkService.discover(),
@@ -147,6 +150,7 @@ export function SettingsPanel(props: {
     } catch (error) {
       console.error("[LAN] refreshLocalNetwork failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
+      setLanServiceError(detail);
       setLanStatus(`刷新失败: ${detail}`);
       setLocalServer(null);
     } finally {
@@ -156,6 +160,8 @@ export function SettingsPanel(props: {
 
   async function startLocalServer() {
     setLanServiceLoading("start");
+    setLanServiceError(null);
+    setLanStatus("正在启动局域网同步服务…");
     try {
       const network = await localNetworkService.discover();
       setLocalNetwork(network);
@@ -169,6 +175,7 @@ export function SettingsPanel(props: {
     } catch (error) {
       console.error("[LAN] startLocalServer failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
+      setLanServiceError(detail);
       setLocalServer({ running: false, port: 3100, message: "局域网同步服务未启动" });
       setLanStatus(`启动失败: ${detail}`);
     } finally {
@@ -308,8 +315,8 @@ export function SettingsPanel(props: {
           ]} />
           <section className="settings-lan-card" aria-label="本机网络">
             <div className="settings-lan-card-title"><Wifi size={15} /><strong>本机网络</strong></div>
-            <strong>{localNetwork?.address ?? "正在获取局域网地址…"}</strong>
-            <small>{localNetwork ? `${localNetwork.interfaceType === "wifi" ? "Wi-Fi" : "以太网"} · ${localNetwork.resolvedServerUrl}` : "你的 iPhone 也需要连接同一 Wi-Fi"}</small>
+            <strong>{localNetwork?.address ?? (lanServiceError ? "无法获取局域网地址" : "正在获取局域网地址…")}</strong>
+            <small>{localNetwork ? `${localNetwork.interfaceType === "wifi" ? "Wi-Fi" : "以太网"} · ${localNetwork.resolvedServerUrl}` : (lanServiceError ?? "请确认 iPhone 与电脑位于同一局域网")}</small>
           </section>
           <section className="settings-lan-card" aria-label="服务器连接">
             <div className="settings-lan-card-title"><Server size={15} /><strong>服务器连接</strong><span className={`settings-lan-status-dot ${localServer?.running ? "running" : ""}`} /></div>
@@ -320,6 +327,9 @@ export function SettingsPanel(props: {
               <button onClick={stopLocalServer} disabled={lanServiceLoading !== null || !localServer?.running}>{lanServiceLoading === "stop" ? "停止中..." : "停止服务"}</button>
               <button onClick={refreshLocalNetwork} disabled={lanServiceLoading !== null}><RefreshCw size={14} />刷新服务</button>
             </div>
+            <p className={`settings-lan-feedback${lanServiceError ? " error" : ""}`} role={lanServiceError ? "alert" : "status"} aria-live="polite">
+              {lanServiceError ? `启动失败：${lanServiceError}` : lanStatus}
+            </p>
           </section>
           <section className="settings-lan-card" aria-label="配对码">
             <div className="settings-lan-card-title"><strong>配对码</strong></div>

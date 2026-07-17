@@ -1,0 +1,1145 @@
+import SwiftUI
+
+/// Seqra 2.0 Space 页（spec §2.5，核心复刻对象）。
+///
+/// - 无选中 Space：全部 Space 的大卡片网格总览 + "＋ 新建空间"。
+/// - 选中 Space：面包屑 + ☆ + 画布/列表视图切换。
+///   - 画布视图：顶部居中 Space 根卡，Bezier 曲线连接各分支列，
+///     列 = 列头卡 + 任务小卡 + "+ 添加任务"，列尾 "+ 添加分支" 虚框列，
+///     最右渲染 "未分配分支" 列（P0-8）。
+///   - 列表视图：Space → 分支 → 任务 三层树 + 未分配分支区 + 暂不分类区。
+/// 所有弹窗（编辑空间/重命名分支/新建分支/删除确认）均定义在本文件内。
+struct SpacePage: View {
+    @EnvironmentObject private var store: PlannerStore
+    @EnvironmentObject private var appState: AppState
+
+    // MARK: - 视图模式（记住选择，默认画布）
+
+    private enum SpacePageViewMode: String, CaseIterable, Identifiable {
+        case canvas = "画布视图"
+        case list = "列表视图"
+
+        var id: String { rawValue }
+    }
+
+    @SceneStorage("SpacePage.viewMode") private var viewModeRaw = SpacePageViewMode.canvas.rawValue
+
+    private var viewMode: SpacePageViewMode {
+        SpacePageViewMode(rawValue: viewModeRaw) ?? .canvas
+    }
+
+    // MARK: - 弹窗 / 编辑态
+
+    @State private var isCreatingSpace = false
+    @State private var editingSpace: ProjectRecord?
+    @State private var deletingSpace: ProjectRecord?
+    @State private var renamingModule: SpaceModuleRecord?
+    @State private var moduleNameDraft = ""
+    @State private var deletingModule: SpaceModuleRecord?
+    @State private var addingBranchSpaceID: UUID?
+    @State private var branchNameDraft = ""
+    /// 正在内联输入新任务的列 key（分支 id 字符串或 "unassigned"）。
+    @State private var addingTaskColumnKey: String?
+    @State private var newTaskTitle = ""
+    @FocusState private var newTaskFieldFocused: Bool
+
+    // MARK: - 画布几何常量
+
+    private let columnWidth: CGFloat = 240
+    private let columnSpacing: CGFloat = 16
+    private let rootCardWidth: CGFloat = 300
+    private let connectorHeight: CGFloat = 48
+    /// 连接曲线灰（规范允许的局部常量 #D8DAE6）。
+    private let connectorColor = Color(hexString: "D8DAE6") ?? Color.gray
+    private let unassignedColumnKey = "unassigned"
+
+    // MARK: - Body
+
+    var body: some View {
+        Group {
+            if let space = selectedSpace {
+                detailView(space: space)
+            } else {
+                overviewView
+            }
+        }
+        .background(SeqraTheme.appBackground)
+        .onChange(of: store.spaces) {
+            // 选中的 Space 被删除（如从其他入口）时清理选中态。
+            if let id = appState.selectedSpaceID,
+               !store.spaces.contains(where: { $0.id == id && $0.deletedAt == nil }) {
+                appState.selectSpace(nil)
+            }
+        }
+        .sheet(isPresented: $isCreatingSpace) {
+            SpaceCreateSheet(isPresented: $isCreatingSpace) { newSpaceID in
+                appState.selectSpace(newSpaceID)
+            }
+            .environmentObject(store)
+        }
+        .sheet(item: $editingSpace) { space in
+            SpaceEditSheet(space: space)
+                .environmentObject(store)
+        }
+        .alert(
+            "删除空间",
+            isPresented: Binding(
+                get: { deletingSpace != nil },
+                set: { if !$0 { deletingSpace = nil } }
+            ),
+            presenting: deletingSpace
+        ) { space in
+            Button("删除空间", role: .destructive) {
+                store.deleteSpace(space.id)
+                appState.selectSpace(nil)
+                deletingSpace = nil
+            }
+            Button("取消", role: .cancel) { deletingSpace = nil }
+        } message: { space in
+            Text("删除后，「\(space.name)」及其分支将被移除，空间内任务将转为暂不分类。")
+        }
+        .alert(
+            "重命名分支",
+            isPresented: Binding(
+                get: { renamingModule != nil },
+                set: { if !$0 { renamingModule = nil } }
+            )
+        ) {
+            TextField("分支名称", text: $moduleNameDraft)
+            Button("取消", role: .cancel) { renamingModule = nil }
+            Button("保存") {
+                if let module = renamingModule {
+                    store.renameSpaceModule(module.id, name: moduleNameDraft)
+                }
+                renamingModule = nil
+            }
+        }
+        .alert(
+            "删除分支",
+            isPresented: Binding(
+                get: { deletingModule != nil },
+                set: { if !$0 { deletingModule = nil } }
+            ),
+            presenting: deletingModule
+        ) { module in
+            Button("删除分支", role: .destructive) {
+                store.deleteSpaceModule(module.id)
+                if appState.selectedSpaceModuleID == module.id {
+                    appState.selectSpaceModule(nil)
+                }
+                deletingModule = nil
+            }
+            Button("取消", role: .cancel) { deletingModule = nil }
+        } message: { module in
+            Text("删除后，「\(module.name)」内任务将保留在空间中，并移入「未分配分支」。")
+        }
+        .alert(
+            "新建分支",
+            isPresented: Binding(
+                get: { addingBranchSpaceID != nil },
+                set: { if !$0 { addingBranchSpaceID = nil } }
+            )
+        ) {
+            TextField("分支名称", text: $branchNameDraft)
+            Button("取消", role: .cancel) { addingBranchSpaceID = nil }
+            Button("创建") {
+                if let spaceID = addingBranchSpaceID {
+                    store.addSpaceModule(name: branchNameDraft, to: spaceID)
+                }
+                addingBranchSpaceID = nil
+            }
+        }
+    }
+
+    // MARK: - 数据查询
+
+    private var activeSpaces: [ProjectRecord] {
+        store.spaces.filter { $0.deletedAt == nil }
+    }
+
+    private var selectedSpace: ProjectRecord? {
+        guard let id = appState.selectedSpaceID else { return nil }
+        return activeSpaces.first { $0.id == id }
+    }
+
+    private func modulesFor(_ space: ProjectRecord) -> [SpaceModuleRecord] {
+        store.spaceModules
+            .filter { $0.spaceID == space.id && $0.deletedAt == nil }
+            .sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    private func tasksFor(_ module: SpaceModuleRecord) -> [PlannerTask] {
+        store.executionTasks()
+            .filter { !$0.isDeleted && $0.spaceModuleID == module.id }
+            .sorted { $0.order < $1.order }
+    }
+
+    /// 归属 Space 但未选分支的任务（P0-8，"未分配分支"列/区）。
+    private func unassignedTasks(for space: ProjectRecord) -> [PlannerTask] {
+        store.executionTasks()
+            .filter { !$0.isDeleted && $0.spaceID == space.id && $0.spaceModuleID == nil }
+            .sorted { $0.order < $1.order }
+    }
+
+    private var unclassifiedTasks: [PlannerTask] {
+        store.executionTasks()
+            .filter { !$0.isDeleted && $0.spaceID == nil }
+            .sorted { $0.order < $1.order }
+    }
+
+    private func spaceColor(_ space: ProjectRecord, index: Int) -> Color {
+        if let hex = space.color, let color = Color(hexString: hex) {
+            return color
+        }
+        return SeqraTheme.branchHeaderColor(at: index)
+    }
+
+    private func spaceIndex(_ space: ProjectRecord) -> Int {
+        activeSpaces.firstIndex(where: { $0.id == space.id }) ?? 0
+    }
+
+    // MARK: - 总览（无选中 Space）
+
+    private var overviewView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                HStack {
+                    Text("空间")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                    Spacer()
+                    Button {
+                        isCreatingSpace = true
+                    } label: {
+                        Text("＋ 新建空间")
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                }
+
+                if activeSpaces.isEmpty {
+                    VStack(spacing: SeqraTheme.spacing12) {
+                        EmptyStateView(
+                            icon: "square.grid.2x2",
+                            text: "还没有任何空间",
+                            detail: "创建第一个项目空间，用画布组织分支与任务。"
+                        )
+                        Button {
+                            isCreatingSpace = true
+                        } label: {
+                            Text("＋ 新建空间")
+                        }
+                        .buttonStyle(PrimaryButtonStyle())
+                    }
+                    .frame(maxWidth: .infinity)
+                } else {
+                    LazyVGrid(
+                        columns: [GridItem(.adaptive(minimum: 260), spacing: SeqraTheme.spacing16)],
+                        spacing: SeqraTheme.spacing16
+                    ) {
+                        ForEach(Array(activeSpaces.enumerated()), id: \.element.id) { index, space in
+                            overviewCard(space: space, index: index)
+                        }
+                    }
+                }
+            }
+            .padding(SeqraTheme.spacing24)
+        }
+    }
+
+    private func overviewCard(space: ProjectRecord, index: Int) -> some View {
+        let stats = store.spaceStats(for: space)
+        let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
+        return Button {
+            appState.selectSpace(space.id)
+        } label: {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
+                HStack(spacing: 10) {
+                    spaceIconBlock(space: space, index: index, size: 36)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(space.name)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(SeqraTheme.textPrimary)
+                            .lineLimit(1)
+                        Text(space.description?.isEmpty == false ? space.description! : "项目空间")
+                            .font(.system(size: 11))
+                            .foregroundStyle(SeqraTheme.textSecondary)
+                            .lineLimit(1)
+                    }
+                    Spacer(minLength: 4)
+                }
+
+                ProgressBar(value: progress)
+
+                HStack {
+                    Text("\(stats.active) 进行中 / \(stats.done) 已完成")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    Spacer()
+                    Text("\(Int(progress * 100))%")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 详情（选中 Space）
+
+    private func detailView(space: ProjectRecord) -> some View {
+        VStack(spacing: 0) {
+            detailHeader(space: space)
+            if viewMode == .canvas {
+                canvasView(space: space)
+            } else {
+                listView(space: space)
+            }
+        }
+    }
+
+    private func detailHeader(space: ProjectRecord) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                appState.selectSpace(nil)
+            } label: {
+                Text("空间")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .buttonStyle(.plain)
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textTertiary)
+
+            Text(space.name)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+                .lineLimit(1)
+
+            // 纯视觉（spec §2.5-4：☆ 不做功能）。
+            Image(systemName: "star")
+                .font(.system(size: 13))
+                .foregroundStyle(SeqraTheme.textTertiary)
+
+            Spacer()
+
+            viewModeToggle
+        }
+        .padding(.horizontal, SeqraTheme.spacing24)
+        .padding(.vertical, SeqraTheme.spacing12)
+    }
+
+    private var viewModeToggle: some View {
+        HStack(spacing: 2) {
+            ForEach(SpacePageViewMode.allCases) { mode in
+                Button {
+                    viewModeRaw = mode.rawValue
+                } label: {
+                    Text(mode.rawValue)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(viewMode == mode ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(
+                            viewMode == mode ? SeqraTheme.accentSoft : Color.clear,
+                            in: Capsule()
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(2)
+        .background(SeqraTheme.cardBackground, in: Capsule())
+        .overlay(
+            Capsule()
+                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    // MARK: - 画布视图
+
+    private func canvasView(space: ProjectRecord) -> some View {
+        let modules = modulesFor(space)
+        let unassigned = unassignedTasks(for: space)
+        let columnCount = modules.count + (unassigned.isEmpty ? 0 : 1)
+        // "+ 添加分支" 虚框列也占一列宽度（不参与连线）。
+        let stackColumnCount = columnCount + 1
+        let stackWidth = CGFloat(stackColumnCount) * columnWidth
+            + CGFloat(max(0, stackColumnCount - 1)) * columnSpacing
+        let contentWidth = max(stackWidth, rootCardWidth)
+        let stackOffset = (contentWidth - stackWidth) / 2
+
+        return GeometryReader { proxy in
+            ScrollView([.horizontal, .vertical]) {
+                VStack(alignment: .center, spacing: 0) {
+                    rootCard(space: space)
+                        .frame(width: rootCardWidth)
+                        .padding(.top, SeqraTheme.spacing8)
+
+                    connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
+                        .frame(width: contentWidth, height: connectorHeight)
+
+                    HStack(alignment: .top, spacing: columnSpacing) {
+                        ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
+                            branchColumn(space: space, module: module, index: index)
+                        }
+                        if !unassigned.isEmpty {
+                            unassignedColumn(space: space, tasks: unassigned)
+                        }
+                        addBranchColumn(space: space)
+                    }
+                    .padding(.bottom, SeqraTheme.spacing24)
+                }
+                .frame(width: contentWidth)
+                .frame(
+                    minWidth: proxy.size.width - 48,
+                    minHeight: proxy.size.height - 48,
+                    alignment: .top
+                )
+                .padding(SeqraTheme.spacing24)
+            }
+        }
+    }
+
+    /// 连接曲线：根卡底中点 → 各分支列顶中点，垂直 cubic bezier（固定几何计算 x 坐标）。
+    private func connectorCanvas(columnCount: Int, stackOffset: CGFloat) -> some View {
+        Canvas { context, size in
+            guard columnCount > 0 else { return }
+            let startX = size.width / 2
+            let midY = size.height / 2
+            for index in 0..<columnCount {
+                let endX = stackOffset
+                    + CGFloat(index) * (columnWidth + columnSpacing)
+                    + columnWidth / 2
+                var path = Path()
+                path.move(to: CGPoint(x: startX, y: 0))
+                path.addCurve(
+                    to: CGPoint(x: endX, y: size.height - 4),
+                    control1: CGPoint(x: startX, y: midY),
+                    control2: CGPoint(x: endX, y: midY)
+                )
+                context.stroke(path, with: .color(connectorColor), lineWidth: 1.5)
+                // 列顶 6px 小圆点，同色。
+                let dotRect = CGRect(x: endX - 3, y: size.height - 7, width: 6, height: 6)
+                context.fill(Path(ellipseIn: dotRect), with: .color(connectorColor))
+            }
+        }
+    }
+
+    // MARK: - 根卡
+
+    private func rootCard(space: ProjectRecord) -> some View {
+        let stats = store.spaceStats(for: space)
+        let pending = max(0, stats.total - stats.active - stats.done)
+        let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
+        return ZStack(alignment: .topTrailing) {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+                HStack(spacing: 10) {
+                    spaceIconBlock(space: space, index: spaceIndex(space), size: 36)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(space.name)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(SeqraTheme.textPrimary)
+                            .lineLimit(1)
+                        TagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
+                    }
+                    Spacer(minLength: 4)
+                    // 给右上角 "..." 菜单让位。
+                    Color.clear.frame(width: 24, height: 24)
+                }
+
+                if let description = space.description, !description.isEmpty {
+                    Text(description)
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                VStack(alignment: .leading, spacing: 4) {
+                    ProgressBar(value: progress)
+                    Text("整体进度 \(Int(progress * 100))%")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .monospacedDigit()
+                }
+
+                Text("🕐 \(stats.active) 进行中 · ✅ \(stats.done) 已完成 · ⏳ \(pending) 待处理")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .onTapGesture {
+                // 点击根卡空白：选中该 Space 并清除任务选中 → Context Panel 显示空间详情。
+                appState.selectSpace(space.id)
+                appState.clearTaskSelection()
+            }
+
+            Menu {
+                Button("重命名空间") { editingSpace = space }
+                Divider()
+                Button("删除空间", role: .destructive) { deletingSpace = space }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .padding(10)
+        }
+    }
+
+    // MARK: - 分支列
+
+    private func branchColumn(space: ProjectRecord, module: SpaceModuleRecord, index: Int) -> some View {
+        let color = SeqraTheme.branchHeaderColor(at: index)
+        let tasks = tasksFor(module)
+        let done = tasks.filter { $0.status == .done }.count
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            columnHeaderCard(
+                color: color,
+                indexText: String(format: "%02d", index + 1),
+                name: module.name,
+                progressText: "\(done)/\(tasks.count) 完成"
+            ) {
+                Button("重命名分支") {
+                    moduleNameDraft = module.name
+                    renamingModule = module
+                }
+                Divider()
+                Button("删除分支", role: .destructive) { deletingModule = module }
+            }
+
+            ForEach(tasks) { task in
+                taskCard(task)
+            }
+
+            addTaskRow(columnKey: module.id.uuidString, spaceID: space.id, moduleID: module.id)
+        }
+        .padding(SeqraTheme.spacing8)
+        .frame(width: columnWidth, alignment: .top)
+        .background(color.opacity(0.06), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+    }
+
+    /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
+    private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
+        let color = SeqraTheme.textSecondary
+        let done = tasks.filter { $0.status == .done }.count
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            columnHeaderCard(
+                color: color,
+                indexText: "未",
+                name: "未分配分支",
+                progressText: "\(done)/\(tasks.count) 完成"
+            ) {
+                EmptyView()
+            }
+
+            ForEach(tasks) { task in
+                taskCard(task)
+            }
+
+            addTaskRow(columnKey: unassignedColumnKey, spaceID: space.id, moduleID: nil)
+        }
+        .padding(SeqraTheme.spacing8)
+        .frame(width: columnWidth, alignment: .top)
+        .background(color.opacity(0.06), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+    }
+
+    /// 列头卡：顶部 3px 分支色条 + 序号 + 名称 + n/m 完成 + 可选 "..." 菜单。
+    private func columnHeaderCard<MenuContent: View>(
+        color: Color,
+        indexText: String,
+        name: String,
+        progressText: String,
+        @ViewBuilder menuContent: () -> MenuContent
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Text(indexText)
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(color)
+                Text(name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if MenuContent.self != EmptyView.self {
+                    Menu {
+                        menuContent()
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(SeqraTheme.textSecondary)
+                            .frame(width: 20, height: 20)
+                            .contentShape(Rectangle())
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                }
+            }
+            Text(progressText)
+                .font(.system(size: 10))
+                .foregroundStyle(SeqraTheme.textTertiary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .overlay(alignment: .top) {
+            UnevenRoundedRectangle(topLeadingRadius: SeqraTheme.radiusCard, topTrailingRadius: SeqraTheme.radiusCard)
+                .fill(color)
+                .frame(height: 3)
+        }
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    private func columnHeaderCard(
+        color: Color,
+        indexText: String,
+        name: String,
+        progressText: String
+    ) -> some View {
+        columnHeaderCard(color: color, indexText: indexText, name: name, progressText: progressText) {
+            EmptyView()
+        }
+    }
+
+    /// "+ 添加分支" 虚框列。
+    private func addBranchColumn(space: ProjectRecord) -> some View {
+        Button {
+            branchNameDraft = ""
+            addingBranchSpaceID = space.id
+        } label: {
+            VStack(spacing: 6) {
+                Image(systemName: "plus")
+                    .font(.system(size: 14, weight: .medium))
+                Text("添加分支")
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(SeqraTheme.textTertiary)
+            .frame(width: columnWidth, height: 120)
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - 任务小卡（画布）
+
+    private func taskCard(_ task: PlannerTask) -> some View {
+        let isDone = task.status == .done
+        let isSelected = appState.selectedTask?.id == task.id
+        return Button {
+            appState.selectTask(task)
+        } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .top, spacing: 6) {
+                    Text(task.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                        .strikethrough(isDone)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    TagChip(
+                        task.priority.rawValue,
+                        background: SeqraTheme.priorityColor(task.priority).opacity(0.14),
+                        textColor: SeqraTheme.priorityColor(task.priority)
+                    )
+                }
+                HStack {
+                    Text(task.status.rawValue)
+                        .font(.system(size: 10))
+                        .foregroundStyle(SeqraTheme.statusColor(task.status))
+                    Spacer()
+                    Text(taskDateText(task))
+                        .font(.system(size: 10))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? SeqraTheme.accentSoft.opacity(0.5) : SeqraTheme.cardBackground,
+                in: RoundedRectangle(cornerRadius: 10)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .strokeBorder(isSelected ? SeqraTheme.accent.opacity(0.4) : SeqraTheme.cardBorder, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .contextMenu { taskContextMenu(task) }
+    }
+
+    // MARK: - 列底 "+ 添加任务"（虚线框 → 内联输入）
+
+    private func addTaskRow(columnKey: String, spaceID: UUID, moduleID: UUID?) -> some View {
+        Group {
+            if addingTaskColumnKey == columnKey {
+                HStack(spacing: 6) {
+                    TextField("任务标题", text: $newTaskTitle)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11))
+                        .focused($newTaskFieldFocused)
+                        .onSubmit { commitNewTask(spaceID: spaceID, moduleID: moduleID) }
+                    Button("添加") { commitNewTask(spaceID: spaceID, moduleID: moduleID) }
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SeqraTheme.accentDeep)
+                        .disabled(newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(.plain)
+                    Button("取消") {
+                        addingTaskColumnKey = nil
+                        newTaskTitle = ""
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .buttonStyle(.plain)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
+                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                .overlay(
+                    RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                        .strokeBorder(SeqraTheme.accent.opacity(0.4), lineWidth: 1)
+                )
+                .onAppear { newTaskFieldFocused = true }
+            } else {
+                Button {
+                    newTaskTitle = ""
+                    addingTaskColumnKey = columnKey
+                } label: {
+                    Text("＋ 添加任务")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 30)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                                .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                                .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
+                        )
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func commitNewTask(spaceID: UUID, moduleID: UUID?) {
+        let title = newTaskTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !title.isEmpty else { return }
+        let order = (store.tasks.map(\.order).max() ?? 0) + 10
+        let task = PlannerTask(
+            id: UUID(),
+            title: title,
+            owner: "我",
+            start: Date().startOfDay,
+            end: Date().startOfDay,
+            order: order,
+            priority: .medium,
+            status: .todo,
+            noteColor: .paper,
+            note: "",
+            deletedAt: nil,
+            spaceID: spaceID,
+            spaceModuleID: moduleID
+        )
+        store.addTask(task)
+        newTaskTitle = ""
+        addingTaskColumnKey = nil
+    }
+
+    // MARK: - 任务通用（右键菜单 / 状态切换 / 日期文案）
+
+    @ViewBuilder
+    private func taskContextMenu(_ task: PlannerTask) -> some View {
+        Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
+            store.toggleFocus(taskID: task.id)
+        }
+        Divider()
+        Button("移到回收站", role: .destructive) {
+            store.moveToTrash(task)
+            if appState.selectedTask?.id == task.id {
+                appState.clearTaskSelection()
+            }
+        }
+    }
+
+    private func toggleTaskDone(_ task: PlannerTask) {
+        var updated = task
+        updated.status = task.status == .done ? .todo : .done
+        store.updateTask(updated)
+        if appState.selectedTask?.id == task.id {
+            appState.selectTask(updated)
+        }
+    }
+
+    private func taskDateText(_ task: PlannerTask) -> String {
+        let calendar = Calendar.planner
+        if task.end.startOfDay == Date().startOfDay {
+            return "今天"
+        }
+        return "\(calendar.component(.month, from: task.end))月\(calendar.component(.day, from: task.end))日"
+    }
+
+    // MARK: - 共享小件
+
+    private func spaceIconBlock(space: ProjectRecord, index: Int, size: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: 8)
+            .fill(spaceColor(space, index: index))
+            .frame(width: size, height: size)
+            .overlay {
+                Image(systemName: "target")
+                    .font(.system(size: size * 0.44, weight: .semibold))
+                    .foregroundStyle(.white)
+            }
+    }
+
+    // MARK: - 列表视图
+
+    private func listView(space: ProjectRecord) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
+                    spaceListHeaderRow(space: space)
+
+                    let modules = modulesFor(space)
+                    ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
+                        branchListSection(module: module, index: index)
+                    }
+                    if modules.isEmpty {
+                        Text("还没有分支，可以从右上角菜单新建分支。")
+                            .font(.system(size: 11))
+                            .foregroundStyle(SeqraTheme.textTertiary)
+                            .padding(.leading, 30)
+                    }
+
+                    let unassigned = unassignedTasks(for: space)
+                    if !unassigned.isEmpty {
+                        unassignedListSection(tasks: unassigned)
+                    }
+                }
+                .padding(16)
+                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+                .overlay(
+                    RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                        .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                )
+
+                unclassifiedListSection
+            }
+            .padding(SeqraTheme.spacing24)
+        }
+    }
+
+    private func spaceListHeaderRow(space: ProjectRecord) -> some View {
+        HStack(spacing: 10) {
+            spaceIconBlock(space: space, index: spaceIndex(space), size: 28)
+            Text(space.name)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+                .lineLimit(1)
+            TagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
+            Spacer()
+            let stats = store.spaceStats(for: space)
+            Text("\(stats.done)/\(stats.total) 完成")
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+                .monospacedDigit()
+            Menu {
+                Button("重命名空间") { editingSpace = space }
+                Button("新建分支") {
+                    branchNameDraft = ""
+                    addingBranchSpaceID = space.id
+                }
+                Divider()
+                Button("删除空间", role: .destructive) { deletingSpace = space }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .frame(width: 24, height: 24)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+    }
+
+    private func branchListSection(module: SpaceModuleRecord, index: Int) -> some View {
+        let color = SeqraTheme.branchHeaderColor(at: index)
+        let tasks = tasksFor(module)
+        let done = tasks.filter { $0.status == .done }.count
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(color)
+                    .frame(width: 8, height: 8)
+                Text(module.name)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(1)
+                Text("\(done)/\(tasks.count) 完成")
+                    .font(.system(size: 10))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .monospacedDigit()
+                Spacer()
+                Menu {
+                    Button("重命名分支") {
+                        moduleNameDraft = module.name
+                        renamingModule = module
+                    }
+                    Divider()
+                    Button("删除分支", role: .destructive) { deletingModule = module }
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+            }
+            .padding(.leading, 12)
+
+            if tasks.isEmpty {
+                Text("暂无任务")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .padding(.leading, 30)
+            } else {
+                ForEach(tasks) { task in
+                    listTaskRow(task)
+                        .padding(.leading, 24)
+                }
+            }
+        }
+    }
+
+    /// 未分配分支区（列表视图）。
+    private func unassignedListSection(tasks: [PlannerTask]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(SeqraTheme.textTertiary)
+                    .frame(width: 8, height: 8)
+                Text("未分配分支")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                Text("\(tasks.count) 个任务")
+                    .font(.system(size: 10))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .monospacedDigit()
+                Spacer()
+            }
+            .padding(.leading, 12)
+
+            ForEach(tasks) { task in
+                listTaskRow(task)
+                    .padding(.leading, 24)
+            }
+        }
+    }
+
+    /// 暂不分类区（spaceID == nil 的任务）。
+    private var unclassifiedListSection: some View {
+        Group {
+            if !unclassifiedTasks.isEmpty {
+                VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+                    Text("暂不分类")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    ForEach(unclassifiedTasks) { task in
+                        listTaskRow(task)
+                    }
+                }
+            }
+        }
+    }
+
+    private func listTaskRow(_ task: PlannerTask) -> some View {
+        TaskRow(
+            task: task,
+            dateText: taskDateText(task),
+            isSelected: appState.selectedTask?.id == task.id,
+            onToggle: { toggleTaskDone(task) },
+            onSelect: { appState.selectTask(task) },
+            contextMenu: { taskContextMenu(task) }
+        )
+    }
+}
+
+// MARK: - 编辑空间弹窗（名称 / 描述 / 颜色）
+
+/// 根卡 "..." → 重命名空间弹窗。色板与 SpaceCreateSheet 预设一致。
+struct SpaceEditSheet: View {
+    @EnvironmentObject private var store: PlannerStore
+    @Environment(\.dismiss) private var dismiss
+
+    let space: ProjectRecord
+
+    @State private var name: String
+    @State private var spaceDescription: String
+    @State private var selectedColorHex: String?
+
+    init(space: ProjectRecord) {
+        self.space = space
+        _name = State(initialValue: space.name)
+        _spaceDescription = State(initialValue: space.description ?? "")
+        _selectedColorHex = State(initialValue: space.color ?? SpaceCreateSheet.presetColorHexes.first)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("编辑空间")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Button("取消") { dismiss() }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 14)
+
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("名称")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    TextField("空间名称", text: $name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                        )
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("描述")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    TextField("一句话描述这个空间（可留空）", text: $spaceDescription)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                        )
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("颜色")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                    HStack(spacing: 10) {
+                        ForEach(SpaceCreateSheet.presetColorHexes, id: \.self) { hex in
+                            let color = Color(hexString: hex) ?? SeqraTheme.accent
+                            let isSelected = selectedColorHex == hex
+                            Button {
+                                selectedColorHex = hex
+                            } label: {
+                                Circle()
+                                    .fill(color)
+                                    .frame(width: 20, height: 20)
+                                    .overlay {
+                                        if isSelected {
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 9, weight: .bold))
+                                                .foregroundStyle(.white)
+                                        }
+                                    }
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(Color.white.opacity(isSelected ? 0.9 : 0), lineWidth: 2)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+
+            HStack {
+                Spacer()
+                Button("保存") { save() }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, SeqraTheme.spacing20)
+            .padding(.bottom, 18)
+        }
+        .frame(width: 360)
+        .background(SeqraTheme.panelBackground)
+    }
+
+    private func save() {
+        let trimmedDescription = spaceDescription.trimmingCharacters(in: .whitespacesAndNewlines)
+        store.updateSpaceProfile(
+            space.id,
+            name: name,
+            description: trimmedDescription.isEmpty ? nil : trimmedDescription,
+            color: selectedColorHex
+        )
+        dismiss()
+    }
+}
+
+// MARK: - PlannerStore 扩展（Space 页专用）
+
+extension PlannerStore {
+    /// 更新 Space 的名称 / 描述 / 颜色。
+    /// 先写入内存记录，再复用 `renameSpace` 的全量记录持久化通道落库。
+    func updateSpaceProfile(_ id: UUID, name: String, description: String?, color: String?) {
+        guard let index = spaces.firstIndex(where: { $0.id == id && $0.deletedAt == nil }) else { return }
+        spaces[index].description = description
+        spaces[index].color = color
+        spaces[index].updatedAt = Date()
+        renameSpace(id, name: name)
+    }
+}

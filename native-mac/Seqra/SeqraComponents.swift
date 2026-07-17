@@ -1,0 +1,585 @@
+import SwiftUI
+
+/// Seqra 2.0 共享组件库（spec §1.4 通用组件）。
+///
+/// 本文件聚合 Phase B 及后续 Phase C/D/E 复用的基础组件：
+/// SectionLabel / TagChip / StatCard / ProgressBar / ProgressRing /
+/// TaskCheckbox / TaskRow / PrimaryButtonStyle / SecondaryButtonStyle /
+/// DonutChart / EmptyStateView / FlowLayout，以及 `Color.init?(hexString:)`。
+/// 所有视觉一律走 SeqraTheme token，禁止硬编码 hex。
+
+// MARK: - SectionLabel（自 RouteWorkspaceView 迁出）
+
+/// 区块小标题：11 semibold + textTertiary（spec §2.2-3 "我的空间"等区块标题）。
+struct SectionLabel: View {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(SeqraTheme.textTertiary)
+            .padding(.horizontal, 8)
+    }
+}
+
+// MARK: - TagChip
+
+/// 标签胶囊 chip：浅色底 + 同色深文字，11 medium，padding 6/2，radius 5（spec §1.4）。
+struct TagChip: View {
+    let text: String
+    let palette: SeqraTheme.TagPalette
+
+    /// 自定义色板。
+    init(_ text: String, palette: SeqraTheme.TagPalette) {
+        self.text = text
+        self.palette = palette
+    }
+
+    /// 按分类 key 自动取色板（SeqraTheme.tagPalette(for:)），未知 key 回落灰色。
+    init(_ text: String, key: String) {
+        self.init(text, palette: SeqraTheme.tagPalette(for: key))
+    }
+
+    /// 自定义双色。
+    init(_ text: String, background: Color, textColor: Color) {
+        self.init(text, palette: SeqraTheme.TagPalette(background: background, text: textColor))
+    }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(palette.text)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(palette.background, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
+    }
+}
+
+// MARK: - StatCard
+
+/// 统计卡：白卡 12 圆角 + 1px cardBorder。
+/// 上 = label(11 secondary)，中 = 大数字(26 bold)+单位，下 = 趋势小字(彩色) 或迷你柱图（spec §1.4）。
+struct StatCard: View {
+    /// 趋势小字（如 "较上周 +12%"），彩色。
+    struct Trend {
+        let text: String
+        let color: Color
+
+        init(_ text: String, color: Color) {
+            self.text = text
+            self.color = color
+        }
+    }
+
+    let label: String
+    let value: String
+    /// 数值后的单位小字（如 "小时"、"%"），可空。
+    var unit: String? = nil
+    /// 趋势小字；与 miniBars 同时提供时优先画柱图。
+    var trend: Trend? = nil
+    /// 迷你柱图数据（0...1 归一化，不足/超出会被钳制），非空时替代趋势区。
+    var miniBars: [Double]? = nil
+    /// 迷你柱图颜色（pastel 呈现：实际渲染为 0.55 不透明度）。
+    var miniBarColor: Color = SeqraTheme.accent
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text(value)
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .monospacedDigit()
+                if let unit {
+                    Text(unit)
+                        .font(.system(size: 12))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                }
+            }
+
+            if let miniBars, !miniBars.isEmpty {
+                miniBarRow(miniBars)
+            } else if let trend {
+                Text(trend.text)
+                    .font(.system(size: 11))
+                    .foregroundStyle(trend.color)
+            } else {
+                // 保持卡片高度一致的占位行。
+                Text(" ")
+                    .font(.system(size: 11))
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+        )
+    }
+
+    /// 迷你柱图：柱宽 8，radius 2，pastel 色（spec §1.4）。
+    private func miniBarRow(_ bars: [Double]) -> some View {
+        HStack(alignment: .bottom, spacing: 3) {
+            ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
+                let clamped = max(0.04, min(1, bar))
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(miniBarColor.opacity(0.55))
+                    .frame(width: 8, height: 20 * clamped + 2)
+            }
+        }
+        .frame(height: 22, alignment: .bottom)
+    }
+}
+
+// MARK: - ProgressBar
+
+/// 进度条：高 5，radius 2.5，轨道 progressTrack，填充 accent（完成态用 success）（spec §1.4）。
+struct ProgressBar: View {
+    /// 0...1，超界自动钳制。
+    let value: Double
+    var tint: Color = SeqraTheme.accent
+    var height: CGFloat = 5
+
+    var body: some View {
+        GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(SeqraTheme.progressTrack)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: geo.size.width * max(0, min(1, value)))
+            }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - ProgressRing
+
+/// 进度环（任务详情右上）：圆环 56dp，轨道 progressTrack 宽 6，
+/// 填充 accent 渐变，中心百分比 13 bold（spec §1.4）。
+struct ProgressRing: View {
+    /// 0...1，超界自动钳制。
+    let progress: Double
+    /// 圆环直径，默认 56。
+    var size: CGFloat = 56
+    /// 环宽，默认 6。
+    var lineWidth: CGFloat = 6
+    /// 填充起始色。
+    var tint: Color = SeqraTheme.accent
+    /// 渐变结束色；nil 时纯色填充。
+    var gradientTint: Color? = SeqraTheme.accentDeep
+    /// 中心文案；nil 时显示百分比。
+    var centerText: String? = nil
+
+    var body: some View {
+        let clamped = max(0, min(1, progress))
+        return ZStack {
+            Circle()
+                .stroke(SeqraTheme.progressTrack, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: clamped)
+                .stroke(fillStyle, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text(centerText ?? "\(Int(clamped * 100))%")
+                .font(.system(size: 13, weight: .bold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+                .monospacedDigit()
+                .minimumScaleFactor(0.6)
+                .lineLimit(1)
+        }
+        .frame(width: size, height: size)
+    }
+
+    private var fillStyle: AnyShapeStyle {
+        if let gradientTint {
+            return AnyShapeStyle(
+                LinearGradient(
+                    colors: [tint, gradientTint],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+        }
+        return AnyShapeStyle(tint)
+    }
+}
+
+// MARK: - TaskCheckbox
+
+/// 任务 checkbox：未完成 = 灰描边圆；完成 = accent 实底白勾（spec §1.4）。
+/// `onToggle` 为 nil 时退化为纯展示。
+struct TaskCheckbox: View {
+    let isDone: Bool
+    var onToggle: (() -> Void)? = nil
+    var size: CGFloat = 16
+
+    var body: some View {
+        Button {
+            onToggle?()
+        } label: {
+            ZStack {
+                if isDone {
+                    Circle()
+                        .fill(SeqraTheme.accent)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: size * 0.56, weight: .bold))
+                        .foregroundStyle(.white)
+                } else {
+                    Circle()
+                        .strokeBorder(SeqraTheme.textTertiary, lineWidth: 1.5)
+                }
+            }
+            .frame(width: size, height: size)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(onToggle == nil)
+        .accessibilityLabel(isDone ? "标记为未完成" : "标记为完成")
+    }
+}
+
+// MARK: - TaskRow
+
+/// 标准任务行：checkbox + 标题 + 分类 chip + 日期 + 优先级点（spec §1.4，行高 36–44）。
+///
+/// 泛型 `ContextMenuContent` 为右键菜单槽；用不带 `contextMenu:` 的便利构造时无右键菜单。
+/// 数据展示完全由调用方注入（chip/日期文案），组件不直接依赖 PlannerStore。
+struct TaskRow<ContextMenuContent: View>: View {
+    let task: PlannerTask
+    /// 右侧分类 chip 文案；nil 不显示。
+    var chipText: String? = nil
+    /// chip 取色 key（SeqraTheme.tagPalette(for:)）。
+    var chipKey: String = "default"
+    /// 右侧日期文案；nil 时默认显示 task.end 的 "M/d"。
+    var dateText: String? = nil
+    var showsPriorityDot: Bool = true
+    var isSelected: Bool = false
+    /// checkbox 回调；nil 时 checkbox 不可点。
+    var onToggle: (() -> Void)? = nil
+    var onSelect: () -> Void
+    @ViewBuilder var contextMenu: () -> ContextMenuContent
+
+    init(
+        task: PlannerTask,
+        chipText: String? = nil,
+        chipKey: String = "default",
+        dateText: String? = nil,
+        showsPriorityDot: Bool = true,
+        isSelected: Bool = false,
+        onToggle: (() -> Void)? = nil,
+        onSelect: @escaping () -> Void,
+        @ViewBuilder contextMenu: @escaping () -> ContextMenuContent
+    ) {
+        self.task = task
+        self.chipText = chipText
+        self.chipKey = chipKey
+        self.dateText = dateText
+        self.showsPriorityDot = showsPriorityDot
+        self.isSelected = isSelected
+        self.onToggle = onToggle
+        self.onSelect = onSelect
+        self.contextMenu = contextMenu
+    }
+
+    var body: some View {
+        if ContextMenuContent.self == EmptyView.self {
+            rowButton
+        } else {
+            rowButton
+                .contextMenu { contextMenu() }
+        }
+    }
+
+    private var rowButton: some View {
+        Button(action: onSelect) {
+            HStack(spacing: 10) {
+                TaskCheckbox(isDone: task.status == .done, onToggle: onToggle)
+
+                Text(task.title)
+                    .font(.system(size: 12))
+                    .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                    .strikethrough(task.status == .done)
+                    .lineLimit(1)
+
+                if let chipText {
+                    TagChip(chipText, key: chipKey)
+                }
+
+                Spacer(minLength: 8)
+
+                Text(dateText ?? Self.monthDay(task.end))
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .monospacedDigit()
+
+                if showsPriorityDot {
+                    Circle()
+                        .fill(SeqraTheme.priorityColor(task.priority))
+                        .frame(width: 6, height: 6)
+                }
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 38)
+            .background(
+                isSelected ? SeqraTheme.accentSoft : SeqraTheme.cardBackground,
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .strokeBorder(isSelected ? Color.clear : SeqraTheme.cardBorder, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// "M/d" 短日期。
+    static func monthDay(_ date: Date) -> String {
+        let calendar = Calendar.planner
+        return "\(calendar.component(.month, from: date))/\(calendar.component(.day, from: date))"
+    }
+}
+
+extension TaskRow where ContextMenuContent == EmptyView {
+    /// 无右键菜单的便利构造。
+    init(
+        task: PlannerTask,
+        chipText: String? = nil,
+        chipKey: String = "default",
+        dateText: String? = nil,
+        showsPriorityDot: Bool = true,
+        isSelected: Bool = false,
+        onToggle: (() -> Void)? = nil,
+        onSelect: @escaping () -> Void
+    ) {
+        self.init(
+            task: task,
+            chipText: chipText,
+            chipKey: chipKey,
+            dateText: dateText,
+            showsPriorityDot: showsPriorityDot,
+            isSelected: isSelected,
+            onToggle: onToggle,
+            onSelect: onSelect,
+            contextMenu: { EmptyView() }
+        )
+    }
+}
+
+// MARK: - Button Styles
+
+/// 主按钮：accent 实底白字，radius 8，高 28（spec §1.4，如 "＋ 新建任务"）。
+struct PrimaryButtonStyle: ButtonStyle {
+    var height: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(
+                SeqraTheme.accent.opacity(configuration.isPressed ? 0.82 : 1),
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+    }
+}
+
+/// 次按钮：白底 + cardBorder 描边 + textPrimary 文字，radius 8（spec §1.4）。
+struct SecondaryButtonStyle: ButtonStyle {
+    var height: CGFloat = 28
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(SeqraTheme.textPrimary)
+            .padding(.horizontal, 12)
+            .frame(height: height)
+            .background(
+                SeqraTheme.cardBackground.opacity(configuration.isPressed ? 0.6 : 1),
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+    }
+}
+
+// MARK: - DonutChart
+
+/// Donut 分段。
+struct DonutSegment: Equatable {
+    let value: Double
+    let color: Color
+
+    init(_ value: Double, color: Color) {
+        self.value = value
+        self.color = color
+    }
+}
+
+/// 环形占比图（空间详情任务概览：已完成绿/进行中蓝/待处理黄，中心总任务数）（spec §2.5-5）。
+/// 全部为 0 时只显示轨道环。SwiftUI 原生绘制，无第三方依赖。
+struct DonutChart<Center: View>: View {
+    let segments: [DonutSegment]
+    var size: CGFloat = 88
+    var lineWidth: CGFloat = 10
+    @ViewBuilder var center: () -> Center
+
+    init(
+        segments: [DonutSegment],
+        size: CGFloat = 88,
+        lineWidth: CGFloat = 10,
+        @ViewBuilder center: @escaping () -> Center
+    ) {
+        self.segments = segments
+        self.size = size
+        self.lineWidth = lineWidth
+        self.center = center
+    }
+
+    var body: some View {
+        let total = segments.map(\.value).reduce(0, +)
+        return ZStack {
+            Circle()
+                .stroke(SeqraTheme.progressTrack, lineWidth: lineWidth)
+            if total > 0 {
+                ringSegments(total: total)
+            }
+            center()
+        }
+        .frame(width: size, height: size)
+    }
+
+    private func ringSegments(total: Double) -> some View {
+        let ranges = segmentRanges(total: total)
+        return ForEach(Array(ranges.enumerated()), id: \.offset) { _, item in
+            Circle()
+                .trim(from: item.start, to: item.end)
+                .stroke(item.color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .butt))
+                .rotationEffect(.degrees(-90))
+        }
+    }
+
+    private func segmentRanges(total: Double) -> [(start: CGFloat, end: CGFloat, color: Color)] {
+        var cumulative = 0.0
+        return segments.map { segment in
+            let start = cumulative / total
+            cumulative += segment.value
+            return (start, cumulative / total, segment.color)
+        }
+    }
+}
+
+extension DonutChart where Center == EmptyView {
+    init(segments: [DonutSegment], size: CGFloat = 88, lineWidth: CGFloat = 10) {
+        self.init(segments: segments, size: size, lineWidth: lineWidth) { EmptyView() }
+    }
+}
+
+// MARK: - EmptyStateView
+
+/// 空态：textTertiary 图标 + 11 号说明文字，居中（spec §1.4）。
+struct EmptyStateView: View {
+    let icon: String
+    let text: String
+    /// 可选补充说明（11 tertiary）。
+    var detail: String? = nil
+
+    var body: some View {
+        VStack(spacing: SeqraTheme.spacing8) {
+            Image(systemName: icon)
+                .font(.system(size: 28, weight: .light))
+                .foregroundStyle(SeqraTheme.textTertiary)
+            Text(text)
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textTertiary)
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 40)
+    }
+}
+
+// MARK: - FlowLayout
+
+/// 横向流式布局（标签 chips 换行用）。macOS 13+ Layout 协议。
+struct FlowLayout: Layout {
+    var spacing: CGFloat = 6
+    var rowSpacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let maxWidth = proposal.width ?? .infinity
+        var rows: [CGFloat] = [0] // 每行高度
+        var currentX: CGFloat = 0
+        var maxX: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > 0, currentX + size.width > maxWidth {
+                currentX = 0
+                rows.append(0)
+            }
+            currentX += size.width + spacing
+            maxX = max(maxX, currentX - spacing)
+            rows[rows.count - 1] = max(rows[rows.count - 1], size.height)
+        }
+
+        let height = rows.reduce(0, +) + rowSpacing * CGFloat(max(0, rows.count - 1))
+        return CGSize(width: min(maxX, maxWidth), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        var currentX = bounds.minX
+        var currentY = bounds.minY
+        var rowHeight: CGFloat = 0
+
+        for subview in subviews {
+            let size = subview.sizeThatFits(.unspecified)
+            if currentX > bounds.minX, currentX + size.width > bounds.maxX {
+                currentX = bounds.minX
+                currentY += rowHeight + rowSpacing
+                rowHeight = 0
+            }
+            subview.place(
+                at: CGPoint(x: currentX, y: currentY),
+                proposal: ProposedViewSize(size)
+            )
+            currentX += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+// MARK: - Color Hex String
+
+extension Color {
+    /// "#RRGGBB" / "RRGGBB" 十六进制字符串取色；非法输入返回 nil。
+    init?(hexString: String) {
+        var value = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.hasPrefix("#") {
+            value.removeFirst()
+        }
+        guard value.count == 6, let rgb = UInt32(value, radix: 16) else {
+            return nil
+        }
+        self = .hex(rgb)
+    }
+}

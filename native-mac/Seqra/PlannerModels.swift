@@ -25,7 +25,6 @@ enum TaskSortMode: String, CaseIterable, Identifiable {
     case dueDate
     case priority
     case status
-    case module
     case owner
 
     var id: String { rawValue }
@@ -37,7 +36,6 @@ enum TaskSortMode: String, CaseIterable, Identifiable {
         case .dueDate: return "截止日期"
         case .priority: return "优先级"
         case .status: return "状态"
-        case .module: return "模块"
         case .owner: return "负责人"
         }
     }
@@ -49,7 +47,6 @@ enum TaskSortMode: String, CaseIterable, Identifiable {
         case .dueDate: return "按任务结束日期排序"
         case .priority: return "按高、中、低优先级排序"
         case .status: return "按任务推进状态排序"
-        case .module: return "按任务模块名称排序"
         case .owner: return "按负责人名称排序"
         }
     }
@@ -82,32 +79,6 @@ enum TaskPriority: String, CaseIterable, Codable, Identifiable {
     case low = "低"
 
     var id: String { rawValue }
-
-    var color: Color {
-        switch self {
-        case .high:
-            return Color(red: 0.72, green: 0.20, blue: 0.17)
-        case .medium:
-            return Color(red: 0.89, green: 0.73, blue: 0.36)
-        case .low:
-            return Color(red: 0.33, green: 0.53, blue: 0.44)
-        }
-    }
-
-    var foreground: Color {
-        self == .medium ? Color(red: 0.20, green: 0.16, blue: 0.06) : .white
-    }
-
-    var stripColor: Color {
-        switch self {
-        case .high:
-            return Color(red: 0.88, green: 0.19, blue: 0.16)
-        case .medium:
-            return Color(red: 0.93, green: 0.68, blue: 0.18)
-        case .low:
-            return Color(red: 0.22, green: 0.64, blue: 0.39)
-        }
-    }
 }
 
 enum TaskStatus: String, CaseIterable, Codable, Identifiable {
@@ -177,7 +148,6 @@ enum NoteColor: String, CaseIterable, Codable, Identifiable {
 struct PlannerTask: Codable, Identifiable, Equatable {
     var id: UUID
     var title: String
-    var module: String
     var owner: String
     var start: Date
     var end: Date
@@ -192,13 +162,22 @@ struct PlannerTask: Codable, Identifiable, Equatable {
     var version: Int
     var syncStatus: SyncStatus
     var lastModifiedBy: String
+    /// Product-level Space root. Persisted as tasks.project_id.
+    var spaceID: UUID?
+    /// One-level Space Module relation. Persisted as tasks.space_module_id.
+    var spaceModuleID: UUID?
+    /// Cycle relation. Persisted as tasks.cycle_id.
+    var cycleID: UUID?
+    /// A Task Step is represented by a child Task pointing at its parent.
+    var parentTaskID: UUID?
+    /// Stable sibling order for Task Steps.
+    var stepOrder: Double
 
     var isDeleted: Bool { deletedAt != nil }
 
     init(
         id: UUID,
         title: String,
-        module: String,
         owner: String,
         start: Date,
         end: Date,
@@ -212,11 +191,15 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         updatedAt: Date = Date(),
         version: Int = 1,
         syncStatus: SyncStatus = .synced,
-        lastModifiedBy: String = "local_user"
+        lastModifiedBy: String = "local_user",
+        spaceID: UUID? = nil,
+        spaceModuleID: UUID? = nil,
+        cycleID: UUID? = nil,
+        parentTaskID: UUID? = nil,
+        stepOrder: Double = 0
     ) {
         self.id = id
         self.title = title
-        self.module = module
         self.owner = owner
         self.start = start
         self.end = end
@@ -231,12 +214,16 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         self.version = version
         self.syncStatus = syncStatus
         self.lastModifiedBy = lastModifiedBy
+        self.spaceID = spaceID
+        self.spaceModuleID = spaceModuleID
+        self.cycleID = cycleID
+        self.parentTaskID = parentTaskID
+        self.stepOrder = stepOrder
     }
 
     enum CodingKeys: String, CodingKey {
         case id
         case title
-        case module
         case owner
         case start
         case end
@@ -251,13 +238,17 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         case version
         case syncStatus
         case lastModifiedBy
+        case spaceID
+        case spaceModuleID
+        case cycleID
+        case parentTaskID
+        case stepOrder
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(UUID.self, forKey: .id)
         title = try container.decode(String.self, forKey: .title)
-        module = try container.decode(String.self, forKey: .module)
         owner = try container.decode(String.self, forKey: .owner)
         start = try container.decode(Date.self, forKey: .start)
         end = try container.decode(Date.self, forKey: .end)
@@ -272,12 +263,59 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         version = try container.decodeIfPresent(Int.self, forKey: .version) ?? 1
         syncStatus = try container.decodeIfPresent(SyncStatus.self, forKey: .syncStatus) ?? .synced
         lastModifiedBy = try container.decodeIfPresent(String.self, forKey: .lastModifiedBy) ?? "local_user"
+        spaceID = try container.decodeIfPresent(UUID.self, forKey: .spaceID)
+        spaceModuleID = try container.decodeIfPresent(UUID.self, forKey: .spaceModuleID)
+        cycleID = try container.decodeIfPresent(UUID.self, forKey: .cycleID)
+        parentTaskID = try container.decodeIfPresent(UUID.self, forKey: .parentTaskID)
+        stepOrder = try container.decodeIfPresent(Double.self, forKey: .stepOrder) ?? 0
     }
 }
 
 struct PlannerData: Codable {
     var tasks: [PlannerTask]
-    var modules: [String]
+}
+
+// MARK: - Seqra 2.0 Core Models
+
+/// Product-level Space. Mirrors ProjectRecord for the UI layer.
+struct Space: Identifiable, Equatable, Codable {
+    var id: UUID
+    var name: String
+    var icon: String?
+    var color: String?
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+}
+
+/// Space Module for task categorization within a Space.
+struct SpaceModule: Identifiable, Equatable, Codable {
+    var id: UUID
+    var spaceID: UUID
+    var name: String
+    var sortOrder: Int
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+}
+
+/// A time-boxed execution cycle within a Space.
+struct Cycle: Identifiable, Equatable, Codable {
+    enum CycleType: String, Codable, CaseIterable, Identifiable {
+        case week
+        case month
+        case quarter
+
+        var id: String { rawValue }
+    }
+
+    var id: UUID
+    var spaceID: UUID
+    var type: CycleType
+    var startDate: Date
+    var endDate: Date
+    var createdAt: Date
+    var updatedAt: Date
 }
 
 extension Calendar {

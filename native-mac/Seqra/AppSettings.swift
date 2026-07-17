@@ -63,6 +63,62 @@ enum SeqraAppearanceMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// A visual preset is a local UI preference. It never changes task data or
+/// sync payloads; it only supplies the product's directional accent.
+enum SeqraColorPreset: String, CaseIterable, Identifiable {
+    case lilac
+    case ocean
+    case evergreen
+    case coral
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .lilac: return "雾紫"
+        case .ocean: return "海蓝"
+        case .evergreen: return "松绿"
+        case .coral: return "珊瑚"
+        }
+    }
+
+    var lightAccent: NSColor {
+        switch self {
+        case .lilac: return NSColor(srgbRed: 0.43, green: 0.32, blue: 0.88, alpha: 1)
+        case .ocean: return NSColor(srgbRed: 0.16, green: 0.55, blue: 0.92, alpha: 1)
+        case .evergreen: return NSColor(srgbRed: 0.14, green: 0.56, blue: 0.38, alpha: 1)
+        case .coral: return NSColor(srgbRed: 0.86, green: 0.35, blue: 0.39, alpha: 1)
+        }
+    }
+
+    var darkAccent: NSColor {
+        switch self {
+        case .lilac: return NSColor(srgbRed: 0.66, green: 0.55, blue: 1.0, alpha: 1)
+        case .ocean: return NSColor(srgbRed: 0.40, green: 0.70, blue: 1.0, alpha: 1)
+        case .evergreen: return NSColor(srgbRed: 0.36, green: 0.78, blue: 0.56, alpha: 1)
+        case .coral: return NSColor(srgbRed: 1.0, green: 0.52, blue: 0.56, alpha: 1)
+        }
+    }
+}
+
+enum SeqraSurfacePreset: String, CaseIterable, Identifiable {
+    case mist
+    case paper
+    case night
+
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .mist: return "浅雾"
+        case .paper: return "白纸"
+        case .night: return "深夜"
+        }
+    }
+
+    var appearanceMode: SeqraAppearanceMode {
+        self == .night ? .dark : .light
+    }
+}
+
 enum SeqraTaskDensitySetting: String, CaseIterable, Identifiable {
     case overview
     case standard
@@ -90,6 +146,8 @@ enum AppSettings {
         static let automaticDailyBackup = "seqra.settings.automaticDailyBackup"
         static let backupRetentionCount = "seqra.settings.backupRetentionCount"
         static let appearanceMode = "seqra.settings.appearanceMode"
+        static let colorPreset = "seqra.settings.colorPreset"
+        static let surfacePreset = "seqra.settings.surfacePreset"
         static let taskDensity = "seqra.settings.taskDensity"
         static let taskSortMode = "seqra.settings.taskSortMode"
         static let taskSortDirection = "seqra.settings.taskSortDirection"
@@ -111,7 +169,9 @@ enum AppSettings {
             Keys.automaticDailyBackup: true,
             Keys.backupRetentionCount: 14,
             Keys.appearanceMode: SeqraAppearanceMode.system.rawValue,
-            Keys.taskDensity: SeqraTaskDensitySetting.standard.rawValue,
+            Keys.colorPreset: SeqraColorPreset.lilac.rawValue,
+            Keys.surfacePreset: SeqraSurfacePreset.mist.rawValue,
+            Keys.taskDensity: SeqraTaskDensitySetting.overview.rawValue,
             Keys.taskSortMode: TaskSortMode.manual.rawValue,
             Keys.taskSortDirection: TaskSortDirection.ascending.rawValue,
             Keys.reduceMotion: false
@@ -160,6 +220,14 @@ enum AppSettings {
 
     static var appearanceMode: SeqraAppearanceMode {
         SeqraAppearanceMode(rawValue: UserDefaults.standard.string(forKey: Keys.appearanceMode) ?? "") ?? .system
+    }
+
+    static var colorPreset: SeqraColorPreset {
+        SeqraColorPreset(rawValue: UserDefaults.standard.string(forKey: Keys.colorPreset) ?? "") ?? .lilac
+    }
+
+    static var surfacePreset: SeqraSurfacePreset {
+        SeqraSurfacePreset(rawValue: UserDefaults.standard.string(forKey: Keys.surfacePreset) ?? "") ?? .mist
     }
 
     @MainActor static var currentEffectiveAppearanceMode: SeqraAppearanceMode {

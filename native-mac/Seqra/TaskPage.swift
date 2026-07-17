@@ -1,0 +1,199 @@
+import SwiftUI
+
+/// Seqra 2.0 Task 页（spec §2.6）。
+///
+/// 分组顺序固定：规划中 → 推进中 → 未开始 → 已完成（默认折叠 "已完成 n ▾"）。
+/// 组标题 = 状态名 + 计数；组内优先级 高→中→低，同级按截止日期。
+/// 任务行 = 共享 TaskRow（chip=Space 名、日期、优先级点）；
+/// 右键菜单 = 设为/取消今日重点、编辑（选中后由 ContextPanel 编辑）、移到回收站（确认）。
+struct TaskPage: View {
+    @EnvironmentObject private var store: PlannerStore
+    @EnvironmentObject private var appState: AppState
+    @State private var showCompleted = false
+    @State private var taskPendingTrash: PlannerTask?
+
+    /// 分组顺序（spec §2.6）：规划中 → 推进中 → 未开始 → 已完成。
+    private static let groupOrder: [TaskStatus] = [.planning, .active, .todo, .done]
+
+    var body: some View {
+        ScrollView {
+            if visibleTasks.isEmpty {
+                EmptyStateView(
+                    icon: "checklist",
+                    text: "还没有任务",
+                    detail: "点击右上角「＋ 新建任务」开始规划"
+                )
+            } else {
+                VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                    ForEach(Self.groupOrder.dropLast(), id: \.self) { status in
+                        statusGroup(status)
+                    }
+                    completedGroup
+                }
+                .frame(maxWidth: 860, alignment: .leading)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, SeqraTheme.spacing24)
+                .padding(.vertical, SeqraTheme.spacing20)
+            }
+        }
+        .background(SeqraTheme.appBackground)
+        .alert(
+            "移到回收站？",
+            isPresented: Binding(
+                get: { taskPendingTrash != nil },
+                set: { if !$0 { taskPendingTrash = nil } }
+            ),
+            presenting: taskPendingTrash
+        ) { task in
+            Button("移到回收站", role: .destructive) {
+                store.moveToTrash(task)
+            }
+            Button("取消", role: .cancel) {}
+        } message: { task in
+            Text("「\(task.title)」将移入回收站，15 天后自动彻底删除。")
+        }
+    }
+
+    // MARK: - 分组
+
+    private func statusGroup(_ status: TaskStatus) -> some View {
+        let tasks = tasksWith(status)
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            groupHeader(title: status.rawValue, count: tasks.count)
+
+            if tasks.isEmpty {
+                Text("暂无任务")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .padding(.leading, 4)
+            } else {
+                ForEach(tasks) { task in
+                    taskRow(task)
+                }
+            }
+        }
+    }
+
+    /// 已完成组：默认折叠，标题 "已完成 n ▾"。
+    private var completedGroup: some View {
+        let tasks = tasksWith(.done)
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            Button {
+                withAnimation(SeqraMotion.selection) {
+                    showCompleted.toggle()
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Text("已完成 \(tasks.count)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                    Image(systemName: showCompleted ? "chevron.down" : "chevron.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                    Spacer()
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if showCompleted {
+                if tasks.isEmpty {
+                    Text("暂无已完成任务")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .padding(.leading, 4)
+                } else {
+                    ForEach(tasks) { task in
+                        taskRow(task)
+                    }
+                }
+            }
+        }
+    }
+
+    private func groupHeader(title: String, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+            Text("\(count)")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(SeqraTheme.textTertiary)
+            Spacer()
+        }
+    }
+
+    // MARK: - 任务行（共享 TaskRow + 右键菜单）
+
+    private func taskRow(_ task: PlannerTask) -> some View {
+        TaskRow(
+            task: task,
+            chipText: spaceName(for: task),
+            chipKey: spaceName(for: task) ?? "default",
+            isSelected: appState.selectedTask?.id == task.id,
+            onToggle: { toggleCompletion(task) },
+            onSelect: { appState.selectTask(task) },
+            contextMenu: { taskContextMenu(task) }
+        )
+    }
+
+    @ViewBuilder
+    private func taskContextMenu(_ task: PlannerTask) -> some View {
+        if store.isFocus(task.id) {
+            Button("取消今日重点") {
+                store.toggleFocus(taskID: task.id)
+            }
+        } else {
+            Button("设为今日重点") {
+                store.toggleFocus(taskID: task.id)
+            }
+        }
+        Button("编辑") {
+            appState.selectTask(task)
+        }
+        Divider()
+        Button("移到回收站", role: .destructive) {
+            taskPendingTrash = task
+        }
+    }
+
+    // MARK: - 数据
+
+    /// 全部未删除执行任务（过滤子任务）。
+    private var visibleTasks: [PlannerTask] {
+        store.executionTasks().filter { !$0.isDeleted }
+    }
+
+    /// 组内排序：优先级 高→中→低，同级按截止日期（再按标题稳定排序）。
+    private func tasksWith(_ status: TaskStatus) -> [PlannerTask] {
+        visibleTasks
+            .filter { $0.status == status }
+            .sorted { lhs, rhs in
+                let lp = priorityRank(lhs.priority)
+                let rp = priorityRank(rhs.priority)
+                if lp != rp { return lp < rp }
+                if lhs.end != rhs.end { return lhs.end < rhs.end }
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+    }
+
+    private func priorityRank(_ priority: TaskPriority) -> Int {
+        switch priority {
+        case .high: return 0
+        case .medium: return 1
+        case .low: return 2
+        }
+    }
+
+    private func spaceName(for task: PlannerTask) -> String? {
+        guard let spaceID = task.spaceID else { return nil }
+        return store.spaces.first { $0.id == spaceID }?.name
+    }
+
+    /// 勾选完成态：沿用 ContextPanel 同款 updateTask 路径（done ⇄ todo）。
+    private func toggleCompletion(_ task: PlannerTask) {
+        var updated = task
+        updated.status = task.status == .done ? .todo : .done
+        store.updateTask(updated)
+    }
+}

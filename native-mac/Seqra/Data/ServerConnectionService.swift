@@ -2,9 +2,20 @@ import Foundation
 
 struct ServerConnectionService: @unchecked Sendable {
     private static let defaultsKey = AppBrand.serverDefaultsKey
-    private static let expectedSyncGuardVersion = "ios-desktop-field-guard-2026-06-30b"
+    private static let expectedSyncGuardVersion = "seqra-v2-space-step-2026-07-16"
+    private static let syncProtocolVersion = 2
     private let urlSession: URLSession
     private let defaults: UserDefaults
+
+    private struct WorkspaceSyncRequest: Encodable {
+        let tasks: [ServerTaskDTO]
+        let spaces: [ServerSpaceDTO]
+        let spaceModules: [ServerSpaceModuleDTO]
+        let deviceId: String
+        let userId: String
+        let platform: String
+        let syncProtocolVersion: Int
+    }
 
     init(urlSession: URLSession = .shared, defaults: UserDefaults = .standard) {
         let config = URLSessionConfiguration.ephemeral
@@ -179,6 +190,43 @@ struct ServerConnectionService: @unchecked Sendable {
         try await getList("/api/v1/modules")
     }
 
+    func fetchSpaces() async throws -> [ServerSpaceDTO] {
+        try await getList("/api/v1/spaces")
+    }
+
+    func fetchSpaceModules() async throws -> [ServerSpaceModuleDTO] {
+        try await getList("/api/v1/space-modules")
+    }
+
+    func fetchDailyFocusPlacements() async throws -> [DailyTaskPlacement] {
+        try await getList("/api/v1/daily-task-placements")
+            .compactMap { (dto: ServerDailyPlacementDTO) in dto.toDailyTaskPlacement() }
+    }
+
+    @discardableResult
+    func pushDailyFocusMutation(_ mutation: DailyFocusMutation) async throws -> ServerDailyPlacementDTO? {
+        switch mutation.operation {
+        case .add:
+            guard let placement = mutation.placement else { return nil }
+            struct Body: Encodable { let id: String; let date: String; let task_id: String }
+            let result: APIResponse<ServerDailyPlacementDTO> = try await syncPost(
+                "/api/v1/daily-task-placements",
+                body: Body(id: placement.id, date: placement.date, task_id: placement.taskId)
+            )
+            return result.data
+        case .remove:
+            guard let id = mutation.placement?.id else { return nil }
+            let _: APIResponse<ServerDailyPlacementDTO> = try await syncDelete("/api/v1/daily-task-placements/\(id)")
+        case .reorder:
+            guard let date = mutation.date, !mutation.orderItems.isEmpty else { return nil }
+            struct Item: Encodable { let id: String; let sort_order: Int }
+            struct Body: Encodable { let date: String; let items: [Item] }
+            let body = Body(date: date, items: mutation.orderItems.map { Item(id: $0.id, sort_order: $0.sortOrder) })
+            let _: APIResponse<[String: String]> = try await syncPatch("/api/v1/daily-task-placements/reorder", body: body)
+        }
+        return nil
+    }
+
     func listDevices() async throws -> [ServerDeviceDTO] {
         try await getList("/api/v1/devices")
     }
@@ -196,20 +244,38 @@ struct ServerConnectionService: @unchecked Sendable {
         return data
     }
 
-    func pushTasks(_ tasks: [PlannerTask], deviceId: String) async throws -> SyncPushResultDTO {
+    func pushWorkspace(
+        tasks: [PlannerTask],
+        spaces: [ProjectRecord],
+        spaceModules: [SpaceModuleRecord],
+        deviceId: String
+    ) async throws -> SyncPushResultDTO {
         let dtos = tasks.map { ServerTaskDTO.from($0) }
-        let bodyDict: [String: Any] = ["tasks": dtos, "deviceId": deviceId, "userId": "local_user"]
-        let bodyData = try JSONSerialization.data(withJSONObject: bodyDict)
-        let result: APIResponse<SyncPushResultDTO> = try await syncPostData("/api/v1/sync/push", body: bodyData)
+        let request = WorkspaceSyncRequest(
+            tasks: dtos,
+            spaces: spaces.map(ServerSpaceDTO.from),
+            spaceModules: spaceModules.map(ServerSpaceModuleDTO.from),
+            deviceId: deviceId,
+            userId: "local_user",
+            platform: "macos",
+            syncProtocolVersion: Self.syncProtocolVersion
+        )
+        let result: APIResponse<SyncPushResultDTO> = try await syncPost("/api/v1/sync/push", body: request)
         guard let data = result.data else {
             throw ServerConnectionError.invalidURL("sync push response missing data")
         }
         return data
     }
 
+    func pushTasks(_ tasks: [PlannerTask], deviceId: String) async throws -> SyncPushResultDTO {
+        try await pushWorkspace(tasks: tasks, spaces: [], spaceModules: [], deviceId: deviceId)
+    }
+
     func fetchChanges(since: Date) async throws -> [ServerTaskDTO] {
         let iso = ISO8601DateFormatter().string(from: since)
-        let result: APIResponse<SyncChangesResultDTO> = try await syncGet("/api/v1/sync/changes?since=\(iso)")
+        let result: APIResponse<SyncChangesResultDTO> = try await syncGet(
+            "/api/v1/sync/changes?since=\(iso)&syncProtocolVersion=\(Self.syncProtocolVersion)"
+        )
         guard let data = result.data else {
             throw ServerConnectionError.invalidURL("sync changes response missing data")
         }
@@ -261,6 +327,15 @@ struct ServerConnectionService: @unchecked Sendable {
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         let encoder = JSONEncoder()
         request.httpBody = try encoder.encode(body)
+        return try await syncPerform(request)
+    }
+
+    private func syncPatch<T: Codable>(_ path: String, body: some Encodable) async throws -> APIResponse<T> {
+        guard let baseURL = getServerBaseURL() else { throw ServerConnectionError.invalidURL("not configured") }
+        var request = URLRequest(url: urlFromPath(path, baseURL: baseURL))
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
         return try await syncPerform(request)
     }
 

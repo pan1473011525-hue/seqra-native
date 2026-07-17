@@ -245,6 +245,16 @@ final class SQLiteBackupService {
 
     // MARK: - Backup Validation
 
+    /// 硬校验的核心表：1.x 与 2.0 库共有的最小集合，缺失则判定备份不可用。
+    private static let coreRequiredTables = ["tasks", "users", "projects", "sync_state"]
+    /// v4 完整表集合（与 SQLiteDatabase 建表一致）。缺失不判失败：
+    /// 恢复后数据库打开流程的轻量迁移（P0-9）会自动补建/补列。
+    private static let v4ExpectedTables = [
+        "users", "projects", "tasks", "space_modules", "cycles",
+        "sync_state", "sync_events", "devices", "server_meta",
+        "daily_task_placements", "task_canvas_items"
+    ]
+
     /// Validates a backup file in read-only mode.
     /// Checks: file existence, .sqlite extension, location inside backups directory,
     /// SQLite open (read-only), PRAGMA integrity_check, required tables, and row counts.
@@ -279,18 +289,31 @@ final class SQLiteBackupService {
             return .integrityCheckFailed(url: backupURL, detail: detail)
         }
 
-        let requiredTables = ["tasks", "modules", "users", "projects", "sync_state"]
-        let missing = checkRequiredTables(connection: connection, tables: requiredTables)
+        let missing = checkRequiredTables(connection: connection, tables: Self.coreRequiredTables)
         guard missing.isEmpty else {
             return .missingRequiredTables(url: backupURL, missing: missing)
         }
 
-        guard let taskCount = countRows(connection: connection, table: "tasks"),
-              let moduleCount = countRows(connection: connection, table: "modules") else {
+        let pendingV4Tables = checkRequiredTables(connection: connection, tables: Self.v4ExpectedTables)
+
+        guard let taskCount = countRows(connection: connection, table: "tasks") else {
             return .queryFailed(url: backupURL, reason: lastErrorMessage(from: connection))
         }
+        // 2.0 库读 space_modules；1.x 旧备份回落到 legacy modules 表。
+        let moduleCount = countRows(connection: connection, table: "space_modules")
+            ?? countRows(connection: connection, table: "modules")
+            ?? 0
 
-        return .valid(url: backupURL, taskCount: taskCount, moduleCount: moduleCount)
+        let note = pendingV4Tables.isEmpty
+            ? ""
+            : "；恢复后将自动补建缺失表: \(pendingV4Tables.joined(separator: ", "))"
+        return BackupValidationResult(
+            status: .valid,
+            backupURL: backupURL,
+            taskCount: taskCount,
+            moduleCount: moduleCount,
+            message: "备份校验通过 (tasks: \(taskCount), modules: \(moduleCount))\(note)"
+        )
     }
 
     private func checkIntegrity(connection: OpaquePointer) -> Bool {
@@ -443,16 +466,16 @@ final class SQLiteBackupService {
             return .restoredDatabaseInvalid(detail: lastErrorMessage(from: connection), preRestoreBackupURL: preRestoreURL)
         }
 
-        let requiredTables = ["tasks", "modules", "users", "projects", "sync_state"]
-        let missing = checkRequiredTables(connection: connection, tables: requiredTables)
+        let missing = checkRequiredTables(connection: connection, tables: Self.coreRequiredTables)
         guard missing.isEmpty else {
             return .restoredDatabaseInvalid(detail: "缺少必要表: \(missing.joined(separator: ", "))", preRestoreBackupURL: preRestoreURL)
         }
 
-        guard let taskCount = countRows(connection: connection, table: "tasks"),
-              let moduleCount = countRows(connection: connection, table: "modules") else {
+        guard let taskCount = countRows(connection: connection, table: "tasks") else {
             return .restoredDatabaseInvalid(detail: lastErrorMessage(from: connection), preRestoreBackupURL: preRestoreURL)
         }
+        // 恢复后 open() 已执行迁移补建，space_modules 必然存在；旧库数据时计数为 0。
+        let moduleCount = countRows(connection: connection, table: "space_modules") ?? 0
 
         return .restored(from: backupURL, preRestoreBackupURL: preRestoreURL, taskCount: taskCount, moduleCount: moduleCount)
     }

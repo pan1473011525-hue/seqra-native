@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::Read;
 use std::os::windows::process::CommandExt;
-use std::process::{Child, Command};
+use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::time::Duration;
 use tauri::Manager;
 
 mod db;
@@ -525,11 +527,15 @@ fn discover_local_network(port: Option<u16>) -> Result<local_network::LocalNetwo
 fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::path::PathBuf), String> {
     let resource_dir = app.path().resource_dir().map_err(|_| "未找到应用资源目录")?;
     eprintln!("[SeqraLAN] resource_dir: {}", resource_dir.display());
-    let production_root = resource_dir.join("lan-server");
+    // NSIS installs resolve `resource_dir()` to `<install>\\resources`, while
+    // the portable executable resolves it to its own directory. Support both
+    // distribution layouts without changing the LAN server itself.
+    let installed_root = resource_dir.join("lan-server");
+    let portable_root = resource_dir.join("resources").join("lan-server");
     let development_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
         .join("lan-server");
-    let candidates = [production_root, development_root];
+    let candidates = [installed_root, portable_root, development_root];
 
     for root in candidates {
         let node = root.join("node").join("node.exe");
@@ -544,8 +550,8 @@ fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::
     }
 
     Err(format!(
-        "LAN server resources missing: {}",
-        resource_dir.join("lan-server").display()
+        "LAN server resources missing under {}",
+        resource_dir.display()
     ))
 }
 
@@ -565,6 +571,15 @@ fn server_status(state: &LanServerState) -> Result<LanServerStatus, String> {
     })
 }
 
+fn stop_lan_server_process(state: &LanServerState) -> Result<(), String> {
+    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
+    if let Some(mut process) = child.take() {
+        process.kill().map_err(|_| "无法停止同步服务".to_string())?;
+        let _ = process.wait();
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
     eprintln!("[LAN] start requested");
@@ -578,15 +593,59 @@ fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerStat
     eprintln!("[LAN]   working dir  : {}", server.display());
     eprintln!("[LAN]   argument     : src/index.js");
     eprintln!("[LAN]   PORT=3100 HOST=0.0.0.0");
-    let child = Command::new(&node)
+    let mut child = Command::new(&node)
         .arg("src/index.js")
         .current_dir(&server)
         .env("PORT", "3100")
         .env("HOST", "0.0.0.0")
         .env("HOME", &home)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .creation_flags(0x08000000)
         .spawn()
         .map_err(|e| format!("无法启动同步服务: {} (node={}, cwd={})", e, node.display(), server.display()))?;
+    std::thread::sleep(Duration::from_millis(450));
+    if let Some(status) = child
+        .try_wait()
+        .map_err(|e| format!("无法读取同步服务启动状态: {}", e))?
+    {
+        let mut detail = String::new();
+        if let Some(mut stdout) = child.stdout.take() {
+            let _ = stdout.read_to_string(&mut detail);
+        }
+        if let Some(mut stderr) = child.stderr.take() {
+            let mut stderr_detail = String::new();
+            let _ = stderr.read_to_string(&mut stderr_detail);
+            if !stderr_detail.trim().is_empty() {
+                if !detail.trim().is_empty() {
+                    detail.push('\n');
+                }
+                detail.push_str(&stderr_detail);
+            }
+        }
+        let detail = detail.trim();
+        return Err(if detail.is_empty() {
+            format!("同步服务启动后立即退出（{}）", status)
+        } else {
+            format!("同步服务启动后立即退出（{}）：{}", status, detail)
+        });
+    }
+    if let Some(mut stdout) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut detail = String::new();
+            if stdout.read_to_string(&mut detail).is_ok() && !detail.trim().is_empty() {
+                eprintln!("[SeqraLAN] node stdout: {}", detail.trim());
+            }
+        });
+    }
+    if let Some(mut stderr) = child.stderr.take() {
+        std::thread::spawn(move || {
+            let mut detail = String::new();
+            if stderr.read_to_string(&mut detail).is_ok() && !detail.trim().is_empty() {
+                eprintln!("[SeqraLAN] node stderr: {}", detail.trim());
+            }
+        });
+    }
     eprintln!("[LAN] node.exe spawned, pid={}", child.id());
     let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
     *guard = Some(child);
@@ -595,11 +654,7 @@ fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerStat
 
 #[tauri::command]
 fn stop_lan_server(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
-    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
-    if let Some(mut process) = child.take() {
-        process.kill().map_err(|_| "无法停止同步服务".to_string())?;
-        let _ = process.wait();
-    }
+    stop_lan_server_process(&state)?;
     Ok(LanServerStatus { running: false, port: 3100, message: "局域网同步服务已停止".into() })
 }
 
@@ -645,8 +700,14 @@ pub fn run() {
             export_planner_json_to_file,
             import_planner_json_from_file
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Seqra Windows Tauri app");
+        .build(tauri::generate_context!())
+        .expect("error while building Seqra Windows Tauri app")
+        .run(|app_handle: &tauri::AppHandle, event| {
+            if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+                let state = app_handle.state::<LanServerState>();
+                let _ = stop_lan_server_process(&state);
+            }
+        });
 }
 
 // ── File-based export / import (for native dialog flow) ──

@@ -36,6 +36,61 @@ struct DailyTaskItem: Identifiable, Equatable {
     var task: PlannerTask
 }
 
+/// Persistent mutation intent for Daily Focus. The relation remains independent
+/// from Task and is safely replayed after an offline session.
+struct DailyFocusMutation: Codable, Identifiable, Equatable {
+    enum Operation: String, Codable { case add, remove, reorder }
+    struct OrderItem: Codable, Equatable { var id: String; var sortOrder: Int }
+
+    var id: UUID = UUID()
+    var operation: Operation
+    var placement: DailyTaskPlacement?
+    var date: String?
+    var orderItems: [OrderItem] = []
+}
+
+enum DailyFocusMutationQueue {
+    private static let key = "seqra.dailyFocus.mutations"
+
+    static func load() -> [DailyFocusMutation] {
+        guard let data = UserDefaults.standard.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([DailyFocusMutation].self, from: data)) ?? []
+    }
+
+    static func enqueue(_ mutation: DailyFocusMutation) {
+        var mutations = load()
+        if mutation.operation == .reorder, let date = mutation.date {
+            mutations.removeAll { $0.operation == .reorder && $0.date == date }
+        }
+        mutations.append(mutation)
+        save(mutations)
+    }
+
+    static func remove(id: UUID) { save(load().filter { $0.id != id }) }
+
+    /// The server deduplicates a Daily Focus by date+task and may return an
+    /// existing placement created on another device. Rewrite pending mutations
+    /// before replaying their later reorder/delete operation.
+    static func remapPlacementID(from oldID: String, to newID: String) {
+        guard oldID != newID else { return }
+        var mutations = load()
+        for index in mutations.indices {
+            if mutations[index].placement?.id == oldID {
+                mutations[index].placement?.id = newID
+            }
+            mutations[index].orderItems = mutations[index].orderItems.map { item in
+                item.id == oldID ? DailyFocusMutation.OrderItem(id: newID, sortOrder: item.sortOrder) : item
+            }
+        }
+        save(mutations)
+    }
+
+    private static func save(_ mutations: [DailyFocusMutation]) {
+        guard let data = try? JSONEncoder().encode(mutations) else { return }
+        UserDefaults.standard.set(data, forKey: key)
+    }
+}
+
 enum SyncStatus: String, Codable, CaseIterable, Identifiable {
     case synced
     case pendingCreate = "pending_create"
@@ -57,9 +112,32 @@ struct ProjectRecord: Codable, Identifiable, Equatable {
     var id: UUID
     var name: String
     var description: String?
+    /// Space 显示颜色（hex 字符串，如 "#7C6CF0"）；nil 时由 UI 循环取色。
+    var color: String? = nil
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
+}
+
+/// Product name: Space. The physical SQLite table remains projects for data continuity.
+struct SpaceModuleRecord: Codable, Identifiable, Equatable {
+    var id: UUID
+    var spaceID: UUID
+    var name: String
+    var sortOrder: Double
+    var createdAt: Date
+    var updatedAt: Date
+    var deletedAt: Date?
+}
+
+struct CycleRecord: Codable, Identifiable, Equatable {
+    var id: UUID
+    var spaceID: UUID
+    var type: String
+    var startDate: Date
+    var endDate: Date
+    var createdAt: Date
+    var updatedAt: Date
 }
 
 struct ScheduleItemRecord: Codable, Identifiable, Equatable {
@@ -82,18 +160,21 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
     var lastModifiedBy: String
     var syncStatus: SyncStatus
     var sortOrder: Double
+    var spaceModuleID: UUID?
+    var parentTaskID: UUID?
+    var stepOrder: Double
 
     init(task: PlannerTask, createdAt: Date = Date(), updatedAt: Date = Date()) {
         id = task.id
         title = task.title
         description = task.note
-        module = task.module
+        module = ""
         status = task.status
         priority = task.priority
         noteColor = task.noteColor
         ownerID = "local_user"
         ownerName = task.owner
-        projectID = nil
+        projectID = task.spaceID
         startDate = task.start
         dueDate = task.end
         self.createdAt = createdAt
@@ -103,13 +184,15 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
         lastModifiedBy = task.lastModifiedBy
         syncStatus = task.syncStatus
         sortOrder = task.order
+        spaceModuleID = task.spaceModuleID
+        parentTaskID = task.parentTaskID
+        stepOrder = task.stepOrder
     }
 
     var plannerTask: PlannerTask {
         PlannerTask(
             id: id,
             title: title,
-            module: module,
             owner: ownerName,
             start: startDate,
             end: dueDate,
@@ -123,7 +206,11 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
             updatedAt: updatedAt,
             version: version,
             syncStatus: syncStatus,
-            lastModifiedBy: lastModifiedBy
+            lastModifiedBy: lastModifiedBy,
+            spaceID: projectID,
+            spaceModuleID: spaceModuleID,
+            parentTaskID: parentTaskID,
+            stepOrder: stepOrder
         )
     }
 }
@@ -153,6 +240,9 @@ struct ServerTaskDTO: Codable {
     var owner_id: String
     var owner_name: String
     var project_id: String?
+    var space_module_id: String?
+    var parent_task_id: String?
+    var step_order: Double?
     var start_date: String
     var due_date: String
     var created_at: String?
@@ -170,6 +260,80 @@ struct ServerModuleDTO: Codable {
     var sort_order: Double
     var created_at: String?
     var updated_at: String?
+}
+
+struct ServerDailyPlacementDTO: Codable {
+    var id: String
+    var date: String
+    var task_id: String
+    var sort_order: Int
+    var created_at: String
+    var updated_at: String
+    var deleted_at: String?
+
+    func toDailyTaskPlacement() -> DailyTaskPlacement? {
+        let formatter = ISO8601DateFormatter()
+        guard !id.isEmpty, !date.isEmpty, !task_id.isEmpty,
+              let createdAt = formatter.date(from: created_at),
+              let updatedAt = formatter.date(from: updated_at) else { return nil }
+        return DailyTaskPlacement(
+            id: id,
+            date: date,
+            taskId: task_id,
+            sortOrder: sort_order,
+            createdAt: createdAt,
+            updatedAt: updatedAt,
+            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
+        )
+    }
+}
+
+struct ServerSpaceDTO: Codable {
+    var id: String
+    var name: String
+    var description: String?
+    var created_at: String?
+    var updated_at: String?
+    var deleted_at: String?
+    var version: Int?
+
+    static func from(_ space: ProjectRecord) -> ServerSpaceDTO {
+        let formatter = ISO8601DateFormatter()
+        return ServerSpaceDTO(
+            id: space.id.uuidString,
+            name: space.name,
+            description: space.description,
+            created_at: formatter.string(from: space.createdAt),
+            updated_at: formatter.string(from: space.updatedAt),
+            deleted_at: space.deletedAt.map { formatter.string(from: $0) },
+            version: nil
+        )
+    }
+}
+
+struct ServerSpaceModuleDTO: Codable {
+    var id: String
+    var project_id: String
+    var name: String
+    var sort_order: Double
+    var created_at: String?
+    var updated_at: String?
+    var deleted_at: String?
+    var version: Int?
+
+    static func from(_ module: SpaceModuleRecord) -> ServerSpaceModuleDTO {
+        let formatter = ISO8601DateFormatter()
+        return ServerSpaceModuleDTO(
+            id: module.id.uuidString,
+            project_id: module.spaceID.uuidString,
+            name: module.name,
+            sort_order: module.sortOrder,
+            created_at: formatter.string(from: module.createdAt),
+            updated_at: formatter.string(from: module.updatedAt),
+            deleted_at: module.deletedAt.map { formatter.string(from: $0) },
+            version: nil
+        )
+    }
 }
 
 struct ServerDeviceDTO: Codable {
@@ -200,12 +364,15 @@ struct SyncPushItemDTO: Codable {
     var reason: String?
     var clientVersion: Int?
     var serverVersion: Int?
+    var task: ServerTaskDTO?
 }
 
 struct SyncChangesResultDTO: Codable {
     var since: String
     var until: String
     var tasks: [ServerTaskDTO]
+    var spaces: [ServerSpaceDTO]?
+    var spaceModules: [ServerSpaceModuleDTO]?
 }
 
 struct SyncStatusResultDTO: Codable {
@@ -249,7 +416,6 @@ extension ServerTaskDTO {
         return PlannerTask(
             id: UUID(uuidString: id) ?? UUID(),
             title: title,
-            module: module,
             owner: owner_name,
             start: Self.parseDay(start_date) ?? Date(),
             end: Self.parseDay(due_date) ?? Date(),
@@ -263,7 +429,11 @@ extension ServerTaskDTO {
             updatedAt: timestampFormatter.date(from: updated_at) ?? Date(),
             version: version,
             syncStatus: SyncStatus(rawValue: sync_status) ?? .synced,
-            lastModifiedBy: last_modified_by ?? "local_user"
+            lastModifiedBy: last_modified_by ?? "local_user",
+            spaceID: project_id.flatMap(UUID.init(uuidString:)),
+            spaceModuleID: space_module_id.flatMap(UUID.init(uuidString:)),
+            parentTaskID: parent_task_id.flatMap(UUID.init(uuidString:)),
+            stepOrder: step_order ?? 0
         )
     }
 
@@ -273,13 +443,16 @@ extension ServerTaskDTO {
             id: task.id.uuidString,
             title: task.title,
             description: task.note,
-            module: task.module,
+            module: "",
             status: task.status.rawValue,
             priority: task.priority.rawValue,
             note_color: task.noteColor.rawValue,
             owner_id: "local_user",
             owner_name: task.owner,
-            project_id: nil,
+            project_id: task.spaceID?.uuidString,
+            space_module_id: task.spaceModuleID?.uuidString,
+            parent_task_id: task.parentTaskID?.uuidString,
+            step_order: task.stepOrder,
             start_date: dayString(from: task.start),
             due_date: dayString(from: task.end),
             created_at: timestampFormatter.string(from: task.createdAt),
@@ -289,6 +462,37 @@ extension ServerTaskDTO {
             last_modified_by: task.lastModifiedBy,
             sync_status: task.syncStatus.rawValue,
             sort_order: task.order
+        )
+    }
+}
+
+extension ServerSpaceDTO {
+    func toProjectRecord() -> ProjectRecord? {
+        guard let uuid = UUID(uuidString: id) else { return nil }
+        let formatter = ISO8601DateFormatter()
+        return ProjectRecord(
+            id: uuid,
+            name: name,
+            description: description,
+            createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
+            updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
+            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
+        )
+    }
+}
+
+extension ServerSpaceModuleDTO {
+    func toSpaceModuleRecord() -> SpaceModuleRecord? {
+        guard let uuid = UUID(uuidString: id), let parent = UUID(uuidString: project_id) else { return nil }
+        let formatter = ISO8601DateFormatter()
+        return SpaceModuleRecord(
+            id: uuid,
+            spaceID: parent,
+            name: name,
+            sortOrder: sort_order,
+            createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
+            updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
+            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
         )
     }
 }

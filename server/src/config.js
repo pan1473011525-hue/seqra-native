@@ -13,8 +13,9 @@ const DATA_DIR = (() => {
 const DB_PATH = path.join(DATA_DIR, "seqra.sqlite");
 
 const SERVICE_NAME = "seqra-lan-server";
-const VERSION = "0.1.0";
+const VERSION = "2.0.0";
 const API_VERSION = "v1";
-const SYNC_GUARD_VERSION = "ios-desktop-field-guard-2026-06-30b";
+const SYNC_GUARD_VERSION = "seqra-v2-space-step-2026-07-16";
+const MIN_SYNC_PROTOCOL_VERSION = 2;
 
-module.exports = { PORT, HOST, DATA_DIR, DB_PATH, SERVICE_NAME, VERSION, API_VERSION, SYNC_GUARD_VERSION };
+module.exports = { PORT, HOST, DATA_DIR, DB_PATH, SERVICE_NAME, VERSION, API_VERSION, SYNC_GUARD_VERSION, MIN_SYNC_PROTOCOL_VERSION };

@@ -5,10 +5,16 @@ protocol PlannerRepository {
     func loadTasksChangedSince(_ date: Date) throws -> [PlannerTask]
     func changeToken() throws -> String
     func loadModules() throws -> [String]
+    func loadSpaces() throws -> [ProjectRecord]
+    func loadSpaceModules(spaceID: UUID?) throws -> [SpaceModuleRecord]
+    func loadCycles(spaceID: UUID?) throws -> [CycleRecord]
 
     func saveTask(_ task: PlannerTask) throws
     func saveTasks(_ tasks: [PlannerTask]) throws
     func deleteTask(id: UUID) throws
+    func permanentlyDeleteTask(id: UUID) throws
+    func saveSpace(_ space: ProjectRecord) throws
+    func saveSpaceModule(_ module: SpaceModuleRecord) throws
 
     func saveModules(_ modules: [String]) throws
     func exportLegacyJSON() throws -> PlannerData
@@ -18,6 +24,24 @@ protocol PlannerRepository {
 }
 
 extension PlannerRepository {
+    func permanentlyDeleteTask(id: UUID) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func loadSpaces() throws -> [ProjectRecord] { [] }
+
+    func loadSpaceModules(spaceID: UUID? = nil) throws -> [SpaceModuleRecord] { [] }
+
+    func loadCycles(spaceID: UUID? = nil) throws -> [CycleRecord] { [] }
+
+    func saveSpace(_ space: ProjectRecord) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func saveSpaceModule(_ module: SpaceModuleRecord) throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
     func changeToken() throws -> String {
         let tasks = try loadTasks()
         let latestUpdate = tasks.map(\.updatedAt).max()?.timeIntervalSince1970 ?? 0
@@ -36,7 +60,6 @@ extension PlannerRepository {
     }
 
     func importLegacyJSON(_ data: PlannerData) throws {
-        try saveModules(data.modules)
         try saveTasks(data.tasks)
     }
 

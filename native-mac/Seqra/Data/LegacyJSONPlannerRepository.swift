@@ -3,7 +3,6 @@ import Foundation
 final class LegacyJSONPlannerRepository: PlannerRepository {
     private let fileManager: FileManager
     let dataFileURL: URL
-    private let defaultModules = ["内容生产", "客户交付", "效率工具", "运营管理", "个人事务"]
 
     init(
         dataFileURL: URL? = nil,
@@ -27,8 +26,7 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
     }
 
     func loadModules() throws -> [String] {
-        let data = try loadData()
-        return unique(data.modules + data.tasks.map(\.module) + defaultModules)
+        []
     }
 
     func saveTask(_ task: PlannerTask) throws {
@@ -38,14 +36,12 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
         } else {
             data.tasks.append(task)
         }
-        data.modules = unique(data.modules + [task.module])
         try saveData(data)
     }
 
     func saveTasks(_ tasks: [PlannerTask]) throws {
         var data = try loadData()
         data.tasks = tasks
-        data.modules = unique(data.modules + tasks.map(\.module))
         try saveData(data)
     }
 
@@ -57,9 +53,7 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
     }
 
     func saveModules(_ modules: [String]) throws {
-        var data = try loadData()
-        data.modules = unique(modules)
-        try saveData(data)
+        // No-op: Seqra 2.0 does not persist string-based modules.
     }
 
     func exportLegacyJSON() throws -> PlannerData {
@@ -67,12 +61,7 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
     }
 
     func importLegacyJSON(_ data: PlannerData) throws {
-        try saveData(
-            PlannerData(
-                tasks: data.tasks,
-                modules: unique(data.modules + data.tasks.map(\.module) + defaultModules)
-            )
-        )
+        try saveData(data)
     }
 
     func importLegacyJSON(from url: URL) throws {
@@ -87,18 +76,14 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
 
     private func loadData() throws -> PlannerData {
         guard fileManager.fileExists(atPath: dataFileURL.path) else {
-            return PlannerData(tasks: [], modules: defaultModules)
+            return PlannerData(tasks: [])
         }
         return try loadData(from: dataFileURL)
     }
 
     private func loadData(from url: URL) throws -> PlannerData {
         let data = try Data(contentsOf: url)
-        let decoded = try JSONDecoder.planner.decode(PlannerData.self, from: data)
-        return PlannerData(
-            tasks: decoded.tasks,
-            modules: unique(decoded.modules + decoded.tasks.map(\.module) + defaultModules)
-        )
+        return try JSONDecoder.planner.decode(PlannerData.self, from: data)
     }
 
     private func saveData(_ data: PlannerData) throws {
@@ -108,13 +93,5 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
         )
         let encoded = try JSONEncoder.planner.encode(data)
         try encoded.write(to: dataFileURL, options: .atomic)
-    }
-
-    private func unique(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .filter { seen.insert($0).inserted }
     }
 }

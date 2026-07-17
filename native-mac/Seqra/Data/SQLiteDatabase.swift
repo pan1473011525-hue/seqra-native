@@ -10,6 +10,7 @@ final class SQLiteDatabase {
 
     private(set) var connection: OpaquePointer?
     private let customDatabaseURL: URL?
+    private var wasDatabasePresentAtOpen = false
 
     init(databaseURL: URL? = nil) {
         self.customDatabaseURL = databaseURL
@@ -29,6 +30,7 @@ final class SQLiteDatabase {
 
         let folder = databaseURL.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        wasDatabasePresentAtOpen = FileManager.default.fileExists(atPath: databaseURL.path)
 
         if sqlite3_open(databaseURL.path, &connection) != SQLITE_OK {
             throw DatabaseError.openFailed(lastErrorMessage)
@@ -60,21 +62,74 @@ final class SQLiteDatabase {
         }
     }
 
-    func executeIgnoringError(_ sql: String) {
-        var errorMessage: UnsafeMutablePointer<Int8>?
-        sqlite3_exec(connection, sql, nil, nil, &errorMessage)
-        sqlite3_free(errorMessage)
-    }
-
+    /// 打开流程内的一次性轻量迁移（P0-9，spec §0-3）：
+    /// 1. CREATE TABLE IF NOT EXISTS 补建缺表；
+    /// 2. 逐表 PRAGMA table_info 检查缺列 → ALTER TABLE ADD COLUMN 补齐；
+    /// 3. 补索引与触发器（IF NOT EXISTS 幂等）；
+    /// 4. 迁移成功写回 server_meta.schema_version 与 PRAGMA user_version = 4。
+    /// 保证 v1–v3 旧库打开后结构与 v4 一致，不再因缺列查询失败回退 Legacy JSON。
     func createSchemaIfNeeded() throws {
+        let previousUserVersion = userVersion
         try execute(Self.schemaSQL)
-        runMigrations()
+        try migrateColumnsIfNeeded()
+        try execute(Self.schemaIndexesSQL)
+        try execute(Self.schemaV4SQL.joined(separator: "\n"))
+        try setSchemaVersion(Self.currentSchemaVersion)
+        try setUserVersion(Self.currentSchemaVersion)
+        if previousUserVersion != Self.currentSchemaVersion {
+            NSLog("[SQLiteMigration] user_version \(previousUserVersion) → \(Self.currentSchemaVersion)，迁移完成。")
+        }
     }
 
-    private func runMigrations() {
-        for sql in Self.migrationSQL {
-            executeIgnoringError(sql)
+    private var userVersion: Int {
+        guard let connection else { return 0 }
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(connection, "PRAGMA user_version;", -1, &statement, nil) == SQLITE_OK,
+              let statement,
+              sqlite3_step(statement) == SQLITE_ROW
+        else { return 0 }
+        return Int(sqlite3_column_int(statement, 0))
+    }
+
+    private func setUserVersion(_ version: Int) throws {
+        try execute("PRAGMA user_version = \(version);")
+    }
+
+    private func migrateColumnsIfNeeded() throws {
+        for (table, columns) in Self.migrationColumnDefs {
+            let existing = try columnNames(in: table)
+            // 表不存在时由上一步 schemaSQL 补建；此处只处理已存在表的缺列。
+            guard !existing.isEmpty else { continue }
+            for column in columns where !existing.contains(column.name) {
+                try execute("ALTER TABLE \(table) ADD COLUMN \(column.name) \(column.ddl);")
+                NSLog("[SQLiteMigration] 补齐缺列 \(table).\(column.name)")
+            }
         }
+    }
+
+    private func columnNames(in table: String) throws -> Set<String> {
+        guard let connection else { throw DatabaseError.openFailed("SQLite connection unavailable") }
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(connection, "PRAGMA table_info(\(table));", -1, &statement, nil) == SQLITE_OK else {
+            throw DatabaseError.executeFailed(lastErrorMessage)
+        }
+        var names = Set<String>()
+        while sqlite3_step(statement) == SQLITE_ROW {
+            if let text = sqlite3_column_text(statement, 1) {
+                names.insert(String(cString: text))
+            }
+        }
+        return names
+    }
+
+    private func setSchemaVersion(_ version: Int) throws {
+        let now = ISO8601DateFormatter().string(from: Date())
+        try execute(
+            "INSERT INTO server_meta (key, value, updated_at) VALUES ('schema_version', '\(version)', '\(now)') " +
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;"
+        )
     }
 
     private var lastErrorMessage: String {
@@ -83,6 +138,8 @@ final class SQLiteDatabase {
         }
         return String(cString: message)
     }
+
+    // MARK: - Seqra 2.0 Schema
 
     static let schemaSQL = """
     CREATE TABLE IF NOT EXISTS users (
@@ -96,6 +153,7 @@ final class SQLiteDatabase {
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL,
         description TEXT,
+        color TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -105,13 +163,15 @@ final class SQLiteDatabase {
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
         description TEXT NOT NULL DEFAULT '',
-        module TEXT NOT NULL,
         status TEXT NOT NULL,
         priority TEXT NOT NULL,
         note_color TEXT NOT NULL,
         owner_id TEXT NOT NULL DEFAULT 'local_user',
         owner_name TEXT NOT NULL DEFAULT '我',
         project_id TEXT,
+        space_id TEXT,
+        space_module_id TEXT,
+        cycle_id TEXT,
         start_date TEXT NOT NULL,
         due_date TEXT NOT NULL,
         created_at TEXT NOT NULL,
@@ -121,17 +181,33 @@ final class SQLiteDatabase {
         last_modified_by TEXT NOT NULL DEFAULT 'local_user',
         sync_status TEXT NOT NULL DEFAULT 'synced',
         sort_order REAL NOT NULL DEFAULT 0,
+        parent_task_id TEXT,
+        step_order REAL NOT NULL DEFAULT 0,
         FOREIGN KEY(owner_id) REFERENCES users(id),
+        FOREIGN KEY(project_id) REFERENCES projects(id),
+        FOREIGN KEY(space_id) REFERENCES projects(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS space_modules (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        deleted_at TEXT,
         FOREIGN KEY(project_id) REFERENCES projects(id)
     );
 
-    CREATE TABLE IF NOT EXISTS modules (
+    CREATE TABLE IF NOT EXISTS cycles (
         id TEXT PRIMARY KEY,
-        name TEXT NOT NULL UNIQUE,
-        sort_order REAL NOT NULL DEFAULT 0,
+        space_id TEXT NOT NULL,
+        type TEXT NOT NULL,
+        start_date TEXT NOT NULL,
+        end_date TEXT NOT NULL,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        deleted_at TEXT
+        FOREIGN KEY(space_id) REFERENCES projects(id)
     );
 
     CREATE TABLE IF NOT EXISTS sync_state (
@@ -206,36 +282,193 @@ final class SQLiteDatabase {
         deleted_at TEXT
     );
 
+    """
+
+    static let schemaIndexesSQL = """
     CREATE INDEX IF NOT EXISTS idx_tasks_dates ON tasks(start_date, due_date);
     CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks(deleted_at);
-    CREATE INDEX IF NOT EXISTS idx_tasks_module ON tasks(module);
     CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
     CREATE INDEX IF NOT EXISTS idx_tasks_sort ON tasks(sort_order);
     CREATE INDEX IF NOT EXISTS idx_tasks_sync_status ON tasks(sync_status);
+    CREATE INDEX IF NOT EXISTS idx_tasks_space_id ON tasks(space_id, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_tasks_space_module ON tasks(space_module_id, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_tasks_cycle_id ON tasks(cycle_id);
+    CREATE INDEX IF NOT EXISTS idx_tasks_parent_order ON tasks(parent_task_id, step_order, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_sync_state_entity ON sync_state(entity_type, entity_id);
     CREATE INDEX IF NOT EXISTS idx_sync_events_entity ON sync_events(entity_type, entity_id);
     CREATE INDEX IF NOT EXISTS idx_sync_events_created_at ON sync_events(created_at);
     CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_space_modules_project ON space_modules(project_id, sort_order, deleted_at);
+    CREATE INDEX IF NOT EXISTS idx_cycles_space ON cycles(space_id, start_date, end_date);
     """
 
-    private static let migrationSQL: [String] = [
-        "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'member';",
-        "ALTER TABLE users ADD COLUMN password_hash TEXT;",
-        "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
-        "ALTER TABLE users ADD COLUMN deleted_at TEXT;",
-        "ALTER TABLE projects ADD COLUMN status TEXT NOT NULL DEFAULT 'active';",
-        "ALTER TABLE projects ADD COLUMN created_by TEXT;",
-        "ALTER TABLE tasks ADD COLUMN version INTEGER NOT NULL DEFAULT 1;",
-        "ALTER TABLE tasks ADD COLUMN last_modified_by TEXT NOT NULL DEFAULT 'local_user';",
-        "ALTER TABLE tasks ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced';",
-        "ALTER TABLE tasks ADD COLUMN sort_order REAL NOT NULL DEFAULT 0;",
-        "ALTER TABLE task_canvas_items ADD COLUMN text_font_size REAL NOT NULL DEFAULT 17;",
-        "ALTER TABLE task_canvas_items ADD COLUMN text_color TEXT NOT NULL DEFAULT '#1F1F1F';",
-        "ALTER TABLE task_canvas_items ADD COLUMN text_bold INTEGER NOT NULL DEFAULT 0;",
-        "ALTER TABLE task_canvas_items ADD COLUMN text_italic INTEGER NOT NULL DEFAULT 0;",
-        "ALTER TABLE task_canvas_items ADD COLUMN text_alignment TEXT NOT NULL DEFAULT 'left';",
-        "ALTER TABLE task_canvas_items ADD COLUMN group_id TEXT;",
+    static let currentSchemaVersion = 4
+
+    /// 各表完整列清单（v4 目标结构），用于旧库迁移时逐列比对补齐。
+    /// ddl 为 ALTER TABLE ADD COLUMN 可用的列定义（不含主键/外键约束，
+    /// NOT NULL 列一律带常量 DEFAULT，保证非空表也能加列）。
+    private static let migrationColumnDefs: [String: [(name: String, ddl: String)]] = [
+        "users": [
+            ("id", "TEXT"),
+            ("display_name", "TEXT NOT NULL DEFAULT ''"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "projects": [
+            ("id", "TEXT"),
+            ("name", "TEXT NOT NULL DEFAULT ''"),
+            ("description", "TEXT"),
+            ("color", "TEXT"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("deleted_at", "TEXT")
+        ],
+        "tasks": [
+            ("id", "TEXT"),
+            ("title", "TEXT NOT NULL DEFAULT ''"),
+            ("description", "TEXT NOT NULL DEFAULT ''"),
+            ("status", "TEXT NOT NULL DEFAULT '待开始'"),
+            ("priority", "TEXT NOT NULL DEFAULT '中'"),
+            ("note_color", "TEXT NOT NULL DEFAULT 'paper'"),
+            ("owner_id", "TEXT NOT NULL DEFAULT 'local_user'"),
+            ("owner_name", "TEXT NOT NULL DEFAULT '我'"),
+            ("project_id", "TEXT"),
+            ("space_id", "TEXT"),
+            ("space_module_id", "TEXT"),
+            ("cycle_id", "TEXT"),
+            ("start_date", "TEXT NOT NULL DEFAULT ''"),
+            ("due_date", "TEXT NOT NULL DEFAULT ''"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("deleted_at", "TEXT"),
+            ("version", "INTEGER NOT NULL DEFAULT 1"),
+            ("last_modified_by", "TEXT NOT NULL DEFAULT 'local_user'"),
+            ("sync_status", "TEXT NOT NULL DEFAULT 'synced'"),
+            ("sort_order", "REAL NOT NULL DEFAULT 0"),
+            ("parent_task_id", "TEXT"),
+            ("step_order", "REAL NOT NULL DEFAULT 0")
+        ],
+        "space_modules": [
+            ("id", "TEXT"),
+            ("project_id", "TEXT NOT NULL DEFAULT ''"),
+            ("name", "TEXT NOT NULL DEFAULT ''"),
+            ("sort_order", "INTEGER NOT NULL DEFAULT 0"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("deleted_at", "TEXT")
+        ],
+        "cycles": [
+            ("id", "TEXT"),
+            ("space_id", "TEXT NOT NULL DEFAULT ''"),
+            ("type", "TEXT NOT NULL DEFAULT 'week'"),
+            ("start_date", "TEXT NOT NULL DEFAULT ''"),
+            ("end_date", "TEXT NOT NULL DEFAULT ''"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "sync_state": [
+            ("id", "TEXT"),
+            ("entity_type", "TEXT NOT NULL DEFAULT ''"),
+            ("entity_id", "TEXT NOT NULL DEFAULT ''"),
+            ("local_version", "INTEGER NOT NULL DEFAULT 1"),
+            ("remote_version", "INTEGER"),
+            ("sync_status", "TEXT NOT NULL DEFAULT 'synced'"),
+            ("last_synced_at", "TEXT"),
+            ("last_error", "TEXT"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "server_meta": [
+            ("key", "TEXT"),
+            ("value", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "sync_events": [
+            ("id", "TEXT"),
+            ("entity_type", "TEXT NOT NULL DEFAULT ''"),
+            ("entity_id", "TEXT NOT NULL DEFAULT ''"),
+            ("operation", "TEXT NOT NULL DEFAULT ''"),
+            ("user_id", "TEXT"),
+            ("device_id", "TEXT"),
+            ("payload_json", "TEXT NOT NULL DEFAULT ''"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "devices": [
+            ("id", "TEXT"),
+            ("user_id", "TEXT"),
+            ("device_name", "TEXT NOT NULL DEFAULT ''"),
+            ("platform", "TEXT NOT NULL DEFAULT ''"),
+            ("last_seen_at", "TEXT"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''")
+        ],
+        "daily_task_placements": [
+            ("id", "TEXT"),
+            ("date", "TEXT NOT NULL DEFAULT ''"),
+            ("task_id", "TEXT NOT NULL DEFAULT ''"),
+            ("sort_order", "INTEGER NOT NULL DEFAULT 0"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("deleted_at", "TEXT")
+        ],
+        "task_canvas_items": [
+            ("id", "TEXT"),
+            ("task_id", "TEXT NOT NULL DEFAULT ''"),
+            ("item_type", "TEXT NOT NULL DEFAULT ''"),
+            ("text_content", "TEXT"),
+            ("image_path", "TEXT"),
+            ("x", "REAL NOT NULL DEFAULT 0"),
+            ("y", "REAL NOT NULL DEFAULT 0"),
+            ("width", "REAL NOT NULL DEFAULT 0"),
+            ("height", "REAL NOT NULL DEFAULT 0"),
+            ("z_index", "INTEGER NOT NULL DEFAULT 0"),
+            ("rotation", "REAL NOT NULL DEFAULT 0"),
+            ("text_font_size", "REAL NOT NULL DEFAULT 17"),
+            ("text_color", "TEXT NOT NULL DEFAULT '#1F1F1F'"),
+            ("text_bold", "INTEGER NOT NULL DEFAULT 0"),
+            ("text_italic", "INTEGER NOT NULL DEFAULT 0"),
+            ("text_alignment", "TEXT NOT NULL DEFAULT 'left'"),
+            ("group_id", "TEXT"),
+            ("created_at", "TEXT NOT NULL DEFAULT ''"),
+            ("updated_at", "TEXT NOT NULL DEFAULT ''"),
+            ("deleted_at", "TEXT")
+        ]
+    ]
+
+    private static let schemaV4SQL: [String] = [
+        """
+        CREATE TRIGGER IF NOT EXISTS seqra_tasks_validate_insert
+        BEFORE INSERT ON tasks
+        BEGIN
+            SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM space_modules WHERE id = NEW.space_module_id AND deleted_at IS NULL)
+                THEN RAISE(ABORT, 'Space Module 不存在或已删除') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL AND NEW.parent_task_id = NEW.id
+                THEN RAISE(ABORT, 'Task Step 不能指向自身') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND deleted_at IS NULL)
+                THEN RAISE(ABORT, '父任务不存在或已删除') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+                AND EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND parent_task_id IS NOT NULL)
+                THEN RAISE(ABORT, 'Seqra 2.0 仅支持一层 Task Step') END;
+        END;
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS seqra_tasks_validate_update
+        BEFORE UPDATE OF project_id, space_module_id, parent_task_id ON tasks
+        BEGIN
+            SELECT CASE WHEN NEW.space_module_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM space_modules WHERE id = NEW.space_module_id AND deleted_at IS NULL)
+                THEN RAISE(ABORT, 'Space Module 不存在或已删除') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL AND NEW.parent_task_id = NEW.id
+                THEN RAISE(ABORT, 'Task Step 不能指向自身') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND deleted_at IS NULL)
+                THEN RAISE(ABORT, '父任务不存在或已删除') END;
+            SELECT CASE WHEN NEW.parent_task_id IS NOT NULL
+                AND EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND parent_task_id IS NOT NULL)
+                THEN RAISE(ABORT, 'Seqra 2.0 仅支持一层 Task Step') END;
+        END;
+        """
     ]
 }

@@ -1,315 +1,635 @@
 import SwiftUI
 
-/// Seqra 2.0 统一工作上下文面板。
+/// Seqra 2.0 Context Panel（spec §2.8）— 常驻右侧 320px。
 ///
-/// 面板只接收 AppState 和 PlannerStore 派生的只读输入，
-/// 不直接访问 SQLite、Repository 或 Sync。
+/// 三态：
+/// - 未选中：当前周期概览卡（与 AppState 周期单一源同源）。
+/// - 选中任务：任务详情（重点开关 / 进度环 / 标签 / 备注 / 编辑 / 子任务 / 回收站）。
+/// - 选中 Space（空间页且无选中任务）：空间详情（donut 概览 / 标签分布 / 进度）。
 struct ContextPanelView: View {
+    @EnvironmentObject private var store: PlannerStore
+    @EnvironmentObject private var appState: AppState
+
     let selectedTask: PlannerTask?
-    let currentRoute: SeqraRoute
-    let selectedCycle: CycleSelection
-    let tasks: [PlannerTask]
-    let onEdit: (PlannerTask) -> Void
-    let onClose: () -> Void
+
+    @State private var editingTask: PlannerTask?
+    @State private var newStepTitle = ""
+    @State private var showTrashConfirm = false
+    @State private var stepPendingDelete: PlannerTask?
 
     var body: some View {
-        VStack(spacing: 0) {
-            ContextHeader(selectedTask: selectedTask, currentRoute: currentRoute, onClose: onClose)
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    TaskContextSection(task: selectedTask)
-                    CycleContextSection(selection: selectedCycle, tasks: tasks)
-                    SpaceContextSection(currentRoute: currentRoute)
-                    FutureContextSection()
-                    ActionSection(task: selectedTask, onEdit: onEdit)
-                }
-                .padding(16)
-                .padding(.bottom, 20)
+        ScrollView {
+            if let selectedTask {
+                taskDetail(selectedTask)
+            } else if let space = selectedSpace {
+                spaceDetail(space)
+            } else {
+                cycleOverview
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(SeqraTheme.panelBackground)
+        .sheet(item: $editingTask) { task in
+            TaskEditSheet(task: task)
+                .environmentObject(store)
+                .environmentObject(appState)
+        }
+        .alert("移到回收站", isPresented: $showTrashConfirm, presenting: selectedTask) { task in
+            Button("移到回收站", role: .destructive) {
+                store.moveToTrash(task)
+                appState.clearTaskSelection()
+            }
+            Button("取消", role: .cancel) {}
+        } message: { task in
+            Text("「\(task.title)」将移入回收站，15 天后自动彻底删除。")
+        }
+        .alert("删除子任务", isPresented: stepDeleteBinding, presenting: stepPendingDelete) { step in
+            Button("删除", role: .destructive) {
+                store.moveToTrash(step)
+                stepPendingDelete = nil
+            }
+            Button("取消", role: .cancel) {
+                stepPendingDelete = nil
+            }
+        } message: { step in
+            Text("「\(step.title)」将移入回收站。")
+        }
     }
-}
 
-private struct ContextHeader: View {
-    let selectedTask: PlannerTask?
-    let currentRoute: SeqraRoute
-    let onClose: () -> Void
-
-    private var title: String {
-        if selectedTask != nil { return "任务上下文" }
-        if currentRoute == .space { return "空间上下文" }
-        return "工作上下文"
+    /// 空间页选中 Space（无选中任务）时进入空间详情态。
+    private var selectedSpace: ProjectRecord? {
+        guard appState.route == .space, let sid = appState.selectedSpaceID else { return nil }
+        return store.spaces.first(where: { $0.id == sid && $0.deletedAt == nil })
     }
 
-    private var objectType: String {
-        if selectedTask != nil { return "Task" }
-        if currentRoute == .space { return "Space" }
-        return "Context"
-    }
+    // MARK: - Cycle Overview（未选中）
 
-    var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.headline.weight(.bold))
-                HStack(spacing: 6) {
-                    Text(objectType)
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(SeqraTheme.accent)
-                    if let selectedTask {
-                        Text(selectedTask.status.rawValue)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                    }
+    private var cycleOverview: some View {
+        // 自然周期派生（P0-3）：与 AppState 周期单一源同源，随 cycleMode/cycleAnchorDate 联动。
+        let derived = appState.currentDerivedCycle
+        let stats = store.cycleStats(in: derived.interval)
+        let completion = stats.total > 0 ? Int(Double(stats.done) / Double(stats.total) * 100) : 0
+
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+            Text("当前周期")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text(derived.displayText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+
+                VStack(spacing: 8) {
+                    overviewRow("任务", "\(stats.total)", valueColor: SeqraTheme.textPrimary)
+                    overviewRow("完成", "\(stats.done)", valueColor: SeqraTheme.success)
+                    overviewRow("完成率", "\(completion)%", valueColor: SeqraTheme.textPrimary)
+                    overviewRow("逾期", "\(stats.overdue)", valueColor: stats.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textPrimary)
                 }
             }
-            Spacer()
-            Button(action: onClose) {
-                Image(systemName: "xmark")
-                    .font(.caption.weight(.bold))
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(FlatGlassIconButtonStyle(isActive: false, cornerRadius: 7))
-            .help("关闭上下文面板")
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 12)
-        .overlay(alignment: .bottom) { Divider() }
-    }
-}
+            .panelCard()
 
-private struct TaskContextSection: View {
-    let task: PlannerTask?
+            Text("Space 进度")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
 
-    var body: some View {
-        ContextSection(title: "任务") {
-            if let task {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(task.title)
-                        .font(.title3.weight(.bold))
-                        .lineLimit(4)
-                    HStack(spacing: 6) {
-                        ContextTag(text: task.module)
-                        ContextTag(text: task.status.rawValue)
-                        ContextTag(text: task.priority.rawValue)
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        ContextDetailRow(title: "日期", value: "\(shortDate(task.start)) – \(shortDate(task.end))")
-                        ContextDetailRow(title: "负责人", value: task.owner.isEmpty ? "我" : task.owner)
-                    }
-                    if !task.note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("便签")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(SeqraTheme.secondaryText)
-                            Text(task.note)
-                                .font(.callout)
-                                .foregroundStyle(SeqraTheme.text)
-                                .lineLimit(6)
+            VStack(spacing: 12) {
+                let spaces = store.spaces.filter { $0.deletedAt == nil }
+                if spaces.isEmpty {
+                    Text("暂无空间")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    ForEach(Array(spaces.enumerated()), id: \.element.id) { index, space in
+                        // spaceStats 已过滤子任务（spec §0-5）。
+                        let s = store.spaceStats(for: space)
+                        let ratio = s.total > 0 ? Double(s.done) / Double(s.total) : 0
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Circle()
+                                    .fill(space.color.flatMap { Color(hexString: $0) } ?? SeqraTheme.branchHeaderColor(at: index))
+                                    .frame(width: 6, height: 6)
+                                Text(space.name)
+                                    .font(.system(size: 11, weight: .medium))
+                                    .foregroundStyle(SeqraTheme.textPrimary)
+                                    .lineLimit(1)
+                                Spacer()
+                                Text("\(s.done)/\(s.total)")
+                                    .font(.system(size: 10))
+                                    .foregroundStyle(SeqraTheme.textTertiary)
+                                    .monospacedDigit()
+                            }
+                            ProgressBar(value: ratio)
                         }
-                        .padding(10)
-                        .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
-            } else {
-                ContextEmptyState(systemImage: "checklist", title: "暂无任务上下文", message: "选择任务后查看详细上下文。")
             }
+            .panelCard()
+
+            Spacer()
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func shortDate(_ date: Date) -> String {
-        date.formatted(.dateTime.year().month().day())
-    }
-}
-
-private struct CycleContextSection: View {
-    let selection: CycleSelection
-    let tasks: [PlannerTask]
-
-    private var cycleTasks: [PlannerTask] {
-        let range = selection.range
-        return tasks.filter { !$0.isDeleted && $0.start <= range.upperBound && $0.end >= range.lowerBound }
-    }
-
-    private var completedCount: Int {
-        cycleTasks.filter { $0.status == .done }.count
-    }
-
-    private var progress: Double {
-        guard !cycleTasks.isEmpty else { return 0 }
-        return Double(completedCount) / Double(cycleTasks.count)
-    }
-
-    var body: some View {
-        ContextSection(title: "当前周期") {
-            VStack(alignment: .leading, spacing: 9) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(selection.type.chineseTitle)
-                        .font(.subheadline.weight(.bold))
-                    Spacer()
-                    Text(rangeTitle)
-                        .font(.caption)
-                        .foregroundStyle(SeqraTheme.secondaryText)
-                }
-                ContextDetailRow(title: "周期任务", value: "\(cycleTasks.count)")
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Text("完成进度")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                        Spacer()
-                        Text("\(completedCount) / \(cycleTasks.count)")
-                            .font(.caption.monospacedDigit().weight(.semibold))
-                            .foregroundStyle(SeqraTheme.accent)
-                    }
-                    ProgressView(value: progress)
-                        .tint(SeqraTheme.accent)
-                }
-            }
-        }
-    }
-
-    private var rangeTitle: String {
-        let start = selection.range.lowerBound.formatted(.dateTime.year().month().day())
-        let end = selection.range.upperBound.formatted(.dateTime.year().month().day())
-        return "\(start) – \(end)"
-    }
-}
-
-private struct SpaceContextSection: View {
-    let currentRoute: SeqraRoute
-
-    var body: some View {
-        ContextSection(title: "空间") {
-            if currentRoute == .space {
-                HStack(spacing: 10) {
-                    Image(systemName: "square.grid.2x2")
-                        .foregroundStyle(SeqraTheme.accent)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("当前空间")
-                            .font(.subheadline.weight(.semibold))
-                        Text("工作上下文")
-                            .font(.caption)
-                            .foregroundStyle(SeqraTheme.secondaryText)
-                    }
-                }
-            } else {
-                ContextEmptyState(systemImage: "square.grid.2x2", title: "暂无空间上下文", message: "进入空间工作台后查看空间信息。")
-            }
-        }
-    }
-}
-
-private struct FutureContextSection: View {
-    var body: some View {
-        ContextSection(title: "后续上下文") {
-            VStack(spacing: 8) {
-                FutureContextRow(title: "Goals")
-                FutureContextRow(title: "Activity")
-            }
-        }
-    }
-}
-
-private struct ActionSection: View {
-    let task: PlannerTask?
-    let onEdit: (PlannerTask) -> Void
-
-    @ViewBuilder
-    var body: some View {
-        if let task {
-            Button("编辑任务") { onEdit(task) }
-                .buttonStyle(FlatGlassTextButtonStyle(isActive: true))
-        }
-    }
-}
-
-private struct ContextSection<Content: View>: View {
-    let title: String
-    private let content: Content
-
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.title = title
-        self.content = content()
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(SeqraTheme.secondaryText)
-            content
-        }
-    }
-}
-
-private struct ContextDetailRow: View {
-    let title: String
-    let value: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(SeqraTheme.secondaryText)
-            Spacer(minLength: 6)
-            Text(value)
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(SeqraTheme.text)
-                .multilineTextAlignment(.trailing)
-                .lineLimit(2)
-        }
-    }
-}
-
-private struct ContextTag: View {
-    let text: String
-
-    var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(SeqraTheme.accent)
-            .padding(.horizontal, 7)
-            .padding(.vertical, 4)
-            .background(SeqraTheme.controlFill, in: Capsule())
-    }
-}
-
-private struct FutureContextRow: View {
-    let title: String
-
-    var body: some View {
+    private func overviewRow(_ title: String, _ value: String, valueColor: Color) -> some View {
         HStack {
             Text(title)
-                .font(.callout.weight(.semibold))
+                .font(.system(size: 12))
+                .foregroundStyle(SeqraTheme.textSecondary)
             Spacer()
-            Text("Coming later")
-                .font(.caption)
-                .foregroundStyle(SeqraTheme.secondaryText)
+            Text(value)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(valueColor)
+                .monospacedDigit()
         }
-        .padding(.vertical, 2)
+    }
+
+    // MARK: - Task Detail（选中任务）
+
+    private func taskDetail(_ task: PlannerTask) -> some View {
+        let liveTask = store.tasks.first(where: { $0.id == task.id }) ?? task
+        let isFocus = store.isFocus(liveTask.id)
+
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+            // 顶行：任务详情 + ⚡今日重点 + ✕清除选中
+            HStack(spacing: 8) {
+                Text("任务详情")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Button {
+                    store.toggleFocus(taskID: liveTask.id)
+                } label: {
+                    Image(systemName: isFocus ? "bolt.fill" : "bolt")
+                        .font(.system(size: 13))
+                        .foregroundStyle(isFocus ? .white : SeqraTheme.textSecondary)
+                        .frame(width: 26, height: 26)
+                        .background(
+                            isFocus ? SeqraTheme.accent : Color.clear,
+                            in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                }
+                .buttonStyle(.plain)
+                .help(isFocus ? "取消今日重点" : "设为今日重点")
+
+                Button {
+                    appState.clearTaskSelection()
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .frame(width: 26, height: 26)
+                        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                }
+                .buttonStyle(.plain)
+                .help("清除选中")
+            }
+
+            // 分类 chip（Space 名自动取色板）
+            if let spaceName = spaceName(for: liveTask) {
+                TagChip(spaceName, key: spaceName)
+            }
+
+            // 标题 + 右侧进度环
+            HStack(alignment: .top, spacing: 12) {
+                Text(liveTask.title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                detailRing(for: liveTask)
+            }
+
+            // 日期行 / 负责人行
+            VStack(alignment: .leading, spacing: 6) {
+                Label(dateLine(liveTask), systemImage: "calendar")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                Label(liveTask.owner.isEmpty ? "我" : liveTask.owner, systemImage: "person")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+
+            // 标签 chips：优先级 + Space + 分支 + 周期范围；全无归属时显示"暂不分类"
+            tagChips(liveTask)
+
+            // 备注
+            if !liveTask.note.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("备注")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                    Text(liveTask.note)
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+
+            Button("编辑任务") {
+                editingTask = liveTask
+            }
+            .buttonStyle(SecondaryButtonStyle())
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            stepSection(liveTask)
+
+            Spacer(minLength: 8)
+
+            // 底部危险区
+            Button {
+                showTrashConfirm = true
+            } label: {
+                Label("移到回收站", systemImage: "trash")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(SeqraTheme.danger)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 右侧进度环：有子任务 = 子任务完成率；无子任务 = 状态色环。
+    @ViewBuilder
+    private func detailRing(for task: PlannerTask) -> some View {
+        let progress = store.stepProgress(for: task)
+        if progress.total > 0 {
+            ProgressRing(progress: Double(progress.completed) / Double(progress.total))
+        } else {
+            ProgressRing(
+                progress: task.status == .done ? 1 : 0,
+                tint: SeqraTheme.statusColor(task.status),
+                gradientTint: nil,
+                centerText: task.status.rawValue
+            )
+        }
+    }
+
+    /// 标签 chips：优先级 + Space 名 + 分支名 + 周期范围。
+    private func tagChips(_ task: PlannerTask) -> some View {
+        let spaceName = spaceName(for: task)
+        let moduleName = moduleName(for: task)
+        let cycleRange = cycleRangeLabel(for: task)
+        let priorityColor = SeqraTheme.priorityColor(task.priority)
+
+        return FlowLayout(spacing: 6, rowSpacing: 6) {
+            TagChip(
+                "\(task.priority.rawValue)优先级",
+                background: priorityColor.opacity(0.12),
+                textColor: priorityColor
+            )
+            if let spaceName {
+                TagChip(spaceName, key: spaceName)
+            }
+            if let moduleName {
+                TagChip(moduleName, key: moduleName)
+            }
+            if let cycleRange {
+                TagChip(cycleRange, key: "default")
+            }
+            if spaceName == nil && moduleName == nil && cycleRange == nil {
+                TagChip("暂不分类", key: "default")
+            }
+        }
+    }
+
+    // MARK: - Task Steps（子任务区）
+
+    private func stepSection(_ task: PlannerTask) -> some View {
+        let steps = store.steps(for: task)
+        let progress = store.stepProgress(for: task)
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("子任务")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                if progress.total > 0 {
+                    Text("\(progress.completed)/\(progress.total)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .monospacedDigit()
+                }
+                Spacer()
+            }
+
+            if progress.total > 0 {
+                ProgressBar(value: Double(progress.completed) / Double(progress.total))
+            }
+
+            ForEach(steps) { step in
+                HStack(spacing: 8) {
+                    TaskCheckbox(isDone: step.status == .done) {
+                        toggleStep(step)
+                    }
+
+                    Text(step.title)
+                        .font(.system(size: 12))
+                        .strikethrough(step.status == .done)
+                        .foregroundStyle(step.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                        .lineLimit(2)
+
+                    Spacer(minLength: 4)
+
+                    // 右侧：完成态显示状态字，否则显示 M/d
+                    Text(step.status == .done ? "已完成" : TaskRow<EmptyView>.monthDay(step.end))
+                        .font(.system(size: 10))
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                        .monospacedDigit()
+                }
+                .contextMenu {
+                    Button("删除子任务", role: .destructive) {
+                        stepPendingDelete = step
+                    }
+                }
+            }
+
+            // + 添加子任务
+            HStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                TextField("添加子任务", text: $newStepTitle)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .onSubmit {
+                        addStep(to: task)
+                    }
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .strokeBorder(SeqraTheme.fieldStroke, lineWidth: 1)
+            )
+        }
+    }
+
+    private func toggleStep(_ step: PlannerTask) {
+        var updated = step
+        updated.status = step.status == .done ? .todo : .done
+        store.updateTask(updated)
+    }
+
+    private func addStep(to parent: PlannerTask) {
+        let trimmed = newStepTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        let maxOrder = store.steps(for: parent).map(\.stepOrder).max() ?? 0
+        let step = PlannerTask(
+            id: UUID(),
+            title: trimmed,
+            owner: parent.owner,
+            start: parent.start,
+            end: parent.end,
+            order: 0,
+            priority: parent.priority,
+            status: .todo,
+            noteColor: parent.noteColor,
+            note: "",
+            deletedAt: nil,
+            spaceID: parent.spaceID,
+            spaceModuleID: parent.spaceModuleID,
+            cycleID: parent.cycleID,
+            parentTaskID: parent.id,
+            stepOrder: maxOrder + 10
+        )
+        store.addTask(step)
+        newStepTitle = ""
+    }
+
+    // MARK: - Space Detail（选中 Space）
+
+    private func spaceDetail(_ space: ProjectRecord) -> some View {
+        // spaceStats 已过滤子任务（spec §0-5）。
+        let stats = store.spaceStats(for: space)
+        let pending = max(0, stats.total - stats.active - stats.done)
+        let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
+        let spaceColor = space.color.flatMap { Color(hexString: $0) } ?? SeqraTheme.accent
+
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+            // icon + 名 + "项目空间" chip
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .fill(spaceColor)
+                    .frame(width: 36, height: 36)
+                    .overlay {
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(.system(size: 16))
+                            .foregroundStyle(.white)
+                    }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(space.name)
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                        .lineLimit(2)
+                    TagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
+                }
+                Spacer(minLength: 0)
+            }
+
+            // 描述
+            Text(space.description?.isEmpty == false ? space.description! : "暂无描述")
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            // 创建 / 更新时间
+            VStack(alignment: .leading, spacing: 6) {
+                Label("创建于 \(fullDateLabel(space.createdAt))", systemImage: "calendar.badge.plus")
+                Label("更新于 \(fullDateLabel(space.updatedAt))", systemImage: "clock")
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(SeqraTheme.textSecondary)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            // 任务概览 donut：已完成绿 / 进行中蓝 / 待处理黄，中心总任务数
+            HStack(spacing: 16) {
+                DonutChart(
+                    segments: [
+                        DonutSegment(Double(stats.done), color: SeqraTheme.success),
+                        DonutSegment(Double(stats.active), color: SeqraTheme.info),
+                        DonutSegment(Double(pending), color: SeqraTheme.warning)
+                    ],
+                    size: 88,
+                    lineWidth: 10
+                ) {
+                    VStack(spacing: 1) {
+                        Text("\(stats.total)")
+                            .font(.system(size: 20, weight: .bold))
+                            .foregroundStyle(SeqraTheme.textPrimary)
+                            .monospacedDigit()
+                        Text("总任务")
+                            .font(.system(size: 9))
+                            .foregroundStyle(SeqraTheme.textTertiary)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    donutLegend(color: SeqraTheme.success, label: "已完成", count: stats.done)
+                    donutLegend(color: SeqraTheme.info, label: "进行中", count: stats.active)
+                    donutLegend(color: SeqraTheme.warning, label: "待处理", count: pending)
+                }
+                Spacer()
+            }
+
+            // 标签分布 chips（按分支聚合计数）
+            let distribution = tagDistribution(for: space)
+            if !distribution.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("标签分布")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                    FlowLayout(spacing: 6, rowSpacing: 6) {
+                        ForEach(distribution, id: \.name) { item in
+                            TagChip("\(item.name) \(item.count)", key: item.name)
+                        }
+                    }
+                }
+            }
+
+            // 整体进度
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("整体进度")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                    Spacer()
+                    Text("\(Int(progress * 100))%")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .monospacedDigit()
+                }
+                ProgressBar(value: progress, tint: SeqraTheme.success)
+            }
+
+            Spacer()
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func donutLegend(color: Color, label: String, count: Int) -> some View {
+        HStack(spacing: 6) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(label)
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+            Text("\(count)")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textPrimary)
+                .monospacedDigit()
+        }
+    }
+
+    /// 标签分布：Space 内执行任务按分支聚合（含"未分配分支"）。
+    private func tagDistribution(for space: ProjectRecord) -> [(name: String, count: Int)] {
+        let tasks = store.tasks(in: space).filter { store.isExecutionTask($0) }
+        var counts: [String: Int] = [:]
+        for task in tasks {
+            counts[moduleName(for: task) ?? "未分配分支", default: 0] += 1
+        }
+        return counts
+            .map { (name: $0.key, count: $0.value) }
+            .sorted { $0.count == $1.count ? $0.name < $1.name : $0.count > $1.count }
+    }
+
+    // MARK: - Shared Helpers
+
+    private func spaceName(for task: PlannerTask) -> String? {
+        guard let sid = task.spaceID else { return nil }
+        return store.spaces.first(where: { $0.id == sid })?.name
+    }
+
+    private func moduleName(for task: PlannerTask) -> String? {
+        guard let mid = task.spaceModuleID else { return nil }
+        return store.spaceModules.first(where: { $0.id == mid })?.name
+    }
+
+    /// 周期范围 chip 文案（任务关联 cycles 表记录时显示其日期范围）。
+    private func cycleRangeLabel(for task: PlannerTask) -> String? {
+        guard let cid = task.cycleID,
+              let cycle = store.cycles.first(where: { $0.id == cid }) else { return nil }
+        return "\(monthDayText(cycle.startDate)) – \(monthDayText(cycle.endDate))"
+    }
+
+    /// 日期行：📅 M月d日 周X HH:mm–HH:mm；无时间则只日期；跨天显示范围。
+    private func dateLine(_ task: PlannerTask) -> String {
+        let startDay = task.start.startOfDay
+        let endDay = task.end.startOfDay
+        let hasTime = task.start != startDay || task.end != endDay
+
+        if startDay == endDay {
+            var line = "\(monthDayText(startDay)) \(weekdayText(startDay))"
+            if hasTime {
+                line += " \(timeText(task.start))–\(timeText(task.end))"
+            }
+            return line
+        }
+        return "\(monthDayText(startDay)) \(weekdayText(startDay)) – \(monthDayText(endDay)) \(weekdayText(endDay))"
+    }
+
+    private func monthDayText(_ date: Date) -> String {
+        let calendar = Calendar.planner
+        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
+    }
+
+    private func weekdayText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = .planner
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "EEE"
+        return formatter.string(from: date)
+    }
+
+    private func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = .planner
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private func fullDateLabel(_ date: Date) -> String {
+        let calendar = Calendar.planner
+        let year = calendar.component(.year, from: date)
+        return "\(year)年\(monthDayText(date))"
+    }
+
+    private var stepDeleteBinding: Binding<Bool> {
+        Binding(
+            get: { stepPendingDelete != nil },
+            set: { if !$0 { stepPendingDelete = nil } }
+        )
     }
 }
 
-private struct ContextEmptyState: View {
-    let systemImage: String
-    let title: String
-    let message: String
+// MARK: - Panel Card Modifier
 
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Image(systemName: systemImage)
-                .foregroundStyle(SeqraTheme.secondaryText)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(title)
-                    .font(.caption.weight(.semibold))
-                Text(message)
-                    .font(.caption)
-                    .foregroundStyle(SeqraTheme.secondaryText)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
+/// Context Panel 白卡：12 圆角 + 1px cardBorder（spec §1.3，无阴影）。
+private struct PanelCardModifier: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+            )
+    }
+}
+
+private extension View {
+    func panelCard() -> some View {
+        modifier(PanelCardModifier())
     }
 }

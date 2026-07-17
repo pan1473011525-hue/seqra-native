@@ -1,387 +1,165 @@
 # Seqra 2.0 Space System Design
 
-版本：v2.0 Draft
+版本：v2.1 Draft
+产品模型来源：[Seqra-2.0-Product-Model-Design.md](Seqra-2.0-Product-Model-Design.md)
 
-适用阶段：Phase 3 前置设计
+## 1. Space 产品定义
 
-## Space 产品定义
+Space 是围绕一个大项目组织工作分支、任务和视觉上下文的个人工作空间。
 
-Space 是围绕工作主题组织任务、关系和视觉上下文的个人工作空间。
+```text
+Space
+└── Space Module
+    └── Task
+```
+
+示例：
+
+```text
+小马可 IP
+├── IP 视频
+├── IP 表情包
+└── IP 图片
+```
 
 Space 是：
 
-- 工作上下文空间。
-- 视觉组织空间。
-- 任务关系观察空间。
+- 大项目上下文。
+- 子项目与工作分支的观察空间。
+- Task 关系的结构化视觉入口。
 
 Space 不是：
 
 - Todo 列表。
-- 完整项目管理系统。
-- 团队协作平台。
+- 无限项目树。
+- Jira、团队协作平台或审批系统。
+- 自由白板。
+- `TaskCanvas` 的放大版。
 
-Phase 3 不引入以下团队管理能力：
+## 2. Space 与 Task
 
-- 成员。
-- 权限。
-- 审批。
-- 评论。
-- 工时管理。
+Task 仍是唯一执行单元。Space 不接管 Task 的创建、编辑、完成、删除、恢复或同步生命周期。
 
-## 1. Space 产品定位
-
-Space 是 Seqra 2.0 用于组织复杂工作的视觉工作区。
-
-Space 不只是一个页面容器，也不是普通项目管理看板。它用于把项目目标、工作模块、任务关系和视觉结构放在同一个可探索的空间中。
-
-产品关系：
+正式归属规则：
 
 ```text
-Goal
-  ↓
-Cycle
-  ↓
-Space
-  ↓
-Task
+Inbox / 未归属 Task
+或
+Space → Space Module → Task
 ```
 
-Space 的核心价值：
+首版正式模型中，一个 Task 最多有一个主要 Space Module 归属。旧任务可以继续未归属，不强制补填。
 
-- 展示复杂项目的结构。
-- 组织目标、模块和任务之间的关系。
-- 让用户从空间视角理解工作，而不是只查看任务列表。
-- 为任务提供上下文，但不替代任务执行页面。
-
-Space 不应被设计成：
-
-- 普通 Todo 列表。
-- 传统日历替代品。
-- Notion 页面复制品。
-- 复杂 BI 报表。
-- 强制所有任务进入的项目容器。
-
-## 2. Space 与 Task 的关系
-
-Task 是 Seqra 的实际执行单元，Space 是任务的空间组织视角。
-
-Space 可以展示、聚合和关联任务，但不拥有 Task 的生命周期。任务的创建、编辑、完成、删除、恢复和同步仍由现有任务系统负责。
-
-关系如下：
+Space 中选中 Task 必须保持：
 
 ```text
-Space
-  ↓
-Space Nodes / Relationships
-  ↓
-PlannerTask
-  ↓
-TaskCard / ContextPanel / Task Editor
-```
-
-第一阶段设计原则：
-
-- 不修改 `PlannerTask` 字段含义。
-- 不要求第一阶段为任务增加 `space_id`。
-- 不复制任务数据到 Space 专属数据源。
-- Space 中点击任务时，继续复用 `AppState.selectedTask` 和 Context Panel。
-- Space 只保存空间结构或本地视觉关系的设计预留，不改变 Task 的实际归属。
-
-## Phase 3.1 Space 入口流程
-
-Space 必须作为 AppShell 的一级导航存在，不是隐藏入口，也不是 Canvas 的附属页面。
-
-```text
-Sidebar
-  ↓
-Space Route
-  ↓
-SpaceView
-  ↓
-PlannerTask 展示
+Space Task
   ↓
 AppState.selectedTask
   ↓
-ContextPanel
+Context Panel
 ```
 
-入口边界要求：
+## 3. Space 与 Cycle
 
-- Sidebar 显示 Space 一级入口。
-- Space 通过统一 Route 进入独立 `SpaceView`。
-- `SpaceView` 负责空间工作区和任务展示，不直接承担数据库访问。
-- Space 中的任务点击统一写入 `AppState.selectedTask`。
-- Context Panel 负责展示任务上下文，继续复用现有编辑入口。
-- 进入 Space 不应自动打开或替换任务级 `TaskCanvasView`。
-
-## 3. Space 与 Cycle 的关系
-
-Cycle 和 Space 是两个互补的观察维度：
-
-- Cycle 负责时间尺度。
-- Space 负责空间结构。
-- Task 是两个维度共同观察的执行单元。
+Cycle 是时间维度，Space 是项目上下文维度，Task 是二者共同观察的执行对象：
 
 ```text
 Cycle：什么时候推进？
-Space：在哪里组织？
+Space：属于哪个项目与分支？
 Task：具体执行什么？
 ```
 
-同一组任务可以：
+Space 不新建 Cycle 归属，也不重新计算日期范围。当前周期筛选继续使用 `CycleCalculator`。
 
-- 在 Cycle 页面中按 Day、Week、Month、Quarter、Half Year、Year 观察。
-- 在 Space 页面中按项目结构、节点关系和模块位置观察。
-- 从任一页面进入同一个 Context Panel。
+## 4. 现有 module 与 Project 的边界
 
-Space 不重新计算 Cycle，也不创建独立的周期归属关系。周期范围仍由统一 `CycleCalculator` 计算，Space 仅在需要时使用当前周期结果进行筛选或高亮。
+### PlannerTask.module
 
-## Task Context Integration
+现有 `PlannerTask.module` 是稳定的、全局扁平的工作分类，例如“内容生产”“协同其他部门”“运营管理”。
 
-所有 Seqra 一级页面必须遵循统一任务选择协议：
+它可以用于：
+
+- Cycle、Task、Data 的分类与筛选。
+- Space 原型阶段的临时节点分组。
+- 未归属 Task 的默认观察。
+
+它不能被重新定义成 Space Module。全局模块无法表达“IP 视频属于小马可 IP，而不是另一个项目”。
+
+### 已有 Project 数据
+
+SQLite 和 Server 已存在 `projects` 与 `tasks.project_id`。但 macOS `PlannerTask` 当前未携带 `project_id`，且现有 DTO 写入会输出空 project id。
+
+Schema v2 冻结：保留 `projects` 物理表，并以 Space 作为产品名称。实施前必须先修复 Mac 的 Task 投影和 DTO，随后在四端验证 `project_id` 的读写保真，避免已有关联被空值覆盖。
+
+## 5. 视觉结构规则
+
+Space 默认展示确定的层级关系，而不是任意画布：
 
 ```text
-页面任务
+Space 标题节点
   ↓
-AppState.selectedTask
+Space Module 节点
   ↓
-ContextPanel
+Task 节点
 ```
 
-| 页面 | 任务来源 | 状态 | 上下文 |
-|---|---|---|---|
-| Today | Today 任务区域 | `selectedTask` | ContextPanel |
-| Cycle | `CycleTaskList` | `selectedTask` | ContextPanel |
-| Space | Space 任务节点 | `selectedTask` | ContextPanel |
+- 连线只代表确定的项目归属。
+- 节点位置、缩放、折叠属于视觉状态。
+- 不建立无语义的 Task Relation 或自由连接线。
+- 不直接复用 `task_canvas_items` 作为 Space 节点数据。
 
-要求：
+## 6. 生命周期与分期
 
-- 页面不得维护独立的任务上下文副本作为主状态。
-- 任务选择不得绕过 `AppState.selectedTask` 直接打开另一套详情系统。
-- 后续新增一级页面必须遵守该协议。
-- Context Panel 的关闭、重新打开和编辑行为保持跨页面一致。
+### 当前原型
 
-## 4. Canvas 在 Seqra 2.0 中的位置
+当前 macOS Space 只使用 `PlannerTask.module` 和 `SpaceViewState` 做会话级视觉验证：
 
-Seqra 2.0 将原 Canvas 升级为 Space 的视觉基础，但 Canvas 与 Space 不是完全同义的概念。
+- 位置、缩放、选中和连线不持久化。
+- 不创建 Space 数据。
+- 不改变 Task 归属。
+- 不修改 SQLite、Repository、Server 或 Sync。
 
-当前 macOS `TaskCanvas` 的定位是：
+该原型不是最终产品 Space，不应用于定义真实项目归属。
 
-- 绑定单个任务。
-- 用于文字、图片、灵感草稿和临时排版。
-- 属于本地任务创作数据。
-- 使用 `task_canvas_items` 和现有 `TaskCanvasRepository`。
-- Canvas 内容不进入 Server、LAN、JSON 导入导出或多端同步。
+### 正式 Space 前置条件
 
-Phase 3 的 Space 定位是：
+实现正式 Space 前必须完成：
 
-- 面向项目或复杂工作主题。
-- 展示多个节点、模块和任务关系。
-- 支持画布视图、列表视图、甘特视图或日历视图等空间观察方式的后续扩展。
-- 通过任务关联提供执行上下文。
+1. 补齐 `projects / project_id` 在四端的投影、保存与同步保真。
+2. 冻结 `Space Module` 的一层结构。
+3. 定义 Task 归属、未归属 Task、删除与迁移规则。
+4. 实施 SQLite、Repository、Server 与四端统一的 Schema v2 升级。
+5. 以最低 sync protocol version 拒绝未升级客户端，而非维持部分同步。
 
-因此：
+## 7. Canvas 边界
+
+`TaskCanvas` 继续是单个 Task 的本地创作工具。
 
 ```text
-TaskCanvas = 任务级本地创作画布
-Space      = 项目级视觉工作空间
+TaskCanvas = 任务级内容创作
+Space      = 项目级上下文观察
 ```
 
-不能简单地把现有 `TaskCanvasView` 重命名为 `SpaceView`，也不能把任务级 Canvas 数据直接解释为空间节点数据。
+不得：
 
-## 5. 第一阶段是否复用现有 TaskCanvas
+- 将 `task_canvas_items` 解释为 Space Node。
+- 将 TaskCanvas 元素转换为 Space Module。
+- 将临时 Space 连线写入 TaskCanvas 表。
+- 以 Space 名义实现自由白板。
 
-结论：复用现有能力，不直接复用现有数据语义。
+## 8. Phase 边界
 
-可以复用：
+可先实现：
 
-- Canvas 的画布平移与缩放交互。
-- 文字和图片元素的本地编辑能力。
-- `TaskCanvasItem` 的视觉元素基础结构。
-- `TaskCanvasRepository` 的本地持久化经验。
-- `CanvasAssetService` 的本地素材管理能力。
-- 现有 macOS Flat Glass 控件和 Canvas 主题。
-- 任务卡片进入 Canvas 的已有入口行为。
+- Space Route 与 Inspector 联动。
+- 使用现有 module 的临时视觉分组。
+- 选中、缩放、拖动等会话级交互。
 
-不应直接复用：
-
-- 将 `task_canvas_items` 当作 Space 节点表。
-- 将单个 `task_id` 解释为空间项目归属。
-- 将 Canvas 内容加入 LAN Server 或 Sync payload。
-- 用 TaskCanvas 的任务级生命周期替代 Space 生命周期。
-- 在没有迁移设计的情况下改变现有 Canvas 字段含义。
-
-Phase 3.1 复用原则：
-
-允许：
-
-- 复用 `TaskCanvas` 的交互经验。
-- 复用 Canvas 主题。
-- 复用现有控件样式。
-- 复用现有视觉语言。
-
-禁止：
-
-- 直接复用 `task_canvas_items` 作为 Space 节点数据。
-- 将 `TaskCanvas` 元素转换为 Space 节点。
-- 将 Space 临时关系写入 `task_canvas_items` 数据表。
-
-明确区分：
-
-```text
-TaskCanvas  = 任务级本地创作工具
-Space Canvas = 未来项目级视觉组织能力
-```
-
-二者数据语义独立。Phase 3.1 先建立 Space UI 壳层和只读结构展示，再逐步验证节点、关系和任务关联模型。
-
-## 6. Space 生命周期
-
-Phase 3 第一阶段不对 Space 进行数据库持久化。
-
-Space 初期定位为：
-
-- UI 工作空间。
-- 任务组织视图。
-- 视觉关系展示。
-
-生命周期设计：
-
-### 第一阶段：会话级临时 Space
-
-- 用户进入 Space 路由时，创建当前会话使用的内存工作区。
-- 工作区内容由现有 `PlannerTask`、任务级 Canvas 内容和预览结构组成。
-- 节点位置、筛选状态、缩放比例和临时关系只存在于当前 UI 会话。
-- Space 中的任务选择继续写入 `AppState.selectedTask`，由 Context Panel 展示任务上下文。
-- 离开 Space 页面时，可以保留当前会话内的临时 UI 状态，但不承诺重启后恢复。
-- 应用重启后，未持久化的 Space 布局、临时关系和视图状态全部重新生成。
-
-### 生命周期边界
-
-- Space UI 生命周期不等于 Task 生命周期。
-- 删除、完成或编辑 Task 时，必须复用现有 `PlannerStore` 和任务编辑逻辑。
-- Space 不负责创建、删除、恢复或同步 Task。
-- Space 不改变 Task 的 `start`、`end`、`status`、`module` 或其他既有字段含义。
-- Space 不把临时节点关系写入 `task_canvas_items`。
-- Space 不因进入或离开页面而创建数据库记录。
-
-### 后续持久化方向
-
-只有在 Space 产品交互完成验证后，才评估持久化模型。未来持久化必须单独定义：
-
-- Space 的身份和基本信息。
-- Space 节点和节点类型。
-- 节点位置、尺寸和显示状态。
-- 节点关系及其语义。
-- Space 与 Task 的关联方式。
-
-上述内容属于后续数据库设计，不属于 Phase 3 第一阶段实现范围。
-
-## 7. 是否需要数据库扩展
-
-Phase 3 前置设计和第一阶段 UI 实现：不需要数据库扩展。
-
-第一阶段可以使用：
-
-- 现有 `PlannerTask`。
-- 现有 TaskCanvas 本地数据作为任务级内容入口。
-- 临时的内存状态或预览数据展示 Space UI 结构。
-- 现有 Repository 的读取能力。
-
-第一阶段禁止：
-
-- 新增 Space 表。
-- 新增 `space_id`、`node_id` 或 `relationship_id` 字段。
-- 修改已有 `task_canvas_items` 字段含义。
-- 将 Canvas 或 Space 数据加入同步协议。
-
-未来如果产品验证需要持久化 Space，可以在 Phase 4 以增量迁移方式预留：
-
-- `Space`：空间基本信息。
-- `SpaceNode`：节点位置、类型和显示信息。
-- `SpaceRelationship`：节点之间的关系。
-- Task 与 Space 的关联 metadata 或关联表。
-
-任何数据库扩展必须：
-
-- 增加 `schema_version`。
-- 提供备份、迁移和回滚逻辑。
-- 保持旧客户端读取能力。
-- 保持 Mac SQLite → LAN Server → Mobile SQLite 链路兼容。
-- 验证旧客户端忽略未知字段时仍可正常工作。
-
-## 8. Phase 3 开发边界
-
-### Phase 3.1 验收范围
-
-Phase 3.1 只实现 Space 的 macOS UI 基础能力。
-
-必须：
-
-- Sidebar Space 入口。
-- Space Route。
-- `SpaceView`。
-- `PlannerTask` 只读展示。
-- 内存级节点布局。
-- Context Panel 联动。
-
-禁止：
+必须先完成迁移设计：
 
 - Space 持久化。
-- `space_id`。
-- `node_id`。
-- `relationship_id`。
-- Goal。
-- Activity。
-- Sync 扩展。
-- 多端协作。
-
-### Phase 3 只允许
-
-- macOS Space UI 开发。
-- 建立 `SpaceView` 页面边界。
-- 建立 Canvas、List、关系视图等视图模式的扩展接口。
-- 复用现有 TaskCanvas 的本地交互经验。
-- 复用 `PlannerTask` 展示任务节点。
-- 复用 `AppState.selectedTask` 驱动 Context Panel。
-- 在内存中验证节点布局、任务关联和空间导航。
-
-### Phase 3 暂不实现
-
-- Space 数据库模型。
-- Goal、Activity 数据模型。
-- Task 的 `space_id` 或 `cycle_id` 字段。
-- Space 与 Canvas 的跨设备同步。
-- iOS、Android、Windows Space UI。
-- Server API 或同步协议扩展。
-- 复杂多人协作、权限和评论系统。
-- AI 自动布局或自动规划。
-
-### Phase 3 验收原则
-
-- Today、Cycle、Task 现有功能不受影响。
-- Cycle 仍使用 `CycleCalculator` 作为唯一周期计算来源。
-- Space 中的任务点击仍进入统一 Context Panel。
-- 现有 TaskCanvas 数据可以继续读取和编辑。
-- SQLite、Repository、Server 和 Sync 行为不变。
-- macOS Debug Build 可以通过。
-- Space UI 可以回滚，不留下不可逆的数据迁移。
-
-## 9. 数据与同步边界
-
-当前明确规则：
-
-```text
-Mac SQLite
-├── PlannerTask：工作任务数据
-├── task_canvas_items：任务级本地 Canvas 数据
-└── Space：Phase 3 第一阶段仅为 UI / 内存结构
-
-LAN Server
-└── 不接收 Canvas 或 Space payload
-
-Mobile SQLite
-└── 不因 Phase 3 macOS UI 开发而改变
-```
-
-Space 的产品演进不得破坏本地优先架构、既有任务数据和已发布端稳定版本。
+- Space Module。
+- Task 正式归属。
+- 布局持久化。
+- Server 与多端同步。

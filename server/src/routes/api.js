@@ -50,6 +50,7 @@ router.get("/api/v1/bootstrap", (_req, res) => {
     users: db.prepare("SELECT COUNT(*) AS c FROM users WHERE deleted_at IS NULL").get().c,
     modules: db.prepare("SELECT COUNT(*) AS c FROM modules WHERE deleted_at IS NULL").get().c,
     projects: db.prepare("SELECT COUNT(*) AS c FROM projects WHERE deleted_at IS NULL").get().c,
+    spaceModules: db.prepare("SELECT COUNT(*) AS c FROM space_modules WHERE deleted_at IS NULL").get().c,
     tasks: db.prepare("SELECT COUNT(*) AS c FROM tasks WHERE deleted_at IS NULL").get().c,
   };
 
@@ -120,6 +121,29 @@ router.get("/api/v1/projects", (_req, res) => {
   res.json(okList(rows));
 });
 
+// Product name: Space. The projects table remains the physical source of truth.
+router.get("/api/v1/spaces", (_req, res) => {
+  const db = getDatabase();
+  const rows = db.prepare(`
+    SELECT id, name, description, status, created_by, created_at, updated_at, deleted_at
+    FROM projects
+    ORDER BY updated_at DESC
+  `).all();
+  res.json(okList(rows));
+});
+
+router.get("/api/v1/space-modules", (req, res) => {
+  const db = getDatabase();
+  const projectId = optionalString(req.query.projectId, "projectId");
+  const rows = db.prepare(`
+    SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at
+    FROM space_modules
+    ${projectId ? "WHERE project_id = ?" : ""}
+    ORDER BY sort_order ASC, name ASC
+  `).all(...(projectId ? [projectId] : []));
+  res.json(okList(rows));
+});
+
 // ── GET /api/v1/tasks ────────────────────────────────────
 
 router.get("/api/v1/tasks", (req, res) => {
@@ -163,7 +187,7 @@ router.get("/api/v1/tasks", (req, res) => {
   const rows = db
     .prepare(`
       SELECT id, title, description, module, status, priority, note_color,
-             owner_id, owner_name, project_id, start_date, due_date,
+             owner_id, owner_name, project_id, space_module_id, parent_task_id, step_order, start_date, due_date,
              created_at, updated_at, deleted_at, version, last_modified_by,
              sync_status, sort_order
       FROM tasks
@@ -194,6 +218,17 @@ router.get("/api/v1/tasks", (req, res) => {
     .all();
 
   res.json({ ...okList(rows), daily_task_placements: dailyPlacements, modules: modules });
+});
+
+// ── GET /api/v1/daily-task-placements ─────────────────────
+
+router.get("/api/v1/daily-task-placements", (_req, res) => {
+  const rows = getDatabase().prepare(`
+    SELECT id, date, task_id, sort_order, created_at, updated_at, deleted_at
+    FROM daily_task_placements
+    ORDER BY date ASC, sort_order ASC
+  `).all();
+  res.json(okList(rows));
 });
 
 // ── POST /api/v1/daily-task-placements ────────────────────
@@ -238,7 +273,9 @@ router.post("/api/v1/daily-task-placements", (req, res) => {
   }
 
   // New placement
-  const id = crypto.randomUUID();
+  // Desktop generates an id locally before it is synced so future remove/reorder
+  // mutations can safely target the same independent Daily Focus relation.
+  const id = typeof req.body.id === "string" && req.body.id.trim() ? req.body.id.trim() : crypto.randomUUID();
   const maxSort = db.prepare(
     "SELECT COALESCE(MAX(sort_order), 0) AS m FROM daily_task_placements WHERE date = ? AND deleted_at IS NULL"
   ).get(date).m;

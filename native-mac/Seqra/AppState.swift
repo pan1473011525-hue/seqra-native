@@ -6,6 +6,8 @@ enum SeqraRoute: String, CaseIterable, Identifiable {
     case cycle
     case task
     case space
+    case data
+    case trash
     case settings
 
     var id: String { rawValue }
@@ -16,6 +18,8 @@ enum SeqraRoute: String, CaseIterable, Identifiable {
         case .cycle: return "周期"
         case .task: return "任务"
         case .space: return "空间"
+        case .data: return "数据"
+        case .trash: return "回收站"
         case .settings: return "设置"
         }
     }
@@ -26,47 +30,93 @@ enum SeqraRoute: String, CaseIterable, Identifiable {
         case .cycle: return "calendar"
         case .task: return "checklist"
         case .space: return "square.grid.2x2"
+        case .data: return "chart.bar"
+        case .trash: return "trash"
         case .settings: return "gearshape"
         }
     }
-}
-
-enum SeqraTodaySubpage: String {
-    case dashboard
-    case dailyBoard
-    case summary
 }
 
 @MainActor
 final class AppState: ObservableObject {
     @Published var route: SeqraRoute = .today
     @Published var selectedTask: PlannerTask?
-    @Published var selectedCycle = CycleSelection(type: .week, referenceDate: Date())
-    @Published var currentCycleMode: PlannerViewMode
-    @Published var currentCycleDate: Date = Date().startOfDay
-    @Published var isContextPanelVisible = true
-    @Published var todaySubpage: SeqraTodaySubpage = .dashboard
 
-    init() {
-        let startupFocus = AppSettings.startupFocus
-        currentCycleMode = startupFocus == .all ? .all : AppSettings.defaultViewMode
+    // MARK: - Seqra 2.0 Context
+
+    /// 当前选中的 Space（对应 ProjectRecord.id）。
+    @Published var selectedSpaceID: UUID?
+    /// 当前选中的 Space Module（对应 SpaceModuleRecord.id）。
+    @Published var selectedSpaceModuleID: UUID?
+    /// 当前选中的 Cycle（对应 CycleRecord.id）。
+    @Published var selectedCycleID: UUID?
+
+    // MARK: - 周期单一源（P0-3 自然派生）
+
+    /// 周期模式：周 / 月 / 季度。Cycle 页、Data 页、Context Panel 概览共用此源。
+    @Published var cycleMode: CycleMode = .week
+    /// 周期锚定日期：所在自然周期即为当前统计范围。
+    @Published var cycleAnchorDate: Date = Date().startOfDay
+
+    /// 当前派生周期（范围 + 显示文案 + 上/下一期锚点）。
+    var currentDerivedCycle: DerivedCycle {
+        CycleDerivation.derive(mode: cycleMode, anchor: cycleAnchorDate)
     }
+
+    /// 当前周期日期范围（统计用）。
+    var currentCycleInterval: DateInterval {
+        currentDerivedCycle.interval
+    }
+
+    func goToPreviousCycle() {
+        cycleAnchorDate = currentDerivedCycle.previousAnchor
+    }
+
+    func goToNextCycle() {
+        cycleAnchorDate = currentDerivedCycle.nextAnchor
+    }
+
+    func goToCurrentCycle() {
+        cycleAnchorDate = Date().startOfDay
+    }
+    // 今日重点由 PlannerStore.todayFocusTaskIDs 持有并持久化（P0-4），
+    // AppState 不再保留内存态副本。
 
     func selectTask(_ task: PlannerTask) {
         selectedTask = task
-        isContextPanelVisible = true
     }
 
     func clearTaskSelection() {
         selectedTask = nil
     }
 
+    // MARK: - Seqra 2.0 Navigation
+
+    /// 选择 Space，自动清空下层选择。
+    func selectSpace(_ id: UUID?) {
+        selectedSpaceID = id
+        selectedSpaceModuleID = nil
+    }
+
+    /// 选择 Space Module。
+    func selectSpaceModule(_ id: UUID?) {
+        selectedSpaceModuleID = id
+    }
+
+    /// 选择 Cycle。
+    func selectCycle(_ id: UUID?) {
+        selectedCycleID = id
+    }
+
+    /// 清空 Space 上下文选择，保留路由状态。
+    func clearWorkspaceSelection() {
+        selectedSpaceID = nil
+        selectedSpaceModuleID = nil
+        selectedCycleID = nil
+    }
+
     func navigate(to route: SeqraRoute) {
         self.route = route
         clearTaskSelection()
-        isContextPanelVisible = route != .settings
-        if route == .today {
-            todaySubpage = .dashboard
-        }
     }
 }

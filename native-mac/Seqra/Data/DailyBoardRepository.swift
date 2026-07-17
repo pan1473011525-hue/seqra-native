@@ -2,6 +2,7 @@ import Foundation
 
 protocol DailyBoardRepository {
     func fetchDailyPlacements(date: Date) throws -> [DailyTaskPlacement]
+    func mergeRemoteDailyPlacements(_ placements: [DailyTaskPlacement]) throws
     func fetchDailyTaskItems(date: Date) throws -> [DailyTaskItem]
     func addTaskToDailyBoard(taskId: String, date: Date) throws
     func removeTaskFromDailyBoard(taskId: String, date: Date) throws
@@ -12,6 +13,10 @@ struct DisabledDailyBoardRepository: DailyBoardRepository {
     let error: Error
 
     func fetchDailyPlacements(date: Date) throws -> [DailyTaskPlacement] {
+        throw error
+    }
+
+    func mergeRemoteDailyPlacements(_ placements: [DailyTaskPlacement]) throws {
         throw error
     }
 

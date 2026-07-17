@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+
+// Isolated contract check for Seqra 2.0's Space → Module → Task → Step sync path.
+// It deliberately uses a temporary HOME so it cannot alter a user's LAN-server data.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const express = require("express");
+
+const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), "seqra-v2-sync-"));
+process.env.HOME = tempHome;
+
+const { openDatabase } = require("../src/db");
+const apiRoutes = require("../src/routes/api");
+const syncRoutes = require("../src/routes/sync");
+const errorHandler = require("../src/middleware/errorHandler");
+
+async function run() {
+  const db = openDatabase();
+  const app = express();
+  app.use(express.json());
+  app.use(apiRoutes);
+  app.use(syncRoutes);
+  app.use(errorHandler);
+
+  const server = app.listen(0, "127.0.0.1");
+  await new Promise((resolve) => server.once("listening", resolve));
+
+  try {
+    const baseURL = `http://127.0.0.1:${server.address().port}`;
+    const ids = {
+      space: crypto.randomUUID(),
+      module: crypto.randomUUID(),
+      task: crypto.randomUUID(),
+      step: crypto.randomUUID(),
+      invalidStep: crypto.randomUUID(),
+      invalidContextStep: crypto.randomUUID(),
+    };
+
+    const response = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 2,
+        deviceId: "verification-device",
+        tasks: [
+          // Intentionally submit the child first. The server must resolve the
+          // batch in parent-first order rather than reject a valid offline edit.
+          {
+            id: ids.step,
+            title: "First Step",
+            status: "待开始",
+            project_id: ids.space,
+            space_module_id: ids.module,
+            parent_task_id: ids.task,
+            step_order: 10,
+            start_date: "2026-07-16",
+            due_date: "2026-07-16",
+            version: 1,
+          },
+          {
+            id: ids.task,
+            title: "Parent Task",
+            status: "推进中",
+            project_id: ids.space,
+            space_module_id: ids.module,
+            start_date: "2026-07-16",
+            due_date: "2026-07-18",
+            version: 1,
+          },
+        ],
+        spaces: [{ id: ids.space, name: "Verification Space" }],
+        spaceModules: [{ id: ids.module, project_id: ids.space, name: "Verification Module", sort_order: 10 }],
+      }),
+    });
+    assert.equal(response.status, 200);
+    const push = await response.json();
+    assert.equal(push.ok, true);
+    assert.equal(push.data.accepted.length, 2);
+    assert.equal(push.data.spaceAccepted.length, 1);
+    assert.equal(push.data.moduleAccepted.length, 1);
+
+    // A completed Step is independent progress information. It must never
+    // complete, delete, or otherwise rewrite its parent Task's own status.
+    const completeStep = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 2,
+        deviceId: "verification-device",
+        tasks: [{ id: ids.step, status: "已完成", version: 1 }],
+      }),
+    });
+    assert.equal(completeStep.status, 200);
+    const completeStepPayload = await completeStep.json();
+    assert.equal(completeStepPayload.data.accepted.length, 1);
+    assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.step).status, "已完成");
+    assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.task).status, "推进中");
+
+    const invalid = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 2,
+        tasks: [{
+          id: ids.invalidStep,
+          title: "Invalid nested step",
+          parent_task_id: ids.step,
+          start_date: "2026-07-16",
+          due_date: "2026-07-16",
+          version: 1,
+        }],
+      }),
+    });
+    assert.equal(invalid.status, 200);
+    const invalidPush = await invalid.json();
+    assert.equal(invalidPush.data.rejected.length, 1);
+    assert.match(invalidPush.data.rejected[0].reason, /一层 Task Step/);
+
+    const invalidContext = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 2,
+        tasks: [{
+          id: ids.invalidContextStep,
+          title: "Step without parent project context",
+          parent_task_id: ids.task,
+          start_date: "2026-07-16",
+          due_date: "2026-07-16",
+          version: 1,
+        }],
+      }),
+    });
+    assert.equal(invalidContext.status, 200);
+    const invalidContextPush = await invalidContext.json();
+    assert.equal(invalidContextPush.data.rejected.length, 1);
+    assert.match(invalidContextPush.data.rejected[0].reason, /继承父任务所属 Space/);
+
+    const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=2`);
+    assert.equal(changes.status, 200);
+    const payload = await changes.json();
+    assert.equal(payload.data.tasks.length, 2);
+    assert.equal(payload.data.spaces.length, 1);
+    assert.equal(payload.data.spaceModules.length, 1);
+
+    // Daily Focus is intentionally independent from Task. Two devices may add
+    // the same date+task relation with different local IDs; the server returns
+    // the canonical ID so clients can remap their later reorder/delete intents.
+    const localFocusID = crypto.randomUUID();
+    const concurrentFocusID = crypto.randomUUID();
+    const focusDate = "2026-07-16";
+    const firstFocus = await fetch(`${baseURL}/api/v1/daily-task-placements`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: localFocusID, date: focusDate, task_id: ids.task }),
+    });
+    assert.equal(firstFocus.status, 201);
+    const firstFocusPayload = await firstFocus.json();
+    assert.equal(firstFocusPayload.data.id, localFocusID);
+
+    const duplicateFocus = await fetch(`${baseURL}/api/v1/daily-task-placements`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: concurrentFocusID, date: focusDate, task_id: ids.task }),
+    });
+    assert.equal(duplicateFocus.status, 200);
+    const duplicateFocusPayload = await duplicateFocus.json();
+    assert.equal(duplicateFocusPayload.data.id, localFocusID);
+
+    const reordered = await fetch(`${baseURL}/api/v1/daily-task-placements/reorder`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: focusDate, items: [{ id: localFocusID, sort_order: 10 }] }),
+    });
+    assert.equal(reordered.status, 200);
+
+    const focusList = await fetch(`${baseURL}/api/v1/daily-task-placements`);
+    const focusListPayload = await focusList.json();
+    assert.equal(focusListPayload.data.length, 1);
+    assert.equal(focusListPayload.data[0].id, localFocusID);
+
+    console.log("Seqra v2 sync verification passed.");
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    db.close();
+    fs.rmSync(tempHome, { recursive: true, force: true });
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

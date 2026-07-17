@@ -20,14 +20,18 @@ final class SQLitePlannerRepository: PlannerRepository {
         self.database = database
         try database.open()
         try ensureLocalUser()
+        try ensureDefaultSpace()
     }
+
+    // MARK: - Task CRUD
 
     func loadTasks() throws -> [PlannerTask] {
         let sql = """
-        SELECT id, title, description, module, status, priority, note_color,
-               owner_id, owner_name, project_id, start_date, due_date,
-               created_at, updated_at, deleted_at, version, last_modified_by,
-               sync_status, sort_order
+        SELECT id, title, description, status, priority, note_color,
+               owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
+               start_date, due_date, created_at, updated_at,
+               deleted_at, version, last_modified_by, sync_status,
+               sort_order, parent_task_id, step_order
         FROM tasks
         ORDER BY start_date ASC, sort_order ASC, title ASC;
         """
@@ -39,21 +43,25 @@ final class SQLitePlannerRepository: PlannerRepository {
             let task = PlannerTask(
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
-                module: requiredText(statement, 3),
-                owner: requiredText(statement, 8),
-                start: decodeDate(requiredText(statement, 10)),
-                end: decodeDate(requiredText(statement, 11)),
-                createdAt: decodeDate(requiredText(statement, 12)),
-                order: sqlite3_column_double(statement, 18),
-                priority: TaskPriority(rawValue: requiredText(statement, 5)) ?? .medium,
-                status: TaskStatus(rawValue: requiredText(statement, 4)) ?? .todo,
-                noteColor: NoteColor(rawValue: requiredText(statement, 6)) ?? .paper,
+                owner: requiredText(statement, 7),
+                start: decodeDate(requiredText(statement, 13)),
+                end: decodeDate(requiredText(statement, 14)),
+                createdAt: decodeDate(requiredText(statement, 15)),
+                order: sqlite3_column_double(statement, 22),
+                priority: TaskPriority(rawValue: requiredText(statement, 4)) ?? .medium,
+                status: TaskStatus(rawValue: requiredText(statement, 3)) ?? .todo,
+                noteColor: NoteColor(rawValue: requiredText(statement, 5)) ?? .paper,
                 note: requiredText(statement, 2),
-                deletedAt: optionalText(statement, 14).map(decodeDate),
-                updatedAt: decodeDate(requiredText(statement, 13)),
-                version: Int(sqlite3_column_int(statement, 15)),
-                syncStatus: SyncStatus(rawValue: requiredText(statement, 17)) ?? .synced,
-                lastModifiedBy: requiredText(statement, 16)
+                deletedAt: optionalText(statement, 17).map(decodeDate),
+                updatedAt: decodeDate(requiredText(statement, 16)),
+                version: Int(sqlite3_column_int(statement, 18)),
+                syncStatus: SyncStatus(rawValue: requiredText(statement, 20)) ?? .synced,
+                lastModifiedBy: requiredText(statement, 19),
+                spaceID: optionalText(statement, 9).flatMap(UUID.init(uuidString:)),
+                spaceModuleID: optionalText(statement, 11).flatMap(UUID.init(uuidString:)),
+                cycleID: optionalText(statement, 12).flatMap(UUID.init(uuidString:)),
+                parentTaskID: optionalText(statement, 23).flatMap(UUID.init(uuidString:)),
+                stepOrder: sqlite3_column_double(statement, 24)
             )
             tasks.append(task)
         }
@@ -85,35 +93,149 @@ final class SQLitePlannerRepository: PlannerRepository {
     }
 
     func loadModules() throws -> [String] {
+        []
+    }
+
+    func loadSpaces() throws -> [ProjectRecord] {
+        let statement = try prepare("""
+        SELECT id, name, description, color, created_at, updated_at, deleted_at
+        FROM projects
+        ORDER BY updated_at DESC, name ASC;
+        """)
+        defer { sqlite3_finalize(statement) }
+
+        var spaces: [ProjectRecord] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let id = UUID(uuidString: requiredText(statement, 0)) else { continue }
+            spaces.append(ProjectRecord(
+                id: id,
+                name: requiredText(statement, 1),
+                description: optionalText(statement, 2),
+                color: optionalText(statement, 3),
+                createdAt: decodeDate(requiredText(statement, 4)),
+                updatedAt: decodeDate(requiredText(statement, 5)),
+                deletedAt: optionalText(statement, 6).map(decodeDate)
+            ))
+        }
+        return spaces
+    }
+
+    func loadSpaceModules(spaceID: UUID? = nil) throws -> [SpaceModuleRecord] {
         let sql = """
-        SELECT name
-        FROM modules
-        WHERE deleted_at IS NULL
+        SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at
+        FROM space_modules
+        \(spaceID == nil ? "" : "WHERE project_id = ?")
         ORDER BY sort_order ASC, name ASC;
         """
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
+        if let spaceID {
+            try bind(spaceID.uuidString, to: statement, at: 1)
+        }
 
-        var modules: [String] = []
+        var modules: [SpaceModuleRecord] = []
         while sqlite3_step(statement) == SQLITE_ROW {
-            modules.append(requiredText(statement, 0))
+            guard let id = UUID(uuidString: requiredText(statement, 0)),
+                  let parentID = UUID(uuidString: requiredText(statement, 1))
+            else { continue }
+            modules.append(SpaceModuleRecord(
+                id: id,
+                spaceID: parentID,
+                name: requiredText(statement, 2),
+                sortOrder: sqlite3_column_double(statement, 3),
+                createdAt: decodeDate(requiredText(statement, 4)),
+                updatedAt: decodeDate(requiredText(statement, 5)),
+                deletedAt: optionalText(statement, 6).map(decodeDate)
+            ))
         }
         return modules
     }
 
+    func loadCycles(spaceID: UUID? = nil) throws -> [CycleRecord] {
+        let sql = """
+        SELECT id, space_id, type, start_date, end_date, created_at, updated_at
+        FROM cycles
+        \(spaceID == nil ? "" : "WHERE space_id = ?")
+        ORDER BY start_date ASC;
+        """
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+        if let spaceID {
+            try bind(spaceID.uuidString, to: statement, at: 1)
+        }
+
+        var cycles: [CycleRecord] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            guard let id = UUID(uuidString: requiredText(statement, 0)),
+                  let sid = UUID(uuidString: requiredText(statement, 1))
+            else { continue }
+            cycles.append(CycleRecord(
+                id: id,
+                spaceID: sid,
+                type: requiredText(statement, 2),
+                startDate: decodeDate(requiredText(statement, 3)),
+                endDate: decodeDate(requiredText(statement, 4)),
+                createdAt: decodeDate(requiredText(statement, 5)),
+                updatedAt: decodeDate(requiredText(statement, 6))
+            ))
+        }
+        return cycles
+    }
+
+    func saveSpace(_ space: ProjectRecord) throws {
+        let statement = try prepare("""
+        INSERT INTO projects (id, name, description, color, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            name = excluded.name,
+            description = excluded.description,
+            color = excluded.color,
+            updated_at = excluded.updated_at,
+            deleted_at = excluded.deleted_at;
+        """)
+        defer { sqlite3_finalize(statement) }
+        try bind(space.id.uuidString, to: statement, at: 1)
+        try bind(space.name, to: statement, at: 2)
+        try bind(space.description, to: statement, at: 3)
+        try bind(space.color, to: statement, at: 4)
+        try bind(date: space.createdAt, to: statement, at: 5)
+        try bind(date: space.updatedAt, to: statement, at: 6)
+        try bind(date: space.deletedAt, to: statement, at: 7)
+        try stepDone(statement)
+    }
+
+    func saveSpaceModule(_ module: SpaceModuleRecord) throws {
+        let statement = try prepare("""
+        INSERT INTO space_modules (id, project_id, name, sort_order, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+            project_id = excluded.project_id,
+            name = excluded.name,
+            sort_order = excluded.sort_order,
+            updated_at = excluded.updated_at,
+            deleted_at = excluded.deleted_at;
+        """)
+        defer { sqlite3_finalize(statement) }
+        try bind(module.id.uuidString, to: statement, at: 1)
+        try bind(module.spaceID.uuidString, to: statement, at: 2)
+        try bind(module.name, to: statement, at: 3)
+        try bind(module.sortOrder, to: statement, at: 4)
+        try bind(date: module.createdAt, to: statement, at: 5)
+        try bind(date: module.updatedAt, to: statement, at: 6)
+        try bind(date: module.deletedAt, to: statement, at: 7)
+        try stepDone(statement)
+    }
+
     func saveTask(_ task: PlannerTask) throws {
         try ensureLocalUser()
-        try upsertModule(task.module, sortOrder: task.order)
         try upsertTask(task)
     }
 
     func saveTasks(_ tasks: [PlannerTask]) throws {
         try transaction {
-            try execute("DELETE FROM tasks;")
             try ensureLocalUser()
             for task in tasks {
-                try upsertModule(task.module, sortOrder: task.order)
-                try insertTask(task)
+                try upsertTask(task)
             }
         }
     }
@@ -136,21 +258,23 @@ final class SQLitePlannerRepository: PlannerRepository {
         try stepDone(statement)
     }
 
+    func permanentlyDeleteTask(id: UUID) throws {
+        let statement = try prepare("DELETE FROM tasks WHERE id = ?;")
+        defer { sqlite3_finalize(statement) }
+        try bind(id.uuidString, to: statement, at: 1)
+        try stepDone(statement)
+    }
+
     func saveModules(_ modules: [String]) throws {
-        try transaction {
-            try execute("DELETE FROM modules;")
-            for (index, module) in unique(modules).enumerated() {
-                try upsertModule(module, sortOrder: Double((index + 1) * 10))
-            }
-        }
+        // No-op: Seqra 2.0 does not persist string-based modules.
     }
 
     func exportLegacyJSON() throws -> PlannerData {
-        PlannerData(tasks: try loadTasks(), modules: try loadModules())
+        PlannerData(tasks: try loadTasks())
     }
 
     func hasExistingPlannerData() throws -> Bool {
-        try rowCount(in: "tasks") > 0 || rowCount(in: "modules") > 0
+        try rowCount(in: "tasks") > 0
     }
 
     func importLegacyJSON(_ data: PlannerData) throws {
@@ -160,12 +284,8 @@ final class SQLitePlannerRepository: PlannerRepository {
     func importLegacyJSON(_ data: PlannerData, beforeCommit: (() throws -> Void)?) throws {
         try transaction {
             try execute("DELETE FROM tasks;")
-            try execute("DELETE FROM modules;")
             try ensureLocalUser()
 
-            for (index, module) in unique(data.modules + data.tasks.map(\.module)).enumerated() {
-                try upsertModule(module, sortOrder: Double((index + 1) * 10))
-            }
             for task in data.tasks {
                 try insertTask(task)
             }
@@ -173,6 +293,50 @@ final class SQLitePlannerRepository: PlannerRepository {
             try beforeCommit?()
         }
     }
+
+    // MARK: - Default Data
+
+    private func ensureDefaultSpace() throws {
+        let existing = try loadSpaces()
+        guard existing.isEmpty else { return }
+
+        let now = Date()
+        let spaceID = UUID()
+        let space = ProjectRecord(
+            id: spaceID,
+            name: "我的工作",
+            description: nil,
+            createdAt: now,
+            updatedAt: now,
+            deletedAt: nil
+        )
+        try saveSpace(space)
+
+        // Create current week cycle
+        let calendar = Calendar.planner
+        let today = Date().startOfDay
+        let weekday = calendar.component(.weekday, from: today)
+        let delta = (weekday + 5) % 7
+        let weekStart = calendar.date(byAdding: .day, value: -delta, to: today) ?? today
+        let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+
+        let cycleID = UUID()
+        let cycleSQL = """
+        INSERT INTO cycles (id, space_id, type, start_date, end_date, created_at, updated_at)
+        VALUES (?, ?, 'week', ?, ?, ?, ?);
+        """
+        let stmt = try prepare(cycleSQL)
+        defer { sqlite3_finalize(stmt) }
+        try bind(cycleID.uuidString, to: stmt, at: 1)
+        try bind(spaceID.uuidString, to: stmt, at: 2)
+        try bind(day: weekStart, to: stmt, at: 3)
+        try bind(day: weekEnd, to: stmt, at: 4)
+        try bind(date: now, to: stmt, at: 5)
+        try bind(date: now, to: stmt, at: 6)
+        try stepDone(stmt)
+    }
+
+    // MARK: - Private
 
     private func ensureLocalUser() throws {
         let sql = """
@@ -193,101 +357,113 @@ final class SQLitePlannerRepository: PlannerRepository {
         try stepDone(statement)
     }
 
-    private func upsertModule(_ name: String, sortOrder: Double) throws {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        let sql = """
-        INSERT INTO modules (id, name, sort_order, created_at, updated_at, deleted_at)
-        VALUES (?, ?, ?, ?, ?, NULL)
-        ON CONFLICT(name) DO UPDATE SET
-            sort_order = excluded.sort_order,
-            updated_at = excluded.updated_at,
-            deleted_at = NULL;
-        """
-        let now = Date()
-        let statement = try prepare(sql)
-        defer { sqlite3_finalize(statement) }
-
-        try bind(UUID().uuidString, to: statement, at: 1)
-        try bind(trimmed, to: statement, at: 2)
-        try bind(sortOrder, to: statement, at: 3)
-        try bind(date: now, to: statement, at: 4)
-        try bind(date: now, to: statement, at: 5)
-        try stepDone(statement)
-    }
-
     private func upsertTask(_ task: PlannerTask) throws {
         let sql = """
         INSERT INTO tasks (
-            id, title, description, module, status, priority, note_color,
-            owner_id, owner_name, project_id, start_date, due_date,
-            created_at, updated_at, deleted_at, version, last_modified_by,
-            sync_status, sort_order
+            id, title, description, status, priority, note_color,
+            owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
+            start_date, due_date, created_at, updated_at,
+            deleted_at, version, last_modified_by, sync_status,
+            sort_order, parent_task_id, step_order
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             description = excluded.description,
-            module = excluded.module,
             status = excluded.status,
             priority = excluded.priority,
             note_color = excluded.note_color,
             owner_id = excluded.owner_id,
             owner_name = excluded.owner_name,
             project_id = excluded.project_id,
+            space_id = excluded.space_id,
+            space_module_id = excluded.space_module_id,
+            cycle_id = excluded.cycle_id,
             start_date = excluded.start_date,
             due_date = excluded.due_date,
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at,
-            version = tasks.version + 1,
+            version = excluded.version,
             last_modified_by = excluded.last_modified_by,
             sync_status = excluded.sync_status,
-            sort_order = excluded.sort_order;
+            sort_order = excluded.sort_order,
+            parent_task_id = excluded.parent_task_id,
+            step_order = excluded.step_order;
         """
-        try bindTask(task, to: sql, syncStatus: .synced)
+        let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: task.updatedAt)
+        let statement = try prepare(sql)
+        defer { sqlite3_finalize(statement) }
+
+        var idx: Int32 = 1
+        try bind(record.id.uuidString, to: statement, at: idx); idx += 1
+        try bind(record.title, to: statement, at: idx); idx += 1
+        try bind(record.description, to: statement, at: idx); idx += 1
+        try bind(record.status.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.priority.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.noteColor.rawValue, to: statement, at: idx); idx += 1
+        try bind(Self.localUserID, to: statement, at: idx); idx += 1
+        try bind(record.ownerName, to: statement, at: idx); idx += 1
+        try bind(record.projectID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.spaceID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.spaceModuleID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.cycleID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(day: record.startDate, to: statement, at: idx); idx += 1
+        try bind(day: record.dueDate, to: statement, at: idx); idx += 1
+        try bind(date: record.createdAt, to: statement, at: idx); idx += 1
+        try bind(date: record.updatedAt, to: statement, at: idx); idx += 1
+        try bind(date: record.deletedAt, to: statement, at: idx); idx += 1
+        try bind(record.version, to: statement, at: idx); idx += 1
+        try bind(Self.localUserID, to: statement, at: idx); idx += 1
+        try bind(record.syncStatus.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.sortOrder, to: statement, at: idx); idx += 1
+        try bind(record.parentTaskID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(record.stepOrder, to: statement, at: idx)
+        try stepDone(statement)
     }
 
     private func insertTask(_ task: PlannerTask) throws {
         let sql = """
         INSERT INTO tasks (
-            id, title, description, module, status, priority, note_color,
-            owner_id, owner_name, project_id, start_date, due_date,
-            created_at, updated_at, deleted_at, version, last_modified_by,
-            sync_status, sort_order
+            id, title, description, status, priority, note_color,
+            owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
+            start_date, due_date, created_at, updated_at,
+            deleted_at, version, last_modified_by, sync_status,
+            sort_order, parent_task_id, step_order
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
-        try bindTask(task, to: sql, syncStatus: .synced)
-    }
-
-    private func bindTask(_ task: PlannerTask, to sql: String, syncStatus: SyncStatus) throws {
-        let now = Date()
-        let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: now)
+        let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: task.updatedAt)
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
 
-        try bind(record.id.uuidString, to: statement, at: 1)
-        try bind(record.title, to: statement, at: 2)
-        try bind(record.description, to: statement, at: 3)
-        try bind(record.module, to: statement, at: 4)
-        try bind(record.status.rawValue, to: statement, at: 5)
-        try bind(record.priority.rawValue, to: statement, at: 6)
-        try bind(record.noteColor.rawValue, to: statement, at: 7)
-        try bind(Self.localUserID, to: statement, at: 8)
-        try bind(record.ownerName, to: statement, at: 9)
-        try bind(record.projectID?.uuidString, to: statement, at: 10)
-        try bind(day: record.startDate, to: statement, at: 11)
-        try bind(day: record.dueDate, to: statement, at: 12)
-        try bind(date: record.createdAt, to: statement, at: 13)
-        try bind(date: record.updatedAt, to: statement, at: 14)
-        try bind(date: record.deletedAt, to: statement, at: 15)
-        try bind(record.version, to: statement, at: 16)
-        try bind(Self.localUserID, to: statement, at: 17)
-        try bind(syncStatus.rawValue, to: statement, at: 18)
-        try bind(record.sortOrder, to: statement, at: 19)
+        var idx: Int32 = 1
+        try bind(record.id.uuidString, to: statement, at: idx); idx += 1
+        try bind(record.title, to: statement, at: idx); idx += 1
+        try bind(record.description, to: statement, at: idx); idx += 1
+        try bind(record.status.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.priority.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.noteColor.rawValue, to: statement, at: idx); idx += 1
+        try bind(Self.localUserID, to: statement, at: idx); idx += 1
+        try bind(record.ownerName, to: statement, at: idx); idx += 1
+        try bind(record.projectID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.spaceID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.spaceModuleID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(task.cycleID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(day: record.startDate, to: statement, at: idx); idx += 1
+        try bind(day: record.dueDate, to: statement, at: idx); idx += 1
+        try bind(date: record.createdAt, to: statement, at: idx); idx += 1
+        try bind(date: record.updatedAt, to: statement, at: idx); idx += 1
+        try bind(date: record.deletedAt, to: statement, at: idx); idx += 1
+        try bind(record.version, to: statement, at: idx); idx += 1
+        try bind(Self.localUserID, to: statement, at: idx); idx += 1
+        try bind(record.syncStatus.rawValue, to: statement, at: idx); idx += 1
+        try bind(record.sortOrder, to: statement, at: idx); idx += 1
+        try bind(record.parentTaskID?.uuidString, to: statement, at: idx); idx += 1
+        try bind(record.stepOrder, to: statement, at: idx)
         try stepDone(statement)
     }
+
+    // MARK: - SQLite Helpers
 
     private func transaction(_ work: () throws -> Void) throws {
         try execute("BEGIN IMMEDIATE TRANSACTION;")
@@ -385,14 +561,6 @@ final class SQLitePlannerRepository: PlannerRepository {
         DateFormatter.plannerDay.date(from: value)
             ?? timestampFormatter.date(from: value)
             ?? Date()
-    }
-
-    private func unique(_ values: [String]) -> [String] {
-        var seen = Set<String>()
-        return values
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-            .filter { seen.insert($0).inserted }
     }
 
     private var lastErrorMessage: String {

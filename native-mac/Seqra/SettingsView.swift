@@ -690,7 +690,7 @@ struct SettingsView: View {
             var hostname = [CChar](repeating: 0, count: Int(NI_MAXHOST))
             getnameinfo(socketAddress, socklen_t(socketAddress.pointee.sa_len),
                         &hostname, socklen_t(hostname.count), nil, 0, NI_NUMERICHOST)
-            let address = String(cString: hostname)
+            let address = String(decoding: hostname.prefix(while: { $0 != 0 }).map(UInt8.init(bitPattern:)), as: UTF8.self)
             let flags = interface.ifa_flags
 
             if isIgnoredInterface(name) {
