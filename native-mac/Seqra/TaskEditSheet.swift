@@ -78,15 +78,15 @@ struct TaskEditSheet: View {
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer：取消 次按钮 + 保存 主按钮（同高 32），与内容区间距 16（v2-13）
+            // Footer：取消 次按钮 + 保存 主按钮（同高 34，与框体同高），与内容区间距 16（v4）
             HStack(spacing: 8) {
                 Spacer()
                 Button("取消") { dismiss() }
-                    .buttonStyle(SecondaryButtonStyle(height: 32))
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
                 Button("保存修改") {
                     saveChanges()
                 }
-                .buttonStyle(PrimaryButtonStyle(height: 32))
+                .buttonStyle(PrimaryButtonStyle(height: 34))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
@@ -131,20 +131,11 @@ struct TaskEditSheet: View {
     private var spaceAndModuleFields: some View {
         HStack(spacing: 16) {
             SeqraSheetField("Space") {
-                SeqraMenuField {
+                SeqraMenuField(items: spaceMenuItems) {
                     if let space = selectedSpace {
                         SeqraDotLabel(color: spaceColor(space), text: space.name)
                     } else {
                         SeqraDotLabel(text: "暂不关联", placeholder: true)
-                    }
-                } content: {
-                    Button { selectedSpaceID = nil } label: {
-                        SeqraMenuItemLabel(text: "暂不关联", isSelected: selectedSpaceID == nil)
-                    }
-                    ForEach(activeSpaces) { space in
-                        Button { selectedSpaceID = space.id } label: {
-                            SeqraMenuItemLabel(text: space.name, dotColor: spaceColor(space), isSelected: selectedSpaceID == space.id)
-                        }
                     }
                 }
                 .onChange(of: selectedSpaceID) { _, _ in
@@ -156,20 +147,11 @@ struct TaskEditSheet: View {
             }
 
             SeqraSheetField("分支") {
-                SeqraMenuField(isDisabled: selectedSpaceID == nil) {
+                SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
                     if let module = selectedModule {
                         SeqraDotLabel(text: "⑂ \(module.name)")
                     } else {
                         SeqraDotLabel(text: "暂不分配", placeholder: true)
-                    }
-                } content: {
-                    Button { selectedModuleID = nil } label: {
-                        SeqraMenuItemLabel(text: "暂不分配", isSelected: selectedModuleID == nil)
-                    }
-                    ForEach(modulesForSelectedSpace) { module in
-                        Button { selectedModuleID = module.id } label: {
-                            SeqraMenuItemLabel(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id)
-                        }
                     }
                 }
             }
@@ -180,26 +162,14 @@ struct TaskEditSheet: View {
     private var statusAndPriorityFields: some View {
         HStack(spacing: 16) {
             SeqraSheetField("状态") {
-                SeqraMenuField {
+                SeqraMenuField(items: statusMenuItems) {
                     SeqraDotLabel(color: SeqraTheme.statusColor(status), text: status.rawValue)
-                } content: {
-                    ForEach(TaskStatus.allCases) { s in
-                        Button { status = s } label: {
-                            SeqraMenuItemLabel(text: s.rawValue, dotColor: SeqraTheme.statusColor(s), isSelected: status == s)
-                        }
-                    }
                 }
             }
 
             SeqraSheetField("优先级") {
-                SeqraMenuField {
+                SeqraMenuField(items: priorityMenuItems) {
                     SeqraDotLabel(color: SeqraTheme.priorityColor(priority), text: priority.rawValue)
-                } content: {
-                    ForEach(TaskPriority.allCases) { p in
-                        Button { priority = p } label: {
-                            SeqraMenuItemLabel(text: p.rawValue, dotColor: SeqraTheme.priorityColor(p), isSelected: priority == p)
-                        }
-                    }
                 }
             }
         }
@@ -250,6 +220,38 @@ struct TaskEditSheet: View {
         return store.spaceModules
             .filter { $0.spaceID == sid && $0.deletedAt == nil }
             .sorted { $0.sortOrder < $1.sortOrder }
+    }
+
+    // MARK: 菜单选项（v4：Button + popover 数据源）
+
+    private var spaceMenuItems: [SeqraMenuItem] {
+        [SeqraMenuItem(text: "暂不关联", isSelected: selectedSpaceID == nil) { selectedSpaceID = nil }]
+        + activeSpaces.map { space in
+            SeqraMenuItem(text: space.name, dotColor: spaceColor(space), isSelected: selectedSpaceID == space.id) {
+                selectedSpaceID = space.id
+            }
+        }
+    }
+
+    private var moduleMenuItems: [SeqraMenuItem] {
+        [SeqraMenuItem(text: "暂不分配", isSelected: selectedModuleID == nil) { selectedModuleID = nil }]
+        + modulesForSelectedSpace.map { module in
+            SeqraMenuItem(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id) {
+                selectedModuleID = module.id
+            }
+        }
+    }
+
+    private var statusMenuItems: [SeqraMenuItem] {
+        TaskStatus.allCases.map { s in
+            SeqraMenuItem(text: s.rawValue, dotColor: SeqraTheme.statusColor(s), isSelected: status == s) { status = s }
+        }
+    }
+
+    private var priorityMenuItems: [SeqraMenuItem] {
+        TaskPriority.allCases.map { p in
+            SeqraMenuItem(text: p.rawValue, dotColor: SeqraTheme.priorityColor(p), isSelected: priority == p) { priority = p }
+        }
     }
 
     /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。
@@ -344,48 +346,50 @@ struct SeqraDotLabel: View {
     }
 }
 
-/// Menu 下拉项：圆点（可空）+ 文字 + 选中对勾。
-struct SeqraMenuItemLabel: View {
+/// 菜单项：文字 + 可选语义圆点 + 选中态 + 点击动作（v4 起替代 SeqraMenuItemLabel）。
+struct SeqraMenuItem: Identifiable {
+    let id = UUID()
     let text: String
     var dotColor: Color? = nil
     var isSelected: Bool = false
-
-    var body: some View {
-        HStack {
-            SeqraDotLabel(color: dotColor, text: text)
-            if isSelected {
-                Image(systemName: "checkmark")
-            }
-        }
-    }
+    let action: () -> Void
 }
 
-/// 自绘菜单字段（v3 选择器统一形态）：与输入框同底同描边同圆角，高 34。
-/// 内部左 = 当前值（`label`，语义着色由调用方注入），右 = chevron.up.chevron.down（tertiary）；点击弹 Menu。
-struct SeqraMenuField<Label: View, Content: View>: View {
+/// 自绘菜单字段（v4 重构：Button + .popover 自绘下拉，替代系统 Menu）。
+///
+/// v3 的 `Menu { } label: { }` + `.menuStyle(.borderlessButton)` 在 macOS 上会
+/// 把 label 渲染成系统按钮单元并按内容尺寸布局——label 内的 frame(maxWidth: .infinity)/
+/// padding 被吞掉，外部 background/overlay 只包住内容，实测渲染为"内容包裹宽度的小灰盒"。
+/// v4 改为 Button（chrome 与输入框完全一致：高 34、radius 8、fieldBackground 底、
+/// fieldStroke 1px 描边、水平 padding 10）+ .popover 自绘选项面板
+/// （宽 = 字段宽，圆点 + 文字，选中 ✓ accent，maxHeight 260 内滚动）。
+struct SeqraMenuField<Label: View>: View {
     var isDisabled: Bool = false
+    let items: [SeqraMenuItem]
     @ViewBuilder var label: () -> Label
-    @ViewBuilder var content: () -> Content
+
+    @State private var isPresented = false
+    @State private var fieldWidth: CGFloat = 220
 
     init(
         isDisabled: Bool = false,
-        @ViewBuilder label: @escaping () -> Label,
-        @ViewBuilder content: @escaping () -> Content
+        items: [SeqraMenuItem],
+        @ViewBuilder label: @escaping () -> Label
     ) {
         self.isDisabled = isDisabled
+        self.items = items
         self.label = label
-        self.content = content
     }
 
     var body: some View {
-        Menu {
-            content()
+        Button {
+            isPresented = true
         } label: {
             HStack(spacing: 8) {
                 label()
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -393,8 +397,7 @@ struct SeqraMenuField<Label: View, Content: View>: View {
             .frame(height: 34)
             .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
+        .buttonStyle(.plain)
         .disabled(isDisabled)
         .opacity(isDisabled ? 0.55 : 1)
         .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
@@ -402,6 +405,80 @@ struct SeqraMenuField<Label: View, Content: View>: View {
             RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                 .stroke(SeqraTheme.fieldStroke, lineWidth: 1)
         )
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { fieldWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, newWidth in
+                        fieldWidth = newWidth
+                    }
+            }
+        )
+        .popover(isPresented: $isPresented, arrowEdge: .bottom) {
+            SeqraMenuFieldPanel(items: items, panelWidth: fieldWidth) {
+                isPresented = false
+            }
+        }
+    }
+}
+
+/// 菜单下拉面板：选项行高 28（圆点 8 + 文字 12，选中 ✓ accent，hover 浅底），
+/// 宽 = 字段宽；高度按选项数收缩，上限 260，超出内滚动。
+private struct SeqraMenuFieldPanel: View {
+    let items: [SeqraMenuItem]
+    let panelWidth: CGFloat
+    let onDismiss: () -> Void
+
+    @State private var hoveredID: UUID? = nil
+
+    /// 行高 28 + 行距 2，面板内边距 4×2。
+    private var contentHeight: CGFloat {
+        min(CGFloat(items.count) * 30 + 8, 260)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(items) { item in
+                    Button {
+                        item.action()
+                        onDismiss()
+                    } label: {
+                        HStack(spacing: 8) {
+                            if let dotColor = item.dotColor {
+                                Circle()
+                                    .fill(dotColor)
+                                    .frame(width: 8, height: 8)
+                            }
+                            Text(item.text)
+                                .font(.system(size: 12))
+                                .foregroundStyle(SeqraTheme.textPrimary)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                            if item.isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(SeqraTheme.accent)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: 28)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6)
+                                .fill(hoveredID == item.id ? SeqraTheme.textPrimary.opacity(0.06) : Color.clear)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        hoveredID = hovering ? item.id : nil
+                    }
+                }
+            }
+            .padding(4)
+        }
+        .frame(width: panelWidth, height: contentHeight)
     }
 }
 
@@ -441,7 +518,7 @@ struct SeqraDateField: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textTertiary)
             }
             .padding(.horizontal, 10)

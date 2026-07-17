@@ -251,36 +251,26 @@ struct SpaceCreateSheet: View {
 
             VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
                 // 名称
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("名称")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
+                SeqraSheetField("名称") {
                     TextField("输入空间名称", text: $name)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
-                        .padding(10)
-                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                        .seqraInputChrome()
                 }
 
                 // 描述
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("描述")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
+                SeqraSheetField("描述") {
                     TextField("可选，一句话说明这个空间", text: $spaceDescription)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
-                        .padding(10)
-                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                        .seqraInputChrome()
                 }
 
-                // 颜色（预设色板）
-                VStack(alignment: .leading, spacing: 8) {
+                // 颜色（预设色板）：28 圆，选中 = accent 描边 + 白色对勾（v4 统一）
+                VStack(alignment: .leading, spacing: 6) {
                     Text("颜色")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
                     HStack(spacing: 10) {
                         ForEach(Self.presetColorHexes, id: \.self) { hex in
                             let color = Color(hexString: hex) ?? SeqraTheme.accent
@@ -290,15 +280,21 @@ struct SpaceCreateSheet: View {
                             } label: {
                                 Circle()
                                     .fill(color)
-                                    .frame(width: 20, height: 20)
+                                    .frame(width: 28, height: 28)
                                     .overlay {
                                         if isSelected {
-                                            Circle()
-                                                .strokeBorder(color.opacity(0.4), lineWidth: 3)
-                                                .frame(width: 28, height: 28)
+                                            Image(systemName: "checkmark")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(.white)
                                         }
                                     }
-                                    .frame(width: 28, height: 28)
+                                    .overlay(
+                                        Circle()
+                                            .strokeBorder(SeqraTheme.accent, lineWidth: 2)
+                                            .frame(width: 34, height: 34)
+                                            .opacity(isSelected ? 1 : 0)
+                                    )
+                                    .frame(width: 34, height: 34)
                                     .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
@@ -313,20 +309,22 @@ struct SpaceCreateSheet: View {
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer
-            HStack {
+            // Footer：取消 次按钮 + 创建 主按钮（同高 34，与框体同高，v4 统一）
+            HStack(spacing: 8) {
                 Spacer()
+                Button("取消") { isPresented = false }
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
                 Button("创建空间") {
                     createSpace()
                 }
-                .buttonStyle(PrimaryButtonStyle())
+                .buttonStyle(PrimaryButtonStyle(height: 34))
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
             .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.vertical, 16)
         }
-        .frame(width: 380, height: 330)
+        .frame(width: 380, height: 360)
         .background(SeqraTheme.panelBackground)
     }
 

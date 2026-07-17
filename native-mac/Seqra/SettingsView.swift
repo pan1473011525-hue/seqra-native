@@ -295,8 +295,6 @@ struct SettingsView: View {
                         }
                     }
 
-                    Rectangle().fill(SeqraTheme.divider).frame(height: 1).padding(.vertical, 4)
-
                     HStack(spacing: 10) {
                         Button {
                             ensureServerThenSync()
@@ -431,8 +429,6 @@ struct SettingsView: View {
                 }
             }
             .padding(.vertical, 10)
-
-            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
             VStack(alignment: .leading, spacing: 10) {
                 Text("自定义颜色")
@@ -705,7 +701,8 @@ struct SettingsView: View {
         }
     }
 
-    /// 统一设置行：标题 12 medium + 说明 11 secondary + 右侧控件，行间细分隔线。
+    /// 统一设置行：标题 12 medium + 说明 11 secondary + 右侧控件。
+    /// v4：删除行间分隔线——卡片内部只用行间距（上下 padding 10 → 行间 20）分隔，仅保留卡片外框。
     private func settingRow<Accessory: View>(
         title: String,
         detail: String,
@@ -726,9 +723,6 @@ struct SettingsView: View {
             accessory()
         }
         .padding(.vertical, 10)
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
-        }
     }
 
     private func pickerRow<Value: RawRepresentable & Identifiable>(

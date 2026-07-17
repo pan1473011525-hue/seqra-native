@@ -161,11 +161,12 @@ struct ThemePalette {
     // 表面色
     /// 工作区底色 = 背景色。
     let appBackground: Color
-    /// 侧栏底色 = 背景色微调（亮面提亮 3% / 暗面压暗 3%）。
+    /// 侧栏底色 = 背景色向"墨色方向"实心混合 6%（亮背景压暗 / 暗背景提亮），
+    /// 与 appBackground 感知亮度差 ≥ 4%（v4：浅预设下三栏不再融为一体）。
     let sidebarBackground: Color
     /// 卡片底色 = 前景色（表面）。
     let cardBackground: Color
-    /// 右侧 Context Panel 底色 = 前景色（表面）。
+    /// 右侧 Context Panel 底色 = 前景色（表面）；自定义前景≈背景时自动向墨色偏移 2.5%（v4）。
     let panelBackground: Color
 
     // 文字色（按前景/表面亮度派生）
@@ -175,7 +176,7 @@ struct ThemePalette {
     /// textPrimary 38% 不透明度。
     let textTertiary: Color
 
-    // 结构色（v3：表面色向文字色实心低比例混合——明暗主题下均为"仅可辨识"，且不再透出窗口底色）
+    // 结构色（v3 实心混合不透窗口底色；v4 divider 提至 13%——明暗主题下"清晰但不刺眼"）
     let divider: Color
     let cardBorder: Color
     let progressTrack: Color
@@ -202,11 +203,16 @@ struct ThemePalette {
         accentSoft = accentRGB.color.opacity(0.12)
 
         appBackground = backgroundRGB.color
-        sidebarBackground = (backgroundRGB.isLight
-            ? backgroundRGB.lightened(by: 0.03)
-            : backgroundRGB.darkened(by: 0.03)).color
+        // v4：侧栏向"墨色方向"实心混合 6%——亮背景压暗、暗背景提亮，
+        // 与 appBackground 的感知亮度差 ≥ 4%（浅预设下三栏不再融为一体）。
+        let backgroundInk = backgroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
+        sidebarBackground = backgroundRGB.blended(toward: backgroundInk, by: 0.06).color
         cardBackground = foregroundRGB.color
-        panelBackground = foregroundRGB.color
+        // v4：右栏默认 = 前景色；自定义前景≈背景（亮度差 < 3%）时向墨色偏移 2.5%，
+        // 保证右栏与工作区始终可辨识。
+        panelBackground = (abs(foregroundRGB.luminance - backgroundRGB.luminance) < 0.03
+            ? foregroundRGB.blended(toward: backgroundInk, by: 0.025)
+            : foregroundRGB).color
 
         // 亮表面 → 深文字 #20242F 系；暗表面 → 浅文字 #F2F3F7 系。
         let ink = foregroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
@@ -214,7 +220,8 @@ struct ThemePalette {
         textSecondary = ink.color.opacity(0.62)
         textTertiary = ink.color.opacity(0.38)
 
-        divider = foregroundRGB.blended(toward: ink, by: 0.08).color
+        // v4：分栏线混合比例 8% → 13%，浅/暗主题下均"清晰但不刺眼"。
+        divider = foregroundRGB.blended(toward: ink, by: 0.13).color
         cardBorder = foregroundRGB.blended(toward: ink, by: 0.09).color
         progressTrack = foregroundRGB.blended(toward: ink, by: 0.06).color
 

@@ -190,19 +190,18 @@ struct ContextPanelView: View {
                 .help("清除选中")
             }
 
-            // 标题区：分类 chip + 标题 17 semibold + 右侧进度环
+            // 标题区（v4 重排，全部左对齐）：Space chip 行 → 标题(17 semibold，最多 2 行) → 进度行；
+            // 已删除标题旁的大 ProgressRing。进度行与标题间距 8，与下方元信息卡间距 14（外层 VStack）。
             VStack(alignment: .leading, spacing: 8) {
                 if let spaceName = spaceName(for: liveTask) {
                     TagChip(spaceName, key: spaceName)
                 }
-                HStack(alignment: .top, spacing: 12) {
-                    Text(liveTask.title)
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
-                    detailRing(for: liveTask)
-                }
+                Text(liveTask.title)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                detailProgressRow(liveTask)
             }
             .panelCard()
 
@@ -294,19 +293,30 @@ struct ContextPanelView: View {
         }
     }
 
-    /// 右侧进度环：有子任务 = 子任务完成率；无子任务 = 状态色环。
+    /// 进度行（v4）：有子任务 = ProgressBar(高 4，flex 宽) + "n/m · x%"(11 secondary)；
+    /// 无子任务 = 状态圆点 + 状态文字(statusColor)。
     @ViewBuilder
-    private func detailRing(for task: PlannerTask) -> some View {
+    private func detailProgressRow(_ task: PlannerTask) -> some View {
         let progress = store.stepProgress(for: task)
         if progress.total > 0 {
-            ProgressRing(progress: Double(progress.completed) / Double(progress.total))
+            let ratio = Double(progress.completed) / Double(progress.total)
+            HStack(spacing: 8) {
+                ProgressBar(value: ratio, height: 4)
+                Text("\(progress.completed)/\(progress.total) · \(Int(ratio * 100))%")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
         } else {
-            ProgressRing(
-                progress: task.status == .done ? 1 : 0,
-                tint: SeqraTheme.statusColor(task.status),
-                gradientTint: nil,
-                centerText: task.status.rawValue
-            )
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(SeqraTheme.statusColor(task.status))
+                    .frame(width: 6, height: 6)
+                Text(task.status.rawValue)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.statusColor(task.status))
+            }
         }
     }
 

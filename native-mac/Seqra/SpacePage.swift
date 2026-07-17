@@ -982,45 +982,29 @@ struct SpaceEditSheet: View {
                     .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
+            .padding(.top, 20)
+            .padding(.bottom, 12)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
             VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("名称")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SeqraTheme.textSecondary)
+                SeqraSheetField("名称") {
                     TextField("空间名称", text: $name)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                        )
+                        .seqraInputChrome()
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("描述")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SeqraTheme.textSecondary)
+                SeqraSheetField("描述") {
                     TextField("一句话描述这个空间（可留空）", text: $spaceDescription)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 7)
-                        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                        )
+                        .seqraInputChrome()
                 }
 
                 VStack(alignment: .leading, spacing: 6) {
                     Text("颜色")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textSecondary)
                     HStack(spacing: 10) {
                         ForEach(SpaceCreateSheet.presetColorHexes, id: \.self) { hex in
@@ -1031,37 +1015,46 @@ struct SpaceEditSheet: View {
                             } label: {
                                 Circle()
                                     .fill(color)
-                                    .frame(width: 20, height: 20)
+                                    .frame(width: 28, height: 28)
                                     .overlay {
                                         if isSelected {
                                             Image(systemName: "checkmark")
-                                                .font(.system(size: 9, weight: .bold))
+                                                .font(.system(size: 11, weight: .bold))
                                                 .foregroundStyle(.white)
                                         }
                                     }
                                     .overlay(
                                         Circle()
-                                            .strokeBorder(Color.white.opacity(isSelected ? 0.9 : 0), lineWidth: 2)
+                                            .strokeBorder(SeqraTheme.accent, lineWidth: 2)
+                                            .frame(width: 34, height: 34)
+                                            .opacity(isSelected ? 1 : 0)
                                     )
+                                    .frame(width: 34, height: 34)
+                                    .contentShape(Circle())
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
             }
-            .padding(.horizontal, 20)
+            .padding(20)
 
-            HStack {
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            // Footer：取消 次按钮 + 保存 主按钮（同高 34，与框体同高，v4 统一）
+            HStack(spacing: 8) {
                 Spacer()
+                Button("取消") { dismiss() }
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
                 Button("保存") { save() }
-                    .buttonStyle(PrimaryButtonStyle())
+                    .buttonStyle(PrimaryButtonStyle(height: 34))
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .keyboardShortcut(.return, modifiers: [.command])
             }
             .padding(.horizontal, 20)
-            .padding(.top, SeqraTheme.spacing20)
-            .padding(.bottom, 18)
+            .padding(.vertical, 16)
         }
-        .frame(width: 360)
+        .frame(width: 380)
         .background(SeqraTheme.panelBackground)
     }
 
@@ -1126,12 +1119,12 @@ struct BranchAddTaskSheet: View {
             .padding(.top, 20)
             .padding(.bottom, 12)
 
-            Picker("添加方式", selection: $mode) {
-                Text("选择未分类任务").tag(0)
-                Text("新建任务").tag(1)
+            // 添加方式：accentSoft 胶囊切换（v4 替代系统 segmented，与按钮同一套几何语言）
+            HStack(spacing: 8) {
+                modeCapsule(title: "选择未分类任务", tag: 0)
+                modeCapsule(title: "新建任务", tag: 1)
+                Spacer()
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             .padding(.horizontal, 20)
             .padding(.bottom, 14)
 
@@ -1145,18 +1138,18 @@ struct BranchAddTaskSheet: View {
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer：与内容区间距 16，不贴边（v2-13）
-            HStack {
+            // Footer：与内容区间距 16，不贴边（v2-13）；按钮同高 34 与框体同高（v4）
+            HStack(spacing: 8) {
                 Spacer()
                 Button("取消") { dismiss() }
-                    .buttonStyle(SecondaryButtonStyle(height: 30))
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
                 if mode == 0 {
                     Button("添加 \(selectedIDs.count) 项到分支") { attachSelected() }
-                        .buttonStyle(PrimaryButtonStyle(height: 30))
+                        .buttonStyle(PrimaryButtonStyle(height: 34))
                         .disabled(selectedIDs.isEmpty)
                 } else {
                     Button("创建并添加") { createAndAttach() }
-                        .buttonStyle(PrimaryButtonStyle(height: 30))
+                        .buttonStyle(PrimaryButtonStyle(height: 34))
                         .disabled(newTitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .keyboardShortcut(.return, modifiers: [.command])
                 }
@@ -1169,6 +1162,30 @@ struct BranchAddTaskSheet: View {
         .onChange(of: mode) { _, newMode in
             if newMode == 1 { newTitleFocused = true }
         }
+    }
+
+    /// 模式切换胶囊：选中 = accentSoft 底 + accent 文字，未选中 = fieldStroke 描边 + textSecondary。
+    private func modeCapsule(title: String, tag: Int) -> some View {
+        let isActive = mode == tag
+        return Button {
+            mode = tag
+        } label: {
+            Text(title)
+                .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+                .foregroundStyle(isActive ? SeqraTheme.accent : SeqraTheme.textSecondary)
+                .padding(.horizontal, 14)
+                .frame(height: 28)
+                .background(
+                    isActive ? SeqraTheme.accentSoft : Color.clear,
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(isActive ? SeqraTheme.accent.opacity(0.35) : SeqraTheme.fieldStroke, lineWidth: 1)
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - 选择未分类任务
@@ -1230,6 +1247,10 @@ struct BranchAddTaskSheet: View {
                 isSelected ? SeqraTheme.accentSoft.opacity(0.6) : Color.clear,
                 in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .stroke(isSelected ? SeqraTheme.accent.opacity(0.35) : SeqraTheme.fieldStroke, lineWidth: 1)
+            )
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         }
         .buttonStyle(.plain)
@@ -1240,29 +1261,19 @@ struct BranchAddTaskSheet: View {
     private var createNewContent: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("标题")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textSecondary)
+                SeqraSheetField("标题") {
                     TextField("输入任务标题", text: $newTitle)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                         .focused($newTitleFocused)
-                        .padding(10)
-                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                        .seqraInputChrome()
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("备注（可选）")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textSecondary)
+                SeqraSheetField("备注（可选）") {
                     TextField("一句话备注", text: $newNote)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
-                        .padding(10)
-                        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                        .overlay(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl).stroke(SeqraTheme.fieldStroke))
+                        .seqraInputChrome()
                 }
 
                 Text("任务将挂到当前分支，开始日期默认为今天。")

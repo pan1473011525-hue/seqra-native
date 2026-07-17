@@ -157,48 +157,41 @@ struct TodayPage: View {
         return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
     }
 
-    /// Hero 卡：第一张重点任务。
+    /// Hero 卡（v4）：放大的纯任务卡——大 checkbox(22，优先级色圆环) + 标题(15 semibold)
+    /// + Space chip + 备注(12 secondary 最多两行) + 元信息行；已删除渐变缩略图与通栏大进度条。
     private func heroCard(_ task: PlannerTask) -> some View {
         let steps = store.steps(for: task)
         let isDone = task.status == .done
         let isSelected = appState.selectedTask?.id == task.id
+        let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        return HStack(alignment: .center, spacing: SeqraTheme.spacing16) {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-                HStack(spacing: 10) {
-                    TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 20, priority: task.priority)
-                    Text(task.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                        .strikethrough(isDone)
-                        .lineLimit(2)
-                    if let spaceName = spaceName(for: task) {
-                        TagChip(spaceName, key: spaceName)
-                    }
+        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+            // 首行：checkbox + 标题 + Space chip
+            HStack(alignment: .top, spacing: 10) {
+                TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 22, priority: task.priority)
+                    .padding(.top, 1)
+                Text(task.title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                    .strikethrough(isDone)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let spaceName = spaceName(for: task) {
+                    TagChip(spaceName, key: spaceName)
                 }
-
-                if let description = heroDescription(task, steps: steps) {
-                    Text(description)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                        .lineLimit(2)
-                }
-
-                ProgressBar(
-                    value: heroProgress(task, steps: steps),
-                    tint: isDone ? SeqraTheme.success : SeqraTheme.accent
-                )
-
-                if let alertLine = heroAlertLine(task) {
-                    Text(alertLine)
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.danger)
-                }
+                Spacer(minLength: 0)
             }
 
-            Spacer(minLength: SeqraTheme.spacing8)
+            // 备注（12 secondary，最多两行）
+            if !note.isEmpty {
+                Text(note)
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-            heroThumbnail
+            heroMetaRow(task, steps: steps)
         }
         .padding(SeqraTheme.spacing16)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
@@ -211,71 +204,48 @@ struct TodayPage: View {
         .contextMenu { focusContextMenu(task) }
     }
 
-    /// Hero 描述：优先任务备注（最多两行）；无备注时显示子任务进度文案。
-    private func heroDescription(_ task: PlannerTask, steps: [PlannerTask]) -> String? {
-        let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !note.isEmpty { return note }
-        if !steps.isEmpty {
-            let done = steps.filter { $0.status == .done }.count
-            return "子任务 \(done)/\(steps.count) · 剩余 \(steps.count - done) 项"
+    /// Hero 元信息行：状态 chip + 起止日期(M月d日–M月d日) + 逾期红字"已逾期 n 天"；
+    /// 仅当任务有子任务时，末尾加 "子任务 n/m" + 短进度条（宽 100 ≤120，高 4）。
+    private func heroMetaRow(_ task: PlannerTask, steps: [PlannerTask]) -> some View {
+        HStack(spacing: 10) {
+            TagChip(
+                task.status.rawValue,
+                background: SeqraTheme.statusColor(task.status).opacity(0.14),
+                textColor: SeqraTheme.statusColor(task.status)
+            )
+
+            Text("\(monthDay(task.start))–\(monthDay(task.end))")
+                .font(.system(size: 11))
+                .foregroundStyle(SeqraTheme.textSecondary)
+
+            if let overdueText = heroOverdueText(task) {
+                Text(overdueText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.danger)
+            }
+
+            Spacer(minLength: 0)
+
+            if !steps.isEmpty {
+                let done = steps.filter { $0.status == .done }.count
+                Text("子任务 \(done)/\(steps.count)")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .monospacedDigit()
+                ProgressBar(value: Double(done) / Double(steps.count), height: 4)
+                    .frame(width: 100)
+            }
         }
-        return nil
     }
 
-    /// Hero 进度：子任务完成率；无子任务则按状态 0/100。
-    private func heroProgress(_ task: PlannerTask, steps: [PlannerTask]) -> Double {
-        if steps.isEmpty { return task.status == .done ? 1 : 0 }
-        let done = steps.filter { $0.status == .done }.count
-        return Double(done) / Double(steps.count)
-    }
-
-    /// Hero 诚实辅助行：仅在确有逾期 / 查看日截止时显示（11 danger），不编造工时。
-    private func heroAlertLine(_ task: PlannerTask) -> String? {
+    /// 逾期红字：仅在确有逾期时返回 "已逾期 n 天"（诚实 UI，不编造工时）。
+    private func heroOverdueText(_ task: PlannerTask) -> String? {
         guard task.status != .done else { return nil }
         let today = Date().startOfDay
         let endDay = task.end.startOfDay
-        if endDay < today {
-            let days = Calendar.planner.dateComponents([.day], from: endDay, to: today).day ?? 0
-            return "已逾期 \(max(1, days)) 天"
-        }
-        if endDay == appState.todayDate {
-            return isViewingToday ? "今天截止" : "当日截止"
-        }
-        return nil
-    }
-
-    /// Hero 渐变缩略图：96×96，heroGradient 底 + 白色线框抽象窗口（圆角矩形边框 + 顶部三点 + 两条横线）。
-    private var heroThumbnail: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .fill(SeqraTheme.heroGradient)
-
-            ZStack {
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5)
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 3) {
-                        ForEach(0..<3, id: \.self) { _ in
-                            Circle()
-                                .strokeBorder(Color.white.opacity(0.9), lineWidth: 1)
-                                .frame(width: 4, height: 4)
-                        }
-                        Spacer()
-                    }
-                    Spacer()
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.white.opacity(0.85))
-                        .frame(width: 34, height: 2)
-                    RoundedRectangle(cornerRadius: 1)
-                        .fill(Color.white.opacity(0.65))
-                        .frame(width: 22, height: 2)
-                        .padding(.top, 5)
-                }
-                .padding(7)
-            }
-            .frame(width: 60, height: 46)
-        }
-        .frame(width: 96, height: 96)
+        guard endDay < today else { return nil }
+        let days = Calendar.planner.dateComponents([.day], from: endDay, to: today).day ?? 0
+        return "已逾期 \(max(1, days)) 天"
     }
 
     /// 其余重点任务普通卡：checkbox + 标题 + chip + 右侧时间 + 优先级点（复用 TaskRow）。

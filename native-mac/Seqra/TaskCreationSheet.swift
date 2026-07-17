@@ -62,15 +62,15 @@ struct TaskCreationSheet: View {
 
             Rectangle().fill(SeqraTheme.divider).frame(height: 1)
 
-            // Footer：取消 次按钮 + 创建 主按钮（同高 32），与内容区间距 16（v2-13）
+            // Footer：取消 次按钮 + 创建 主按钮（同高 34，与框体同高），与内容区间距 16（v4）
             HStack(spacing: 8) {
                 Spacer()
                 Button("取消") { isPresented = false }
-                    .buttonStyle(SecondaryButtonStyle(height: 32))
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
                 Button("创建任务") {
                     createTask()
                 }
-                .buttonStyle(PrimaryButtonStyle(height: 32))
+                .buttonStyle(PrimaryButtonStyle(height: 34))
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
@@ -118,20 +118,11 @@ struct TaskCreationSheet: View {
     private var spaceAndModuleFields: some View {
         HStack(spacing: 16) {
             SeqraSheetField("Space") {
-                SeqraMenuField {
+                SeqraMenuField(items: spaceMenuItems) {
                     if let space = selectedSpace {
                         SeqraDotLabel(color: spaceColor(space), text: space.name)
                     } else {
                         SeqraDotLabel(text: "暂不关联", placeholder: true)
-                    }
-                } content: {
-                    Button { selectedSpaceID = nil } label: {
-                        SeqraMenuItemLabel(text: "暂不关联", isSelected: selectedSpaceID == nil)
-                    }
-                    ForEach(activeSpaces) { space in
-                        Button { selectedSpaceID = space.id } label: {
-                            SeqraMenuItemLabel(text: space.name, dotColor: spaceColor(space), isSelected: selectedSpaceID == space.id)
-                        }
                     }
                 }
                 .onChange(of: selectedSpaceID) {
@@ -140,20 +131,11 @@ struct TaskCreationSheet: View {
             }
 
             SeqraSheetField("分支") {
-                SeqraMenuField(isDisabled: selectedSpaceID == nil) {
+                SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
                     if let module = selectedModule {
                         SeqraDotLabel(text: "⑂ \(module.name)")
                     } else {
                         SeqraDotLabel(text: "暂不分配", placeholder: true)
-                    }
-                } content: {
-                    Button { selectedModuleID = nil } label: {
-                        SeqraMenuItemLabel(text: "暂不分配", isSelected: selectedModuleID == nil)
-                    }
-                    ForEach(modulesForSelectedSpace) { module in
-                        Button { selectedModuleID = module.id } label: {
-                            SeqraMenuItemLabel(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id)
-                        }
                     }
                 }
             }
@@ -164,26 +146,14 @@ struct TaskCreationSheet: View {
     private var statusAndPriorityFields: some View {
         HStack(spacing: 16) {
             SeqraSheetField("状态") {
-                SeqraMenuField {
+                SeqraMenuField(items: statusMenuItems) {
                     SeqraDotLabel(color: SeqraTheme.statusColor(status), text: status.rawValue)
-                } content: {
-                    ForEach(TaskStatus.allCases) { s in
-                        Button { status = s } label: {
-                            SeqraMenuItemLabel(text: s.rawValue, dotColor: SeqraTheme.statusColor(s), isSelected: status == s)
-                        }
-                    }
                 }
             }
 
             SeqraSheetField("优先级") {
-                SeqraMenuField {
+                SeqraMenuField(items: priorityMenuItems) {
                     SeqraDotLabel(color: SeqraTheme.priorityColor(priority), text: priority.rawValue)
-                } content: {
-                    ForEach(TaskPriority.allCases) { p in
-                        Button { priority = p } label: {
-                            SeqraMenuItemLabel(text: p.rawValue, dotColor: SeqraTheme.priorityColor(p), isSelected: priority == p)
-                        }
-                    }
                 }
             }
         }
@@ -232,6 +202,38 @@ struct TaskCreationSheet: View {
     private var modulesForSelectedSpace: [SpaceModuleRecord] {
         guard let sid = selectedSpaceID else { return [] }
         return store.spaceModules.filter { $0.spaceID == sid && $0.deletedAt == nil }
+    }
+
+    // MARK: 菜单选项（v4：Button + popover 数据源）
+
+    private var spaceMenuItems: [SeqraMenuItem] {
+        [SeqraMenuItem(text: "暂不关联", isSelected: selectedSpaceID == nil) { selectedSpaceID = nil }]
+        + activeSpaces.map { space in
+            SeqraMenuItem(text: space.name, dotColor: spaceColor(space), isSelected: selectedSpaceID == space.id) {
+                selectedSpaceID = space.id
+            }
+        }
+    }
+
+    private var moduleMenuItems: [SeqraMenuItem] {
+        [SeqraMenuItem(text: "暂不分配", isSelected: selectedModuleID == nil) { selectedModuleID = nil }]
+        + modulesForSelectedSpace.map { module in
+            SeqraMenuItem(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id) {
+                selectedModuleID = module.id
+            }
+        }
+    }
+
+    private var statusMenuItems: [SeqraMenuItem] {
+        TaskStatus.allCases.map { s in
+            SeqraMenuItem(text: s.rawValue, dotColor: SeqraTheme.statusColor(s), isSelected: status == s) { status = s }
+        }
+    }
+
+    private var priorityMenuItems: [SeqraMenuItem] {
+        TaskPriority.allCases.map { p in
+            SeqraMenuItem(text: p.rawValue, dotColor: SeqraTheme.priorityColor(p), isSelected: priority == p) { priority = p }
+        }
     }
 
     /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。

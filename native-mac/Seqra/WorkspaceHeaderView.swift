@@ -48,23 +48,25 @@ struct WorkspaceHeaderView: View {
 
     // MARK: - Search
 
-    /// 搜索框：🔍 圆角 8 白底描边，宽 200（spec §2.10）。
+    /// 搜索框：🔍 圆角 8，fieldBackground 底 + fieldStroke 描边 + textPrimary 文字（v4：
+    /// 不再用 cardBackground/cardBorder——暗色主题下白底药丸残留），宽 200（spec §2.10）。
     private var searchField: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 12))
-                .foregroundStyle(SeqraTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textSecondary)
             TextField("搜索任务...", text: $query)
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
+                .foregroundStyle(SeqraTheme.textPrimary)
                 .focused($searchFocused)
         }
         .padding(.horizontal, 10)
         .frame(width: 200, height: 28)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                .strokeBorder(SeqraTheme.fieldStroke, lineWidth: 1)
         )
         .popover(isPresented: searchResultsPresented, arrowEdge: .bottom) {
             searchResultsPopover
