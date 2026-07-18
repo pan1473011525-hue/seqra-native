@@ -349,11 +349,14 @@ struct SeqraDotLabel: View {
 }
 
 /// 菜单项：文字 + 可选语义圆点 + 选中态 + 点击动作（v4 起替代 SeqraMenuItemLabel）。
+/// `isFooterAction` = 低频操作行（如"新建空间…"）：渲染在选项列表底部，
+/// 上方带分隔线、＋ 图标、次要色——不与常规选项争抢视觉权重。
 struct SeqraMenuItem: Identifiable {
     let id = UUID()
     let text: String
     var dotColor: Color? = nil
     var isSelected: Bool = false
+    var isFooterAction: Bool = false
     let action: () -> Void
 }
 
@@ -433,28 +436,40 @@ private struct SeqraMenuFieldPanel: View {
 
     @State private var hoveredID: UUID? = nil
 
-    /// 行高 28 + 行距 2，面板内边距 4×2。
+    /// 行高 28 + 行距 2，面板内边距 4×2；低频操作行额外 +9（分隔线 + 间距）。
     private var contentHeight: CGFloat {
-        min(CGFloat(items.count) * 30 + 8, 260)
+        let footerCount = items.filter(\.isFooterAction).count
+        return min(CGFloat(items.count) * 30 + CGFloat(footerCount) * 9 + 8, 260)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(items) { item in
+                    if item.isFooterAction {
+                        Rectangle()
+                            .fill(SeqraTheme.divider)
+                            .frame(height: 1)
+                            .padding(.vertical, 4)
+                    }
                     Button {
                         item.action()
                         onDismiss()
                     } label: {
                         HStack(spacing: 8) {
-                            if let dotColor = item.dotColor {
+                            if item.isFooterAction {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10, weight: .semibold))
+                                    .foregroundStyle(SeqraTheme.textSecondary)
+                                    .frame(width: 8, height: 8)
+                            } else if let dotColor = item.dotColor {
                                 Circle()
                                     .fill(dotColor)
                                     .frame(width: 8, height: 8)
                             }
                             Text(item.text)
                                 .font(.system(size: 12))
-                                .foregroundStyle(SeqraTheme.textPrimary)
+                                .foregroundStyle(item.isFooterAction ? SeqraTheme.textSecondary : SeqraTheme.textPrimary)
                                 .lineLimit(1)
                             Spacer(minLength: 4)
                             if item.isSelected {

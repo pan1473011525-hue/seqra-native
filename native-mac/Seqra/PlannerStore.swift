@@ -137,9 +137,10 @@ final class PlannerStore: ObservableObject {
 
     // MARK: - Space / Module Management
 
-    func addSpace(name: String, description: String? = nil, color: String? = nil) {
+    @discardableResult
+    func addSpace(name: String, description: String? = nil, color: String? = nil) -> ProjectRecord? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
 
         let now = Date()
         let space = ProjectRecord(
@@ -159,8 +160,10 @@ final class PlannerStore: ObservableObject {
                 currentSpaceID = space.id
             }
             refreshDatabaseChangeToken()
+            return space
         } catch {
             NSLog("Failed to add space: \(error.localizedDescription)")
+            return nil
         }
     }
 
@@ -264,9 +267,10 @@ final class PlannerStore: ObservableObject {
         }
     }
 
-    func addSpaceModule(name: String, to spaceID: UUID) {
+    @discardableResult
+    func addSpaceModule(name: String, to spaceID: UUID) -> SpaceModuleRecord? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else { return nil }
 
         let now = Date()
         let siblings = spaceModules.filter { $0.spaceID == spaceID && $0.deletedAt == nil }
@@ -285,8 +289,10 @@ final class PlannerStore: ObservableObject {
             try repository.saveSpaceModule(module)
             spaceModules.append(module)
             refreshDatabaseChangeToken()
+            return module
         } catch {
             NSLog("Failed to add space module: \(error.localizedDescription)")
+            return nil
         }
     }
 

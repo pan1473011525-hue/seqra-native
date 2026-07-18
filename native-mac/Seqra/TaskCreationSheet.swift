@@ -24,6 +24,13 @@ struct TaskCreationSheet: View {
     @State private var owner: String = AppSettings.defaultTaskOwner
     @State private var startDate = Date().startOfDay
     @State private var endDate = Calendar.planner.date(byAdding: .day, value: 3, to: Date().startOfDay) ?? Date()
+    /// 低频行内新建态：点菜单底部「新建空间…/新建分支…」后字段原位变输入框。
+    @State private var isCreatingSpace = false
+    @State private var newSpaceName = ""
+    @State private var isCreatingBranch = false
+    @State private var newBranchName = ""
+    @FocusState private var focusedInlineInput: InlineInput?
+    private enum InlineInput { case space, branch }
 
     init(isPresented: Binding<Bool>) {
         self._isPresented = isPresented
@@ -115,31 +122,101 @@ struct TaskCreationSheet: View {
     }
 
     /// Space｜分支：一行两列等宽。Space 含"暂不关联"；分支随 Space 联动（未选 Space 时禁用，仅"暂不分配"）。
+    /// 菜单底部有低频「新建空间…/新建分支…」入口，点击后字段原位变为行内输入框，
+    /// 回车创建并自动选中，× 或 Esc 取消——不增加常驻 UI，也不打断新建任务主流程。
     private var spaceAndModuleFields: some View {
         HStack(spacing: 16) {
             SeqraSheetField("空间") {
-                SeqraMenuField(items: spaceMenuItems) {
-                    if let space = selectedSpace {
-                        SeqraDotLabel(color: spaceColor(space), text: space.name)
-                    } else {
-                        SeqraDotLabel(text: "暂不关联", placeholder: true)
+                if isCreatingSpace {
+                    inlineCreateInput(
+                        placeholder: "输入新空间名称，回车创建",
+                        text: $newSpaceName,
+                        focus: .space,
+                        onCommit: commitNewSpace,
+                        onCancel: { isCreatingSpace = false; newSpaceName = "" }
+                    )
+                } else {
+                    SeqraMenuField(items: spaceMenuItems) {
+                        if let space = selectedSpace {
+                            SeqraDotLabel(color: spaceColor(space), text: space.name)
+                        } else {
+                            SeqraDotLabel(text: "暂不关联", placeholder: true)
+                        }
                     }
-                }
-                .onChange(of: selectedSpaceID) {
-                    selectedModuleID = nil
+                    .onChange(of: selectedSpaceID) {
+                        selectedModuleID = nil
+                        isCreatingBranch = false
+                        newBranchName = ""
+                    }
                 }
             }
 
             SeqraSheetField("分支") {
-                SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
-                    if let module = selectedModule {
-                        SeqraDotLabel(text: "⑂ \(module.name)")
-                    } else {
-                        SeqraDotLabel(text: "暂不分配", placeholder: true)
+                if isCreatingBranch {
+                    inlineCreateInput(
+                        placeholder: "输入新分支名称，回车创建",
+                        text: $newBranchName,
+                        focus: .branch,
+                        onCommit: commitNewBranch,
+                        onCancel: { isCreatingBranch = false; newBranchName = "" }
+                    )
+                } else {
+                    SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
+                        if let module = selectedModule {
+                            SeqraDotLabel(text: "⑂ \(module.name)")
+                        } else {
+                            SeqraDotLabel(text: "暂不分配", placeholder: true)
+                        }
                     }
                 }
             }
         }
+    }
+
+    /// 行内新建输入框：chrome 与菜单字段完全一致（高 34），右侧 × 取消；
+    /// 回车提交、Esc 取消，出现时自动聚焦。
+    private func inlineCreateInput(
+        placeholder: String,
+        text: Binding<String>,
+        focus: InlineInput,
+        onCommit: @escaping () -> Void,
+        onCancel: @escaping () -> Void
+    ) -> some View {
+        HStack(spacing: 4) {
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+                .focused($focusedInlineInput, equals: focus)
+                .onSubmit(onCommit)
+                .onExitCommand(perform: onCancel)
+            Button(action: onCancel) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .frame(width: 20, height: 20)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .seqraInputChrome()
+        .onAppear { focusedInlineInput = focus }
+    }
+
+    private func commitNewSpace() {
+        let name = newSpaceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        isCreatingSpace = false
+        newSpaceName = ""
+        guard !name.isEmpty, let space = store.addSpace(name: name) else { return }
+        selectedSpaceID = space.id
+    }
+
+    private func commitNewBranch() {
+        let name = newBranchName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let spaceID = selectedSpaceID
+        isCreatingBranch = false
+        newBranchName = ""
+        guard !name.isEmpty, let spaceID, let module = store.addSpaceModule(name: name, to: spaceID) else { return }
+        selectedModuleID = module.id
     }
 
     /// 状态｜优先级：一行两列等宽，语义着色圆点（statusColor / priorityColor）。
@@ -213,6 +290,7 @@ struct TaskCreationSheet: View {
                 selectedSpaceID = space.id
             }
         }
+        + [SeqraMenuItem(text: "新建空间…", isFooterAction: true) { isCreatingSpace = true }]
     }
 
     private var moduleMenuItems: [SeqraMenuItem] {
@@ -222,6 +300,7 @@ struct TaskCreationSheet: View {
                 selectedModuleID = module.id
             }
         }
+        + [SeqraMenuItem(text: "新建分支…", isFooterAction: true) { isCreatingBranch = true }]
     }
 
     private var statusMenuItems: [SeqraMenuItem] {
