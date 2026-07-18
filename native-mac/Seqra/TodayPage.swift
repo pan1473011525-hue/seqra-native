@@ -141,11 +141,9 @@ struct TodayPage: View {
                     detail: "在任务上右键 → 设为今日重点"
                 )
             } else {
-                if let hero = focusTasks.first {
-                    heroCard(hero)
-                }
-                ForEach(Array(focusTasks.dropFirst())) { task in
-                    focusNormalRow(task)
+                // v5：取消头卡特权，所有重点任务同一规格大卡，纵向排列（卡间距 12）。
+                ForEach(focusTasks) { task in
+                    focusCard(task)
                 }
             }
         }
@@ -157,41 +155,46 @@ struct TodayPage: View {
         return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
     }
 
-    /// Hero 卡（v4）：放大的纯任务卡——大 checkbox(22，优先级色圆环) + 标题(15 semibold)
-    /// + Space chip + 备注(12 secondary 最多两行) + 元信息行；已删除渐变缩略图与通栏大进度条。
-    private func heroCard(_ task: PlannerTask) -> some View {
+    /// 今日重点大卡（v5）：所有重点任务同一规格（原 hero 规格），无头卡特权。
+    /// 左右两栏平衡——左栏（flex）：checkbox(22，优先级色圆环) + 标题(15 semibold 最多两行)
+    /// + Space chip + 备注(12 secondary 最多三行)；右栏元信息竖排（固定宽 150，右对齐，行距 6）。
+    private func focusCard(_ task: PlannerTask) -> some View {
         let steps = store.steps(for: task)
         let isDone = task.status == .done
         let isSelected = appState.selectedTask?.id == task.id
         let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
 
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            // 首行：checkbox + 标题 + Space chip
-            HStack(alignment: .top, spacing: 10) {
-                TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 22, priority: task.priority)
-                    .padding(.top, 1)
-                Text(task.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                    .strikethrough(isDone)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if let spaceName = spaceName(for: task) {
-                    TagChip(spaceName, key: spaceName)
+        return HStack(alignment: .top, spacing: SeqraTheme.spacing16) {
+            // 左栏（flex）：checkbox + 标题 + Space chip + 备注
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+                HStack(alignment: .top, spacing: 10) {
+                    TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 22, priority: task.priority)
+                        .padding(.top, 1)
+                    Text(task.title)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                        .strikethrough(isDone)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let spaceName = spaceName(for: task) {
+                        TagChip(spaceName, key: spaceName)
+                    }
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-            }
 
-            // 备注（12 secondary，最多两行）
-            if !note.isEmpty {
-                Text(note)
-                    .font(.system(size: 12))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 12))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .lineLimit(3)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
 
-            heroMetaRow(task, steps: steps)
+            // 右栏：元信息竖排（固定宽 150，右对齐，与左栏顶对齐）
+            focusMetaColumn(task, steps: steps)
+                .frame(width: 150, alignment: .trailing)
         }
         .padding(SeqraTheme.spacing16)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
@@ -204,63 +207,65 @@ struct TodayPage: View {
         .contextMenu { focusContextMenu(task) }
     }
 
-    /// Hero 元信息行：状态 chip + 起止日期(M月d日–M月d日) + 逾期红字"已逾期 n 天"；
-    /// 仅当任务有子任务时，末尾加 "子任务 n/m" + 短进度条（宽 100 ≤120，高 4）。
-    private func heroMetaRow(_ task: PlannerTask, steps: [PlannerTask]) -> some View {
-        HStack(spacing: 10) {
+    /// 右栏元信息竖排：状态 chip（statusColor 14% 底胶囊）→ 优先级（色点+文字）→ 起止日期
+    /// → 子任务 "n/m" + 80×4 短进度条 → 逾期红字；元素按有无数据动态增减，全部右对齐、行距 6。
+    private func focusMetaColumn(_ task: PlannerTask, steps: [PlannerTask]) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
             TagChip(
                 task.status.rawValue,
                 background: SeqraTheme.statusColor(task.status).opacity(0.14),
                 textColor: SeqraTheme.statusColor(task.status)
             )
 
-            Text("\(monthDay(task.start))–\(monthDay(task.end))")
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(SeqraTheme.priorityColor(task.priority))
+                    .frame(width: 7, height: 7)
+                Text(task.priority.rawValue)
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.priorityColor(task.priority))
+            }
+
+            Text(focusDateText(task))
                 .font(.system(size: 11))
                 .foregroundStyle(SeqraTheme.textSecondary)
 
-            if let overdueText = heroOverdueText(task) {
+            if !steps.isEmpty {
+                let done = steps.filter { $0.status == .done }.count
+                HStack(spacing: 6) {
+                    Text("\(done)/\(steps.count)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .monospacedDigit()
+                    ProgressBar(value: Double(done) / Double(steps.count), height: 4)
+                        .frame(width: 80)
+                }
+            }
+
+            if let overdueText = focusOverdueText(task) {
                 Text(overdueText)
                     .font(.system(size: 11))
                     .foregroundStyle(SeqraTheme.danger)
             }
-
-            Spacer(minLength: 0)
-
-            if !steps.isEmpty {
-                let done = steps.filter { $0.status == .done }.count
-                Text("子任务 \(done)/\(steps.count)")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                    .monospacedDigit()
-                ProgressBar(value: Double(done) / Double(steps.count), height: 4)
-                    .frame(width: 100)
-            }
         }
     }
 
+    /// 起止日期 "M月d日–M月d日"；单日任务只显示一个日期。
+    private func focusDateText(_ task: PlannerTask) -> String {
+        if task.start.startOfDay == task.end.startOfDay {
+            return monthDay(task.start)
+        }
+        return "\(monthDay(task.start))–\(monthDay(task.end))"
+    }
+
     /// 逾期红字：仅在确有逾期时返回 "已逾期 n 天"（诚实 UI，不编造工时）。
-    private func heroOverdueText(_ task: PlannerTask) -> String? {
+    private func focusOverdueText(_ task: PlannerTask) -> String? {
         guard task.status != .done else { return nil }
         let today = Date().startOfDay
         let endDay = task.end.startOfDay
         guard endDay < today else { return nil }
         let days = Calendar.planner.dateComponents([.day], from: endDay, to: today).day ?? 0
         return "已逾期 \(max(1, days)) 天"
-    }
-
-    /// 其余重点任务普通卡：checkbox + 标题 + chip + 右侧时间 + 优先级点（复用 TaskRow）。
-    private func focusNormalRow(_ task: PlannerTask) -> some View {
-        let hasTime = task.start != task.start.startOfDay
-        return TaskRow(
-            task: task,
-            chipText: spaceName(for: task),
-            chipKey: spaceName(for: task) ?? "default",
-            dateText: hasTime ? timeText(task.start) : nil,
-            isSelected: appState.selectedTask?.id == task.id,
-            onToggle: { toggleCompletion(task) },
-            onSelect: { appState.selectTask(task) },
-            contextMenu: { focusContextMenu(task) }
-        )
     }
 
     @ViewBuilder
@@ -542,14 +547,6 @@ struct TodayPage: View {
         let weekday = Calendar.planner.component(.weekday, from: date)
         let names = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
         return names[max(0, min(6, weekday - 1))]
-    }
-
-    private func timeText(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = .planner
-        formatter.locale = Locale(identifier: "zh_CN")
-        formatter.dateFormat = "HH:mm"
-        return formatter.string(from: date)
     }
 
     // MARK: - 农历

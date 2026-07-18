@@ -3,8 +3,8 @@ import SwiftUI
 /// Seqra 2.0 Cycle 页（v2 修订第 1 条：统一甘特式时间轴）。
 ///
 /// 顶部控制区固定（视图切换 + 范围导航 + 4 张统计卡），中段为甘特视图：
-/// 左侧固定任务列 + 右侧按可用宽度均分的时间轴（周=7 天列 / 月=当月天数列 /
-/// 季度=13 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
+/// 左侧固定任务列 + 右侧按可用宽度均分的时间轴（周=7 天逐日列 /
+/// 月=含 1 日的周起 4–6 个周格 / 季度=13 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
 /// 已是重叠语义），bar 从 max(start, 范围起) 画到 min(end, 范围尾) 按格子取整。
 /// 数据统一走 AppState 派生周期（cycleMode + cycleAnchorDate）+ PlannerStore
 /// 的 tasks(in:) / cycleStats(mode:anchor:)（已过滤已删任务与子任务）。
@@ -251,14 +251,15 @@ struct CyclePage: View {
     private static let headerHeight: CGFloat = 38
     private static let barHeight: CGFloat = 18
 
-    /// 甘特列定义：周/月 = 逐日列；季度 = 13 个 7 天周格（末格截断到季度尾）。
+    /// 甘特列定义：周 = 7 天逐日列；月 = 含 1 日的自然周起、每列 7 天、末列
+    /// 截断到月末的 4–6 个周格（与季度同构）；季度 = 13 个 7 天周格（末格截断到季度尾）。
     private var ganttColumns: [GanttColumn] {
         let rangeStart = derived.interval.start.startOfDay
         let rangeEnd = derived.interval.end.startOfDay
         var columns: [GanttColumn] = []
 
         switch appState.cycleMode {
-        case .week, .month:
+        case .week:
             var day = rangeStart
             var index = 0
             while day <= rangeEnd {
@@ -266,6 +267,24 @@ struct CyclePage: View {
                 index += 1
                 guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
                 day = next
+            }
+        case .month:
+            // 与季度同一语言的周格：首列 = 含 1 日的自然周（周一为一周之始，
+            // 可能含上月尾几天），之后每 7 天一列，末列截断到月末，共 4–6 列。
+            var weekStart = calendar.startOfPlannerWeek(for: rangeStart)
+            var index = 0
+            while weekStart <= rangeEnd {
+                let rawEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
+                let weekEnd = min(rawEnd, rangeEnd)
+                columns.append(GanttColumn(
+                    id: index,
+                    start: weekStart,
+                    end: weekEnd,
+                    containsToday: today >= weekStart && today <= weekEnd
+                ))
+                index += 1
+                guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
+                weekStart = next
             }
         case .quarter:
             var weekStart = rangeStart
@@ -415,7 +434,7 @@ struct CyclePage: View {
         }
     }
 
-    /// 时间轴刻度行：周=周X + M/d；月=d 号（列窄时每 5 天显示）；季度=M/d 周起始。
+    /// 时间轴刻度行：周=周X + M/d；月/季度=M/d 周格起始日（同一格式）。
     private func ganttHeaderRow(columns: [GanttColumn], colWidth: CGFloat) -> some View {
         HStack(spacing: 0) {
             ForEach(columns) { column in
@@ -446,16 +465,8 @@ struct CyclePage: View {
                         .foregroundStyle(primary)
                         .monospacedDigit()
                 }
-            case .month:
-                let dayNumber = calendar.component(.day, from: column.start)
-                // 列宽 <16px 时仅显示 1 号与每 5 天刻度，避免文字挤叠。
-                if colWidth >= 16 || dayNumber == 1 || dayNumber % 5 == 0 {
-                    Text("\(dayNumber)")
-                        .font(.system(size: 9))
-                        .foregroundStyle(secondary)
-                        .monospacedDigit()
-                }
-            case .quarter:
+            case .month, .quarter:
+                // 月/季度同一语言：周格起始日 M/d（月视图首格可能落在上月尾）。
                 Text(monthDayShort(column.start))
                     .font(.system(size: 9))
                     .foregroundStyle(secondary)
@@ -570,12 +581,16 @@ private struct CycleStatCard: View {
             Text(label)
                 .font(.system(size: 11))
                 .foregroundStyle(SeqraTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
             HStack(alignment: .firstTextBaseline, spacing: 4) {
                 Text(value)
                     .font(.system(size: 26, weight: .bold))
                     .foregroundStyle(valueColor)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 if let unit {
                     Text(unit)
                         .font(.system(size: 12))
@@ -588,6 +603,9 @@ private struct CycleStatCard: View {
                     Text(trend.text)
                         .font(.system(size: 11))
                         .foregroundStyle(trend.color)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .layoutPriority(1)
                 }
                 Spacer(minLength: 0)
                 if let bars, !bars.isEmpty {
@@ -596,24 +614,39 @@ private struct CycleStatCard: View {
                             let clamped = max(0.04, min(1, bar))
                             RoundedRectangle(cornerRadius: 2)
                                 .fill(barColor.opacity(0.55))
-                                .frame(width: 8, height: 20 * clamped + 2)
+                                // 宽度弹性（2–8pt）：卡片被压缩时柱图收缩而不是把整行撑出容器。
+                                .frame(minWidth: 2, idealWidth: 8, maxWidth: 8)
+                                .frame(height: 20 * clamped + 2)
                         }
                     }
                 }
             }
+            .frame(minWidth: 0)
             .frame(height: 22, alignment: .bottom)
         }
         .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // 严格等宽弹性：minWidth 0 允许卡片收缩到内容最小宽度之下，
+        // 保证 4 卡 + 间距总宽永远等于容器宽，不再溢出裁切（v5 实测反馈 b）。
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                 .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
         )
+        .clipped()
     }
 }
 
 // MARK: - Cycle 页专用 Store 辅助（带 cycle 前缀，避免与并行工程师的扩展冲突）
+
+private extension Calendar {
+    /// 含 date 的自然周起始日（planner 历法 firstWeekday = 周一，startOfDay）。
+    func startOfPlannerWeek(for date: Date) -> Date {
+        let day = date.startOfDay
+        let leading = (component(.weekday, from: day) - firstWeekday + 7) % 7
+        return self.date(byAdding: .day, value: -leading, to: day) ?? day
+    }
+}
 
 extension PlannerStore {
     /// Cycle 页专用：任务的 Space 色（ProjectRecord.color hex；无 Space/无色/非法 hex 用 accent）。

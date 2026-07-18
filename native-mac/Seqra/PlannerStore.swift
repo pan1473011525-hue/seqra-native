@@ -55,6 +55,7 @@ final class PlannerStore: ObservableObject {
     func addTask(_ task: PlannerTask) {
         var stamped = task
         stamp(&stamped)
+        normalizeDates(&stamped)
         tasks.append(stamped)
         normalizeOrder()
         persistTasks { try $0.saveTasks(tasks) }
@@ -64,8 +65,15 @@ final class PlannerStore: ObservableObject {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         var stamped = task
         stamp(&stamped)
+        normalizeDates(&stamped)
         tasks[index] = stamped
         persistTasks { try $0.saveTask(stamped) }
+    }
+
+    /// 写入层兜底（K1）：归一化起止日期，保证 end >= start。
+    /// 倒挂时直接取 end = start（end 当天时分无意义）。
+    private func normalizeDates(_ task: inout PlannerTask) {
+        if task.end < task.start { task.end = task.start }
     }
 
     /// Soft-deletes a task. Alias for `moveToTrash` kept for CRUD symmetry.
@@ -640,8 +648,24 @@ final class PlannerStore: ObservableObject {
             spaceModules = []
             cycles = []
         }
+        repairInvertedDates()
         normalizeWorkspaceSelection()
         loadTodayFocus(date: focusDate)
+    }
+
+    /// 存量修正（K1）：扫描全部任务（含子任务），对 end < start 的倒挂记录
+    /// 修正为 end = start 并立即持久化，保证重启后数据干净。返回修正条数。
+    @discardableResult
+    private func repairInvertedDates() -> Int {
+        var fixed: [PlannerTask] = []
+        for index in tasks.indices where tasks[index].end < tasks[index].start {
+            tasks[index].end = tasks[index].start
+            fixed.append(tasks[index])
+        }
+        guard !fixed.isEmpty else { return 0 }
+        NSLog("[PlannerStore] Repaired \(fixed.count) task(s) with inverted dates (end < start), persisting fixes.")
+        persistTasks { try $0.saveTasks(fixed) }
+        return fixed.count
     }
 
     private func stamp(_ task: inout PlannerTask) {
@@ -707,6 +731,7 @@ final class PlannerStore: ObservableObject {
         do {
             try repository.importLegacyJSON(from: url)
             tasks = try repository.loadTasks()
+            repairInvertedDates()
             cleanExpiredTrash()
             save()
         } catch {

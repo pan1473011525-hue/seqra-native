@@ -39,8 +39,10 @@ struct TaskEditSheet: View {
         _status = State(initialValue: task.status)
         _priority = State(initialValue: task.priority)
         _owner = State(initialValue: task.owner)
+        // 展示层兜底（K1）：存量倒挂数据（end < start）初始化时立即本地纠正，
+        // 弹窗永远不展示倒挂日期；onChange 联动与保存钳制继续生效。
         _startDate = State(initialValue: task.start)
-        _endDate = State(initialValue: task.end)
+        _endDate = State(initialValue: task.end < task.start ? task.start : task.end)
         _selectedSpaceID = State(initialValue: task.spaceID)
         _selectedModuleID = State(initialValue: task.spaceModuleID)
     }
