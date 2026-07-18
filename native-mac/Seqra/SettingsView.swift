@@ -72,7 +72,6 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-                settingsHeader
                 appearanceSection
 
                 settingsSection("通用") {
@@ -368,29 +367,6 @@ struct SettingsView: View {
                 qrPopover
             }
         }
-    }
-
-    private var settingsHeader: some View {
-        HStack(spacing: 12) {
-            Image("SidebarIcon")
-                .resizable()
-                .scaledToFill()
-                .frame(width: 42, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.cardBorder))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("序格设置")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                Text("外观、通用、数据与同步偏好")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-            }
-
-            Spacer()
-        }
-        .padding(.bottom, 2)
     }
 
     private var closeActionDetail: String {
