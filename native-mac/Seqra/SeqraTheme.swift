@@ -117,13 +117,14 @@ enum SeqraTheme {
         }
     }
 
-    // MARK: - 状态色（进行中=绿，规划中/待开始=次文本灰，已完成=弱文本灰，逾期=红）
+    // MARK: - 状态色（待开始=灰，规划中=蓝，推进中=黄，已完成=绿）
 
     static func statusColor(_ status: TaskStatus) -> Color {
         switch status {
-        case .active: return success
-        case .planning, .todo: return textSecondary
-        case .done: return textTertiary
+        case .todo: return textSecondary
+        case .planning: return info
+        case .active: return warning
+        case .done: return success
         }
     }
 

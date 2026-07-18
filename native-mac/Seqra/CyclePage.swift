@@ -544,11 +544,11 @@ struct CyclePage: View {
         .contextMenu { taskContextMenu(task) }
     }
 
-    /// 甘特 bar：圆角 4 矩形；未完成 = Space 色（无 Space 用 accent），完成 = success 绿；
-    /// 列宽 ≥14 且 bar 够宽时内嵌白色 10 号截断标题，否则退化为纯色块。
+    /// 甘特 bar：圆角 4 矩形；按推进状态着色（待开始=灰 / 规划中=蓝 / 推进中=黄 /
+    /// 已完成=绿，与状态筛选、状态圆点同一语义）；列宽 ≥14 且 bar 够宽时内嵌白色
+    /// 10 号截断标题，否则退化为纯色块。
     private func ganttBar(_ task: PlannerTask, width: CGFloat, showLabel: Bool) -> some View {
-        let isDone = task.status == .done
-        let color = isDone ? SeqraTheme.success : store.cycleSpaceColor(for: task)
+        let color = SeqraTheme.statusColor(task.status)
 
         return Button {
             appState.selectTask(task)
@@ -690,17 +690,5 @@ private extension Calendar {
         let day = date.startOfDay
         let leading = (component(.weekday, from: day) - firstWeekday + 7) % 7
         return self.date(byAdding: .day, value: -leading, to: day) ?? day
-    }
-}
-
-extension PlannerStore {
-    /// Cycle 页专用：任务的 Space 色（ProjectRecord.color hex；无 Space/无色/非法 hex 用 accent）。
-    func cycleSpaceColor(for task: PlannerTask) -> Color {
-        guard let spaceID = task.spaceID,
-              let space = spaces.first(where: { $0.id == spaceID && $0.deletedAt == nil }),
-              let hex = space.color,
-              let color = Color(hexString: hex)
-        else { return SeqraTheme.accent }
-        return color
     }
 }
