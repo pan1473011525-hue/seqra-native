@@ -130,7 +130,7 @@ final class PlannerStore: ObservableObject {
             try write(repository)
             refreshDatabaseChangeToken()
         } catch {
-            NSLog("Incremental task save failed, falling back to full rewrite: \(error.localizedDescription)")
+            NSLog("Incremental task save failed, falling back to full rewrite: \(String(reflecting: error))")
             save()
         }
     }
@@ -679,7 +679,7 @@ final class PlannerStore: ObservableObject {
             try repository.importLegacyJSON(PlannerData(tasks: tasks))
             refreshDatabaseChangeToken()
         } catch {
-            NSLog("Failed to save planner data: \(error.localizedDescription)")
+            NSLog("Failed to save planner data: \(String(reflecting: error))")
         }
     }
 
