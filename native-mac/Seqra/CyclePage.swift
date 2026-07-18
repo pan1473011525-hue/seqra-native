@@ -13,6 +13,27 @@ struct CyclePage: View {
     @EnvironmentObject private var appState: AppState
 
     @State private var trashTarget: PlannerTask?
+    @State private var statusFilter: GanttStatusFilter = .all
+
+    /// 甘特任务状态筛选（全部 / 未完成 / 已完成）。
+    private enum GanttStatusFilter: String, CaseIterable, Identifiable {
+        case all, unfinished, done
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: return "全部"
+            case .unfinished: return "未完成"
+            case .done: return "已完成"
+            }
+        }
+        func includes(_ task: PlannerTask) -> Bool {
+            switch self {
+            case .all: return true
+            case .unfinished: return task.status != .done
+            case .done: return task.status == .done
+            }
+        }
+    }
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var calendar: Calendar { Calendar.planner }
@@ -101,6 +122,30 @@ struct CyclePage: View {
             .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
 
             Spacer()
+
+            // 状态筛选：全部 / 未完成 / 已完成（同一 segmented 语言）。
+            HStack(spacing: 2) {
+                ForEach(GanttStatusFilter.allCases) { filter in
+                    let selected = statusFilter == filter
+                    Button {
+                        statusFilter = filter
+                    } label: {
+                        Text(filter.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(selected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(
+                                selected ? SeqraTheme.accentSoft : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 6)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(2)
+            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         }
     }
 
@@ -306,9 +351,9 @@ struct CyclePage: View {
         return columns
     }
 
-    /// 甘特任务行排序：start 升序，同 start 按优先级 高→低。
+    /// 甘特任务行排序：start 升序，同 start 按优先级 高→低。按状态筛选（全部/未完成/已完成）。
     private var ganttTasks: [PlannerTask] {
-        rangeTasks.sorted { lhs, rhs in
+        rangeTasks.filter(statusFilter.includes).sorted { lhs, rhs in
             let l = lhs.start.startOfDay
             let r = rhs.start.startOfDay
             if l != r { return l < r }
@@ -337,7 +382,7 @@ struct CyclePage: View {
 
         return Group {
             if tasks.isEmpty {
-                EmptyStateView(icon: "calendar", text: "本周期暂无任务")
+                EmptyStateView(icon: "calendar", text: rangeTasks.isEmpty ? "本周期暂无任务" : "当前筛选条件下暂无任务")
             } else {
                 HStack(alignment: .top, spacing: 0) {
                     // 左侧固定任务列。

@@ -117,7 +117,7 @@ struct TaskCreationSheet: View {
     /// Space｜分支：一行两列等宽。Space 含"暂不关联"；分支随 Space 联动（未选 Space 时禁用，仅"暂不分配"）。
     private var spaceAndModuleFields: some View {
         HStack(spacing: 16) {
-            SeqraSheetField("Space") {
+            SeqraSheetField("空间") {
                 SeqraMenuField(items: spaceMenuItems) {
                     if let space = selectedSpace {
                         SeqraDotLabel(color: spaceColor(space), text: space.name)
