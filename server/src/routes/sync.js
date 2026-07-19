@@ -238,25 +238,12 @@ router.post("/api/v1/sync/push", (req, res) => {
         const hasDeletedAt = task.deleted_at !== undefined || task.deletedAt !== undefined;
         const incomingDeletedAt = task.deleted_at !== undefined ? task.deleted_at : task.deletedAt;
 
-        if (hasDeletedAt && incomingDeletedAt) {
-          const newVersion = existing.version + 1;
-          db.prepare(`
-            UPDATE tasks SET
-              deleted_at = ?, updated_at = ?, version = ?, last_modified_by = ?, sync_status = 'synced'
-            WHERE id = ?
-          `).run(incomingDeletedAt, now, newVersion, userId, id);
-
-          const deleted = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
-          recordSyncEvent(db, "task", id, "delete", userId, deviceId, deleted);
-          accepted.push(toPushAccepted(deleted, "deleted"));
-          continue;
-        }
-
-        // Existing non-delete updates use optimistic locking. Tombstones are handled above
-        // so a stale phone can still delete without rewriting desktop-only fields.
+        // Every mutation of an existing task (including delete and restore) must
+        // carry the last server version. A stale tombstone used to bypass this
+        // check, silently winning over a newer desktop edit.
         const clientVersion = typeof task.version === "number" ? task.version : undefined;
 
-        if (clientVersion !== undefined && clientVersion !== existing.version) {
+        if (clientVersion === undefined || clientVersion !== existing.version) {
           rejected.push({
             id,
             reason: "version_conflict",

@@ -130,6 +130,47 @@ async function run() {
     assert.equal(stalePhonePayload.data.rejected[0].reason, "version_conflict");
     assert.equal(db.prepare("SELECT title FROM tasks WHERE id = ?").pluck().get(ids.task), "Desktop edit wins pending resolution");
 
+    // Tombstones and restores are existing-task mutations too: a stale phone
+    // must not be able to delete a newer desktop edit without a conflict.
+    const stalePhoneDelete = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 3,
+        deviceId: "verification-ios",
+        platform: "ios",
+        tasks: [{ id: ids.task, deleted_at: new Date().toISOString(), version: 1 }],
+      }),
+    });
+    assert.equal(stalePhoneDelete.status, 200);
+    const stalePhoneDeletePayload = await stalePhoneDelete.json();
+    assert.equal(stalePhoneDeletePayload.data.accepted.length, 0);
+    assert.equal(stalePhoneDeletePayload.data.rejected.length, 1);
+    assert.equal(stalePhoneDeletePayload.data.rejected[0].reason, "version_conflict");
+    assert.equal(db.prepare("SELECT deleted_at FROM tasks WHERE id = ?").pluck().get(ids.task), null);
+
+    // Restore is the inverse tombstone mutation and must be checked identically.
+    db.prepare("UPDATE tasks SET deleted_at = ?, version = version + 1 WHERE id = ?")
+      .run(new Date().toISOString(), ids.task);
+    const stalePhoneRestore = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 3,
+        deviceId: "verification-ios",
+        platform: "ios",
+        tasks: [{ id: ids.task, deleted_at: null, version: 2 }],
+      }),
+    });
+    assert.equal(stalePhoneRestore.status, 200);
+    const stalePhoneRestorePayload = await stalePhoneRestore.json();
+    assert.equal(stalePhoneRestorePayload.data.accepted.length, 0);
+    assert.equal(stalePhoneRestorePayload.data.rejected.length, 1);
+    assert.equal(stalePhoneRestorePayload.data.rejected[0].reason, "version_conflict");
+    assert.notEqual(db.prepare("SELECT deleted_at FROM tasks WHERE id = ?").pluck().get(ids.task), null);
+    // The remaining relation-validation cases use this task as a live parent.
+    db.prepare("UPDATE tasks SET deleted_at = NULL WHERE id = ?").run(ids.task);
+
     const invalid = await fetch(`${baseURL}/api/v1/sync/push`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
