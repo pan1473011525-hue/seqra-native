@@ -108,6 +108,28 @@ async function run() {
     assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.step).status, "已完成");
     assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.task).status, "推进中");
 
+    // A phone must send the last server version, not an incremented local
+    // version. If desktop changed the row first, the stale phone edit is
+    // rejected and cannot overwrite the desktop value.
+    db.prepare("UPDATE tasks SET title = ?, version = version + 1 WHERE id = ?")
+      .run("Desktop edit wins pending resolution", ids.task);
+    const stalePhonePush = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 3,
+        deviceId: "verification-ios",
+        platform: "ios",
+        tasks: [{ id: ids.task, title: "Stale phone edit", version: 1 }],
+      }),
+    });
+    assert.equal(stalePhonePush.status, 200);
+    const stalePhonePayload = await stalePhonePush.json();
+    assert.equal(stalePhonePayload.data.accepted.length, 0);
+    assert.equal(stalePhonePayload.data.rejected.length, 1);
+    assert.equal(stalePhonePayload.data.rejected[0].reason, "version_conflict");
+    assert.equal(db.prepare("SELECT title FROM tasks WHERE id = ?").pluck().get(ids.task), "Desktop edit wins pending resolution");
+
     const invalid = await fetch(`${baseURL}/api/v1/sync/push`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

@@ -1,4 +1,4 @@
-# Seqra 2.0 macOS ↔ iOS 双端互联回归验收（已通过）
+# Seqra 2.0 macOS ↔ iOS 双端互联回归验收
 
 更新时间：2026-07-19
 范围：仅数据、同步、服务端与验收；macOS/iOS UI 冻结继续生效。
@@ -14,7 +14,7 @@
 
 1. `node --check server/src/db.js && node --check server/src/routes/{api,sync}.js`。
 2. `npm --prefix server run verify:v2-migration`：旧库升级到 schema v5，含 `tasks.cycle_id` 与可恢复快照。
-3. `npm --prefix server run verify:v2-sync`：protocol v3 推送 Space → Branch → Task → Step，随后走 iOS 使用的 tasks 拉取接口，确认 `cycle_id` 未丢失。
+3. `npm --prefix server run verify:v2-sync`：protocol v3 推送 Space → Branch → Task → Step，随后走 iOS 使用的 tasks 拉取接口，确认 `cycle_id` 未丢失；并模拟“mac 先修改、iOS 带旧服务端版本推送”，断言服务端返回 `version_conflict` 且 mac 改动不被覆盖。
 4. `./scripts/build-native-mac.sh`：真实 macOS 原生端编译通过。
 
 ## 设备回归门槛（必须全部通过才可宣告“双端互联通过”）
@@ -28,11 +28,18 @@
 5. 两端离线修改同一任务后分别推送；发生显式版本冲突，未同步本地修改不被静默覆盖。
 6. 配对后的首次拉取和连续拉取均无 HTTP 500。若失败，记录 Node PID、`lsof -p <pid>` 的 sqlite inode 与 mac 进程打开的 inode；两者不一致时停止旧 Node 后重试。
 
+## 同任务并发修改：冲突回归（2026-07-19）
+
+- 根因：iOS 对既有任务的本地编辑曾将 `version` 预先加一。若 mac 与 iOS 都从版本 N 修改，mac 直接写入共享库成为 N+1，iOS 又携带本地伪造的 N+1 推送，服务端会将其误判为同版本更新并覆盖 mac 改动。
+- 修复：iOS 既有任务的本地编辑只更新内容、同步状态和修改时间，保留最后一次从服务端获得的 `version` 作为乐观锁令牌；仅服务端接受推送后递增版本并回传。因此服务端已先更新时，iOS 推送会被拒绝为 `version_conflict`，现有冲突快照和“保留本地 / 保留远端”UI 随即生效。
+- 自动验证：上述并发场景已纳入 `verify:v2-sync`，并已通过；iOS Simulator Debug 编译通过。iOS 源码按仓库规则被忽略，实际真机安装包必须来自当前工作区。
+- 真机验收步骤：先让 iOS 与 mac 都拉到同一任务的版本 N；两端离线分别编辑该任务；先在 mac 写入/同步，再在 iOS 点击推送。合格结果是 mac 修改保持不变，iOS 出现同步冲突并可选择“保留本地”或“保留远端”。任一端静默覆盖另一端即不合格。
+
 ## 判定
 
 - 自动验收全部通过仅说明合同与 mac 编译闭环，不替代设备联调。
 - 核心双端互联已验收：2026-07-19，owner 在已配对 iPhone 真机确认手机端拉取、推送均正常。
-- 移动、删除与同版本冲突属于扩展回归项，应在后续功能变更时按本清单复测；它们不是本次“配对后 500 / 数据不可互通”修复的残留阻断。
+- 移动、删除仍属于扩展回归项。同步冲突已修复并通过自动回归，待本次更新安装到真机后按上节完成一次人工验收；在此之前不可将冲突交互标为真机已验收。
 
 ## 本机部署诊断（2026-07-19）
 
