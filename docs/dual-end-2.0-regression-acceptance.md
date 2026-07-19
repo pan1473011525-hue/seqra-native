@@ -38,4 +38,6 @@
 - iOS Debug 已在已配对的 iPhone 17 Pro Max 安装并启动。
 - 已安装 macOS App 先前启动的 Node 服务报告 schema v4；重启后确认 schema v5，并与 macOS App 打开同一 `seqra.sqlite` inode。
 - 真实 500 根因是 macOS 2.0 SQLite 已不含扁平 `tasks.module`，但服务端 `/api/v1/tasks` 仍在 SELECT 该列。v3 数据路径现已移除该依赖；重启服务后真实 `GET /api/v1/tasks?includeDeleted=1` 返回 200（34 条任务）。
+- 运行中服务的只读载荷审计通过：34 条任务、3 个空间、15 个分支；不存在遗留 `module` 键，且每个任务的空间/分支引用均有效。
+- macOS 设置页已成功生成一次有效的 iOS 扫码配对码，证明配对服务可达。
 - 仍需按上面的六项完成 iPhone 的扫码、拉取、编辑推送、移动、删除与冲突操作，才可把发布状态改为“已验收”。
