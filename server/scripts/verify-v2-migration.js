@@ -46,7 +46,8 @@ try {
   assert(taskColumns.has("parent_task_id"));
   assert(taskColumns.has("step_order"));
   assert(taskColumns.has("space_module_id"));
-  assert.equal(migrated.prepare("SELECT value FROM server_meta WHERE key = 'schema_version'").pluck().get(), "4");
+  assert.equal(migrated.prepare("SELECT value FROM server_meta WHERE key = 'schema_version'").pluck().get(), "5");
+  assert(taskColumns.has("cycle_id"));
   assert.equal(migrated.prepare("SELECT title FROM tasks WHERE id = 'legacy-task'").pluck().get(), "Legacy Task");
   assert.equal(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'space_modules'").pluck().get(), 1);
 

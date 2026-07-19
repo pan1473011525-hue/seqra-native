@@ -241,6 +241,7 @@ struct ServerTaskDTO: Codable {
     var owner_name: String
     var project_id: String?
     var space_module_id: String?
+    var cycle_id: String?
     var parent_task_id: String?
     var step_order: Double?
     var start_date: String
@@ -432,6 +433,7 @@ extension ServerTaskDTO {
             lastModifiedBy: last_modified_by ?? "local_user",
             spaceID: project_id.flatMap(UUID.init(uuidString:)),
             spaceModuleID: space_module_id.flatMap(UUID.init(uuidString:)),
+            cycleID: cycle_id.flatMap(UUID.init(uuidString:)),
             parentTaskID: parent_task_id.flatMap(UUID.init(uuidString:)),
             stepOrder: step_order ?? 0
         )
@@ -451,6 +453,7 @@ extension ServerTaskDTO {
             owner_name: task.owner,
             project_id: task.spaceID?.uuidString,
             space_module_id: task.spaceModuleID?.uuidString,
+            cycle_id: task.cycleID?.uuidString,
             parent_task_id: task.parentTaskID?.uuidString,
             step_order: task.stepOrder,
             start_date: dayString(from: task.start),

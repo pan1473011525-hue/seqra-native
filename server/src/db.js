@@ -44,6 +44,7 @@ function requiresSchemaMigration(database) {
     || !taskColumns.has("parent_task_id")
     || !taskColumns.has("step_order")
     || !taskColumns.has("space_module_id")
+    || !taskColumns.has("cycle_id")
     || !hasSpaceModules
     || !hasIntegrityTriggers;
 }

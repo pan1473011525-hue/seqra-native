@@ -3,7 +3,7 @@ import Foundation
 struct ServerConnectionService: @unchecked Sendable {
     private static let defaultsKey = AppBrand.serverDefaultsKey
     private static let expectedSyncGuardVersion = "seqra-v2-space-step-2026-07-16"
-    private static let syncProtocolVersion = 2
+    private static let syncProtocolVersion = 3
     private let urlSession: URLSession
     private let defaults: UserDefaults
 

@@ -210,6 +210,7 @@ router.post("/api/v1/sync/push", (req, res) => {
         const ownerName = task.owner_name || task.owner || "我";
         const projectId = task.project_id || task.projectId || null;
         const spaceModuleId = task.space_module_id || task.spaceModuleId || null;
+        const cycleId = task.cycle_id || task.cycleId || null;
         const parentTaskId = task.parent_task_id || task.parentTaskId || null;
         const stepOrder = typeof task.step_order === "number" ? task.step_order
           : (typeof task.stepOrder === "number" ? task.stepOrder : 0);
@@ -223,11 +224,11 @@ router.post("/api/v1/sync/push", (req, res) => {
 
         db.prepare(`
           INSERT INTO tasks (id, title, description, module, status, priority, note_color,
-            owner_id, owner_name, project_id, space_module_id, parent_task_id, step_order, start_date, due_date,
+            owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
             created_at, updated_at, version, last_modified_by, sync_status, sort_order, deleted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
         `).run(id, title, description, module, status, priority, noteColor,
-          ownerId, ownerName, projectId, spaceModuleId, parentTaskId, stepOrder, startDate, dueDate,
+          ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
           now, now, typeof task.version === "number" ? task.version : 1, userId, sortOrder, deletedAt);
 
         const inserted = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
@@ -282,6 +283,8 @@ router.post("/api/v1/sync/push", (req, res) => {
           : (task.projectId !== undefined ? task.projectId : existing.project_id);
         const spaceModuleId = task.space_module_id !== undefined ? task.space_module_id
           : (task.spaceModuleId !== undefined ? task.spaceModuleId : existing.space_module_id);
+        const cycleId = task.cycle_id !== undefined ? task.cycle_id
+          : (task.cycleId !== undefined ? task.cycleId : existing.cycle_id);
         const parentTaskId = task.parent_task_id !== undefined ? task.parent_task_id
           : (task.parentTaskId !== undefined ? task.parentTaskId : existing.parent_task_id);
         const incomingStepOrder = typeof task.step_order === "number" ? task.step_order
@@ -306,11 +309,11 @@ router.post("/api/v1/sync/push", (req, res) => {
         db.prepare(`
           UPDATE tasks SET
             title = ?, description = ?, module = ?, status = ?, priority = ?, note_color = ?,
-            owner_id = ?, owner_name = ?, project_id = ?, space_module_id = ?, parent_task_id = ?, step_order = ?, start_date = ?, due_date = ?,
+            owner_id = ?, owner_name = ?, project_id = ?, space_module_id = ?, cycle_id = ?, parent_task_id = ?, step_order = ?, start_date = ?, due_date = ?,
             updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?, sync_status = 'synced'
           WHERE id = ?
         `).run(title, description, module, status, priority, noteColor,
-          ownerId, ownerName, projectId, spaceModuleId, parentTaskId, stepOrder, startDate, dueDate,
+          ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
           now, newVersion, userId, deletedAt, sortOrder, id);
 
         const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);

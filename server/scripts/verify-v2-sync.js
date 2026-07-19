@@ -42,7 +42,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 2,
+        syncProtocolVersion: 3,
         deviceId: "verification-device",
         tasks: [
           // Intentionally submit the child first. The server must resolve the
@@ -65,6 +65,7 @@ async function run() {
             status: "推进中",
             project_id: ids.space,
             space_module_id: ids.module,
+            cycle_id: crypto.randomUUID(),
             start_date: "2026-07-16",
             due_date: "2026-07-18",
             version: 1,
@@ -80,6 +81,15 @@ async function run() {
     assert.equal(push.data.accepted.length, 2);
     assert.equal(push.data.spaceAccepted.length, 1);
     assert.equal(push.data.moduleAccepted.length, 1);
+    assert.match(db.prepare("SELECT cycle_id FROM tasks WHERE id = ?").pluck().get(ids.task), /^[0-9a-f-]{36}$/i);
+
+    // This is the iOS pairing pull path: it must read the same v3 task shape
+    // without taking a checkpoint/locking the database after the query.
+    const taskPull = await fetch(`${baseURL}/api/v1/tasks?includeDeleted=1`);
+    assert.equal(taskPull.status, 200);
+    const taskPullPayload = await taskPull.json();
+    assert.equal(taskPullPayload.data.length, 2);
+    assert.match(taskPullPayload.data.find((task) => task.id === ids.task).cycle_id, /^[0-9a-f-]{36}$/i);
 
     // A completed Step is independent progress information. It must never
     // complete, delete, or otherwise rewrite its parent Task's own status.
@@ -87,7 +97,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 2,
+        syncProtocolVersion: 3,
         deviceId: "verification-device",
         tasks: [{ id: ids.step, status: "已完成", version: 1 }],
       }),
@@ -102,7 +112,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 2,
+        syncProtocolVersion: 3,
         tasks: [{
           id: ids.invalidStep,
           title: "Invalid nested step",
@@ -122,7 +132,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 2,
+        syncProtocolVersion: 3,
         tasks: [{
           id: ids.invalidContextStep,
           title: "Step without parent project context",
@@ -138,7 +148,7 @@ async function run() {
     assert.equal(invalidContextPush.data.rejected.length, 1);
     assert.match(invalidContextPush.data.rejected[0].reason, /继承父任务所属 Space/);
 
-    const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=2`);
+    const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=3`);
     assert.equal(changes.status, 200);
     const payload = await changes.json();
     assert.equal(payload.data.tasks.length, 2);

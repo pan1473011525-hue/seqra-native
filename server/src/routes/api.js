@@ -87,23 +87,6 @@ router.get("/api/v1/users", (_req, res) => {
   res.json(okList(rows));
 });
 
-// ── GET /api/v1/modules ──────────────────────────────────
-
-router.get("/api/v1/modules", (_req, res) => {
-  const db = getDatabase();
-
-  const rows = db
-    .prepare(`
-      SELECT id, name, sort_order, created_at, updated_at
-      FROM modules
-      WHERE deleted_at IS NULL
-      ORDER BY sort_order ASC, name ASC
-    `)
-    .all();
-
-  res.json(okList(rows));
-});
-
 // ── GET /api/v1/projects ─────────────────────────────────
 
 router.get("/api/v1/projects", (_req, res) => {
@@ -187,7 +170,7 @@ router.get("/api/v1/tasks", (req, res) => {
   const rows = db
     .prepare(`
       SELECT id, title, description, module, status, priority, note_color,
-             owner_id, owner_name, project_id, space_module_id, parent_task_id, step_order, start_date, due_date,
+             owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
              created_at, updated_at, deleted_at, version, last_modified_by,
              sync_status, sort_order
       FROM tasks
@@ -195,9 +178,6 @@ router.get("/api/v1/tasks", (req, res) => {
       ORDER BY updated_at DESC, sort_order ASC
     `)
     .all(...params);
-
-  // Flush WAL so we see writes from the native Mac app
-  db.pragma("wal_checkpoint(RESTART)");
 
   const dailyPlacements = db
     .prepare(`
@@ -208,16 +188,7 @@ router.get("/api/v1/tasks", (req, res) => {
     `)
     .all();
 
-  const modules = db
-    .prepare(`
-      SELECT id, name, sort_order, created_at, updated_at, deleted_at
-      FROM modules
-      WHERE deleted_at IS NULL
-      ORDER BY sort_order ASC
-    `)
-    .all();
-
-  res.json({ ...okList(rows), daily_task_placements: dailyPlacements, modules: modules });
+  res.json({ ...okList(rows), daily_task_placements: dailyPlacements });
 });
 
 // ── GET /api/v1/daily-task-placements ─────────────────────
@@ -521,63 +492,6 @@ router.delete("/api/v1/tasks/:id", (req, res) => {
 
   const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
   recordSyncEvent(db, "task", id, "delete", userId, deviceId, updated);
-  res.json(ok(updated));
-});
-
-// ── POST /api/v1/modules ──────────────────────────────────
-
-router.post("/api/v1/modules", (req, res) => {
-  const db = getDatabase();
-  const crypto = require("node:crypto");
-  const now = new Date().toISOString();
-
-  const name = requiredString(req.body.name, "name").trim();
-
-  const duplicate = db.prepare("SELECT id FROM modules WHERE name = ? AND deleted_at IS NULL").get(name);
-  if (duplicate) {
-    fail("DUPLICATE_NAME", `模块已存在: ${name}`, 409);
-  }
-
-  const id = req.body.id || crypto.randomUUID();
-  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : 0;
-
-  db.prepare(`
-    INSERT INTO modules (id, name, sort_order, created_at, updated_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(id, name, sortOrder, now, now);
-
-  const module = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
-  res.status(201).json(ok(module));
-});
-
-// ── PUT /api/v1/modules/:id ───────────────────────────────
-
-router.put("/api/v1/modules/:id", (req, res) => {
-  const db = getDatabase();
-  const now = new Date().toISOString();
-  const id = req.params.id;
-
-  const existing = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
-  if (!existing) {
-    fail("NOT_FOUND", `模块不存在: ${id}`, 404);
-  }
-
-  const name = requiredString(req.body.name, "name").trim();
-
-  const duplicate = db.prepare(
-    "SELECT id FROM modules WHERE name = ? AND deleted_at IS NULL AND id != ?"
-  ).get(name, id);
-  if (duplicate) {
-    fail("DUPLICATE_NAME", `模块名已被占用: ${name}`, 409);
-  }
-
-  const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : existing.sort_order;
-
-  db.prepare(`
-    UPDATE modules SET name = ?, sort_order = ?, updated_at = ? WHERE id = ?
-  `).run(name, sortOrder, now, id);
-
-  const updated = db.prepare("SELECT * FROM modules WHERE id = ?").get(id);
   res.json(ok(updated));
 });
 
