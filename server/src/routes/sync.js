@@ -202,7 +202,6 @@ router.post("/api/v1/sync/push", (req, res) => {
         // New task from iOS — insert
         const title = task.title || "";
         const description = task.description || "";
-        const module = task.module || "";
         const status = task.status || "待开始";
         const priority = task.priority || "中";
         const noteColor = task.note_color || task.noteColor || "paper";
@@ -223,11 +222,11 @@ router.post("/api/v1/sync/push", (req, res) => {
         validateTaskRelations(db, { projectId, spaceModuleId, parentTaskId, taskId: id });
 
         db.prepare(`
-          INSERT INTO tasks (id, title, description, module, status, priority, note_color,
+          INSERT INTO tasks (id, title, description, status, priority, note_color,
             owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
             created_at, updated_at, version, last_modified_by, sync_status, sort_order, deleted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
-        `).run(id, title, description, module, status, priority, noteColor,
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
+        `).run(id, title, description, status, priority, noteColor,
           ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
           now, now, typeof task.version === "number" ? task.version : 1, userId, sortOrder, deletedAt);
 
@@ -269,7 +268,6 @@ router.post("/api/v1/sync/push", (req, res) => {
 
         const title = task.title !== undefined ? task.title : existing.title;
         const description = task.description !== undefined ? task.description : existing.description;
-        const module = task.module !== undefined ? task.module : existing.module;
         const status = task.status !== undefined ? task.status : existing.status;
         const priority = task.priority !== undefined ? task.priority : existing.priority;
         const incomingNoteColor = task.note_color !== undefined ? task.note_color : task.noteColor;
@@ -308,11 +306,11 @@ router.post("/api/v1/sync/push", (req, res) => {
 
         db.prepare(`
           UPDATE tasks SET
-            title = ?, description = ?, module = ?, status = ?, priority = ?, note_color = ?,
+            title = ?, description = ?, status = ?, priority = ?, note_color = ?,
             owner_id = ?, owner_name = ?, project_id = ?, space_module_id = ?, cycle_id = ?, parent_task_id = ?, step_order = ?, start_date = ?, due_date = ?,
             updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?, sync_status = 'synced'
           WHERE id = ?
-        `).run(title, description, module, status, priority, noteColor,
+        `).run(title, description, status, priority, noteColor,
           ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
           now, newVersion, userId, deletedAt, sortOrder, id);
 

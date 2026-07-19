@@ -169,7 +169,7 @@ router.get("/api/v1/tasks", (req, res) => {
 
   const rows = db
     .prepare(`
-      SELECT id, title, description, module, status, priority, note_color,
+      SELECT id, title, description, status, priority, note_color,
              owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
              created_at, updated_at, deleted_at, version, last_modified_by,
              sync_status, sort_order
@@ -379,7 +379,6 @@ router.post("/api/v1/tasks", (req, res) => {
   const now = new Date().toISOString();
 
   const title = requiredString(req.body.title, "title");
-  const module = requiredString(req.body.module, "module");
   const status = requiredString(req.body.status, "status");
   const priority = requiredString(req.body.priority, "priority");
   const noteColor = requiredString(req.body.note_color, "note_color");
@@ -401,11 +400,11 @@ router.post("/api/v1/tasks", (req, res) => {
   }
 
   db.prepare(`
-    INSERT INTO tasks (id, title, description, module, status, priority, note_color,
+    INSERT INTO tasks (id, title, description, status, priority, note_color,
       owner_id, owner_name, project_id, start_date, due_date,
       created_at, updated_at, version, last_modified_by, sync_status, sort_order)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'synced', ?)
-  `).run(id, title, description, module, status, priority, noteColor,
+  `).run(id, title, description, status, priority, noteColor,
     ownerId, ownerName, projectId, startDate, dueDate,
     now, now, userId, sortOrder);
 
@@ -434,7 +433,6 @@ router.put("/api/v1/tasks/:id", (req, res) => {
 
   const title = optionalString(req.body.title, "title") ?? existing.title;
   const description = req.body.description !== undefined ? String(req.body.description).trim() : existing.description;
-  const module = optionalString(req.body.module, "module") ?? existing.module;
   const status = optionalString(req.body.status, "status") ?? existing.status;
   const priority = optionalString(req.body.priority, "priority") ?? existing.priority;
   const noteColor = optionalString(req.body.note_color, "note_color") ?? existing.note_color;
@@ -456,11 +454,11 @@ router.put("/api/v1/tasks/:id", (req, res) => {
 
   db.prepare(`
     UPDATE tasks SET
-      title = ?, description = ?, module = ?, status = ?, priority = ?, note_color = ?,
+      title = ?, description = ?, status = ?, priority = ?, note_color = ?,
       owner_id = ?, owner_name = ?, project_id = ?, start_date = ?, due_date = ?,
       updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?
     WHERE id = ?
-  `).run(title, description, module, status, priority, noteColor,
+  `).run(title, description, status, priority, noteColor,
     ownerId, ownerName, projectId, startDate, dueDate,
     now, newVersion, userId, deletedAt, sortOrder, id);
 

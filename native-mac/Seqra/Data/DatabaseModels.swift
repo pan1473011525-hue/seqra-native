@@ -233,7 +233,6 @@ struct ServerTaskDTO: Codable {
     var id: String
     var title: String
     var description: String?
-    var module: String
     var status: String
     var priority: String
     var note_color: String
@@ -445,7 +444,6 @@ extension ServerTaskDTO {
             id: task.id.uuidString,
             title: task.title,
             description: task.note,
-            module: "",
             status: task.status.rawValue,
             priority: task.priority.rawValue,
             note_color: task.noteColor.rawValue,

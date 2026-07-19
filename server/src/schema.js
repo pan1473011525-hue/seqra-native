@@ -61,7 +61,6 @@ function createTables(db) {
       id               TEXT PRIMARY KEY,
       title            TEXT NOT NULL,
       description      TEXT NOT NULL DEFAULT '',
-      module           TEXT NOT NULL,
       status           TEXT NOT NULL,
       priority         TEXT NOT NULL,
       note_color       TEXT NOT NULL,
