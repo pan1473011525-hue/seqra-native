@@ -595,8 +595,8 @@ struct FlowLayout: Layout {
 // MARK: - 滚动条弱化（v2-10）
 
 extension View {
-    /// 隐藏滚动指示器的统一入口：全局 ScrollView 用 `.seqraPlainScroll()`
-    /// 替代直接 `.scrollIndicators(.hidden)`，便于后续统一调整。
+    /// 统一采用隐藏式 overlay 滚动指示器：不保留粗重的持久轨道，
+    /// 通过滚轮、触控板和空间画布中键拖动继续提供完整滚动能力。
     func seqraPlainScroll() -> some View {
         scrollIndicators(.hidden)
     }

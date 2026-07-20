@@ -79,28 +79,28 @@ struct TodayPage: View {
 
     // MARK: - 2. 按天日期导航行
 
-    /// `<` `>` = 前一天/后一天；中间 📅 + 当前查看日期；查看非今天时右侧出现"回到今天"。
+    /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
-        HStack(spacing: SeqraTheme.spacing12) {
-            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
-            dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
-
-            HStack(spacing: 6) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 12))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-                Text(dayNavText)
-                    .font(.system(size: 12))
-                    .foregroundStyle(SeqraTheme.textSecondary)
+        ZStack {
+            Button(action: appState.goToToday) {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 12))
+                    Text(dayNavText)
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
+                .padding(.horizontal, SeqraTheme.spacing8)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help("回到今天")
 
-            Spacer()
-
-            if !isViewingToday {
-                Button("回到今天") { appState.goToToday() }
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(SeqraTheme.accent)
-                    .buttonStyle(.plain)
+            HStack {
+            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
+                Spacer()
+                dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
             }
         }
     }
@@ -155,9 +155,7 @@ struct TodayPage: View {
         return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
     }
 
-    /// 今日重点大卡（v5）：所有重点任务同一规格（原 hero 规格），无头卡特权。
-    /// 左右两栏平衡——左栏（flex）：checkbox(22，优先级色圆环) + 标题(15 semibold 最多两行)
-    /// + Space chip + 备注(12 secondary 最多三行)；右栏元信息竖排（固定宽 150，右对齐，行距 6）。
+    /// 今日重点卡固定为 108pt 高，避免内容长度改变列表节奏；超出部分从末尾折叠。
     private func focusCard(_ task: PlannerTask) -> some View {
         let steps = store.steps(for: task)
         let isDone = task.status == .done
@@ -174,8 +172,7 @@ struct TodayPage: View {
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
                         .strikethrough(isDone)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                     if let spaceName = spaceName(for: task) {
                         TagChip(spaceName, key: spaceName)
                     }
@@ -186,8 +183,7 @@ struct TodayPage: View {
                     Text(note)
                         .font(.system(size: 12))
                         .foregroundStyle(SeqraTheme.textSecondary)
-                        .lineLimit(3)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -197,12 +193,14 @@ struct TodayPage: View {
                 .frame(width: 150, alignment: .trailing)
         }
         .padding(SeqraTheme.spacing16)
+        .frame(height: 108, alignment: .top)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                 .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)
         )
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .clipped()
         .onTapGesture { appState.selectTask(task) }
         .contextMenu { focusContextMenu(task) }
     }

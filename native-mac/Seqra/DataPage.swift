@@ -99,27 +99,28 @@ struct DataPage: View {
         }
     }
 
-    /// 范围导航行：`<` `>` + 📅 范围文本 + 回到本期按钮（与 Cycle 页同款）。
+    /// 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
     private var rangeNavigation: some View {
-        HStack(spacing: SeqraTheme.spacing8) {
-            navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
-            navButton(systemName: "chevron.right", action: appState.goToNextCycle)
-
-            HStack(spacing: 6) {
-                Text("📅")
-                    .font(.system(size: 13))
-                Text(derived.displayText)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-            }
-
-            Spacer()
-
-            if !isCurrentPeriod {
-                Button(appState.cycleMode.currentPeriodTitle) {
-                    appState.goToCurrentCycle()
+        ZStack {
+            Button(action: appState.goToCurrentCycle) {
+                HStack(spacing: 6) {
+                    Text("📅")
+                        .font(.system(size: 13))
+                    Text(derived.displayText)
+                        .font(.system(size: 13, weight: .semibold))
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .foregroundStyle(isCurrentPeriod ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
+                .padding(.horizontal, SeqraTheme.spacing8)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("回到\(appState.cycleMode.currentPeriodTitle)")
+
+            HStack {
+                navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
+                Spacer()
+                navButton(systemName: "chevron.right", action: appState.goToNextCycle)
             }
         }
     }

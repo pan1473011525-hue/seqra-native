@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Seqra 2.0 Space 页（spec §2.5，核心复刻对象）。
@@ -40,6 +41,9 @@ struct SpacePage: View {
     @State private var branchNameDraft = ""
     /// 分支列 "+ 添加任务" 弹窗目标（v2-2：二选一 sheet，替代内联输入）。
     @State private var addTaskTarget: BranchAddTaskTarget?
+    /// 画布缩放独立于任务数据，仅影响当前工作区的观察尺度。
+    @State private var canvasScale: CGFloat = 1
+    @State private var canvasScaleAtGestureStart: CGFloat = 1
 
     // MARK: - 画布几何常量
 
@@ -335,10 +339,51 @@ struct SpacePage: View {
 
             Spacer()
 
+            if viewMode == .canvas {
+                canvasZoomControls
+            }
+
             viewModeToggle
         }
         .padding(.horizontal, SeqraTheme.spacing24)
         .padding(.vertical, SeqraTheme.spacing12)
+    }
+
+    private var canvasZoomControls: some View {
+        HStack(spacing: 2) {
+            Button {
+                canvasScale = max(0.6, canvasScale - 0.1)
+            } label: {
+                Image(systemName: "minus")
+            }
+            .disabled(canvasScale <= 0.6)
+
+            Button {
+                canvasScale = 1
+            } label: {
+                Text("\(Int((canvasScale * 100).rounded()))%")
+                    .monospacedDigit()
+                    .frame(width: 42)
+            }
+            .help("还原为 100%")
+
+            Button {
+                canvasScale = min(1.6, canvasScale + 0.1)
+            } label: {
+                Image(systemName: "plus")
+            }
+            .disabled(canvasScale >= 1.6)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(SeqraTheme.textSecondary)
+        .buttonStyle(.plain)
+        .padding(3)
+        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+        }
+        .help("缩放画布；触控板双指捏合也可缩放")
     }
 
     private var viewModeToggle: some View {
@@ -380,6 +425,12 @@ struct SpacePage: View {
             + CGFloat(max(0, stackColumnCount - 1)) * columnSpacing
         let contentWidth = max(stackWidth, rootCardWidth)
         let stackOffset = (contentWidth - stackWidth) / 2
+        let largestColumn = max(
+            modules.map { tasksFor($0).count }.max() ?? 0,
+            unassigned.count
+        )
+        // 任务卡为内容驱动高度；此值仅为缩放后 ScrollView 保留足够的纵向可滚动区域。
+        let contentHeight = max(CGFloat(largestColumn) * 96 + 190, 360)
 
         return GeometryReader { proxy in
             ScrollView([.horizontal, .vertical]) {
@@ -403,14 +454,25 @@ struct SpacePage: View {
                     .padding(.bottom, SeqraTheme.spacing24)
                 }
                 .frame(width: contentWidth)
+                .scaleEffect(canvasScale, anchor: .topLeading)
                 .frame(
-                    minWidth: proxy.size.width - 48,
-                    minHeight: proxy.size.height - 48,
-                    alignment: .top
+                    width: max(proxy.size.width - 48, contentWidth * canvasScale),
+                    height: max(proxy.size.height - 48, contentHeight * canvasScale),
+                    alignment: .topLeading
                 )
                 .padding(SeqraTheme.spacing24)
             }
             .seqraPlainScroll()
+            .background(CanvasMiddleMousePanHandler())
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        canvasScale = min(1.6, max(0.6, canvasScaleAtGestureStart * value.magnification))
+                    }
+                    .onEnded { _ in
+                        canvasScaleAtGestureStart = canvasScale
+                    }
+            )
         }
     }
 
@@ -1336,5 +1398,88 @@ extension PlannerStore {
         spaces[index].color = color
         spaces[index].updatedAt = Date()
         renameSpace(id, name: name)
+    }
+}
+
+// MARK: - 画布中键平移
+
+/// 仅在画布挂载期间监听中键拖动；使用原生滚动容器完成平移，保留普通滚轮和触控板滚动行为。
+private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        context.coordinator.start()
+        return NSView(frame: .zero)
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        private var eventMonitor: Any?
+        private weak var scrollView: NSScrollView?
+        private var startLocation = NSPoint.zero
+        private var startOrigin = NSPoint.zero
+
+        func start() {
+            guard eventMonitor == nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.otherMouseDown, .otherMouseDragged, .otherMouseUp]
+            ) { [weak self] event in
+                self?.handle(event) ?? event
+            }
+        }
+
+        func stop() {
+            if let eventMonitor {
+                NSEvent.removeMonitor(eventMonitor)
+            }
+            eventMonitor = nil
+            scrollView = nil
+        }
+
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            // macOS 的中键为 buttonNumber 2；其他额外鼠标键不接管。
+            guard event.buttonNumber == 2 else { return event }
+
+            switch event.type {
+            case .otherMouseDown:
+                guard let window = event.window,
+                      let hitView = window.contentView?.hitTest(event.locationInWindow),
+                      let target = hitView.enclosingScrollView else {
+                    return event
+                }
+                scrollView = target
+                startLocation = event.locationInWindow
+                startOrigin = target.contentView.bounds.origin
+                return nil
+
+            case .otherMouseDragged:
+                guard let scrollView else { return event }
+                let deltaX = event.locationInWindow.x - startLocation.x
+                let deltaY = event.locationInWindow.y - startLocation.y
+                let clipView = scrollView.contentView
+                let documentSize = scrollView.documentView?.frame.size ?? .zero
+                let maxX = max(0, documentSize.width - clipView.bounds.width)
+                let maxY = max(0, documentSize.height - clipView.bounds.height)
+                let origin = NSPoint(
+                    x: min(max(0, startOrigin.x - deltaX), maxX),
+                    y: min(max(0, startOrigin.y - deltaY), maxY)
+                )
+                clipView.scroll(to: origin)
+                scrollView.reflectScrolledClipView(clipView)
+                return nil
+
+            case .otherMouseUp:
+                scrollView = nil
+                return nil
+
+            default:
+                return event
+            }
+        }
     }
 }

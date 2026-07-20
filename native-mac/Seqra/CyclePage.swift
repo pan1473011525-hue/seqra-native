@@ -149,27 +149,28 @@ struct CyclePage: View {
         }
     }
 
-    /// §2.4-2 范围导航行：`<` `>` + 📅 范围文本 + 回到本期按钮。
+    /// §2.4-2 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
     private var rangeNavigation: some View {
-        HStack(spacing: SeqraTheme.spacing8) {
-            navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
-            navButton(systemName: "chevron.right", action: appState.goToNextCycle)
-
-            HStack(spacing: 6) {
-                Text("📅")
-                    .font(.system(size: 13))
-                Text(derived.displayText)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-            }
-
-            Spacer()
-
-            if !isCurrentPeriod {
-                Button(appState.cycleMode.currentPeriodTitle) {
-                    appState.goToCurrentCycle()
+        ZStack {
+            Button(action: appState.goToCurrentCycle) {
+                HStack(spacing: 6) {
+                    Text("📅")
+                        .font(.system(size: 13))
+                    Text(derived.displayText)
+                        .font(.system(size: 13, weight: .semibold))
                 }
-                .buttonStyle(SecondaryButtonStyle())
+                .foregroundStyle(isCurrentPeriod ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
+                .padding(.horizontal, SeqraTheme.spacing8)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("回到\(appState.cycleMode.currentPeriodTitle)")
+
+            HStack {
+                navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
+                Spacer()
+                navButton(systemName: "chevron.right", action: appState.goToNextCycle)
             }
         }
     }
@@ -530,7 +531,7 @@ struct CyclePage: View {
             if let span = barSpan(for: task, in: columns) {
                 let x = CGFloat(span.first) * colWidth + 2
                 let width = max(CGFloat(span.last - span.first + 1) * colWidth - 4, 4)
-                ganttBar(task, width: width, showLabel: colWidth >= 14 && width >= 56)
+                ganttBar(task, width: width)
                     .offset(x: x)
             }
         }
@@ -544,26 +545,15 @@ struct CyclePage: View {
         .contextMenu { taskContextMenu(task) }
     }
 
-    /// 甘特 bar：圆角 4 矩形；按推进状态着色（待开始=灰 / 规划中=蓝 / 推进中=黄 /
-    /// 已完成=绿，与状态筛选、状态圆点同一语义）；列宽 ≥14 且 bar 够宽时内嵌白色
-    /// 10 号截断标题，否则退化为纯色块。
-    private func ganttBar(_ task: PlannerTask, width: CGFloat, showLabel: Bool) -> some View {
+    /// 甘特 bar 只表达任务时间和状态，任务标题保留在左侧固定任务列，避免重复阅读。
+    private func ganttBar(_ task: PlannerTask, width: CGFloat) -> some View {
         let color = SeqraTheme.statusColor(task.status)
 
         return Button {
             appState.selectTask(task)
         } label: {
-            ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(color)
-                if showLabel {
-                    Text(task.title)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .padding(.horizontal, 6)
-                }
-            }
+            RoundedRectangle(cornerRadius: 4)
+                .fill(color)
             .frame(width: width, height: Self.barHeight)
             .contentShape(RoundedRectangle(cornerRadius: 4))
         }
