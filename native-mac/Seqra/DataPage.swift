@@ -37,6 +37,7 @@ struct DataPage: View {
             .padding(.vertical, SeqraTheme.spacing20)
         }
         .background(SeqraTheme.appBackground)
+        .seqraPlainScroll()
         .overlay(alignment: .bottom) {
             if showCopiedToast {
                 Text("已复制到剪贴板")
@@ -101,7 +102,9 @@ struct DataPage: View {
 
     /// 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
     private var rangeNavigation: some View {
-        ZStack {
+        HStack(spacing: SeqraTheme.spacing12) {
+            navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
+
             Button(action: appState.goToCurrentCycle) {
                 HStack(spacing: 6) {
                     Text("📅")
@@ -117,12 +120,9 @@ struct DataPage: View {
             .buttonStyle(.plain)
             .help("回到\(appState.cycleMode.currentPeriodTitle)")
 
-            HStack {
-                navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
-                Spacer()
-                navButton(systemName: "chevron.right", action: appState.goToNextCycle)
-            }
+            navButton(systemName: "chevron.right", action: appState.goToNextCycle)
         }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private func navButton(systemName: String, action: @escaping () -> Void) -> some View {

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Seqra 2.0 共享组件库（spec §1.4 通用组件）。
@@ -595,10 +596,40 @@ struct FlowLayout: Layout {
 // MARK: - 滚动条弱化（v2-10）
 
 extension View {
-    /// 统一采用隐藏式 overlay 滚动指示器：不保留粗重的持久轨道，
-    /// 通过滚轮、触控板和空间画布中键拖动继续提供完整滚动能力。
+    /// 统一使用自动隐藏的 overlay 滚动条；滚动时保留低透明度、small 尺寸的短滑块。
     func seqraPlainScroll() -> some View {
-        scrollIndicators(.hidden)
+        scrollIndicators(.automatic)
+            .background(SeqraScrollAppearanceConfigurator())
+    }
+}
+
+/// SwiftUI 在 macOS 上不会将 `.scrollIndicators` 的视觉尺寸完全下放给 AppKit，
+/// 因此在每个 Seqra 滚动容器挂载时补充应用级的轻量化外观设置。
+private struct SeqraScrollAppearanceConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        DispatchQueue.main.async { configure(from: view) }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        DispatchQueue.main.async { configure(from: nsView) }
+    }
+
+    private func configure(from view: NSView) {
+        var candidate: NSView? = view
+        while let current = candidate {
+            if let scrollView = current as? NSScrollView {
+                scrollView.scrollerStyle = .overlay
+                scrollView.autohidesScrollers = true
+                [scrollView.verticalScroller, scrollView.horizontalScroller].forEach { scroller in
+                    scroller?.controlSize = .small
+                    scroller?.alphaValue = 0.38
+                }
+                return
+            }
+            candidate = current.superview
+        }
     }
 }
 

@@ -345,6 +345,7 @@ struct SettingsView: View {
             .padding(.vertical, SeqraTheme.spacing20)
         }
         .seqraPlainScroll()
+        .seqraPlainScroll()
         // v3：删除固定 .frame(width: 620)——内容列与其他页一致（max 860 居中 + 24/20 padding），
         // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
         .frame(minHeight: 680)

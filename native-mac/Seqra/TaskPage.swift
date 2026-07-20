@@ -37,6 +37,7 @@ struct TaskPage: View {
             }
         }
         .background(SeqraTheme.appBackground)
+        .seqraPlainScroll()
         .alert(
             "移到回收站？",
             isPresented: Binding(

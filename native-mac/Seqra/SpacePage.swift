@@ -47,10 +47,12 @@ struct SpacePage: View {
 
     // MARK: - 画布几何常量
 
-    private let columnWidth: CGFloat = 240
-    private let columnSpacing: CGFloat = 16
-    private let rootCardWidth: CGFloat = 300
-    private let connectorHeight: CGFloat = 48
+    /// 缩放采用重新布局与重新排版，而非位图/图层缩放，确保文字和边框在高倍率下仍然清晰。
+    private func canvasValue(_ value: CGFloat) -> CGFloat { value * canvasScale }
+    private var columnWidth: CGFloat { canvasValue(240) }
+    private var columnSpacing: CGFloat { canvasValue(16) }
+    private var rootCardWidth: CGFloat { canvasValue(300) }
+    private var connectorHeight: CGFloat { canvasValue(48) }
     /// 连接曲线灰（规范允许的局部常量 #D8DAE6）。
     private let connectorColor = Color(hexString: "D8DAE6") ?? Color.gray
 
@@ -429,15 +431,15 @@ struct SpacePage: View {
             modules.map { tasksFor($0).count }.max() ?? 0,
             unassigned.count
         )
-        // 任务卡为内容驱动高度；此值仅为缩放后 ScrollView 保留足够的纵向可滚动区域。
-        let contentHeight = max(CGFloat(largestColumn) * 96 + 190, 360)
+        // 任务卡为内容驱动高度；此值为缩放后的 ScrollView 保留足够的纵向可滚动区域。
+        let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
         return GeometryReader { proxy in
             ScrollView([.horizontal, .vertical]) {
                 VStack(alignment: .center, spacing: 0) {
                     rootCard(space: space)
                         .frame(width: rootCardWidth)
-                        .padding(.top, SeqraTheme.spacing8)
+                        .padding(.top, canvasValue(SeqraTheme.spacing8))
 
                     connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
                         .frame(width: contentWidth, height: connectorHeight)
@@ -451,13 +453,12 @@ struct SpacePage: View {
                         }
                         addBranchColumn(space: space)
                     }
-                    .padding(.bottom, SeqraTheme.spacing24)
+                    .padding(.bottom, canvasValue(SeqraTheme.spacing24))
                 }
                 .frame(width: contentWidth)
-                .scaleEffect(canvasScale, anchor: .topLeading)
                 .frame(
-                    width: max(proxy.size.width - 48, contentWidth * canvasScale),
-                    height: max(proxy.size.height - 48, contentHeight * canvasScale),
+                    width: max(proxy.size.width - 48, contentWidth),
+                    height: max(proxy.size.height - 48, contentHeight),
                     alignment: .topLeading
                 )
                 .padding(SeqraTheme.spacing24)
@@ -493,9 +494,10 @@ struct SpacePage: View {
                     control1: CGPoint(x: startX, y: midY),
                     control2: CGPoint(x: endX, y: midY)
                 )
-                context.stroke(path, with: .color(connectorColor), lineWidth: 1.5)
+                context.stroke(path, with: .color(connectorColor), lineWidth: canvasValue(1.5))
                 // 列顶 6px 小圆点，同色。
-                let dotRect = CGRect(x: endX - 3, y: size.height - 7, width: 6, height: 6)
+                let dotSize = canvasValue(6)
+                let dotRect = CGRect(x: endX - dotSize / 2, y: size.height - canvasValue(7), width: dotSize, height: dotSize)
                 context.fill(Path(ellipseIn: dotRect), with: .color(connectorColor))
             }
         }
@@ -507,47 +509,49 @@ struct SpacePage: View {
         let stats = store.spaceStats(for: space)
         let pending = max(0, stats.total - stats.active - stats.done)
         let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
+        let color = spaceColor(space, index: spaceIndex(space))
         return ZStack(alignment: .topTrailing) {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-                HStack(spacing: 10) {
-                    spaceIconBlock(space: space, index: spaceIndex(space), size: 36)
-                    VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
+                HStack(spacing: canvasValue(10)) {
+                    spaceIconBlock(space: space, index: spaceIndex(space), size: canvasValue(36))
+                    VStack(alignment: .leading, spacing: canvasValue(3)) {
                         Text(space.name)
-                            .font(.system(size: 14, weight: .semibold))
+                            .font(.system(size: canvasValue(14), weight: .semibold))
                             .foregroundStyle(SeqraTheme.textPrimary)
                             .lineLimit(1)
                         TagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
                     }
-                    Spacer(minLength: 4)
+                    Spacer(minLength: canvasValue(4))
                     // 给右上角 "..." 菜单让位。
-                    Color.clear.frame(width: 24, height: 24)
+                    Color.clear.frame(width: canvasValue(24), height: canvasValue(24))
                 }
 
                 if let description = space.description, !description.isEmpty {
                     Text(description)
-                        .font(.system(size: 11))
+                        .font(.system(size: canvasValue(11)))
                         .foregroundStyle(SeqraTheme.textSecondary)
                         .lineLimit(1)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: canvasValue(4)) {
                     ProgressBar(value: progress)
                     Text("整体进度 \(Int(progress * 100))%")
-                        .font(.system(size: 11))
+                        .font(.system(size: canvasValue(11)))
                         .foregroundStyle(SeqraTheme.textSecondary)
                         .monospacedDigit()
                 }
 
                 Text("🕐 \(stats.active) 进行中 · ✅ \(stats.done) 已完成 · ⏳ \(pending) 待处理")
-                    .font(.system(size: 11))
+                    .font(.system(size: canvasValue(11)))
                     .foregroundStyle(SeqraTheme.textSecondary)
             }
-            .padding(14)
+            .padding(canvasValue(14))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                    .strokeBorder(color.opacity(0.30), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
             .onTapGesture {
@@ -562,15 +566,15 @@ struct SpacePage: View {
                 Button("删除空间", role: .destructive) { deletingSpace = space }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: canvasValue(12), weight: .semibold))
                     .foregroundStyle(SeqraTheme.textSecondary)
-                    .frame(width: 24, height: 24)
+                    .frame(width: canvasValue(24), height: canvasValue(24))
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .padding(10)
+            .padding(canvasValue(10))
         }
     }
 
@@ -580,7 +584,7 @@ struct SpacePage: View {
         let color = SeqraTheme.branchHeaderColor(at: index)
         let tasks = tasksFor(module)
         let done = tasks.filter { $0.status == .done }.count
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+        return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: String(format: "%02d", index + 1),
@@ -601,16 +605,16 @@ struct SpacePage: View {
 
             addTaskRow(spaceID: space.id, moduleID: module.id)
         }
-        .padding(SeqraTheme.spacing8)
+        .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(color.opacity(0.06), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
     }
 
     /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
     private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
         let color = SeqraTheme.textSecondary
         let done = tasks.filter { $0.status == .done }.count
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+        return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: "未",
@@ -626,12 +630,12 @@ struct SpacePage: View {
 
             addTaskRow(spaceID: space.id, moduleID: nil)
         }
-        .padding(SeqraTheme.spacing8)
+        .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(color.opacity(0.06), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
     }
 
-    /// 列头卡：顶部 3px 分支色条 + 序号 + 名称 + n/m 完成 + 可选 "..." 菜单。
+    /// 项目卡：对应分支色的低饱和磨砂材质，和白底任务卡形成稳定层级。
     private func columnHeaderCard<MenuContent: View>(
         color: Color,
         indexText: String,
@@ -639,24 +643,24 @@ struct SpacePage: View {
         progressText: String,
         @ViewBuilder menuContent: () -> MenuContent
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: canvasValue(4)) {
+            HStack(spacing: canvasValue(6)) {
                 Text(indexText)
-                    .font(.system(size: 12, weight: .bold))
+                    .font(.system(size: canvasValue(12), weight: .bold))
                     .foregroundStyle(color)
                 Text(name)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: canvasValue(13), weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                     .lineLimit(1)
-                Spacer(minLength: 4)
+                Spacer(minLength: canvasValue(4))
                 if MenuContent.self != EmptyView.self {
                     Menu {
                         menuContent()
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.system(size: canvasValue(11), weight: .semibold))
                             .foregroundStyle(SeqraTheme.textSecondary)
-                            .frame(width: 20, height: 20)
+                            .frame(width: canvasValue(20), height: canvasValue(20))
                             .contentShape(Rectangle())
                     }
                     .menuStyle(.borderlessButton)
@@ -665,21 +669,17 @@ struct SpacePage: View {
                 }
             }
             Text(progressText)
-                .font(.system(size: 10))
+                .font(.system(size: canvasValue(10)))
                 .foregroundStyle(SeqraTheme.textTertiary)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .overlay(alignment: .top) {
-            UnevenRoundedRectangle(topLeadingRadius: SeqraTheme.radiusCard, topTrailingRadius: SeqraTheme.radiusCard)
-                .fill(color)
-                .frame(height: 3)
-        }
+        .padding(.horizontal, canvasValue(12))
+        .padding(.vertical, canvasValue(10))
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                .strokeBorder(color.opacity(0.32), lineWidth: 1)
         )
     }
 
@@ -700,14 +700,14 @@ struct SpacePage: View {
             branchNameDraft = ""
             addingBranchSpaceID = space.id
         } label: {
-            VStack(spacing: 6) {
+            VStack(spacing: canvasValue(6)) {
                 Image(systemName: "plus")
-                    .font(.system(size: 14, weight: .medium))
+                    .font(.system(size: canvasValue(14), weight: .medium))
                 Text("添加分支")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: canvasValue(12), weight: .medium))
             }
             .foregroundStyle(SeqraTheme.textTertiary)
-            .frame(width: columnWidth, height: 120)
+            .frame(width: columnWidth, height: canvasValue(120))
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
@@ -725,16 +725,16 @@ struct SpacePage: View {
         return Button {
             appState.selectTask(task)
         } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .top, spacing: 6) {
+            VStack(alignment: .leading, spacing: canvasValue(6)) {
+                HStack(alignment: .top, spacing: canvasValue(6)) {
                     Text(task.title)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: canvasValue(12), weight: .medium))
                         .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
                         .strikethrough(isDone)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 4)
+                    Spacer(minLength: canvasValue(4))
                     TagChip(
                         task.priority.rawValue,
                         background: SeqraTheme.priorityColor(task.priority).opacity(0.14),
@@ -743,26 +743,26 @@ struct SpacePage: View {
                 }
                 HStack {
                     Text(task.status.rawValue)
-                        .font(.system(size: 10))
+                        .font(.system(size: canvasValue(10)))
                         .foregroundStyle(SeqraTheme.statusColor(task.status))
                     Spacer()
                     Text(taskDateText(task))
-                        .font(.system(size: 10))
+                        .font(.system(size: canvasValue(10)))
                         .foregroundStyle(SeqraTheme.textTertiary)
                         .monospacedDigit()
                 }
             }
-            .padding(10)
+            .padding(canvasValue(10))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 isSelected ? SeqraTheme.accentSoft.opacity(0.5) : SeqraTheme.cardBackground,
-                in: RoundedRectangle(cornerRadius: 10)
+                in: RoundedRectangle(cornerRadius: canvasValue(10))
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 10)
+                RoundedRectangle(cornerRadius: canvasValue(10))
                     .strokeBorder(isSelected ? SeqraTheme.accent.opacity(0.4) : SeqraTheme.cardBorder, lineWidth: 1)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 10))
+            .contentShape(RoundedRectangle(cornerRadius: canvasValue(10)))
         }
         .buttonStyle(.plain)
         .contextMenu { taskContextMenu(task) }
@@ -775,10 +775,10 @@ struct SpacePage: View {
             addTaskTarget = BranchAddTaskTarget(spaceID: spaceID, moduleID: moduleID)
         } label: {
             Text("＋ 添加任务")
-                .font(.system(size: 11))
+                .font(.system(size: canvasValue(11)))
                 .foregroundStyle(SeqraTheme.textTertiary)
                 .frame(maxWidth: .infinity)
-                .frame(height: 30)
+                .frame(height: canvasValue(30))
                 .overlay(
                     RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))

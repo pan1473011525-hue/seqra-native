@@ -34,6 +34,7 @@ struct TrashPage: View {
             .padding(24)
         }
         .seqraPlainScroll()
+        .seqraPlainScroll()
         .background(SeqraTheme.appBackground)
         .alert("清空回收站", isPresented: $showClearAllConfirm) {
             Button("全部彻底删除", role: .destructive) {

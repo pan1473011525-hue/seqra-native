@@ -81,7 +81,9 @@ struct TodayPage: View {
 
     /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
-        ZStack {
+        HStack(spacing: SeqraTheme.spacing12) {
+            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
+
             Button(action: appState.goToToday) {
                 HStack(spacing: 6) {
                     Image(systemName: "calendar")
@@ -97,12 +99,9 @@ struct TodayPage: View {
             .buttonStyle(.plain)
             .help("回到今天")
 
-            HStack {
-            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
-                Spacer()
-                dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
-            }
+            dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
         }
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     private var isViewingToday: Bool {
