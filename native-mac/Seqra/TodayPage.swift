@@ -82,7 +82,7 @@ struct TodayPage: View {
     /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
         HStack(spacing: SeqraTheme.spacing12) {
-            dayNavButton(systemName: "chevron.left") { appState.goToPreviousDay() }
+            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousDay)
 
             Button(action: appState.goToToday) {
                 HStack(spacing: 6) {
@@ -99,7 +99,7 @@ struct TodayPage: View {
             .buttonStyle(.plain)
             .help("回到今天")
 
-            dayNavButton(systemName: "chevron.right") { appState.goToNextDay() }
+            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextDay)
         }
         .frame(maxWidth: .infinity, alignment: .center)
     }
@@ -113,20 +113,6 @@ struct TodayPage: View {
         let date = appState.todayDate
         let base = "\(monthDay(date)) \(weekdayText(date))"
         return isViewingToday ? "今天，\(base)" : base
-    }
-
-    private func dayNavButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textSecondary)
-                .frame(width: 26, height: 26)
-                .overlay(
-                    Circle().strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                )
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
     }
 
     // MARK: - 3. 今日重点（按 appState.todayDate 隔离）

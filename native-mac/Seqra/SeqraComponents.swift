@@ -593,6 +593,30 @@ struct FlowLayout: Layout {
     }
 }
 
+// MARK: - 周期导航
+
+/// 今日、周期与数据页共用的前后切换按钮；保持周期页既有的圆角矩形控件语言。
+struct CycleNavigationButton: View {
+    let systemName: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
+                .frame(width: 26, height: 26)
+                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+                .overlay(
+                    RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                        .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
 // MARK: - 滚动条弱化（v2-10）
 
 extension View {
@@ -603,33 +627,91 @@ extension View {
     }
 }
 
-/// SwiftUI 在 macOS 上不会将 `.scrollIndicators` 的视觉尺寸完全下放给 AppKit，
-/// 因此在每个 Seqra 滚动容器挂载时补充应用级的轻量化外观设置。
+/// SwiftUI 的 `.scrollIndicators` 无法稳定控制 macOS 实际呈现的滑块，
+/// 因此直接替换纵/横 `NSScroller` 的绘制。
 private struct SeqraScrollAppearanceConfigurator: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
-        let view = NSView(frame: .zero)
-        DispatchQueue.main.async { configure(from: view) }
-        return view
+        SeqraScrollProbeView()
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async { configure(from: nsView) }
+        SeqraScrollAppearance.apply(from: nsView)
+    }
+}
+
+private final class SeqraScrollProbeView: NSView {
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        SeqraScrollAppearance.apply(from: self)
     }
 
-    private func configure(from view: NSView) {
-        var candidate: NSView? = view
-        while let current = candidate {
-            if let scrollView = current as? NSScrollView {
-                scrollView.scrollerStyle = .overlay
-                scrollView.autohidesScrollers = true
-                [scrollView.verticalScroller, scrollView.horizontalScroller].forEach { scroller in
-                    scroller?.controlSize = .small
-                    scroller?.alphaValue = 0.38
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        SeqraScrollAppearance.apply(from: self)
+    }
+}
+
+private enum SeqraScrollAppearance {
+    static func apply(from view: NSView) {
+        DispatchQueue.main.async {
+            var candidate: NSView? = view
+            while let current = candidate {
+                if let scrollView = current as? NSScrollView {
+                    configure(scrollView)
+                    return
                 }
-                return
+                candidate = current.superview
             }
-            candidate = current.superview
         }
+    }
+
+    private static func configure(_ scrollView: NSScrollView) {
+        // 让自定义绘制稳定接管两种方向，不再由系统深灰粗滑块兜底。
+        scrollView.scrollerStyle = .legacy
+        scrollView.autohidesScrollers = true
+        if !(scrollView.verticalScroller is SeqraLightScroller) {
+            scrollView.verticalScroller = SeqraLightScroller()
+        }
+        if !(scrollView.horizontalScroller is SeqraLightScroller) {
+            scrollView.horizontalScroller = SeqraLightScroller()
+        }
+    }
+}
+
+/// 无轨道、细圆角的原生滚动滑块，纵向与横向共用同一绘制逻辑。
+private final class SeqraLightScroller: NSScroller {
+    override var isOpaque: Bool { false }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let knob = rect(for: .knob)
+        guard !knob.isEmpty else { return }
+
+        let isVertical = bounds.height > bounds.width
+        let shortSide: CGFloat = 5
+        let inset: CGFloat = 2
+        let visibleKnob: NSRect
+        if isVertical {
+            visibleKnob = NSRect(
+                x: knob.midX - shortSide / 2,
+                y: knob.minY + inset,
+                width: shortSide,
+                height: max(0, knob.height - inset * 2)
+            )
+        } else {
+            visibleKnob = NSRect(
+                x: knob.minX + inset,
+                y: knob.midY - shortSide / 2,
+                width: max(0, knob.width - inset * 2),
+                height: shortSide
+            )
+        }
+
+        NSColor.labelColor.withAlphaComponent(0.30).setFill()
+        NSBezierPath(
+            roundedRect: visibleKnob,
+            xRadius: shortSide / 2,
+            yRadius: shortSide / 2
+        ).fill()
     }
 }
 

@@ -103,7 +103,7 @@ struct DataPage: View {
     /// 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
     private var rangeNavigation: some View {
         HStack(spacing: SeqraTheme.spacing12) {
-            navButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
+            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
 
             Button(action: appState.goToCurrentCycle) {
                 HStack(spacing: 6) {
@@ -120,25 +120,9 @@ struct DataPage: View {
             .buttonStyle(.plain)
             .help("回到\(appState.cycleMode.currentPeriodTitle)")
 
-            navButton(systemName: "chevron.right", action: appState.goToNextCycle)
+            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextCycle)
         }
         .frame(maxWidth: .infinity, alignment: .center)
-    }
-
-    private func navButton(systemName: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textSecondary)
-                .frame(width: 26, height: 26)
-                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                .overlay(
-                    RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                        .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        }
-        .buttonStyle(.plain)
     }
 
     private var isCurrentPeriod: Bool {
