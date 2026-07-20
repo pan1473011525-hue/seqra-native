@@ -166,6 +166,12 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
     private func configure(window: NSWindow?) {
         guard let window else { return }
 
+        // SwiftUI 页面切换会延后创建内部 NSScrollView；窗口级扫描确保真实横/纵滑块都被替换。
+        SeqraScrollAppearance.apply(to: window)
+        DispatchQueue.main.async {
+            SeqraScrollAppearance.apply(to: window)
+        }
+
         switch role {
         case .main:
             SeqraWindowRegistry.registerMainWindow(window)

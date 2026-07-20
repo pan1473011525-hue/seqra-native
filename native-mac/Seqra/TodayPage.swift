@@ -51,10 +51,8 @@ struct TodayPage: View {
 
     // MARK: - 1. 主标题行（今日重点 🔥 + 日期副文本）
 
-    /// 页面顶部主标题行（v2-11）：左 "今日重点 🔥" 20 bold（含进行中状态胶囊），
-    /// 右 "{M月d日} · 周X · 农历{X月X日}" 12 secondary（字号与农历计算沿用原版）。
+    /// 页面顶部主标题行只保留今日重点状态；日期信息由下方统一周期导航独占承载。
     private var titleRow: some View {
-        let viewingDate = appState.todayDate
         return HStack(alignment: .firstTextBaseline, spacing: SeqraTheme.spacing12) {
             Text("今日重点 🔥")
                 .font(.system(size: 20, weight: .bold))
@@ -69,11 +67,6 @@ struct TodayPage: View {
                     .background(SeqraTheme.success, in: Capsule())
             }
 
-            Spacer()
-
-            Text("\(monthDay(viewingDate)) · \(weekdayText(viewingDate)) · 农历\(lunarText(viewingDate))")
-                .font(.system(size: 12))
-                .foregroundStyle(SeqraTheme.textSecondary)
         }
     }
 
@@ -81,38 +74,24 @@ struct TodayPage: View {
 
     /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
-        HStack(spacing: SeqraTheme.spacing12) {
-            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousDay)
-
-            Button(action: appState.goToToday) {
-                HStack(spacing: 6) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 12))
-                    Text(dayNavText)
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
-                .padding(.horizontal, SeqraTheme.spacing8)
-                .padding(.vertical, 5)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("回到今天")
-
-            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextDay)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
+        PeriodNavigationControl(
+            title: dayNavigationText,
+            isCurrent: isViewingToday,
+            previous: appState.goToPreviousDay,
+            next: appState.goToNextDay,
+            returnToCurrent: appState.goToToday,
+            returnHelp: "回到今天"
+        )
     }
 
     private var isViewingToday: Bool {
         appState.todayDate == Date().startOfDay
     }
 
-    /// 查看今天显示 "今天，M月d日 周X"；查看其他日期显示 "M月d日 周X"。
-    private var dayNavText: String {
+    /// 统一周期导航中的日期信息；当前日用强调色表达，不再重复出现“今天”字样。
+    private var dayNavigationText: String {
         let date = appState.todayDate
-        let base = "\(monthDay(date)) \(weekdayText(date))"
-        return isViewingToday ? "今天，\(base)" : base
+        return "\(monthDay(date)) · \(weekdayText(date)) · 农历\(lunarText(date))"
     }
 
     // MARK: - 3. 今日重点（按 appState.todayDate 隔离）

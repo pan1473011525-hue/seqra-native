@@ -617,6 +617,44 @@ struct CycleNavigationButton: View {
     }
 }
 
+/// 三个时间页面共用的完整周期导航：固定按钮轨道与文本槽位，日期长度变化不会推动箭头。
+struct PeriodNavigationControl: View {
+    let title: String
+    let isCurrent: Bool
+    let previous: () -> Void
+    let next: () -> Void
+    let returnToCurrent: () -> Void
+    let returnHelp: String
+
+    var body: some View {
+        ZStack {
+            Button(action: returnToCurrent) {
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 13, weight: .medium))
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(isCurrent ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
+                .frame(width: 360)
+                .padding(.vertical, 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(returnHelp)
+
+            HStack {
+                CycleNavigationButton(systemName: "chevron.left", action: previous)
+                Spacer()
+                CycleNavigationButton(systemName: "chevron.right", action: next)
+            }
+            .frame(width: 432)
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
 // MARK: - 滚动条弱化（v2-10）
 
 extension View {
@@ -651,7 +689,8 @@ private final class SeqraScrollProbeView: NSView {
     }
 }
 
-private enum SeqraScrollAppearance {
+@MainActor
+enum SeqraScrollAppearance {
     static func apply(from view: NSView) {
         DispatchQueue.main.async {
             var candidate: NSView? = view
@@ -663,6 +702,18 @@ private enum SeqraScrollAppearance {
                 candidate = current.superview
             }
         }
+    }
+
+    static func apply(to window: NSWindow) {
+        configureDescendants(of: window.contentView)
+    }
+
+    private static func configureDescendants(of view: NSView?) {
+        guard let view else { return }
+        if let scrollView = view as? NSScrollView {
+            configure(scrollView)
+        }
+        view.subviews.forEach { configureDescendants(of: $0) }
     }
 
     private static func configure(_ scrollView: NSScrollView) {

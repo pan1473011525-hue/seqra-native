@@ -102,27 +102,14 @@ struct DataPage: View {
 
     /// 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
     private var rangeNavigation: some View {
-        HStack(spacing: SeqraTheme.spacing12) {
-            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousCycle)
-
-            Button(action: appState.goToCurrentCycle) {
-                HStack(spacing: 6) {
-                    Text("📅")
-                        .font(.system(size: 13))
-                    Text(derived.displayText)
-                        .font(.system(size: 13, weight: .semibold))
-                }
-                .foregroundStyle(isCurrentPeriod ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
-                .padding(.horizontal, SeqraTheme.spacing8)
-                .padding(.vertical, 5)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("回到\(appState.cycleMode.currentPeriodTitle)")
-
-            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextCycle)
-        }
-        .frame(maxWidth: .infinity, alignment: .center)
+        PeriodNavigationControl(
+            title: derived.displayText,
+            isCurrent: isCurrentPeriod,
+            previous: appState.goToPreviousCycle,
+            next: appState.goToNextCycle,
+            returnToCurrent: appState.goToCurrentCycle,
+            returnHelp: "回到\(appState.cycleMode.currentPeriodTitle)"
+        )
     }
 
     private var isCurrentPeriod: Bool {
