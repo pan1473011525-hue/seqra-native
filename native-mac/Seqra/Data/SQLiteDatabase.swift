@@ -469,6 +469,21 @@ final class SQLiteDatabase {
                 AND EXISTS (SELECT 1 FROM tasks WHERE id = NEW.parent_task_id AND parent_task_id IS NOT NULL)
                 THEN RAISE(ABORT, 'Seqra 2.0 仅支持一层 Task Step') END;
         END;
+        """,
+        """
+        CREATE TRIGGER IF NOT EXISTS seqra_tasks_cascade_parent_trash
+        AFTER UPDATE OF deleted_at ON tasks
+        WHEN OLD.parent_task_id IS NULL AND NEW.deleted_at IS NOT OLD.deleted_at
+        BEGIN
+            UPDATE tasks
+            SET deleted_at = NEW.deleted_at,
+                updated_at = NEW.updated_at,
+                version = version + 1,
+                last_modified_by = NEW.last_modified_by
+            WHERE parent_task_id = NEW.id
+              AND ((NEW.deleted_at IS NULL AND deleted_at IS NOT NULL)
+                   OR (NEW.deleted_at IS NOT NULL AND deleted_at IS NULL));
+        END;
         """
     ]
 }

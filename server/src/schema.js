@@ -178,6 +178,20 @@ function createIntegrityTriggers(db) {
           OR COALESCE(NEW.space_module_id, '') != COALESCE((SELECT space_module_id FROM tasks WHERE id = NEW.parent_task_id), ''))
         THEN RAISE(ABORT, 'Task Step 必须继承父任务所属 Space 与 Module') END;
     END;
+
+    CREATE TRIGGER IF NOT EXISTS seqra_tasks_cascade_parent_trash
+    AFTER UPDATE OF deleted_at ON tasks
+    WHEN OLD.parent_task_id IS NULL AND NEW.deleted_at IS NOT OLD.deleted_at
+    BEGIN
+      UPDATE tasks
+      SET deleted_at = NEW.deleted_at,
+          updated_at = NEW.updated_at,
+          version = version + 1,
+          last_modified_by = NEW.last_modified_by
+      WHERE parent_task_id = NEW.id
+        AND ((NEW.deleted_at IS NULL AND deleted_at IS NOT NULL)
+          OR (NEW.deleted_at IS NOT NULL AND deleted_at IS NULL));
+    END;
   `);
 }
 

@@ -33,7 +33,8 @@ final class SQLitePlannerRepository: PlannerRepository {
                deleted_at, version, last_modified_by, sync_status,
                sort_order, parent_task_id, step_order
         FROM tasks
-        ORDER BY start_date ASC, sort_order ASC, title ASC;
+        ORDER BY CASE WHEN parent_task_id IS NULL THEN 0 ELSE 1 END,
+                 start_date ASC, sort_order ASC, step_order ASC, title ASC, id ASC;
         """
         let statement = try prepare(sql)
         defer { sqlite3_finalize(statement) }
@@ -265,6 +266,20 @@ final class SQLitePlannerRepository: PlannerRepository {
         try stepDone(statement)
     }
 
+    func permanentlyDeleteTasks(ids: Set<UUID>) throws {
+        guard !ids.isEmpty else { return }
+        try transaction {
+            let statement = try prepare("DELETE FROM tasks WHERE id = ?;")
+            defer { sqlite3_finalize(statement) }
+            for id in ids {
+                sqlite3_reset(statement)
+                sqlite3_clear_bindings(statement)
+                try bind(id.uuidString, to: statement, at: 1)
+                try stepDone(statement)
+            }
+        }
+    }
+
     func saveModules(_ modules: [String]) throws {
         // No-op: Seqra 2.0 does not persist string-based modules.
     }
@@ -286,7 +301,9 @@ final class SQLitePlannerRepository: PlannerRepository {
             try execute("DELETE FROM tasks;")
             try ensureLocalUser()
 
-            for task in data.tasks {
+            // Insert parents before steps so the parent relation trigger remains
+            // valid even when an imported JSON file is not ordered by hierarchy.
+            for task in data.tasks.sorted(by: { ($0.parentTaskID == nil ? 0 : 1) < ($1.parentTaskID == nil ? 0 : 1) }) {
                 try insertTask(task)
             }
 

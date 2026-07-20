@@ -56,9 +56,16 @@ final class PlannerStore: ObservableObject {
         var stamped = task
         stamp(&stamped)
         normalizeDates(&stamped)
+        if stamped.parentTaskID == nil {
+            stamped.order = (executionTasks().map(\.order).max() ?? 0) + 10
+        } else if stamped.stepOrder == 0, let parentID = stamped.parentTaskID {
+            stamped.stepOrder = (tasks.filter { $0.parentTaskID == parentID }.map(\.stepOrder).max() ?? 0) + 10
+        }
+
+        // A child task must never renumber unrelated root tasks. Persist first so
+        // a failed write cannot leave a phantom item in the in-memory list.
+        guard persistTasks({ try $0.saveTask(stamped) }) else { return }
         tasks.append(stamped)
-        normalizeOrder()
-        persistTasks { try $0.saveTasks(tasks) }
     }
 
     func updateTask(_ task: PlannerTask) {
@@ -66,8 +73,8 @@ final class PlannerStore: ObservableObject {
         var stamped = task
         stamp(&stamped)
         normalizeDates(&stamped)
+        guard persistTasks({ try $0.saveTask(stamped) }) else { return }
         tasks[index] = stamped
-        persistTasks { try $0.saveTask(stamped) }
     }
 
     /// 写入层兜底（K1）：归一化起止日期，保证 end >= start。
@@ -105,33 +112,63 @@ final class PlannerStore: ObservableObject {
 
     func moveToTrash(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-        tasks[index].deletedAt = Date().startOfDay
-        stamp(&tasks[index])
-        persistTasks { try $0.deleteTask(id: task.id) }
+        let now = Date()
+        let affectedIDs = Set([task.id] + tasks
+            .filter { $0.parentTaskID == task.id && !$0.isDeleted }
+            .map(\.id))
+        var updated = tasks.filter { affectedIDs.contains($0.id) }
+        for itemIndex in updated.indices {
+            updated[itemIndex].deletedAt = now
+            stamp(&updated[itemIndex])
+        }
+        guard persistTasks({ try $0.saveTasks(updated) }) else { return }
+        for item in updated {
+            if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
+                tasks[taskIndex] = item
+            }
+        }
     }
 
     func restore(_ task: PlannerTask) {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
-        tasks[index].deletedAt = nil
-        stamp(&tasks[index])
-        let updated = tasks[index]
-        persistTasks { try $0.saveTask(updated) }
+        // Steps are an inseparable part of their parent in the UI. Restoring a
+        // parent therefore restores its deleted direct steps in the same SQLite
+        // transaction, preventing invisible active children.
+        let affectedIDs = Set([task.id] + tasks
+            .filter { $0.parentTaskID == task.id && $0.isDeleted }
+            .map(\.id))
+        var updated = tasks.filter { affectedIDs.contains($0.id) }
+        for itemIndex in updated.indices {
+            updated[itemIndex].deletedAt = nil
+            stamp(&updated[itemIndex])
+        }
+        guard persistTasks({ try $0.saveTasks(updated) }) else { return }
+        for item in updated {
+            if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
+                tasks[taskIndex] = item
+            }
+        }
     }
 
     func permanentlyDelete(_ task: PlannerTask) {
-        tasks.removeAll { $0.id == task.id }
-        persistTasks { try $0.permanentlyDeleteTask(id: task.id) }
+        let affectedIDs = Set([task.id] + tasks.filter { $0.parentTaskID == task.id }.map(\.id))
+        guard persistTasks({ try $0.permanentlyDeleteTasks(ids: affectedIDs) }) else { return }
+        tasks.removeAll { affectedIDs.contains($0.id) }
     }
 
-    /// 单任务/小批量增量写库（P0：替代 importLegacyJSON 全量重写）。
-    /// 失败时回退全量重写，保证 Legacy JSON 路径仍然可用。
-    private func persistTasks(_ write: (PlannerRepository) throws -> Void) {
+    /// 单任务/小批量增量写库。绝不在失败时用内存快照覆盖整库：那会在
+    /// 多进程或外部同步变更后丢失数据。失败后重新读取持久化状态。
+    @discardableResult
+    private func persistTasks(_ write: (PlannerRepository) throws -> Void) -> Bool {
         do {
             try write(repository)
             refreshDatabaseChangeToken()
+            return true
         } catch {
-            NSLog("Incremental task save failed, falling back to full rewrite: \(String(reflecting: error))")
-            save()
+            NSLog("Incremental task save failed; preserving database and reloading: \(String(reflecting: error))")
+            load()
+            refreshDatabaseChangeToken()
+            return false
         }
     }
 
@@ -449,7 +486,11 @@ final class PlannerStore: ObservableObject {
     /// 子任务（Task Step）列表。
     func steps(for task: PlannerTask) -> [PlannerTask] {
         tasks.filter { !$0.isDeleted && $0.parentTaskID == task.id }
-            .sorted { $0.stepOrder < $1.stepOrder }
+            .sorted { lhs, rhs in
+                if lhs.stepOrder != rhs.stepOrder { return lhs.stepOrder < rhs.stepOrder }
+                if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
+                return lhs.id.uuidString < rhs.id.uuidString
+            }
     }
 
     func stepProgress(for task: PlannerTask) -> (completed: Int, total: Int) {
@@ -599,7 +640,9 @@ final class PlannerStore: ObservableObject {
         if lhs.order != rhs.order { return lhs.order < rhs.order }
         if lhs.start != rhs.start { return lhs.start < rhs.start }
         if lhs.end != rhs.end { return lhs.end < rhs.end }
-        return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+        let titleOrder = lhs.title.localizedStandardCompare(rhs.title)
+        if titleOrder != .orderedSame { return titleOrder == .orderedAscending }
+        return lhs.id.uuidString < rhs.id.uuidString
     }
 
     private func priorityRank(_ priority: TaskPriority) -> Int {
@@ -655,6 +698,7 @@ final class PlannerStore: ObservableObject {
             cycles = []
         }
         repairInvertedDates()
+        repairOrphanedSteps()
         normalizeWorkspaceSelection()
         loadTodayFocus(date: focusDate)
     }
@@ -672,6 +716,29 @@ final class PlannerStore: ObservableObject {
         NSLog("[PlannerStore] Repaired \(fixed.count) task(s) with inverted dates (end < start), persisting fixes.")
         persistTasks { try $0.saveTasks(fixed) }
         return fixed.count
+    }
+
+    /// Pre-v5 databases could contain an active Step whose parent was already
+    /// soft-deleted (or permanently absent). Such a Step is not renderable in
+    /// the UI and appears to users as data loss. Quarantine it into Trash once,
+    /// retaining its content for recovery instead of discarding it.
+    @discardableResult
+    private func repairOrphanedSteps() -> Int {
+        let taskMap = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        var repaired: [PlannerTask] = []
+        for index in tasks.indices where !tasks[index].isDeleted {
+            guard let parentID = tasks[index].parentTaskID else { continue }
+            guard let parent = taskMap[parentID], !parent.isDeleted else {
+                tasks[index].deletedAt = taskMap[parentID]?.deletedAt ?? Date()
+                stamp(&tasks[index])
+                repaired.append(tasks[index])
+                continue
+            }
+        }
+        guard !repaired.isEmpty else { return 0 }
+        NSLog("[PlannerStore] Quarantining \(repaired.count) active orphaned task step(s) into Trash.")
+        _ = persistTasks { try $0.saveTasks(repaired) }
+        return repaired.count
     }
 
     private func stamp(_ task: inout PlannerTask) {
@@ -759,20 +826,6 @@ final class PlannerStore: ObservableObject {
                 try repository.permanentlyDeleteTask(id: task.id)
             }
         }
-    }
-
-    private func normalizeOrder() {
-        tasks = tasks
-            .sorted { lhs, rhs in
-                if lhs.start != rhs.start { return lhs.start < rhs.start }
-                return lhs.order < rhs.order
-            }
-            .enumerated()
-            .map { index, task in
-                var copy = task
-                copy.order = Double((index + 1) * 10)
-                return copy
-            }
     }
 
     /// Keeps `currentSpaceID` / `currentCycleID` pointing at records that

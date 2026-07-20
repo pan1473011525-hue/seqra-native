@@ -19,7 +19,8 @@ NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
 
 rm -rf "$PACKAGE_WORK" "$DMG_PATH"
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
-rm -rf "$HOME/Library/Developer/Xcode/DerivedData/Seqra-"*
+# All packaging intermediates are confined to PACKAGE_WORK and removed below.
+# Do not delete Xcode's global DerivedData: it can contain unrelated projects.
 
 xcodebuild \
   -project "$ROOT/native-mac/Seqra.xcodeproj" \

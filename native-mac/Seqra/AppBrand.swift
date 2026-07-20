@@ -5,7 +5,13 @@ enum AppBrand {
     static let nameEN = "Seqra"
     static let version = "2.0.1"
 
+    // Debug builds use an isolated store. This prevents exploratory debug tests
+    // from mutating the Release user's database and its sync tombstones.
+    #if DEBUG
+    static let applicationSupportDirectoryName = "\(nameEN)-Debug"
+    #else
     static let applicationSupportDirectoryName = nameEN
+    #endif
     // Legacy compatibility: keep old product paths and keys readable for safe in-place upgrades.
     static let legacyApplicationSupportDirectoryName = "小马排期"
 
@@ -35,6 +41,11 @@ enum AppBrand {
 
 enum AppBrandMigration {
     static func migrateSupportDirectoryIfNeeded(fileManager: FileManager = .default) {
+        #if DEBUG
+        // Never seed a debug sandbox from the user's legacy Release data.
+        // The debug bundle has its own defaults and data store by design.
+        return
+        #endif
         let newDirectory = AppBrand.supportDirectoryURL
         let legacyDirectory = AppBrand.legacySupportDirectoryURL
 

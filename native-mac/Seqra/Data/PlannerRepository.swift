@@ -13,6 +13,7 @@ protocol PlannerRepository {
     func saveTasks(_ tasks: [PlannerTask]) throws
     func deleteTask(id: UUID) throws
     func permanentlyDeleteTask(id: UUID) throws
+    func permanentlyDeleteTasks(ids: Set<UUID>) throws
     func saveSpace(_ space: ProjectRecord) throws
     func saveSpaceModule(_ module: SpaceModuleRecord) throws
 
@@ -26,6 +27,10 @@ protocol PlannerRepository {
 extension PlannerRepository {
     func permanentlyDeleteTask(id: UUID) throws {
         throw CocoaError(.featureUnsupported)
+    }
+
+    func permanentlyDeleteTasks(ids: Set<UUID>) throws {
+        for id in ids { try permanentlyDeleteTask(id: id) }
     }
 
     func loadSpaces() throws -> [ProjectRecord] { [] }
