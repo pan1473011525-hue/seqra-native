@@ -714,7 +714,7 @@ final class PlannerStore: ObservableObject {
         }
         guard !fixed.isEmpty else { return 0 }
         NSLog("[PlannerStore] Repaired \(fixed.count) task(s) with inverted dates (end < start), persisting fixes.")
-        persistTasks { try $0.saveTasks(fixed) }
+        persistLoadedRepairs(fixed)
         return fixed.count
     }
 
@@ -737,8 +737,20 @@ final class PlannerStore: ObservableObject {
         }
         guard !repaired.isEmpty else { return 0 }
         NSLog("[PlannerStore] Quarantining \(repaired.count) active orphaned task step(s) into Trash.")
-        _ = persistTasks { try $0.saveTasks(repaired) }
+        persistLoadedRepairs(repaired)
         return repaired.count
+    }
+
+    /// Startup repairs run while `load()` is already on the stack. They must not
+    /// use the normal failure handler because that handler safely reloads the
+    /// UI for interactive writes, which would recurse during launch.
+    private func persistLoadedRepairs(_ repaired: [PlannerTask]) {
+        do {
+            try repository.saveTasks(repaired)
+            refreshDatabaseChangeToken()
+        } catch {
+            NSLog("[PlannerStore] Startup repair could not be persisted: \(String(reflecting: error))")
+        }
     }
 
     private func stamp(_ task: inout PlannerTask) {
