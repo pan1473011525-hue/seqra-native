@@ -2,32 +2,32 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MODULE_CACHE="$ROOT/.swift-module-cache"
-DERIVED_ROOT="$ROOT/native-mac/build/DerivedData"
-DERIVED_DATA="$DERIVED_ROOT/Seqra-package"
+PACKAGE_WORK="$ROOT/native-mac/build/package-work"
+MODULE_CACHE="$PACKAGE_WORK/module-cache"
+DERIVED_DATA="$PACKAGE_WORK/DerivedData"
+OBJ_ROOT="$PACKAGE_WORK/Intermediates"
+PRODUCTS_ROOT="$PACKAGE_WORK/Products"
 CONFIGURATION="Release"
 APP_NAME="Seqra"
 INSTALL_APP_NAME="序格"
 VERSION="$(awk -F= '/MARKETING_VERSION/ { gsub(/[ ;]/, "", $2); print $2; exit }' "$ROOT/native-mac/Seqra.xcodeproj/project.pbxproj")"
-APP_PATH="$ROOT/native-mac/build/$CONFIGURATION/$APP_NAME.app"
-STAGING="$ROOT/native-mac/build/dmg-staging"
+APP_PATH="$PRODUCTS_ROOT/$CONFIGURATION/$APP_NAME.app"
+STAGING="$PACKAGE_WORK/dmg-staging"
 OUTPUT_DIR="$ROOT/安装包"
 DMG_PATH="$OUTPUT_DIR/$INSTALL_APP_NAME-$VERSION-arm64.dmg"
-DEBUG_APP_PATH="$ROOT/native-mac/build/Debug/$APP_NAME.app"
 NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
 
-mkdir -p "$MODULE_CACHE" "$DERIVED_ROOT" "$OUTPUT_DIR"
-chmod -R u+w "$DERIVED_DATA" 2>/dev/null || true
+rm -rf "$PACKAGE_WORK" "$DMG_PATH"
+mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
 rm -rf "$HOME/Library/Developer/Xcode/DerivedData/Seqra-"*
-rm -rf "$DERIVED_DATA" "$APP_PATH" "$DEBUG_APP_PATH" "$STAGING" "$DMG_PATH"
 
 xcodebuild \
   -project "$ROOT/native-mac/Seqra.xcodeproj" \
   -scheme Seqra \
   -configuration "$CONFIGURATION" \
   -derivedDataPath "$DERIVED_DATA" \
-  SYMROOT="$ROOT/native-mac/build" \
-  OBJROOT="$ROOT/native-mac/build/Intermediates" \
+  SYMROOT="$PRODUCTS_ROOT" \
+  OBJROOT="$OBJ_ROOT" \
   CLANG_MODULE_CACHE_PATH="$MODULE_CACHE" \
   CODE_SIGNING_ALLOWED=NO \
   build
@@ -64,5 +64,5 @@ hdiutil create \
 
 hdiutil verify "$DMG_PATH"
 
-rm -rf "$STAGING" "$APP_PATH" "$DEBUG_APP_PATH" "$DERIVED_DATA"
+rm -rf "$PACKAGE_WORK"
 echo "$DMG_PATH"

@@ -691,6 +691,10 @@ private final class SeqraScrollProbeView: NSView {
 
 @MainActor
 enum SeqraScrollAppearance {
+    /// SwiftUI 会在导航、缩放和内容刷新后延迟重建内部的 NSScrollView。
+    /// 每个窗口保持一个监听器，确保这类后来加入的系统滑块也会立即被替换。
+    private static var monitors: [ObjectIdentifier: SeqraScrollAppearanceMonitor] = [:]
+
     static func apply(from view: NSView) {
         DispatchQueue.main.async {
             var candidate: NSView? = view
@@ -705,7 +709,16 @@ enum SeqraScrollAppearance {
     }
 
     static func apply(to window: NSWindow) {
+        installMonitor(on: window)
         configureDescendants(of: window.contentView)
+    }
+
+    private static func installMonitor(on window: NSWindow) {
+        monitors = monitors.filter { $0.value.window != nil }
+        let identifier = ObjectIdentifier(window)
+        guard monitors[identifier] == nil else { return }
+
+        monitors[identifier] = SeqraScrollAppearanceMonitor(window: window)
     }
 
     private static func configureDescendants(of view: NSView?) {
@@ -718,13 +731,46 @@ enum SeqraScrollAppearance {
 
     private static func configure(_ scrollView: NSScrollView) {
         // 让自定义绘制稳定接管两种方向，不再由系统深灰粗滑块兜底。
-        scrollView.scrollerStyle = .legacy
-        scrollView.autohidesScrollers = true
+        if scrollView.scrollerStyle != .legacy {
+            scrollView.scrollerStyle = .legacy
+        }
+        if !scrollView.autohidesScrollers {
+            scrollView.autohidesScrollers = true
+        }
         if !(scrollView.verticalScroller is SeqraLightScroller) {
             scrollView.verticalScroller = SeqraLightScroller()
         }
         if !(scrollView.horizontalScroller is SeqraLightScroller) {
             scrollView.horizontalScroller = SeqraLightScroller()
+        }
+    }
+}
+
+/// 监听 SwiftUI 在运行期加入的 AppKit 容器，避免初次扫描之后又出现默认粗滚动条。
+@MainActor
+private final class SeqraScrollAppearanceMonitor {
+    weak var window: NSWindow?
+    nonisolated(unsafe) private var windowUpdateObserver: NSObjectProtocol?
+
+    init(window: NSWindow) {
+        self.window = window
+
+        windowUpdateObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didUpdateNotification,
+            object: window,
+            queue: .main
+        ) { [weak window] _ in
+            Task { @MainActor in
+                // 窗口更新发生在 SwiftUI 视图树提交之后，此时新建的 NSScrollView 已完整加入层级。
+                guard let window else { return }
+                SeqraScrollAppearance.apply(to: window)
+            }
+        }
+    }
+
+    deinit {
+        if let windowUpdateObserver {
+            NotificationCenter.default.removeObserver(windowUpdateObserver)
         }
     }
 }
