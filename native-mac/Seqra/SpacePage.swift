@@ -467,7 +467,7 @@ struct SpacePage: View {
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
         return GeometryReader { proxy in
-            ZStack(alignment: .bottomTrailing) {
+            ZStack(alignment: .topLeading) {
                 // 放在内容后方：只在空白画布上接管拖动，任务卡自身的拖拽归属交互不受影响。
                 Color.clear
                     .contentShape(Rectangle())
@@ -511,6 +511,9 @@ struct SpacePage: View {
                 .offset(canvasOffset)
                 .animation(.easeOut(duration: 0.22), value: store.tasks)
 
+            }
+            .clipped()
+            .overlay(alignment: .bottomTrailing) {
                 CanvasOverviewMap(
                     branchCount: stackColumnCount,
                     contentSize: CGSize(width: contentWidth, height: contentHeight),
@@ -520,7 +523,6 @@ struct SpacePage: View {
                 .padding(SeqraTheme.spacing16)
                 .allowsHitTesting(false)
             }
-            .clipped()
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
