@@ -45,8 +45,11 @@ struct SpacePage: View {
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
     @State private var isMagnifyingCanvas = false
-    /// 原生滚动容器的真实视口信息，用于右下角全览的定位。
-    @State private var canvasViewport = CanvasViewportState()
+    /// 无边界画布的内容原点；拖动空白区域只更新此展示状态，不修改任务数据。
+    @State private var canvasOffset = CGSize.zero
+    @State private var canvasOffsetAtPanStart = CGSize.zero
+    @State private var isPanningCanvas = false
+    @State private var canvasCenterRequest = 0
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -382,6 +385,16 @@ struct SpacePage: View {
 
     private var canvasZoomControls: some View {
         HStack(spacing: 8) {
+            Button {
+                canvasCenterRequest += 1
+            } label: {
+                Image(systemName: "viewfinder")
+                    .font(.system(size: 11, weight: .semibold))
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(SeqraTheme.textSecondary)
+            .help("回中画布（保持当前缩放）")
+
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textTertiary)
@@ -450,71 +463,95 @@ struct SpacePage: View {
             modules.map { tasksFor($0).count }.max() ?? 0,
             unassigned.count
         )
-        // 任务卡为内容驱动高度；此值为缩放后的 ScrollView 保留足够的纵向可滚动区域。
+        // 任务卡为内容驱动高度；这是无限画布上结构本身的实际范围，而非滚动边界。
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
         return GeometryReader { proxy in
             ZStack(alignment: .bottomTrailing) {
-                ScrollView([.horizontal, .vertical]) {
-                    VStack(alignment: .center, spacing: 0) {
-                        rootCard(space: space)
-                            .frame(width: rootCardWidth)
-                            .padding(.top, canvasValue(SeqraTheme.spacing8))
-
-                        connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
-                            .frame(width: contentWidth, height: connectorHeight)
-
-                        HStack(alignment: .top, spacing: columnSpacing) {
-                            ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
-                                branchColumn(space: space, module: module, index: index)
+                // 放在内容后方：只在空白画布上接管拖动，任务卡自身的拖拽归属交互不受影响。
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 2)
+                            .onChanged { value in
+                                if !isPanningCanvas {
+                                    canvasOffsetAtPanStart = canvasOffset
+                                    isPanningCanvas = true
+                                }
+                                canvasOffset = CGSize(
+                                    width: canvasOffsetAtPanStart.width + value.translation.width,
+                                    height: canvasOffsetAtPanStart.height + value.translation.height
+                                )
                             }
-                            if !unassigned.isEmpty {
-                                unassignedColumn(space: space, tasks: unassigned)
+                            .onEnded { _ in
+                                isPanningCanvas = false
                             }
-                            addBranchColumn(space: space)
-                        }
-                        .padding(.bottom, canvasValue(SeqraTheme.spacing24))
-                    }
-                    .frame(width: contentWidth)
-                    .frame(
-                        width: max(proxy.size.width - 48, contentWidth),
-                        height: max(proxy.size.height - 48, contentHeight),
-                        alignment: .topLeading
                     )
-                    .padding(SeqraTheme.spacing24)
+
+                VStack(alignment: .center, spacing: 0) {
+                    rootCard(space: space)
+                        .frame(width: rootCardWidth)
+                        .padding(.top, canvasValue(SeqraTheme.spacing8))
+
+                    connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
+                        .frame(width: contentWidth, height: connectorHeight)
+
+                    HStack(alignment: .top, spacing: columnSpacing) {
+                        ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
+                            branchColumn(space: space, module: module, index: index)
+                        }
+                        if !unassigned.isEmpty {
+                            unassignedColumn(space: space, tasks: unassigned)
+                        }
+                        addBranchColumn(space: space)
+                    }
+                    .padding(.bottom, canvasValue(SeqraTheme.spacing24))
                 }
-                .scrollIndicators(.hidden)
-                .background(CanvasViewportTracker(viewport: $canvasViewport))
-                .background(CanvasMiddleMousePanHandler())
-                .simultaneousGesture(
-                    MagnifyGesture()
-                        .onChanged { value in
-                            if !isMagnifyingCanvas {
-                                canvasScaleAtGestureStart = canvasScale
-                                isMagnifyingCanvas = true
-                            }
-                            canvasScale = min(1.6, max(0.5, canvasScaleAtGestureStart * value.magnification))
-                        }
-                        .onEnded { _ in
-                            canvasScaleAtGestureStart = canvasScale
-                            isMagnifyingCanvas = false
-                        }
-                )
+                .frame(width: contentWidth, height: contentHeight, alignment: .top)
+                .offset(canvasOffset)
                 .animation(.easeOut(duration: 0.22), value: store.tasks)
 
                 CanvasOverviewMap(
                     branchCount: stackColumnCount,
-                    fallbackDocumentSize: CGSize(
-                        width: max(proxy.size.width - 48, contentWidth) + 48,
-                        height: max(proxy.size.height - 48, contentHeight) + 48
-                    ),
-                    fallbackViewportSize: proxy.size,
-                    viewport: canvasViewport
+                    contentSize: CGSize(width: contentWidth, height: contentHeight),
+                    viewportSize: proxy.size,
+                    canvasOffset: canvasOffset
                 )
                 .padding(SeqraTheme.spacing16)
                 .allowsHitTesting(false)
             }
+            .clipped()
+            .simultaneousGesture(
+                MagnifyGesture()
+                    .onChanged { value in
+                        if !isMagnifyingCanvas {
+                            canvasScaleAtGestureStart = canvasScale
+                            isMagnifyingCanvas = true
+                        }
+                        canvasScale = min(1.6, max(0.5, canvasScaleAtGestureStart * value.magnification))
+                    }
+                    .onEnded { _ in
+                        canvasScaleAtGestureStart = canvasScale
+                        isMagnifyingCanvas = false
+                    }
+            )
+            .onAppear {
+                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
+            .onChange(of: space.id) {
+                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
+            .onChange(of: canvasCenterRequest) {
+                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
         }
+    }
+
+    private func canvasCenteredOffset(viewportSize: CGSize, contentSize: CGSize) -> CGSize {
+        CGSize(
+            width: (viewportSize.width - contentSize.width) / 2,
+            height: (viewportSize.height - contentSize.height) / 2
+        )
     }
 
     /// 连接曲线：根卡底中点 → 各分支列顶中点，垂直 cubic bezier（固定几何计算 x 坐标）。
@@ -1482,49 +1519,59 @@ private struct CanvasViewportState: Equatable {
 /// 仅呈现结构关系的缩略图：避免重复绘制文字和任务内容，让它在密集项目中仍保持低干扰。
 private struct CanvasOverviewMap: View {
     let branchCount: Int
-    let fallbackDocumentSize: CGSize
-    let fallbackViewportSize: CGSize
-    let viewport: CanvasViewportState
+    let contentSize: CGSize
+    let viewportSize: CGSize
+    let canvasOffset: CGSize
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let drawingRect = CGRect(x: 10, y: 10, width: size.width - 20, height: size.height - 20)
-            let documentSize = viewport.documentSize == .zero ? fallbackDocumentSize : viewport.documentSize
-            let viewportSize = viewport.viewportSize == .zero ? fallbackViewportSize : viewport.viewportSize
-            let visibleWidth = max(18, min(drawingRect.width, drawingRect.width * min(1, viewportSize.width / max(documentSize.width, 1))))
-            let visibleHeight = max(16, min(drawingRect.height, drawingRect.height * min(1, viewportSize.height / max(documentSize.height, 1))))
-            let maxOriginX = max(0, documentSize.width - viewportSize.width)
-            let maxOriginY = max(0, documentSize.height - viewportSize.height)
-            let horizontalProgress = maxOriginX > 0 ? min(1, max(0, viewport.origin.x / maxOriginX)) : 0
-            let rawVerticalProgress = maxOriginY > 0 ? min(1, max(0, viewport.origin.y / maxOriginY)) : 0
-            let verticalProgress = viewport.documentIsFlipped ? rawVerticalProgress : 1 - rawVerticalProgress
-            let viewportRect = CGRect(
-                x: drawingRect.minX + (drawingRect.width - visibleWidth) * horizontalProgress,
-                y: drawingRect.minY + (drawingRect.height - visibleHeight) * verticalProgress,
-                width: visibleWidth,
-                height: visibleHeight
+            let contentRect = CGRect(origin: .zero, size: contentSize)
+            let viewportRectInWorld = CGRect(
+                x: -canvasOffset.width,
+                y: -canvasOffset.height,
+                width: viewportSize.width,
+                height: viewportSize.height
             )
+            let representedRect = contentRect.union(viewportRectInWorld)
+            let padding = max(80, min(representedRect.width, representedRect.height) * 0.12)
+            let worldRect = representedRect.insetBy(dx: -padding, dy: -padding)
+            let scale = min(drawingRect.width / max(worldRect.width, 1), drawingRect.height / max(worldRect.height, 1))
+            let mapRect: (CGRect) -> CGRect = { rect in
+                CGRect(
+                    x: drawingRect.minX + (rect.minX - worldRect.minX) * scale,
+                    y: drawingRect.minY + (rect.minY - worldRect.minY) * scale,
+                    width: rect.width * scale,
+                    height: rect.height * scale
+                )
+            }
+            let viewportRect = mapRect(viewportRectInWorld)
 
             Canvas { context, _ in
-                let rootWidth = drawingRect.width * 0.34
-                let rootRect = CGRect(
-                    x: drawingRect.midX - rootWidth / 2,
-                    y: drawingRect.minY + 5,
+                let rootWidth = contentSize.width * 0.34
+                let rootRect = mapRect(CGRect(
+                    x: contentSize.width / 2 - rootWidth / 2,
+                    y: 5,
                     width: rootWidth,
                     height: 10
-                )
+                ))
                 context.fill(Path(roundedRect: rootRect, cornerRadius: 3), with: .color(SeqraTheme.accent.opacity(0.48)))
 
                 let columns = max(1, branchCount)
-                let gap: CGFloat = 4
+                let gap = contentSize.width * 0.02
                 let totalGap = CGFloat(max(0, columns - 1)) * gap
-                let columnWidth = max(9, (drawingRect.width - totalGap) / CGFloat(columns))
-                let columnY = drawingRect.minY + 34
-                let columnHeight = max(18, drawingRect.maxY - columnY - 3)
+                let columnWidth = max(18, (contentSize.width - totalGap) / CGFloat(columns))
+                let columnY = min(contentSize.height - 22, max(34, contentSize.height * 0.22))
+                let columnHeight = max(18, contentSize.height - columnY - 3)
                 for index in 0..<columns {
-                    let x = drawingRect.minX + CGFloat(index) * (columnWidth + gap)
-                    let columnRect = CGRect(x: x, y: columnY, width: columnWidth, height: columnHeight)
+                    let sourceColumnRect = CGRect(
+                        x: CGFloat(index) * (columnWidth + gap),
+                        y: columnY,
+                        width: columnWidth,
+                        height: columnHeight
+                    )
+                    let columnRect = mapRect(sourceColumnRect)
                     var connector = Path()
                     connector.move(to: CGPoint(x: rootRect.midX, y: rootRect.maxY))
                     connector.addCurve(
