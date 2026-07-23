@@ -1,5 +1,15 @@
 import Foundation
 
+enum TaskFolderLinkError: LocalizedError {
+    case storageUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .storageUnavailable: return "本机文件夹存储暂不可用"
+        }
+    }
+}
+
 @MainActor
 final class PlannerStore: ObservableObject {
     @Published var tasks: [PlannerTask] = []
@@ -95,6 +105,31 @@ final class PlannerStore: ObservableObject {
         }) else { return }
         tasks[index] = stamped
         registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
+    }
+
+    // MARK: - Device-local task folders
+
+    func taskFolderURL(for taskID: UUID) -> URL? {
+        do {
+            return try (repository as? TaskFolderLinkRepository)?.taskFolderURL(for: taskID)
+        } catch {
+            NSLog("[TaskFolder] 读取任务文件夹失败: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    func linkTaskFolder(_ url: URL, to taskID: UUID) throws {
+        guard let folderRepository = repository as? TaskFolderLinkRepository else {
+            throw TaskFolderLinkError.storageUnavailable
+        }
+        try folderRepository.saveTaskFolderURL(url, for: taskID)
+    }
+
+    func removeTaskFolder(from taskID: UUID) throws {
+        guard let folderRepository = repository as? TaskFolderLinkRepository else {
+            throw TaskFolderLinkError.storageUnavailable
+        }
+        try folderRepository.removeTaskFolderURL(for: taskID)
     }
 
     /// Changes a task's branch within its current Space. A nil module represents

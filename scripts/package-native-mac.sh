@@ -10,7 +10,9 @@ PRODUCTS_ROOT="$PACKAGE_WORK/Products"
 CONFIGURATION="Release"
 APP_NAME="Seqra"
 INSTALL_APP_NAME="序格"
-VERSION="$(awk -F= '/MARKETING_VERSION/ { gsub(/[ ;\"]/ , "", $2); print $2; exit }' "$ROOT/native-mac/Seqra.xcodeproj/project.pbxproj")"
+# CFBundleShortVersionString must remain a numeric Apple version; the app's
+# product label carries the development suffix used in the DMG filename.
+VERSION="$(awk -F'"' '/static let version =/ { print $2; exit }' "$ROOT/native-mac/Seqra/AppBrand.swift")"
 APP_PATH="$PRODUCTS_ROOT/$CONFIGURATION/$APP_NAME.app"
 STAGING="$PACKAGE_WORK/dmg-staging"
 OUTPUT_DIR="$ROOT/安装包"

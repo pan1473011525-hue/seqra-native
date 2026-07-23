@@ -293,6 +293,16 @@ final class SQLiteDatabase {
         created_at TEXT NOT NULL
     );
 
+    -- Local machine mapping only. It is purposefully excluded from task sync
+    -- records so a phone can never overwrite or receive a Mac folder path.
+    CREATE TABLE IF NOT EXISTS task_folder_links (
+        task_id TEXT PRIMARY KEY,
+        folder_path TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        FOREIGN KEY(task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    );
+
     """
 
     static let schemaIndexesSQL = """
@@ -311,12 +321,13 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
     CREATE INDEX IF NOT EXISTS idx_task_revisions_task ON task_revisions(task_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_task_folder_links_path ON task_folder_links(folder_path);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_space_modules_project ON space_modules(project_id, sort_order, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_cycles_space ON cycles(space_id, start_date, end_date);
     """
 
-    static let currentSchemaVersion = 4
+    static let currentSchemaVersion = 5
 
     /// 各表完整列清单（v4 目标结构），用于旧库迁移时逐列比对补齐。
     /// ddl 为 ALTER TABLE ADD COLUMN 可用的列定义（不含主键/外键约束，

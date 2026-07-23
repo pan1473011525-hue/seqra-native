@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 
 /// Seqra 2.0 Context Panel（spec §2.8）— 常驻右侧 320px。
 ///
@@ -156,20 +157,23 @@ struct ContextPanelView: View {
         // v2-12：顶行 + 标题区 / 元信息卡 / 备注卡 / 子任务卡 / 底部操作行，区间距 14。
         return VStack(alignment: .leading, spacing: 14) {
             // 顶行：任务详情 + ⚡今日重点 + ✕清除选中
-            HStack(spacing: 8) {
+            // 保持关闭按钮与右侧卡片右缘对齐；将其左侧两个按钮向左展开，
+            // 让三者使用 12pt 的一致呼吸距离。
+            HStack(spacing: 12) {
                 Text("任务详情")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
+                TaskFolderButton(taskID: liveTask.id)
                 Button {
                     store.toggleFocus(taskID: liveTask.id)
                 } label: {
                     Image(systemName: isFocus ? "bolt.fill" : "bolt")
                         .font(.system(size: 13))
-                        .foregroundStyle(isFocus ? .white : SeqraTheme.textSecondary)
+                        .foregroundStyle(isFocus ? SeqraTheme.accent : SeqraTheme.textSecondary)
                         .frame(width: 26, height: 26)
                         .background(
-                            isFocus ? SeqraTheme.accent : Color.clear,
+                            isFocus ? SeqraTheme.accent.opacity(0.12) : Color.clear,
                             in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                         )
                         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
@@ -617,6 +621,102 @@ struct ContextPanelView: View {
             get: { stepPendingDelete != nil },
             set: { if !$0 { stepPendingDelete = nil } }
         )
+    }
+}
+
+/// The link is deliberately resolved from the device-local SQLite table each
+/// time a task becomes active; it is never added to PlannerTask or sync data.
+private struct TaskFolderButton: View {
+    @EnvironmentObject private var store: PlannerStore
+
+    let taskID: UUID
+    @State private var folderURL: URL?
+    @State private var alertMessage: String?
+
+    var body: some View {
+        Button {
+            if let folderURL {
+                openFolder(folderURL)
+            } else {
+                chooseFolder()
+            }
+        } label: {
+            Image(systemName: folderURL == nil ? "folder.badge.plus" : "folder")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(folderURL == nil ? SeqraTheme.textSecondary : SeqraTheme.accent)
+                .frame(width: 26, height: 26)
+                .background(
+                    folderURL == nil ? Color.clear : SeqraTheme.accent.opacity(0.12),
+                    in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        }
+        .buttonStyle(.plain)
+        .help(folderURL.map { "打开工作文件夹：\($0.lastPathComponent)" } ?? "关联工作文件夹")
+        .contextMenu {
+            if folderURL != nil {
+                Button {
+                    chooseFolder()
+                } label: {
+                    Label("重新链接文件夹", systemImage: "arrow.triangle.2.circlepath")
+                }
+                Divider()
+                Button(role: .destructive) {
+                    removeFolder()
+                } label: {
+                    Label("移除链接", systemImage: "link.badge.minus")
+                }
+            }
+        }
+        .task(id: taskID) {
+            folderURL = store.taskFolderURL(for: taskID)
+        }
+        .alert("无法使用工作文件夹", isPresented: Binding(
+            get: { alertMessage != nil },
+            set: { if !$0 { alertMessage = nil } }
+        )) {
+            Button("好", role: .cancel) { alertMessage = nil }
+        } message: {
+            Text(alertMessage ?? "")
+        }
+    }
+
+    private func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "选择任务工作文件夹"
+        panel.message = "此文件夹只关联到当前 Mac，不会同步到其他设备。"
+        panel.prompt = "选择文件夹"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.directoryURL = folderURL
+
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try store.linkTaskFolder(url, to: taskID)
+            folderURL = url.standardizedFileURL
+        } catch {
+            alertMessage = error.localizedDescription
+        }
+    }
+
+    private func openFolder(_ url: URL) {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            alertMessage = "关联的文件夹不可访问，请右键按钮后重新链接。"
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func removeFolder() {
+        do {
+            try store.removeTaskFolder(from: taskID)
+            folderURL = nil
+        } catch {
+            alertMessage = error.localizedDescription
+        }
     }
 }
 

@@ -25,6 +25,15 @@ protocol PlannerRepository {
     func importLegacyJSON(from url: URL) throws
 }
 
+/// A device-local task-to-folder association. This intentionally sits outside
+/// `PlannerTask` and all sync DTOs: folder paths are meaningful only on the
+/// Mac that chose them and must survive task syncs from other devices.
+protocol TaskFolderLinkRepository: AnyObject {
+    func taskFolderURL(for taskID: UUID) throws -> URL?
+    func saveTaskFolderURL(_ url: URL, for taskID: UUID) throws
+    func removeTaskFolderURL(for taskID: UUID) throws
+}
+
 extension PlannerRepository {
     func saveTaskRevision(_ task: PlannerTask, reason: String) throws {
         // Non-SQLite fallback repositories preserve their existing behavior.

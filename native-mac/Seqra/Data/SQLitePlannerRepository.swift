@@ -1,7 +1,7 @@
 import Foundation
 import SQLite3
 
-final class SQLitePlannerRepository: PlannerRepository {
+final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository {
     enum RepositoryError: Error {
         case databaseUnavailable
         case prepareFailed(String)
@@ -312,6 +312,46 @@ final class SQLitePlannerRepository: PlannerRepository {
                 try stepDone(statement)
             }
         }
+    }
+
+    // MARK: - Device-local task folders
+
+    func taskFolderURL(for taskID: UUID) throws -> URL? {
+        let statement = try prepare("SELECT folder_path FROM task_folder_links WHERE task_id = ?;")
+        defer { sqlite3_finalize(statement) }
+        try bind(taskID.uuidString, to: statement, at: 1)
+        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        return URL(fileURLWithPath: requiredText(statement, 0), isDirectory: true)
+    }
+
+    func saveTaskFolderURL(_ url: URL, for taskID: UUID) throws {
+        let folderURL = url.standardizedFileURL
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: folderURL.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw RepositoryError.prepareFailed("所选文件夹不可访问，请重新选择")
+        }
+
+        let statement = try prepare("""
+        INSERT INTO task_folder_links (task_id, folder_path, created_at, updated_at)
+        VALUES (?, ?, ?, ?)
+        ON CONFLICT(task_id) DO UPDATE SET
+            folder_path = excluded.folder_path,
+            updated_at = excluded.updated_at;
+        """)
+        defer { sqlite3_finalize(statement) }
+        let now = Date()
+        try bind(taskID.uuidString, to: statement, at: 1)
+        try bind(folderURL.path, to: statement, at: 2)
+        try bind(date: now, to: statement, at: 3)
+        try bind(date: now, to: statement, at: 4)
+        try stepDone(statement)
+    }
+
+    func removeTaskFolderURL(for taskID: UUID) throws {
+        let statement = try prepare("DELETE FROM task_folder_links WHERE task_id = ?;")
+        defer { sqlite3_finalize(statement) }
+        try bind(taskID.uuidString, to: statement, at: 1)
+        try stepDone(statement)
     }
 
     func saveModules(_ modules: [String]) throws {
