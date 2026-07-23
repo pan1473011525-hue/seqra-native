@@ -838,12 +838,14 @@ struct SpacePage: View {
                     .font(.system(size: canvasValue(12), weight: .medium))
             }
             .foregroundStyle(SeqraTheme.textTertiary)
-            .frame(width: columnWidth, height: canvasValue(120))
+            // 维持原有虚线样式，仅把分支入口的可感知尺寸扩至更稳定的点击区域。
+            .frame(width: columnWidth, height: canvasValue(132))
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                     .foregroundStyle(SeqraTheme.textTertiary)
             )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -910,12 +912,14 @@ struct SpacePage: View {
                 .font(.system(size: canvasValue(11)))
                 .foregroundStyle(SeqraTheme.textTertiary)
                 .frame(maxWidth: .infinity)
-                .frame(height: canvasValue(30))
+                // 任务入口从 30pt 提升到 36pt，缩放后仍保持容易命中的点击区域。
+                .frame(height: max(canvasValue(36), 28))
                 .overlay(
                     RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                         .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
                 )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
