@@ -44,6 +44,9 @@ struct SpacePage: View {
     /// 画布缩放独立于任务数据，仅影响当前工作区的观察尺度。
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
+    @State private var isMagnifyingCanvas = false
+    /// 画布文档的当前可视原点，用于右下角的全览视区框。
+    @State private var canvasViewportOrigin: CGPoint = .zero
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -378,40 +381,34 @@ struct SpacePage: View {
     }
 
     private var canvasZoomControls: some View {
-        HStack(spacing: 2) {
-            Button {
-                canvasScale = max(0.6, canvasScale - 0.1)
-            } label: {
-                Image(systemName: "minus")
-            }
-            .disabled(canvasScale <= 0.6)
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textTertiary)
 
-            Button {
-                canvasScale = 1
-            } label: {
-                Text("\(Int((canvasScale * 100).rounded()))%")
-                    .monospacedDigit()
-                    .frame(width: 42)
-            }
-            .help("还原为 100%")
+            Slider(value: $canvasScale, in: 0.5...1.6, step: 0.05)
+                .tint(SeqraTheme.accent)
+                .frame(width: 82)
+                .accessibilityLabel("画布缩放")
 
-            Button {
-                canvasScale = min(1.6, canvasScale + 0.1)
-            } label: {
-                Image(systemName: "plus")
-            }
-            .disabled(canvasScale >= 1.6)
+            Text("\(Int((canvasScale * 100).rounded()))%")
+                .monospacedDigit()
+                .frame(width: 34, alignment: .trailing)
+                .contentShape(Rectangle())
+                .onTapGesture(count: 2) {
+                    canvasScale = 1
+                }
         }
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(SeqraTheme.textSecondary)
-        .buttonStyle(.plain)
-        .padding(3)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         .overlay {
             RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                 .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
         }
-        .help("缩放画布；触控板双指捏合也可缩放")
+        .help("缩放范围 50%–160%；双击百分比可还原为 100%，触控板双指捏合也可缩放")
     }
 
     private var viewModeToggle: some View {
@@ -461,46 +458,66 @@ struct SpacePage: View {
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
         return GeometryReader { proxy in
-            ScrollView([.horizontal, .vertical]) {
-                VStack(alignment: .center, spacing: 0) {
-                    rootCard(space: space)
-                        .frame(width: rootCardWidth)
-                        .padding(.top, canvasValue(SeqraTheme.spacing8))
+            ZStack(alignment: .bottomTrailing) {
+                ScrollView([.horizontal, .vertical]) {
+                    VStack(alignment: .center, spacing: 0) {
+                        rootCard(space: space)
+                            .frame(width: rootCardWidth)
+                            .padding(.top, canvasValue(SeqraTheme.spacing8))
 
-                    connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
-                        .frame(width: contentWidth, height: connectorHeight)
+                        connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
+                            .frame(width: contentWidth, height: connectorHeight)
 
-                    HStack(alignment: .top, spacing: columnSpacing) {
-                        ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
-                            branchColumn(space: space, module: module, index: index)
+                        HStack(alignment: .top, spacing: columnSpacing) {
+                            ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
+                                branchColumn(space: space, module: module, index: index)
+                            }
+                            if !unassigned.isEmpty {
+                                unassignedColumn(space: space, tasks: unassigned)
+                            }
+                            addBranchColumn(space: space)
                         }
-                        if !unassigned.isEmpty {
-                            unassignedColumn(space: space, tasks: unassigned)
-                        }
-                        addBranchColumn(space: space)
+                        .padding(.bottom, canvasValue(SeqraTheme.spacing24))
                     }
-                    .padding(.bottom, canvasValue(SeqraTheme.spacing24))
+                    .frame(width: contentWidth)
+                    .frame(
+                        width: max(proxy.size.width - 48, contentWidth),
+                        height: max(proxy.size.height - 48, contentHeight),
+                        alignment: .topLeading
+                    )
+                    .padding(SeqraTheme.spacing24)
                 }
-                .frame(width: contentWidth)
-                .frame(
-                    width: max(proxy.size.width - 48, contentWidth),
-                    height: max(proxy.size.height - 48, contentHeight),
-                    alignment: .topLeading
+                .scrollIndicators(.hidden)
+                .background(CanvasViewportTracker(origin: $canvasViewportOrigin))
+                .background(CanvasMiddleMousePanHandler())
+                .simultaneousGesture(
+                    MagnifyGesture()
+                        .onChanged { value in
+                            if !isMagnifyingCanvas {
+                                canvasScaleAtGestureStart = canvasScale
+                                isMagnifyingCanvas = true
+                            }
+                            canvasScale = min(1.6, max(0.5, canvasScaleAtGestureStart * value.magnification))
+                        }
+                        .onEnded { _ in
+                            canvasScaleAtGestureStart = canvasScale
+                            isMagnifyingCanvas = false
+                        }
                 )
-                .padding(SeqraTheme.spacing24)
+                .animation(.easeOut(duration: 0.22), value: store.tasks)
+
+                CanvasOverviewMap(
+                    branchCount: stackColumnCount,
+                    documentSize: CGSize(
+                        width: max(proxy.size.width - 48, contentWidth) + 48,
+                        height: max(proxy.size.height - 48, contentHeight) + 48
+                    ),
+                    viewportSize: proxy.size,
+                    viewportOrigin: canvasViewportOrigin
+                )
+                .padding(SeqraTheme.spacing16)
+                .allowsHitTesting(false)
             }
-            .seqraPlainScroll()
-            .background(CanvasMiddleMousePanHandler())
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { value in
-                        canvasScale = min(1.6, max(0.6, canvasScaleAtGestureStart * value.magnification))
-                    }
-                    .onEnded { _ in
-                        canvasScaleAtGestureStart = canvasScale
-                    }
-            )
-            .animation(.easeOut(duration: 0.22), value: store.tasks)
         }
     }
 
@@ -1454,6 +1471,171 @@ extension PlannerStore {
         spaces[index].color = color
         spaces[index].updatedAt = Date()
         renameSpace(id, name: name)
+    }
+}
+
+// MARK: - 画布全览 / 视口追踪
+
+/// 仅呈现结构关系的缩略图：避免重复绘制文字和任务内容，让它在密集项目中仍保持低干扰。
+private struct CanvasOverviewMap: View {
+    let branchCount: Int
+    let documentSize: CGSize
+    let viewportSize: CGSize
+    let viewportOrigin: CGPoint
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let drawingRect = CGRect(x: 10, y: 10, width: size.width - 20, height: size.height - 20)
+            let visibleWidth = max(18, min(drawingRect.width, drawingRect.width * min(1, viewportSize.width / max(documentSize.width, 1))))
+            let visibleHeight = max(16, min(drawingRect.height, drawingRect.height * min(1, viewportSize.height / max(documentSize.height, 1))))
+            let maxOriginX = max(0, documentSize.width - viewportSize.width)
+            let maxOriginY = max(0, documentSize.height - viewportSize.height)
+            let horizontalProgress = maxOriginX > 0 ? min(1, max(0, viewportOrigin.x / maxOriginX)) : 0
+            let verticalProgress = maxOriginY > 0 ? min(1, max(0, viewportOrigin.y / maxOriginY)) : 0
+            let viewportRect = CGRect(
+                x: drawingRect.minX + (drawingRect.width - visibleWidth) * horizontalProgress,
+                y: drawingRect.minY + (drawingRect.height - visibleHeight) * verticalProgress,
+                width: visibleWidth,
+                height: visibleHeight
+            )
+
+            Canvas { context, _ in
+                let rootWidth = drawingRect.width * 0.34
+                let rootRect = CGRect(
+                    x: drawingRect.midX - rootWidth / 2,
+                    y: drawingRect.minY + 5,
+                    width: rootWidth,
+                    height: 10
+                )
+                context.fill(Path(roundedRect: rootRect, cornerRadius: 3), with: .color(SeqraTheme.accent.opacity(0.48)))
+
+                let columns = max(1, branchCount)
+                let gap: CGFloat = 4
+                let totalGap = CGFloat(max(0, columns - 1)) * gap
+                let columnWidth = max(9, (drawingRect.width - totalGap) / CGFloat(columns))
+                let columnY = drawingRect.minY + 34
+                let columnHeight = max(18, drawingRect.maxY - columnY - 3)
+                for index in 0..<columns {
+                    let x = drawingRect.minX + CGFloat(index) * (columnWidth + gap)
+                    let columnRect = CGRect(x: x, y: columnY, width: columnWidth, height: columnHeight)
+                    var connector = Path()
+                    connector.move(to: CGPoint(x: rootRect.midX, y: rootRect.maxY))
+                    connector.addCurve(
+                        to: CGPoint(x: columnRect.midX, y: columnRect.minY),
+                        control1: CGPoint(x: rootRect.midX, y: rootRect.maxY + 8),
+                        control2: CGPoint(x: columnRect.midX, y: columnRect.minY - 7)
+                    )
+                    context.stroke(connector, with: .color(SeqraTheme.textTertiary.opacity(0.32)), lineWidth: 1)
+                    context.fill(
+                        Path(roundedRect: columnRect, cornerRadius: 2),
+                        with: .color(index == columns - 1 ? SeqraTheme.textTertiary.opacity(0.16) : SeqraTheme.accent.opacity(0.25))
+                    )
+                }
+
+                context.fill(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.cardBackground.opacity(0.28)))
+                context.stroke(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.accent.opacity(0.68)), lineWidth: 1)
+            }
+        }
+        .frame(width: 156, height: 106)
+        .background(SeqraTheme.cardBackground.opacity(0.92), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .strokeBorder(SeqraTheme.cardBorder.opacity(0.9), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
+        .accessibilityLabel("画布全览，当前可视区域已标出")
+    }
+}
+
+/// 将 SwiftUI 滚动容器转成真正的无滚动条画布，同时把原生滚动原点回传给缩略图。
+private struct CanvasViewportTracker: NSViewRepresentable {
+    @Binding var origin: CGPoint
+
+    func makeNSView(context: Context) -> NSView {
+        let view = CanvasViewportProbeView()
+        view.didAttach = { [weak coordinator = context.coordinator, weak view] in
+            guard let view else { return }
+            coordinator?.install(on: view)
+        }
+        context.coordinator.setOrigin = { origin in
+            self.origin = origin
+        }
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.setOrigin = { origin in
+            self.origin = origin
+        }
+        context.coordinator.install(on: nsView)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        var setOrigin: (@MainActor (CGPoint) -> Void)?
+        private weak var scrollView: NSScrollView?
+        private var boundsObserver: NSObjectProtocol?
+
+        func install(on view: NSView) {
+            guard let scrollView = view.enclosingScrollView else { return }
+            guard self.scrollView !== scrollView else {
+                publishOrigin()
+                return
+            }
+
+            stop()
+            self.scrollView = scrollView
+            scrollView.hasHorizontalScroller = false
+            scrollView.hasVerticalScroller = false
+            scrollView.autohidesScrollers = true
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            boundsObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.publishOrigin()
+                }
+            }
+            publishOrigin()
+        }
+
+        func stop() {
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+            }
+            boundsObserver = nil
+            scrollView = nil
+        }
+
+        private func publishOrigin() {
+            guard let scrollView else { return }
+            setOrigin?(scrollView.contentView.bounds.origin)
+        }
+    }
+}
+
+@MainActor
+private final class CanvasViewportProbeView: NSView {
+    var didAttach: (() -> Void)?
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        didAttach?()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        didAttach?()
     }
 }
 
