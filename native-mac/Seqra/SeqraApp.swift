@@ -35,16 +35,6 @@ struct SeqraApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
-            CommandGroup(after: .appInfo) {
-                Button("设置...") {
-                    // 设置是主窗口内的路由页面，不额外创建 Window 场景，避免启动期闪现独立设置窗。
-                    appState.navigate(to: .settings)
-                }
-                .keyboardShortcut(",", modifiers: [.command])
-
-                Divider()
-            }
-
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
                     NotificationCenter.default.post(name: .openAddTaskSheet, object: nil)
