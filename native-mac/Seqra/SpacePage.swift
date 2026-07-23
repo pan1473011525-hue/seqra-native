@@ -486,9 +486,11 @@ struct SpacePage: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             )
+            // 空格未按下时不安装这个优先级手势，避免它空转地抢走任务卡和
+            // 空白区域的普通拖动；按下空格后才以相机平移优先。
             .highPriorityGesture(
                 canvasSpacePanGesture,
-                including: isSpacePanActive ? .all : .gesture
+                including: isSpacePanActive ? .all : .none
             )
         }
     }

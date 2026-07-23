@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Seqra 2.0 头部（spec §2.10）— 全页面共享。
@@ -44,6 +45,10 @@ struct WorkspaceHeaderView: View {
         .onReceive(NotificationCenter.default.publisher(for: .openAddTaskSheet)) { _ in
             showTaskSheet = true
         }
+        // macOS 会把窗口中的第一个 TextField 自动设为第一响应者；搜索框位于
+        // 顶栏时，这会让进入空间页就像正在输入，进而屏蔽画布快捷键。首次挂载
+        // 后显式清空该默认焦点，用户点击搜索框时仍按原生行为正常进入编辑。
+        .background(WorkspaceInitialFocusResetter(isSearchFocused: searchFocused))
     }
 
     // MARK: - Search
@@ -160,5 +165,37 @@ struct WorkspaceHeaderView: View {
         appState.selectTask(task)
         query = ""
         searchFocused = false
+    }
+}
+
+/// 只处理窗口首次自动分配给搜索框的焦点，不改动用户主动点击后的输入焦点。
+private struct WorkspaceInitialFocusResetter: NSViewRepresentable {
+    let isSearchFocused: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        context.coordinator.resetInitialFocus(from: view, searchIsFocused: isSearchFocused)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.resetInitialFocus(from: nsView, searchIsFocused: isSearchFocused)
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        private var didResetWindowIDs = Set<ObjectIdentifier>()
+
+        func resetInitialFocus(from view: NSView, searchIsFocused: Bool) {
+            DispatchQueue.main.async {
+                guard !searchIsFocused, let window = view.window else { return }
+                let identifier = ObjectIdentifier(window)
+                guard self.didResetWindowIDs.insert(identifier).inserted else { return }
+                guard window.firstResponder is NSTextView || window.firstResponder is NSTextField else { return }
+                window.makeFirstResponder(nil)
+            }
+        }
     }
 }
