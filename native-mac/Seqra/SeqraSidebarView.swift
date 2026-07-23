@@ -122,19 +122,21 @@ struct SeqraSidebarView: View {
                     Image(systemName: "plus")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textTertiary)
-                        .frame(width: 20, height: 20)
-                        .contentShape(RoundedRectangle(cornerRadius: 5))
+                        // 保持仅显示 “+”，但提供符合 macOS 鼠标操作的稳定热区。
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .help("新建空间")
             }
-            .padding(.trailing, 4)
+            .frame(maxWidth: .infinity)
 
             let spaces = activeSpaces
             ForEach(Array(spaces.enumerated()), id: \.element.id) { index, space in
                 spaceRow(space, index: index)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var activeSpaces: [ProjectRecord] {
@@ -161,7 +163,8 @@ struct SeqraSidebarView: View {
                 Spacer(minLength: 4)
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 5)
+            // 显式撑满侧栏内容宽度并保证至少 32pt 行高，避免只有文字部分可点。
+            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
             .background(
                 isActive
@@ -169,7 +172,7 @@ struct SeqraSidebarView: View {
                     : (isHovered ? SeqraTheme.textSecondary.opacity(0.08) : Color.clear),
                 in: RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
             )
-            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusPill))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hoveredSpaceID = $0 ? space.id : nil }
