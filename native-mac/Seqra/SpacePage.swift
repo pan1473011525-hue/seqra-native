@@ -45,8 +45,8 @@ struct SpacePage: View {
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
     @State private var isMagnifyingCanvas = false
-    /// 画布文档的当前可视原点，用于右下角的全览视区框。
-    @State private var canvasViewportOrigin: CGPoint = .zero
+    /// 原生滚动容器的真实视口信息，用于右下角全览的定位。
+    @State private var canvasViewport = CanvasViewportState()
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -386,29 +386,25 @@ struct SpacePage: View {
                 .font(.system(size: 10, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textTertiary)
 
-            Slider(value: $canvasScale, in: 0.5...1.6, step: 0.05)
+            Slider(value: $canvasScale, in: 0.5...1.6)
                 .tint(SeqraTheme.accent)
                 .frame(width: 82)
                 .accessibilityLabel("画布缩放")
 
-            Text("\(Int((canvasScale * 100).rounded()))%")
-                .monospacedDigit()
-                .frame(width: 34, alignment: .trailing)
-                .contentShape(Rectangle())
-                .onTapGesture(count: 2) {
-                    canvasScale = 1
-                }
+            Button {
+                canvasScale = 1
+            } label: {
+                Text("\(Int((canvasScale * 100).rounded()))%")
+                    .monospacedDigit()
+                    .frame(width: 34, alignment: .trailing)
+            }
+            .buttonStyle(.plain)
+            .help("还原为 100%")
         }
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(SeqraTheme.textSecondary)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .overlay {
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        }
-        .help("缩放范围 50%–160%；双击百分比可还原为 100%，触控板双指捏合也可缩放")
+        .padding(.horizontal, 4)
+        .help("缩放范围 50%–160%；点击百分比可还原为 100%，触控板双指捏合也可缩放")
     }
 
     private var viewModeToggle: some View {
@@ -488,7 +484,7 @@ struct SpacePage: View {
                     .padding(SeqraTheme.spacing24)
                 }
                 .scrollIndicators(.hidden)
-                .background(CanvasViewportTracker(origin: $canvasViewportOrigin))
+                .background(CanvasViewportTracker(viewport: $canvasViewport))
                 .background(CanvasMiddleMousePanHandler())
                 .simultaneousGesture(
                     MagnifyGesture()
@@ -508,12 +504,12 @@ struct SpacePage: View {
 
                 CanvasOverviewMap(
                     branchCount: stackColumnCount,
-                    documentSize: CGSize(
+                    fallbackDocumentSize: CGSize(
                         width: max(proxy.size.width - 48, contentWidth) + 48,
                         height: max(proxy.size.height - 48, contentHeight) + 48
                     ),
-                    viewportSize: proxy.size,
-                    viewportOrigin: canvasViewportOrigin
+                    fallbackViewportSize: proxy.size,
+                    viewport: canvasViewport
                 )
                 .padding(SeqraTheme.spacing16)
                 .allowsHitTesting(false)
@@ -1476,23 +1472,33 @@ extension PlannerStore {
 
 // MARK: - 画布全览 / 视口追踪
 
+private struct CanvasViewportState: Equatable {
+    var origin: CGPoint = .zero
+    var documentSize: CGSize = .zero
+    var viewportSize: CGSize = .zero
+    var documentIsFlipped = true
+}
+
 /// 仅呈现结构关系的缩略图：避免重复绘制文字和任务内容，让它在密集项目中仍保持低干扰。
 private struct CanvasOverviewMap: View {
     let branchCount: Int
-    let documentSize: CGSize
-    let viewportSize: CGSize
-    let viewportOrigin: CGPoint
+    let fallbackDocumentSize: CGSize
+    let fallbackViewportSize: CGSize
+    let viewport: CanvasViewportState
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let drawingRect = CGRect(x: 10, y: 10, width: size.width - 20, height: size.height - 20)
+            let documentSize = viewport.documentSize == .zero ? fallbackDocumentSize : viewport.documentSize
+            let viewportSize = viewport.viewportSize == .zero ? fallbackViewportSize : viewport.viewportSize
             let visibleWidth = max(18, min(drawingRect.width, drawingRect.width * min(1, viewportSize.width / max(documentSize.width, 1))))
             let visibleHeight = max(16, min(drawingRect.height, drawingRect.height * min(1, viewportSize.height / max(documentSize.height, 1))))
             let maxOriginX = max(0, documentSize.width - viewportSize.width)
             let maxOriginY = max(0, documentSize.height - viewportSize.height)
-            let horizontalProgress = maxOriginX > 0 ? min(1, max(0, viewportOrigin.x / maxOriginX)) : 0
-            let verticalProgress = maxOriginY > 0 ? min(1, max(0, viewportOrigin.y / maxOriginY)) : 0
+            let horizontalProgress = maxOriginX > 0 ? min(1, max(0, viewport.origin.x / maxOriginX)) : 0
+            let rawVerticalProgress = maxOriginY > 0 ? min(1, max(0, viewport.origin.y / maxOriginY)) : 0
+            let verticalProgress = viewport.documentIsFlipped ? rawVerticalProgress : 1 - rawVerticalProgress
             let viewportRect = CGRect(
                 x: drawingRect.minX + (drawingRect.width - visibleWidth) * horizontalProgress,
                 y: drawingRect.minY + (drawingRect.height - visibleHeight) * verticalProgress,
@@ -1550,7 +1556,7 @@ private struct CanvasOverviewMap: View {
 
 /// 将 SwiftUI 滚动容器转成真正的无滚动条画布，同时把原生滚动原点回传给缩略图。
 private struct CanvasViewportTracker: NSViewRepresentable {
-    @Binding var origin: CGPoint
+    @Binding var viewport: CanvasViewportState
 
     func makeNSView(context: Context) -> NSView {
         let view = CanvasViewportProbeView()
@@ -1558,16 +1564,16 @@ private struct CanvasViewportTracker: NSViewRepresentable {
             guard let view else { return }
             coordinator?.install(on: view)
         }
-        context.coordinator.setOrigin = { origin in
-            self.origin = origin
+        context.coordinator.setViewport = { viewport in
+            self.viewport = viewport
         }
         context.coordinator.install(on: view)
         return view
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.setOrigin = { origin in
-            self.origin = origin
+        context.coordinator.setViewport = { viewport in
+            self.viewport = viewport
         }
         context.coordinator.install(on: nsView)
     }
@@ -1580,12 +1586,12 @@ private struct CanvasViewportTracker: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
-        var setOrigin: (@MainActor (CGPoint) -> Void)?
+        var setViewport: (@MainActor (CanvasViewportState) -> Void)?
         private weak var scrollView: NSScrollView?
         private var boundsObserver: NSObjectProtocol?
 
         func install(on view: NSView) {
-            guard let scrollView = view.enclosingScrollView else { return }
+            guard let scrollView = canvasScrollView(near: view) else { return }
             guard self.scrollView !== scrollView else {
                 publishOrigin()
                 return
@@ -1619,7 +1625,36 @@ private struct CanvasViewportTracker: NSViewRepresentable {
 
         private func publishOrigin() {
             guard let scrollView else { return }
-            setOrigin?(scrollView.contentView.bounds.origin)
+            setViewport?(
+                CanvasViewportState(
+                    origin: scrollView.contentView.bounds.origin,
+                    documentSize: scrollView.documentView?.frame.size ?? .zero,
+                    viewportSize: scrollView.contentView.bounds.size,
+                    documentIsFlipped: scrollView.documentView?.isFlipped ?? true
+                )
+            )
+        }
+
+        /// `.background` 对应的 AppKit view 在部分 macOS 版本中是滚动容器的兄弟节点；
+        /// 因此除 `enclosingScrollView` 外，也从最近的祖先中寻找唯一的滚动容器。
+        private func canvasScrollView(near view: NSView) -> NSScrollView? {
+            if let scrollView = view.enclosingScrollView { return scrollView }
+
+            var candidate = view.superview
+            while let current = candidate {
+                if let scrollView = current as? NSScrollView { return scrollView }
+                if let scrollView = firstScrollView(in: current) { return scrollView }
+                candidate = current.superview
+            }
+            return nil
+        }
+
+        private func firstScrollView(in view: NSView) -> NSScrollView? {
+            for child in view.subviews {
+                if let scrollView = child as? NSScrollView { return scrollView }
+                if let scrollView = firstScrollView(in: child) { return scrollView }
+            }
+            return nil
         }
     }
 }
