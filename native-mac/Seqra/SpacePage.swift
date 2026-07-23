@@ -283,7 +283,9 @@ struct SpacePage: View {
                     }
                 }
             }
-            .padding(SeqraTheme.spacing24)
+            // 与共享顶栏同为 20pt 水平边距，使“新建空间”与右上角“新建任务”右缘对齐。
+            .padding(.horizontal, 20)
+            .padding(.vertical, SeqraTheme.spacing24)
         }
         .seqraPlainScroll()
     }

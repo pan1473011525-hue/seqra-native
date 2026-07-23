@@ -36,8 +36,6 @@ struct WorkspaceHeaderView: View {
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
-        // 固定顶栏高度，所有路由（含设置）切换时不因内容的固有尺寸发生跳动。
-        .frame(height: 64)
         .background(SeqraTheme.appBackground)
         .sheet(isPresented: $showTaskSheet) {
             TaskCreationSheet(isPresented: $showTaskSheet)
