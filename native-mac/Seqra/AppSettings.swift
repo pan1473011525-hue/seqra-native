@@ -144,7 +144,6 @@ final class MainWindowCloseDelegate: NSObject, NSWindowDelegate {
 struct SeqraWindowConfigurator: NSViewRepresentable {
     enum Role {
         case main
-        case settings
     }
 
     let role: Role
@@ -182,9 +181,6 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
             } else {
                 window.setFrameAutosaveName("")
             }
-        case .settings:
-            window.title = "设置"
-            window.isReleasedWhenClosed = false
         }
     }
 }

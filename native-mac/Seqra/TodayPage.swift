@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
@@ -14,6 +15,8 @@ struct TodayPage: View {
     @State private var showsCompleted = false
     /// 待确认移入回收站的任务（右键菜单触发）。
     @State private var taskPendingTrash: PlannerTask?
+    /// 本周推进卡片当前展开的任务明细；仅用于今日页底部统计卡。
+    @State private var selectedWeeklyMetric: TodayWeeklyMetric?
 
     var body: some View {
         ScrollView {
@@ -351,6 +354,8 @@ struct TodayPage: View {
         let previous = comparison.previous
         let rate = current.total > 0 ? Double(current.done) / Double(current.total) : 0
         let bars = normalizedWeekBars
+        let weeklyTasks = store.tasks(in: weekDerived.interval)
+        let todayDoneTasks = completedTasks(on: Date().startOfDay)
 
         return VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
             Text("本周推进")
@@ -359,54 +364,95 @@ struct TodayPage: View {
 
             HStack(spacing: SeqraTheme.spacing12) {
                 // 卡 1：本周完成率 + 较上周趋势 + 近 7 天完成柱图（紫）。
-                TodayStatCard(
-                    label: "本周完成率",
-                    value: current.total > 0 ? "\(Int(rate * 100))" : "—",
-                    unit: current.total > 0 ? "%" : nil,
-                    trendText: weekRateTrend(current: current, previous: previous).text,
-                    trendColor: weekRateTrend(current: current, previous: previous).color,
-                    bars: bars,
-                    barColor: SeqraTheme.accent
-                )
+                weeklyMetricCard(.weeklyProgress, tasks: weeklyTasks) {
+                    TodayStatCard(
+                        label: "本周完成率",
+                        value: current.total > 0 ? "\(Int(rate * 100))" : "—",
+                        unit: current.total > 0 ? "%" : nil,
+                        trendText: weekRateTrend(current: current, previous: previous).text,
+                        trendColor: weekRateTrend(current: current, previous: previous).color,
+                        bars: bars,
+                        barColor: SeqraTheme.accent
+                    )
+                }
 
                 // 卡 2：完成任务 n/m + 剩余（橙柱图）。
-                TodayStatCard(
-                    label: "完成任务",
-                    value: "\(current.done)",
-                    unit: "/ \(current.total) · 剩 \(max(0, current.total - current.done))",
-                    bars: bars,
-                    barColor: SeqraTheme.warning
-                )
+                weeklyMetricCard(.weeklyDone, tasks: weeklyTasks.filter { $0.status == .done }) {
+                    TodayStatCard(
+                        label: "完成任务",
+                        value: "\(current.done)",
+                        unit: "/ \(current.total) · 剩 \(max(0, current.total - current.done))",
+                        bars: bars,
+                        barColor: SeqraTheme.warning
+                    )
+                }
 
                 // 卡 3：今日完成（绿柱图）。诚实口径：无"专注时长"数据，以完成数代替。
-                TodayStatCard(
-                    label: "今日完成",
-                    value: "\(todayDoneCount)",
-                    unit: "个",
-                    bars: bars,
-                    barColor: SeqraTheme.success
-                )
+                weeklyMetricCard(.todayDone, tasks: todayDoneTasks) {
+                    TodayStatCard(
+                        label: "今日完成",
+                        value: "\(todayDoneCount)",
+                        unit: "个",
+                        bars: bars,
+                        barColor: SeqraTheme.success
+                    )
+                }
 
                 // 卡 4：连续完成天数（算得出时）；否则本周逾期。
                 if focusStreak > 0 {
-                    TodayStatCard(
-                        label: "连续专注",
-                        value: "\(focusStreak)",
-                        unit: "天",
-                        trendText: "继续保持 🔥",
-                        trendColor: SeqraTheme.accent
-                    )
+                    weeklyMetricCard(.focusStreak, tasks: focusStreakTasks) {
+                        TodayStatCard(
+                            label: "连续专注",
+                            value: "\(focusStreak)",
+                            unit: "天",
+                            trendText: "继续保持 🔥",
+                            trendColor: SeqraTheme.accent
+                        )
+                    }
                 } else {
-                    TodayStatCard(
-                        label: "本周逾期",
-                        value: "\(current.overdue)",
-                        unit: "个",
-                        trendText: current.overdue > 0 ? "需要尽快处理" : "暂无逾期",
-                        trendColor: current.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textTertiary
-                    )
+                    weeklyMetricCard(.weeklyOverdue, tasks: weeklyTasks.filter(isOverdue)) {
+                        TodayStatCard(
+                            label: "本周逾期",
+                            value: "\(current.overdue)",
+                            unit: "个",
+                            trendText: current.overdue > 0 ? "需要尽快处理" : "暂无逾期",
+                            trendColor: current.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textTertiary
+                        )
+                    }
                 }
             }
         }
+    }
+
+    /// 保持指标卡原有视觉与数据口径不变，只在点击时展开同款任务明细。
+    private func weeklyMetricCard<Content: View>(
+        _ metric: TodayWeeklyMetric,
+        tasks: [PlannerTask],
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        Button { selectedWeeklyMetric = metric } label: {
+            content()
+        }
+        .buttonStyle(.plain)
+        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .help("查看\(metric.title)对应任务")
+        // 明细层固定贴在卡片上方，避免第二张卡因系统自动锚定而向窗口外侧展开。
+        .background(
+            AboveTaskMetricPopover(
+                isPresented: weeklyMetricPopoverBinding(metric),
+                title: metric.title,
+                color: metric.color,
+                tasks: tasks.sorted { $0.end < $1.end },
+                spaces: store.spaces
+            )
+        )
+    }
+
+    private func weeklyMetricPopoverBinding(_ metric: TodayWeeklyMetric) -> Binding<Bool> {
+        Binding(
+            get: { selectedWeeklyMetric == metric },
+            set: { if !$0 { selectedWeeklyMetric = nil } }
+        )
     }
 
     /// 本周推进锚定周：强制 week 模式派生（与 AppState 周期单一源联动）。
@@ -449,10 +495,31 @@ struct TodayPage: View {
 
     /// 今日完成数：done 任务的完成时间（updatedAt）落在今天。
     private var todayDoneCount: Int {
-        let today = Date().startOfDay
-        return store.executionTasks()
-            .filter { !$0.isDeleted && $0.status == .done && $0.updatedAt.startOfDay == today }
-            .count
+        completedTasks(on: Date().startOfDay).count
+    }
+
+    private func completedTasks(on day: Date) -> [PlannerTask] {
+        store.executionTasks()
+            .filter { !$0.isDeleted && $0.status == .done && $0.updatedAt.startOfDay == day.startOfDay }
+    }
+
+    private func isOverdue(_ task: PlannerTask) -> Bool {
+        task.status != .done && task.end.startOfDay < Date().startOfDay
+    }
+
+    /// 连续专注卡展示组成当前连续天数的已完成任务，和卡片数字的统计口径一致。
+    private var focusStreakTasks: [PlannerTask] {
+        guard focusStreak > 0 else { return [] }
+        let completed = store.executionTasks().filter { !$0.isDeleted && $0.status == .done }
+        var end = Date().startOfDay
+        if !completed.contains(where: { $0.updatedAt.startOfDay == end }) {
+            end = Calendar.planner.date(byAdding: .day, value: -1, to: end) ?? end
+        }
+        let start = Calendar.planner.date(byAdding: .day, value: -(focusStreak - 1), to: end) ?? end
+        return completed.filter { task in
+            let completedDay = task.updatedAt.startOfDay
+            return completedDay >= start && completedDay <= end
+        }
     }
 
     /// 连续完成天数：从昨天（或今天）起向前连续有完成记录的天数；无记录返回 0。
@@ -536,6 +603,127 @@ struct TodayPage: View {
 }
 
 // MARK: - 今日统计卡（StatCard 扩展形态：trend 与迷你柱图可同时呈现）
+
+/// 今日页“本周推进”卡片对应的任务明细类型。
+/// 卡片本身的文案和聚合数据保持原样，此类型只决定弹层标题与强调色。
+@MainActor
+private enum TodayWeeklyMetric: Hashable {
+    case weeklyProgress, weeklyDone, todayDone, focusStreak, weeklyOverdue
+
+    var title: String {
+        switch self {
+        case .weeklyProgress: return "本周任务明细"
+        case .weeklyDone: return "本周完成任务"
+        case .todayDone: return "今日完成任务"
+        case .focusStreak: return "连续专注任务"
+        case .weeklyOverdue: return "本周逾期任务"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .weeklyProgress, .focusStreak: return SeqraTheme.accent
+        case .weeklyDone, .todayDone: return SeqraTheme.success
+        case .weeklyOverdue: return SeqraTheme.danger
+        }
+    }
+}
+
+/// 统计卡明细使用 AppKit 明确指定 `.maxY` 作为停靠边，始终从卡片上方展开。
+/// SwiftUI 的系统 popover 在滚动容器内会偶发自动翻转到下方，导致卡片靠近窗口底部时越界。
+private struct AboveTaskMetricPopover: NSViewRepresentable {
+    @Binding var isPresented: Bool
+    let title: String
+    let color: Color
+    let tasks: [PlannerTask]
+    let spaces: [ProjectRecord]
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.update(
+            hostView: view,
+            isPresented: isPresented,
+            title: title,
+            color: color,
+            tasks: tasks,
+            spaces: spaces,
+            dismiss: { isPresented = false }
+        )
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.update(
+            hostView: nsView,
+            isPresented: isPresented,
+            title: title,
+            color: color,
+            tasks: tasks,
+            spaces: spaces,
+            dismiss: { isPresented = false }
+        )
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSPopoverDelegate {
+        private let popover = NSPopover()
+        private var dismiss: (() -> Void)?
+
+        override init() {
+            super.init()
+            popover.behavior = .transient
+            popover.animates = true
+            popover.delegate = self
+        }
+
+        func update(
+            hostView: NSView,
+            isPresented: Bool,
+            title: String,
+            color: Color,
+            tasks: [PlannerTask],
+            spaces: [ProjectRecord],
+            dismiss: @escaping () -> Void
+        ) {
+            self.dismiss = dismiss
+            popover.contentViewController = NSHostingController(
+                rootView: TaskMetricPopover(title: title, color: color, tasks: tasks, spaces: spaces)
+            )
+
+            guard isPresented else {
+                if popover.isShown { popover.performClose(nil) }
+                return
+            }
+
+            // 视图初次加入窗口前没有有效坐标；下一轮 RunLoop 重试即可稳定向上定位。
+            guard hostView.window != nil else {
+                DispatchQueue.main.async { [weak self, weak hostView] in
+                    guard let self, let hostView else { return }
+                    self.update(
+                        hostView: hostView,
+                        isPresented: isPresented,
+                        title: title,
+                        color: color,
+                        tasks: tasks,
+                        spaces: spaces,
+                        dismiss: dismiss
+                    )
+                }
+                return
+            }
+
+            guard !popover.isShown else { return }
+            // `.maxY` 为控件的上缘，popover 因此只能从卡片上方出现。
+            popover.show(relativeTo: hostView.bounds, of: hostView, preferredEdge: .maxY)
+        }
+
+        func popoverDidClose(_ notification: Notification) {
+            dismiss?()
+        }
+    }
+}
 
 /// 本周推进专用统计卡：布局与 StatCard 一致（label 11 / 大数字 26 bold / 趋势 / 柱图），
 /// 但允许 trend 与 miniBars 同时显示（StatCard 二者互斥，不能满足 §2.3-5 卡 1 的口径）。

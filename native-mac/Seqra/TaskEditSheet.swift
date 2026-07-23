@@ -55,9 +55,6 @@ struct TaskEditSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)

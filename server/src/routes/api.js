@@ -108,7 +108,8 @@ router.get("/api/v1/projects", (_req, res) => {
 router.get("/api/v1/spaces", (_req, res) => {
   const db = getDatabase();
   const rows = db.prepare(`
-    SELECT id, name, description, status, created_by, created_at, updated_at, deleted_at
+      SELECT id, name, description, status, created_by, created_at, updated_at, deleted_at,
+             version, last_modified_by, sync_status
     FROM projects
     ORDER BY updated_at DESC
   `).all();
@@ -119,7 +120,8 @@ router.get("/api/v1/space-modules", (req, res) => {
   const db = getDatabase();
   const projectId = optionalString(req.query.projectId, "projectId");
   const rows = db.prepare(`
-    SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at
+      SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at,
+             version, last_modified_by, sync_status
     FROM space_modules
     ${projectId ? "WHERE project_id = ?" : ""}
     ORDER BY sort_order ASC, name ASC

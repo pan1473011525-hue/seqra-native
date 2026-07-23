@@ -57,8 +57,14 @@ npm install
 rustup target add "$TARGET"
 
 # Tauri production build: the configured NSIS target creates the installer;
-# the same build also yields the portable release executable.
+# the same build also yields the portable release executable.  On macOS NSIS
+# currently returns exit code 2 for warning 5202 (OUTPUTCHARSET unsupported),
+# despite writing a valid installer.  Defer the result decision until both
+# artifacts have been checked below so that warning does not discard a build.
+set +e
 npm run tauri:build -- --runner cargo-xwin --target "$TARGET"
+TAURI_BUILD_STATUS=$?
+set -e
 
 # Tauri places the production exe at the target root
 TAURI_EXE="$APP/src-tauri/target/$TARGET/release/seqra-windows-tauri.exe"
@@ -74,14 +80,16 @@ cp -f "$TAURI_EXE" "$PORTABLE"
 echo "Copied portable: $PORTABLE"
 
 NSIS_DIR="$APP/src-tauri/target/$TARGET/release/bundle/nsis"
-shopt -s nullglob
-nsis_artifacts=("$NSIS_DIR"/*.exe)
-shopt -u nullglob
-if (( ${#nsis_artifacts[@]} == 0 )); then
-  echo "Tauri build completed, but no NSIS installer was found under $NSIS_DIR" >&2
+NSIS_ARTIFACT="$NSIS_DIR/Seqra_${VERSION}_x64-setup.exe"
+if [[ ! -f "$NSIS_ARTIFACT" ]]; then
+  echo "Tauri build completed, but no $VERSION NSIS installer was found under $NSIS_DIR" >&2
   exit 1
 fi
 
 INSTALLER="$PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
-cp -f "${nsis_artifacts[0]}" "$INSTALLER"
+cp -f "$NSIS_ARTIFACT" "$INSTALLER"
 echo "Copied installer: $INSTALLER"
+
+if (( TAURI_BUILD_STATUS != 0 )); then
+  echo "Tauri/NSIS exited with status $TAURI_BUILD_STATUS after producing both artifacts; accepted known macOS NSIS warning." >&2
+fi

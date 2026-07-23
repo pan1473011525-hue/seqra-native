@@ -3,7 +3,6 @@ import SwiftUI
 @main
 struct SeqraApp: App {
     @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
-    @Environment(\.openWindow) private var openWindow
     @StateObject private var store: PlannerStore
     @StateObject private var appState = AppState()
 
@@ -36,15 +35,6 @@ struct SeqraApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
-            CommandGroup(after: .appInfo) {
-                Button("设置...") {
-                    openWindow(id: "settings")
-                }
-                .keyboardShortcut(",", modifiers: [.command])
-
-                Divider()
-            }
-
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
                     NotificationCenter.default.post(name: .openAddTaskSheet, object: nil)
@@ -67,11 +57,6 @@ struct SeqraApp: App {
             }
         }
 
-        Window("设置", id: "settings") {
-            SettingsView()
-                .environmentObject(ThemeManager.shared)
-        }
-        .windowResizability(.contentSize)
     }
 }
 

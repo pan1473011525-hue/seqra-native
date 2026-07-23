@@ -44,6 +44,12 @@ struct SpacePage: View {
     /// 画布缩放独立于任务数据，仅影响当前工作区的观察尺度。
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
+    @State private var isMagnifyingCanvas = false
+    /// 无边界画布的内容原点；仅由触控板双指滚动和鼠标中键拖动更新，不修改任务数据。
+    @State private var canvasOffset = CGSize.zero
+    /// 中部画布视口尺寸。全览读取它，但全览本身不挂在画布内容层上。
+    @State private var canvasViewportSize = CGSize.zero
+    @State private var canvasCenterRequest = 0
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -143,20 +149,22 @@ struct SpacePage: View {
         } message: { module in
             Text("删除后，「\(module.name)」内任务将保留在空间中，并移入「未分配分支」。")
         }
-        .alert(
-            "新建分支",
+        .sheet(
             isPresented: Binding(
                 get: { addingBranchSpaceID != nil },
                 set: { if !$0 { addingBranchSpaceID = nil } }
             )
         ) {
-            TextField("分支名称", text: $branchNameDraft)
-            Button("取消", role: .cancel) { addingBranchSpaceID = nil }
-            Button("创建") {
-                if let spaceID = addingBranchSpaceID {
+            if let spaceID = addingBranchSpaceID {
+                BranchCreateSheet(
+                    isPresented: Binding(
+                        get: { addingBranchSpaceID != nil },
+                        set: { if !$0 { addingBranchSpaceID = nil } }
+                    ),
+                    name: $branchNameDraft
+                ) {
                     store.addSpaceModule(name: branchNameDraft, to: spaceID)
                 }
-                addingBranchSpaceID = nil
             }
         }
     }
@@ -275,7 +283,9 @@ struct SpacePage: View {
                     }
                 }
             }
-            .padding(SeqraTheme.spacing24)
+            // 与共享顶栏同为 20pt 水平边距，使“新建空间”与右上角“新建任务”右缘对齐。
+            .padding(.horizontal, 20)
+            .padding(.vertical, SeqraTheme.spacing24)
         }
         .seqraPlainScroll()
     }
@@ -330,14 +340,41 @@ struct SpacePage: View {
     // MARK: - 详情（选中 Space）
 
     private func detailView(space: ProjectRecord) -> some View {
-        VStack(spacing: 0) {
+        let metrics = canvasMetrics(for: space)
+
+        return VStack(spacing: 0) {
             detailHeader(space: space)
             if viewMode == .canvas {
-                canvasView(space: space)
+                canvasHost(space: space)
             } else {
                 listView(space: space)
             }
         }
+        // 画布是工作区的视口，而不是内容高度的容器。没有这一层约束时，
+        // GeometryReader 会随分支内容收缩，导致下方被截断且右下角全览失去锚点。
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 全览属于中部详情区域的 HUD，而不是无限画布内容的一部分：
+        // 它固定在工作区右下角，只从画布读取坐标与视口数据。
+        .overlay(alignment: .bottomTrailing) {
+            if viewMode == .canvas {
+                CanvasOverviewMap(
+                    branchCount: metrics.branchCount,
+                    contentSize: metrics.contentSize,
+                    viewportSize: canvasViewportSize,
+                    canvasOffset: canvasOffset,
+                    canvasScale: canvasScale,
+                    onNavigate: { worldPoint in
+                        canvasOffset = CGSize(
+                            width: canvasViewportSize.width / 2 - worldPoint.x * canvasScale,
+                            height: canvasViewportSize.height / 2 - worldPoint.y * canvasScale
+                        )
+                    }
+                )
+                .padding(SeqraTheme.spacing16)
+                .zIndex(1)
+            }
+        }
+        .clipped()
     }
 
     private func detailHeader(space: ProjectRecord) -> some View {
@@ -378,40 +415,40 @@ struct SpacePage: View {
     }
 
     private var canvasZoomControls: some View {
-        HStack(spacing: 2) {
+        HStack(spacing: 8) {
             Button {
-                canvasScale = max(0.6, canvasScale - 0.1)
+                canvasCenterRequest += 1
             } label: {
-                Image(systemName: "minus")
+                Image(systemName: "viewfinder")
+                    .font(.system(size: 11, weight: .semibold))
             }
-            .disabled(canvasScale <= 0.6)
+            .buttonStyle(.plain)
+            .foregroundStyle(SeqraTheme.textSecondary)
+            .help("回中画布（保持当前缩放）")
+
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textTertiary)
+
+            Slider(value: $canvasScale, in: 0.5...1.6)
+                .tint(SeqraTheme.accent)
+                .frame(width: 82)
+                .accessibilityLabel("画布缩放")
 
             Button {
                 canvasScale = 1
             } label: {
                 Text("\(Int((canvasScale * 100).rounded()))%")
                     .monospacedDigit()
-                    .frame(width: 42)
+                    .frame(width: 34, alignment: .trailing)
             }
+            .buttonStyle(.plain)
             .help("还原为 100%")
-
-            Button {
-                canvasScale = min(1.6, canvasScale + 0.1)
-            } label: {
-                Image(systemName: "plus")
-            }
-            .disabled(canvasScale >= 1.6)
         }
         .font(.system(size: 11, weight: .medium))
         .foregroundStyle(SeqraTheme.textSecondary)
-        .buttonStyle(.plain)
-        .padding(3)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .overlay {
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        }
-        .help("缩放画布；触控板双指捏合也可缩放")
+        .padding(.horizontal, 4)
+        .help("缩放范围 50%–160%；点击百分比可还原为 100%，触控板双指捏合也可缩放")
     }
 
     private var viewModeToggle: some View {
@@ -443,7 +480,35 @@ struct SpacePage: View {
 
     // MARK: - 画布视图
 
-    private func canvasView(space: ProjectRecord) -> some View {
+    private func canvasHost(space: ProjectRecord) -> some View {
+        return GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                canvasView(space: space, viewportSize: proxy.size)
+            }
+            .background(
+                CanvasInputMonitor(
+                    onPan: { delta in
+                        canvasOffset.width += delta.width
+                        canvasOffset.height += delta.height
+                    },
+                    onZoomIn: { canvasScale = min(1.6, canvasScale + 0.1) },
+                    onZoomOut: { canvasScale = max(0.5, canvasScale - 0.1) },
+                    onResetZoom: { canvasScale = 1 }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
+            .onAppear {
+                canvasViewportSize = proxy.size
+            }
+            .onChange(of: proxy.size) {
+                canvasViewportSize = proxy.size
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+    }
+
+    private func canvasView(space: ProjectRecord, viewportSize: CGSize) -> some View {
         let modules = modulesFor(space)
         let unassigned = unassignedTasks(for: space)
         let columnCount = modules.count + (unassigned.isEmpty ? 0 : 1)
@@ -457,11 +522,10 @@ struct SpacePage: View {
             modules.map { tasksFor($0).count }.max() ?? 0,
             unassigned.count
         )
-        // 任务卡为内容驱动高度；此值为缩放后的 ScrollView 保留足够的纵向可滚动区域。
+        // 任务卡为内容驱动高度；这是无限画布上结构本身的实际范围，而非滚动边界。
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
-        return GeometryReader { proxy in
-            ScrollView([.horizontal, .vertical]) {
+        return ZStack(alignment: .topLeading) {
                 VStack(alignment: .center, spacing: 0) {
                     rootCard(space: space)
                         .frame(width: rootCardWidth)
@@ -481,27 +545,64 @@ struct SpacePage: View {
                     }
                     .padding(.bottom, canvasValue(SeqraTheme.spacing24))
                 }
-                .frame(width: contentWidth)
-                .frame(
-                    width: max(proxy.size.width - 48, contentWidth),
-                    height: max(proxy.size.height - 48, contentHeight),
-                    alignment: .topLeading
-                )
-                .padding(SeqraTheme.spacing24)
+                .frame(width: contentWidth, height: contentHeight, alignment: .top)
+                .offset(canvasOffset)
+                .animation(.easeOut(duration: 0.22), value: store.tasks)
+
             }
-            .seqraPlainScroll()
-            .background(CanvasMiddleMousePanHandler())
+            // 以完整中部工作区作为无限坐标系的可视裁剪窗口；内容本身可以移出窗口。
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
-                        canvasScale = min(1.6, max(0.6, canvasScaleAtGestureStart * value.magnification))
+                        if !isMagnifyingCanvas {
+                            canvasScaleAtGestureStart = canvasScale
+                            isMagnifyingCanvas = true
+                        }
+                        canvasScale = min(1.6, max(0.5, canvasScaleAtGestureStart * value.magnification))
                     }
                     .onEnded { _ in
                         canvasScaleAtGestureStart = canvasScale
+                        isMagnifyingCanvas = false
                     }
             )
-            .animation(.easeOut(duration: 0.22), value: store.tasks)
-        }
+            .onAppear {
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
+            .onChange(of: space.id) {
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
+            .onChange(of: canvasCenterRequest) {
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
+            }
+    }
+
+    private func canvasMetrics(for space: ProjectRecord) -> CanvasMetrics {
+        let modules = modulesFor(space)
+        let unassigned = unassignedTasks(for: space)
+        let branchCount = modules.count + (unassigned.isEmpty ? 0 : 1) + 1
+        // 全览使用不受观察缩放影响的逻辑布局尺寸；缩放只改变视窗框大小。
+        let overviewColumnWidth: CGFloat = 240
+        let overviewColumnSpacing: CGFloat = 16
+        let overviewRootCardWidth: CGFloat = 300
+        let stackWidth = CGFloat(branchCount) * overviewColumnWidth
+            + CGFloat(max(0, branchCount - 1)) * overviewColumnSpacing
+        let largestColumn = max(modules.map { tasksFor($0).count }.max() ?? 0, unassigned.count)
+        return CanvasMetrics(
+            branchCount: branchCount,
+            contentSize: CGSize(
+                width: max(stackWidth, overviewRootCardWidth),
+                height: max(CGFloat(largestColumn) * 96 + 190, 360)
+            )
+        )
+    }
+
+    private func canvasCenteredOffset(viewportSize: CGSize, contentSize: CGSize) -> CGSize {
+        CGSize(
+            width: (viewportSize.width - contentSize.width) / 2,
+            height: (viewportSize.height - contentSize.height) / 2
+        )
     }
 
     /// 连接曲线：根卡底中点 → 各分支列顶中点，垂直 cubic bezier（固定几何计算 x 坐标）。
@@ -762,12 +863,14 @@ struct SpacePage: View {
                     .font(.system(size: canvasValue(12), weight: .medium))
             }
             .foregroundStyle(SeqraTheme.textTertiary)
-            .frame(width: columnWidth, height: canvasValue(120))
+            // 维持原有虚线样式，仅把分支入口的可感知尺寸扩至更稳定的点击区域。
+            .frame(width: columnWidth, height: canvasValue(132))
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                     .foregroundStyle(SeqraTheme.textTertiary)
             )
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -834,12 +937,14 @@ struct SpacePage: View {
                 .font(.system(size: canvasValue(11)))
                 .foregroundStyle(SeqraTheme.textTertiary)
                 .frame(maxWidth: .infinity)
-                .frame(height: canvasValue(30))
+                // 任务入口从 30pt 提升到 36pt，缩放后仍保持容易命中的点击区域。
+                .frame(height: max(canvasValue(36), 28))
                 .overlay(
                     RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
                         .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
                 )
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -1068,6 +1173,68 @@ struct SpacePage: View {
     }
 }
 
+// MARK: - 新建分支弹窗
+
+/// 与空间弹窗共用表单层级和按钮语义，替代系统 alert，保持空间页内操作的一致性。
+struct BranchCreateSheet: View {
+    @Binding var isPresented: Bool
+    @Binding var name: String
+    let onCreate: () -> Void
+
+    @FocusState private var isNameFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("新建分支")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+                SeqraSheetField("名称") {
+                    TextField("输入分支名称", text: $name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .focused($isNameFocused)
+                        .seqraInputChrome()
+                }
+
+                Text("分支用于归类当前空间内的任务。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(20)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("取消") { isPresented = false }
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
+                Button("创建") {
+                    onCreate()
+                    isPresented = false
+                }
+                .buttonStyle(PrimaryButtonStyle(height: 34))
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .keyboardShortcut(.return, modifiers: [.command])
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+        }
+        .frame(width: 460)
+        .background(SeqraTheme.panelBackground)
+        .onAppear { isNameFocused = true }
+    }
+}
+
 // MARK: - 编辑空间弹窗（名称 / 描述 / 颜色）
 
 /// 根卡 "..." → 重命名空间弹窗。色板与 SpaceCreateSheet 预设一致。
@@ -1095,9 +1262,6 @@ struct SpaceEditSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -1229,9 +1393,6 @@ struct BranchAddTaskSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -1457,6 +1618,245 @@ extension PlannerStore {
     }
 }
 
+// MARK: - 画布全览 / 输入
+
+private struct CanvasMetrics {
+    let branchCount: Int
+    let contentSize: CGSize
+}
+
+private struct CanvasViewportState: Equatable {
+    var origin: CGPoint = .zero
+    var documentSize: CGSize = .zero
+    var viewportSize: CGSize = .zero
+    var documentIsFlipped = true
+}
+
+/// 仅呈现结构关系的缩略图：避免重复绘制文字和任务内容，让它在密集项目中仍保持低干扰。
+private struct CanvasOverviewMap: View {
+    let branchCount: Int
+    let contentSize: CGSize
+    let viewportSize: CGSize
+    let canvasOffset: CGSize
+    let canvasScale: CGFloat
+    let onNavigate: (CGPoint) -> Void
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let drawingRect = CGRect(x: 10, y: 10, width: size.width - 20, height: size.height - 20)
+            let contentRect = CGRect(origin: .zero, size: contentSize)
+            let safeCanvasScale = max(canvasScale, 0.01)
+            let viewportRectInWorld = CGRect(
+                x: -canvasOffset.width / safeCanvasScale,
+                y: -canvasOffset.height / safeCanvasScale,
+                width: viewportSize.width / safeCanvasScale,
+                height: viewportSize.height / safeCanvasScale
+            )
+            // 缩略图永远以内容的逻辑坐标为基准：平移、缩放画布都不会改变结构图比例。
+            let padding = max(80, min(contentRect.width, contentRect.height) * 0.12)
+            let worldRect = contentRect.insetBy(dx: -padding, dy: -padding)
+            let scale = min(drawingRect.width / max(worldRect.width, 1), drawingRect.height / max(worldRect.height, 1))
+            let mapRect: (CGRect) -> CGRect = { rect in
+                CGRect(
+                    x: drawingRect.minX + (rect.minX - worldRect.minX) * scale,
+                    y: drawingRect.minY + (rect.minY - worldRect.minY) * scale,
+                    width: rect.width * scale,
+                    height: rect.height * scale
+                )
+            }
+            let viewportRect = mapRect(viewportRectInWorld)
+
+            Canvas { context, _ in
+                let rootWidth = contentSize.width * 0.34
+                let rootRect = mapRect(CGRect(
+                    x: contentSize.width / 2 - rootWidth / 2,
+                    y: 5,
+                    width: rootWidth,
+                    height: 10
+                ))
+                context.fill(Path(roundedRect: rootRect, cornerRadius: 3), with: .color(SeqraTheme.accent.opacity(0.48)))
+
+                let columns = max(1, branchCount)
+                let gap = contentSize.width * 0.02
+                let totalGap = CGFloat(max(0, columns - 1)) * gap
+                let columnWidth = max(18, (contentSize.width - totalGap) / CGFloat(columns))
+                let columnY = min(contentSize.height - 22, max(34, contentSize.height * 0.22))
+                let columnHeight = max(18, contentSize.height - columnY - 3)
+                for index in 0..<columns {
+                    let sourceColumnRect = CGRect(
+                        x: CGFloat(index) * (columnWidth + gap),
+                        y: columnY,
+                        width: columnWidth,
+                        height: columnHeight
+                    )
+                    let columnRect = mapRect(sourceColumnRect)
+                    var connector = Path()
+                    connector.move(to: CGPoint(x: rootRect.midX, y: rootRect.maxY))
+                    connector.addCurve(
+                        to: CGPoint(x: columnRect.midX, y: columnRect.minY),
+                        control1: CGPoint(x: rootRect.midX, y: rootRect.maxY + 8),
+                        control2: CGPoint(x: columnRect.midX, y: columnRect.minY - 7)
+                    )
+                    context.stroke(connector, with: .color(SeqraTheme.textTertiary.opacity(0.32)), lineWidth: 1)
+                    context.fill(
+                        Path(roundedRect: columnRect, cornerRadius: 2),
+                        with: .color(index == columns - 1 ? SeqraTheme.textTertiary.opacity(0.16) : SeqraTheme.accent.opacity(0.25))
+                    )
+                }
+
+                context.fill(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.cardBackground.opacity(0.28)))
+                context.stroke(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.accent.opacity(0.68)), lineWidth: 1)
+            }
+            .overlay {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                let x = min(drawingRect.maxX, max(drawingRect.minX, value.location.x))
+                                let y = min(drawingRect.maxY, max(drawingRect.minY, value.location.y))
+                                onNavigate(
+                                    CGPoint(
+                                        x: worldRect.minX + (x - drawingRect.minX) / scale,
+                                        y: worldRect.minY + (y - drawingRect.minY) / scale
+                                    )
+                                )
+                            }
+                    )
+            }
+        }
+        .frame(width: 156, height: 106)
+        .background(SeqraTheme.cardBackground.opacity(0.92), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .strokeBorder(SeqraTheme.cardBorder.opacity(0.9), lineWidth: 1)
+        }
+        .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
+        .accessibilityLabel("画布全览，当前可视区域已标出")
+    }
+}
+
+/// 将 SwiftUI 滚动容器转成真正的无滚动条画布，同时把原生滚动原点回传给缩略图。
+private struct CanvasViewportTracker: NSViewRepresentable {
+    @Binding var viewport: CanvasViewportState
+
+    func makeNSView(context: Context) -> NSView {
+        let view = CanvasViewportProbeView()
+        view.didAttach = { [weak coordinator = context.coordinator, weak view] in
+            guard let view else { return }
+            coordinator?.install(on: view)
+        }
+        context.coordinator.setViewport = { viewport in
+            self.viewport = viewport
+        }
+        context.coordinator.install(on: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.setViewport = { viewport in
+            self.viewport = viewport
+        }
+        context.coordinator.install(on: nsView)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    @MainActor
+    final class Coordinator {
+        var setViewport: (@MainActor (CanvasViewportState) -> Void)?
+        private weak var scrollView: NSScrollView?
+        private var boundsObserver: NSObjectProtocol?
+
+        func install(on view: NSView) {
+            guard let scrollView = canvasScrollView(near: view) else { return }
+            guard self.scrollView !== scrollView else {
+                publishOrigin()
+                return
+            }
+
+            stop()
+            self.scrollView = scrollView
+            scrollView.hasHorizontalScroller = false
+            scrollView.hasVerticalScroller = false
+            scrollView.autohidesScrollers = true
+            scrollView.contentView.postsBoundsChangedNotifications = true
+            boundsObserver = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor [weak self] in
+                    self?.publishOrigin()
+                }
+            }
+            publishOrigin()
+        }
+
+        func stop() {
+            if let boundsObserver {
+                NotificationCenter.default.removeObserver(boundsObserver)
+            }
+            boundsObserver = nil
+            scrollView = nil
+        }
+
+        private func publishOrigin() {
+            guard let scrollView else { return }
+            setViewport?(
+                CanvasViewportState(
+                    origin: scrollView.contentView.bounds.origin,
+                    documentSize: scrollView.documentView?.frame.size ?? .zero,
+                    viewportSize: scrollView.contentView.bounds.size,
+                    documentIsFlipped: scrollView.documentView?.isFlipped ?? true
+                )
+            )
+        }
+
+        /// `.background` 对应的 AppKit view 在部分 macOS 版本中是滚动容器的兄弟节点；
+        /// 因此除 `enclosingScrollView` 外，也从最近的祖先中寻找唯一的滚动容器。
+        private func canvasScrollView(near view: NSView) -> NSScrollView? {
+            if let scrollView = view.enclosingScrollView { return scrollView }
+
+            var candidate = view.superview
+            while let current = candidate {
+                if let scrollView = current as? NSScrollView { return scrollView }
+                if let scrollView = firstScrollView(in: current) { return scrollView }
+                candidate = current.superview
+            }
+            return nil
+        }
+
+        private func firstScrollView(in view: NSView) -> NSScrollView? {
+            for child in view.subviews {
+                if let scrollView = child as? NSScrollView { return scrollView }
+                if let scrollView = firstScrollView(in: child) { return scrollView }
+            }
+            return nil
+        }
+    }
+}
+
+@MainActor
+private final class CanvasViewportProbeView: NSView {
+    var didAttach: (() -> Void)?
+
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        didAttach?()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        didAttach?()
+    }
+}
+
 // MARK: - 画布中键平移
 
 /// 仅在画布挂载期间监听中键拖动；使用原生滚动容器完成平移，保留普通滚轮和触控板滚动行为。
@@ -1536,6 +1936,121 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
             default:
                 return event
             }
+        }
+    }
+}
+
+/// 仅在画布宿主存在时注册的本地输入处理器。它不会安装在侧栏、列表或详情面板中。
+/// 只接管画布相机操作；撤回/重做等全局快捷键始终向下传递。
+private struct CanvasInputMonitor: NSViewRepresentable {
+    let onPan: (CGSize) -> Void
+    let onZoomIn: () -> Void
+    let onZoomOut: () -> Void
+    let onResetZoom: () -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        context.coordinator.attach(to: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.onPan = onPan
+        context.coordinator.onZoomIn = onZoomIn
+        context.coordinator.onZoomOut = onZoomOut
+        context.coordinator.onResetZoom = onResetZoom
+        context.coordinator.attach(to: nsView)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var onPan: ((CGSize) -> Void)?
+        var onZoomIn: (() -> Void)?
+        var onZoomOut: (() -> Void)?
+        var onResetZoom: (() -> Void)?
+        private weak var view: NSView?
+        private var eventMonitor: Any?
+        private var middlePanning = false
+
+        func attach(to view: NSView) {
+            self.view = view
+            guard eventMonitor == nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.keyDown, .scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
+            ) { [weak self] event in
+                self?.handle(event) ?? event
+            }
+        }
+
+        func stop() {
+            if let eventMonitor {
+                NSEvent.removeMonitor(eventMonitor)
+            }
+            eventMonitor = nil
+            middlePanning = false
+            view = nil
+        }
+
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            guard let view, let window = view.window, event.window === window else { return event }
+
+            // 键盘快捷键在画布视图内即生效，不依赖键盘事件的鼠标坐标；滚动和
+            // 中键仍严格要求指针位于画布，避免影响侧栏、列表和详情面板。
+            if event.type != .keyDown, !isPointerInsideCanvas(event, view: view) {
+                return event
+            }
+
+            switch event.type {
+            case .keyDown:
+                // 仅恢复既有的相机快捷键。⌘Z / ⇧⌘Z 及其他按键一律透传给应用。
+                guard event.modifierFlags.contains(.command) else { return event }
+                switch event.keyCode {
+                case 24: // ⌘+（同一物理键也覆盖 ⌘=）
+                    onZoomIn?()
+                    return nil
+                case 27: // ⌘−
+                    onZoomOut?()
+                    return nil
+                case 29: // ⌘0
+                    onResetZoom?()
+                    return nil
+                default:
+                    return event
+                }
+
+            case .scrollWheel:
+                // 不额外反转纵向增量：保持用户在系统或鼠标软件中配置的滚动方向。
+                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
+                return nil
+
+            case .otherMouseDown:
+                guard event.buttonNumber == 2 else { return event }
+                middlePanning = true
+                return nil
+
+            case .otherMouseDragged:
+                guard middlePanning, event.buttonNumber == 2 else { return event }
+                onPan?(CGSize(width: event.deltaX, height: event.deltaY))
+                return nil
+
+            case .otherMouseUp:
+                guard event.buttonNumber == 2 else { return event }
+                middlePanning = false
+                return nil
+
+            default:
+                return event
+            }
+        }
+
+        private func isPointerInsideCanvas(_ event: NSEvent, view: NSView) -> Bool {
+            let location = view.convert(event.locationInWindow, from: nil)
+            return view.bounds.contains(location)
         }
     }
 }

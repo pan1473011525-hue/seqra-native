@@ -10,8 +10,10 @@ use tauri::Manager;
 mod db;
 mod local_network;
 mod schema;
+mod v2_store;
 
 use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, ModuleRow, TaskRow};
+use v2_store::{PlannerV2Data, V2Database};
 
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -264,6 +266,35 @@ impl From<&PlannerTask> for TaskRow {
 
 struct AppState {
     db: Database,
+}
+
+struct V2State {
+    db: V2Database,
+}
+
+/// Product-model command boundary for all new 2.0 screens. The legacy planner
+/// commands intentionally remain separate until their React callers are gone.
+#[tauri::command]
+fn load_planner_v2_data(state: tauri::State<'_, Mutex<V2State>>) -> Result<PlannerV2Data, String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.load()
+}
+
+#[tauri::command]
+fn save_planner_v2_data(
+    state: tauri::State<'_, Mutex<V2State>>,
+    data: PlannerV2Data,
+) -> Result<(), String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.save(&data)
+}
+
+#[tauri::command]
+fn load_daily_focus_v2(state: tauri::State<'_, Mutex<V2State>>, date: String) -> Result<Vec<String>, String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.load_daily_focus(&date)
+}
+
+#[tauri::command]
+fn save_daily_focus_v2(state: tauri::State<'_, Mutex<V2State>>, date: String, task_ids: Vec<String>) -> Result<(), String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.save_daily_focus(&date, &task_ids)
 }
 
 struct LanServerState {
@@ -665,17 +696,24 @@ fn lan_server_status(state: tauri::State<'_, LanServerState>) -> Result<LanServe
 
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
+    let v2_db = V2Database::open().expect("Failed to initialize Seqra 2.0 SQLite database");
 
     let app_state = Mutex::new(AppState { db });
+    let v2_state = Mutex::new(V2State { db: v2_db });
     let lan_server_state = LanServerState { child: Mutex::new(None) };
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
+        .manage(v2_state)
         .manage(lan_server_state)
         .invoke_handler(tauri::generate_handler![
             load_planner_data,
             save_planner_data,
+            load_planner_v2_data,
+            save_planner_v2_data,
+            load_daily_focus_v2,
+            save_daily_focus_v2,
             export_planner_json,
             import_planner_json,
             create_manual_backup,

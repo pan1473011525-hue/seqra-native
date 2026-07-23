@@ -44,9 +44,6 @@ struct TaskCreationSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { isPresented = false }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)

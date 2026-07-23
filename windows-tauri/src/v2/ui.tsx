@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
+import { X } from "lucide-react";
+
+export function PrimaryButton(props: { children: ReactNode; onClick?: () => void; disabled?: boolean; type?: "button" | "submit"; height?: number }) {
+  return <button type={props.type ?? "button"} className="v2-btn v2-btn-primary" style={props.height ? { height: props.height } : undefined} disabled={props.disabled} onClick={props.onClick}>{props.children}</button>;
+}
+export function SecondaryButton(props: { children: ReactNode; onClick?: () => void; disabled?: boolean; danger?: boolean; height?: number }) {
+  return <button type="button" className={`v2-btn v2-btn-secondary${props.danger ? " v2-btn-danger-outline" : ""}`} style={props.height ? { height: props.height } : undefined} disabled={props.disabled} onClick={props.onClick}>{props.children}</button>;
+}
+
+export function TagChip(props: { label: string; color?: string }) {
+  const color = props.color ?? "var(--text-secondary)";
+  return <span className="v2-chip" style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}>{props.label}</span>;
+}
+
+export function ProgressBar(props: { value: number; tint?: string; height?: number }) {
+  const pct = Math.max(0, Math.min(100, props.value * 100));
+  return (
+    <div className="v2-progress" style={{ height: props.height ?? 5 }}>
+      <div className="v2-progress-fill" style={{ width: `${pct}%`, background: props.tint ?? "var(--accent)" }} />
+    </div>
+  );
+}
+
+export function EmptyState(props: { icon: ReactNode; title: string; detail?: string; action?: ReactNode }) {
+  return (
+    <div className="v2-empty">
+      <div className="v2-empty-icon">{props.icon}</div>
+      <div className="v2-empty-title">{props.title}</div>
+      {props.detail ? <div className="v2-empty-detail">{props.detail}</div> : null}
+      {props.action ? <div className="v2-empty-action">{props.action}</div> : null}
+    </div>
+  );
+}
+
+export function Segmented<T extends string>(props: { options: { value: T; label: string }[]; value: T; onChange: (value: T) => void }) {
+  return (
+    <div className="v2-segmented" role="group">
+      {props.options.map(option => (
+        <button key={option.value} type="button" className={option.value === props.value ? "selected" : ""} onClick={() => props.onChange(option.value)}>{option.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function StatCard(props: { label: string; value: string; unit?: string; trend?: string; trendKind?: "up" | "down" | "plain" | "warn"; bars?: number[]; barColor?: string }) {
+  return (
+    <div className="v2-stat-card">
+      <div className="v2-stat-label">{props.label}</div>
+      <div className="v2-stat-value">{props.value}{props.unit ? <span className="v2-stat-unit">{props.unit}</span> : null}</div>
+      <div className="v2-stat-foot">
+        {props.trend ? <span className={`v2-stat-trend ${props.trendKind ?? "plain"}`}>{props.trend}</span> : <span />}
+        {props.bars && props.bars.length > 0 ? <MiniBars values={props.bars} color={props.barColor ?? "var(--accent)"} /> : null}
+      </div>
+    </div>
+  );
+}
+
+function MiniBars(props: { values: number[]; color: string }) {
+  const max = Math.max(...props.values, 0);
+  if (max <= 0) return <div className="v2-minibars"><span className="v2-minibars-flat" /></div>;
+  return (
+    <div className="v2-minibars">
+      {props.values.map((value, index) => (
+        <span key={index} style={{ height: Math.max(2, (value / max) * 20), background: props.color }} />
+      ))}
+    </div>
+  );
+}
+
+export interface MenuItem { label: string; danger?: boolean; onSelect: () => void; }
+
+export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDown = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) props.onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose(); };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => { window.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey); };
+  }, [props]);
+  return (
+    <div ref={ref} className="v2-menu" style={{ left: props.x, top: props.y }} role="menu">
+      {props.items.map((item, index) => (
+        <button key={index} type="button" role="menuitem" className={item.danger ? "danger" : ""} onClick={() => { props.onClose(); item.onSelect(); }}>{item.label}</button>
+      ))}
+    </div>
+  );
+}
+
+export function Sheet(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number }) {
+  const sheetRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { props.onClose(); return; }
+      if (event.key !== "Tab") return;
+      const focusable = sheetRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      if (!focusable?.length) return;
+      const first = focusable[0]; const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [props]);
+  return (
+    <div className="v2-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) props.onClose(); }}>
+      <div ref={sheetRef} className="v2-sheet" style={{ width: props.width ?? 560 }} role="dialog" aria-modal="true" aria-label={props.title}>
+        <header className="v2-sheet-header">
+          <h2>{props.title}</h2>
+          <button type="button" className="v2-icon-btn" onClick={props.onClose} aria-label="关闭"><X size={16} /></button>
+        </header>
+        <div className="v2-sheet-body">{props.children}</div>
+        {props.footer ? <footer className="v2-sheet-footer">{props.footer}</footer> : null}
+      </div>
+    </div>
+  );
+}
+
+export function ConfirmDialog(props: { title: string; message: string; confirmLabel: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <Sheet title={props.title} onClose={props.onCancel} width={380}
+      footer={<>
+        <SecondaryButton onClick={props.onCancel} height={34}>取消</SecondaryButton>
+        <button type="button" className={`v2-btn ${props.danger ? "v2-btn-danger" : "v2-btn-primary"}`} style={{ height: 34 }} onClick={props.onConfirm}>{props.confirmLabel}</button>
+      </>}>
+      <p className="v2-dialog-message">{props.message}</p>
+    </Sheet>
+  );
+}
+
+export function PromptDialog(props: { title: string; placeholder?: string; initialValue?: string; confirmLabel: string; onConfirm: (value: string) => void; onCancel: () => void }) {
+  const [value, setValue] = useState(props.initialValue ?? "");
+  const submit = () => { if (value.trim()) props.onConfirm(value.trim()); };
+  return (
+    <Sheet title={props.title} onClose={props.onCancel} width={380}
+      footer={<>
+        <SecondaryButton onClick={props.onCancel} height={34}>取消</SecondaryButton>
+        <PrimaryButton onClick={submit} disabled={!value.trim()} height={34}>{props.confirmLabel}</PrimaryButton>
+      </>}>
+      <input
+        className="v2-input" autoFocus value={value} placeholder={props.placeholder}
+        onChange={event => setValue(event.target.value)}
+        onKeyDown={event => { if (event.key === "Enter") submit(); }}
+      />
+    </Sheet>
+  );
+}
+
+export function DotLabel(props: { color?: string; label: string; muted?: boolean; prefix?: string }) {
+  return (
+    <span className={`v2-dot-label${props.muted ? " muted" : ""}`}>
+      {props.color ? <span className="v2-dot" style={{ background: props.color }} /> : null}
+      {props.prefix ? <span className="v2-dot-prefix">{props.prefix}</span> : null}
+      <span className="v2-dot-text">{props.label}</span>
+    </span>
+  );
+}
