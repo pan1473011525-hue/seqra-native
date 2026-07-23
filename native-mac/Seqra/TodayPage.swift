@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
@@ -436,18 +437,15 @@ struct TodayPage: View {
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .help("查看\(metric.title)对应任务")
         // 明细层固定贴在卡片上方，避免第二张卡因系统自动锚定而向窗口外侧展开。
-        .popover(
-            isPresented: weeklyMetricPopoverBinding(metric),
-            attachmentAnchor: .rect(.bounds),
-            arrowEdge: .bottom
-        ) {
-            TaskMetricPopover(
+        .background(
+            AboveTaskMetricPopover(
+                isPresented: weeklyMetricPopoverBinding(metric),
                 title: metric.title,
                 color: metric.color,
                 tasks: tasks.sorted { $0.end < $1.end },
                 spaces: store.spaces
             )
-        }
+        )
     }
 
     private func weeklyMetricPopoverBinding(_ metric: TodayWeeklyMetric) -> Binding<Bool> {
@@ -627,6 +625,102 @@ private enum TodayWeeklyMetric: Hashable {
         case .weeklyProgress, .focusStreak: return SeqraTheme.accent
         case .weeklyDone, .todayDone: return SeqraTheme.success
         case .weeklyOverdue: return SeqraTheme.danger
+        }
+    }
+}
+
+/// 统计卡明细使用 AppKit 明确指定 `.maxY` 作为停靠边，始终从卡片上方展开。
+/// SwiftUI 的系统 popover 在滚动容器内会偶发自动翻转到下方，导致卡片靠近窗口底部时越界。
+private struct AboveTaskMetricPopover: NSViewRepresentable {
+    @Binding var isPresented: Bool
+    let title: String
+    let color: Color
+    let tasks: [PlannerTask]
+    let spaces: [ProjectRecord]
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        context.coordinator.update(
+            hostView: view,
+            isPresented: isPresented,
+            title: title,
+            color: color,
+            tasks: tasks,
+            spaces: spaces,
+            dismiss: { isPresented = false }
+        )
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.update(
+            hostView: nsView,
+            isPresented: isPresented,
+            title: title,
+            color: color,
+            tasks: tasks,
+            spaces: spaces,
+            dismiss: { isPresented = false }
+        )
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, NSPopoverDelegate {
+        private let popover = NSPopover()
+        private var dismiss: (() -> Void)?
+
+        override init() {
+            super.init()
+            popover.behavior = .transient
+            popover.animates = true
+            popover.delegate = self
+        }
+
+        func update(
+            hostView: NSView,
+            isPresented: Bool,
+            title: String,
+            color: Color,
+            tasks: [PlannerTask],
+            spaces: [ProjectRecord],
+            dismiss: @escaping () -> Void
+        ) {
+            self.dismiss = dismiss
+            popover.contentViewController = NSHostingController(
+                rootView: TaskMetricPopover(title: title, color: color, tasks: tasks, spaces: spaces)
+            )
+
+            guard isPresented else {
+                if popover.isShown { popover.performClose(nil) }
+                return
+            }
+
+            // 视图初次加入窗口前没有有效坐标；下一轮 RunLoop 重试即可稳定向上定位。
+            guard hostView.window != nil else {
+                DispatchQueue.main.async { [weak self, weak hostView] in
+                    guard let self, let hostView else { return }
+                    self.update(
+                        hostView: hostView,
+                        isPresented: isPresented,
+                        title: title,
+                        color: color,
+                        tasks: tasks,
+                        spaces: spaces,
+                        dismiss: dismiss
+                    )
+                }
+                return
+            }
+
+            guard !popover.isShown else { return }
+            // `.maxY` 为控件的上缘，popover 因此只能从卡片上方出现。
+            popover.show(relativeTo: hostView.bounds, of: hostView, preferredEdge: .maxY)
+        }
+
+        func popoverDidClose(_ notification: Notification) {
+            dismiss?()
         }
     }
 }
