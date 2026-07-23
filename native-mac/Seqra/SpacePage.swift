@@ -44,6 +44,9 @@ struct SpacePage: View {
     /// 画布缩放独立于任务数据，仅影响当前工作区的观察尺度。
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
+    /// The actively highlighted canvas drop target. This is presentation-only;
+    /// assignment is still validated by PlannerStore before it reaches SQLite.
+    @State private var canvasDropTargetKey: String?
 
     // MARK: - 画布几何常量
 
@@ -176,16 +179,39 @@ struct SpacePage: View {
     }
 
     private func tasksFor(_ module: SpaceModuleRecord) -> [PlannerTask] {
-        store.executionTasks()
+        presentationSorted(store.executionTasks()
             .filter { !$0.isDeleted && $0.spaceModuleID == module.id }
-            .sorted { $0.order < $1.order }
+        )
     }
 
     /// 归属 Space 但未选分支的任务（P0-8，"未分配分支"列/区）。
     private func unassignedTasks(for space: ProjectRecord) -> [PlannerTask] {
-        store.executionTasks()
+        presentationSorted(store.executionTasks()
             .filter { !$0.isDeleted && $0.spaceID == space.id && $0.spaceModuleID == nil }
-            .sorted { $0.order < $1.order }
+        )
+    }
+
+    /// Canvas order is intentionally semantic rather than manually sortable:
+    /// all unfinished work remains visible first, with completed tasks grouped
+    /// below it. Existing order keeps each group stable between refreshes.
+    private func presentationSorted(_ tasks: [PlannerTask]) -> [PlannerTask] {
+        tasks.sorted { lhs, rhs in
+            let lhsGroup = lhs.status == .done ? 1 : 0
+            let rhsGroup = rhs.status == .done ? 1 : 0
+            if lhsGroup != rhsGroup { return lhsGroup < rhsGroup }
+            if lhs.order != rhs.order { return lhs.order < rhs.order }
+            return lhs.createdAt < rhs.createdAt
+        }
+    }
+
+    private func canvasDropKey(moduleID: UUID?) -> String {
+        moduleID?.uuidString ?? "unassigned"
+    }
+
+    private func acceptCanvasDrop(_ values: [String], spaceID: UUID, moduleID: UUID?) -> Bool {
+        guard let rawID = values.first, let taskID = UUID(uuidString: rawID) else { return false }
+        store.moveTask(taskID, within: spaceID, toModuleID: moduleID)
+        return true
     }
 
     private var unclassifiedTasks: [PlannerTask] {
@@ -474,6 +500,7 @@ struct SpacePage: View {
                         canvasScaleAtGestureStart = canvasScale
                     }
             )
+            .animation(.easeOut(duration: 0.22), value: store.tasks)
         }
     }
 
@@ -584,6 +611,7 @@ struct SpacePage: View {
         let color = SeqraTheme.branchHeaderColor(at: index)
         let tasks = tasksFor(module)
         let done = tasks.filter { $0.status == .done }.count
+        let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: module.id)
         return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
@@ -607,13 +635,27 @@ struct SpacePage: View {
         }
         .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(isDropTarget ? color.opacity(0.12) : SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .overlay {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                .strokeBorder(isDropTarget ? color.opacity(0.72) : .clear, lineWidth: isDropTarget ? 1.5 : 0)
+        }
+        .scaleEffect(isDropTarget ? 1.01 : 1)
+        .animation(.easeOut(duration: 0.18), value: isDropTarget)
+        .dropDestination(for: String.self, action: { values, _ in
+            acceptCanvasDrop(values, spaceID: space.id, moduleID: module.id)
+        }, isTargeted: { isTargeted in
+            withAnimation(.easeOut(duration: 0.16)) {
+                canvasDropTargetKey = isTargeted ? canvasDropKey(moduleID: module.id) : nil
+            }
+        })
     }
 
     /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
     private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
         let color = SeqraTheme.textSecondary
         let done = tasks.filter { $0.status == .done }.count
+        let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: nil)
         return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
@@ -632,7 +674,20 @@ struct SpacePage: View {
         }
         .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(isDropTarget ? color.opacity(0.12) : SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .overlay {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                .strokeBorder(isDropTarget ? color.opacity(0.72) : .clear, lineWidth: isDropTarget ? 1.5 : 0)
+        }
+        .scaleEffect(isDropTarget ? 1.01 : 1)
+        .animation(.easeOut(duration: 0.18), value: isDropTarget)
+        .dropDestination(for: String.self, action: { values, _ in
+            acceptCanvasDrop(values, spaceID: space.id, moduleID: nil)
+        }, isTargeted: { isTargeted in
+            withAnimation(.easeOut(duration: 0.16)) {
+                canvasDropTargetKey = isTargeted ? canvasDropKey(moduleID: nil) : nil
+            }
+        })
     }
 
     /// 项目卡：对应分支色的低饱和磨砂材质，和白底任务卡形成稳定层级。
@@ -765,6 +820,7 @@ struct SpacePage: View {
             .contentShape(RoundedRectangle(cornerRadius: canvasValue(10)))
         }
         .buttonStyle(.plain)
+        .draggable(task.id.uuidString)
         .contextMenu { taskContextMenu(task) }
     }
 
@@ -807,7 +863,7 @@ struct SpacePage: View {
     private func toggleTaskDone(_ task: PlannerTask) {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
-        store.updateTask(updated)
+        store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
         if appState.selectedTask?.id == task.id {
             appState.selectTask(updated)
         }

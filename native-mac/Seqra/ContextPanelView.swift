@@ -388,7 +388,7 @@ struct ContextPanelView: View {
     private func toggleStep(_ step: PlannerTask) {
         var updated = step
         updated.status = step.status == .done ? .todo : .done
-        store.updateTask(updated)
+        store.updateTask(updated, actionName: step.status == .done ? "标记子任务为未完成" : "完成子任务")
     }
 
     private func addStep(to parent: PlannerTask) {

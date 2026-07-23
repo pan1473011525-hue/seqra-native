@@ -51,6 +51,20 @@ struct SeqraApp: App {
                 }
                 .keyboardShortcut("n", modifiers: [.command])
             }
+
+            CommandGroup(replacing: .undoRedo) {
+                Button(store.undoActionName.map { "撤回：\($0)" } ?? "撤回") {
+                    store.undoLastOperation()
+                }
+                .keyboardShortcut("z", modifiers: [.command])
+                .disabled(!store.canUndo)
+
+                Button(store.redoActionName.map { "重做：\($0)" } ?? "重做") {
+                    store.redoLastOperation()
+                }
+                .keyboardShortcut("z", modifiers: [.command, .shift])
+                .disabled(!store.canRedo)
+            }
         }
 
         Window("设置", id: "settings") {
