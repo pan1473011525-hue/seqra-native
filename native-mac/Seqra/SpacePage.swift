@@ -1188,9 +1188,6 @@ struct BranchCreateSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { isPresented = false }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)
@@ -1263,9 +1260,6 @@ struct SpaceEditSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -1397,9 +1391,6 @@ struct BranchAddTaskSheet: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
-                Button("取消") { dismiss() }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)

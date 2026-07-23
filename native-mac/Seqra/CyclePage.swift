@@ -14,6 +14,7 @@ struct CyclePage: View {
 
     @State private var trashTarget: PlannerTask?
     @State private var statusFilter: GanttStatusFilter = .all
+    @State private var selectedMetric: TaskMetricFilter?
 
     /// 甘特任务状态筛选（全部 / 未完成 / 已完成）。
     private enum GanttStatusFilter: String, CaseIterable, Identifiable {
@@ -177,7 +178,7 @@ struct CyclePage: View {
         let remaining = max(current.total - current.done, 0)
 
         return HStack(spacing: SeqraTheme.spacing12) {
-            CycleStatCard(
+            metricCard(.progress) { CycleStatCard(
                 label: "本期目标进度",
                 value: "\(Int((rate * 100).rounded()))",
                 unit: "%",
@@ -185,28 +186,47 @@ struct CyclePage: View {
                         rateDiff > 0 ? SeqraTheme.success : rateDiff < 0 ? SeqraTheme.danger : SeqraTheme.textTertiary),
                 bars: dailySeries { day in dailyDoneCount(on: day) },
                 barColor: SeqraTheme.accent
-            )
-            CycleStatCard(
+            ) }
+            metricCard(.done) { CycleStatCard(
                 label: "完成任务",
                 value: "\(current.done)/\(current.total)",
                 trend: ("剩余 \(remaining) 个", SeqraTheme.textTertiary),
                 bars: dailySeries { day in dailyDoneCount(on: day) },
                 barColor: SeqraTheme.warning
-            )
-            CycleStatCard(
+            ) }
+            metricCard(.total) { CycleStatCard(
                 label: "本期任务总数",
                 value: "\(current.total)",
                 unit: "个",
                 bars: dailySeries { day in dailyTaskCount(on: day) },
                 barColor: SeqraTheme.info
-            )
-            CycleStatCard(
+            ) }
+            metricCard(.overdue) { CycleStatCard(
                 label: "逾期",
                 value: "\(current.overdue)",
                 unit: "个",
                 valueColor: current.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textTertiary
-            )
+            ) }
         }
+    }
+
+    private func metricCard<Content: View>(_ metric: TaskMetricFilter, @ViewBuilder content: () -> Content) -> some View {
+        Button { selectedMetric = metric } label: { content() }
+            .buttonStyle(.plain)
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .help("查看\(metric.title)对应任务")
+            .popover(isPresented: metricPopoverBinding(metric), arrowEdge: .bottom) {
+                TaskMetricPopover(
+                    title: metric.title,
+                    color: metric.color,
+                    tasks: metric.tasks(in: rangeTasks, today: today),
+                    spaces: store.spaces
+                )
+            }
+    }
+
+    private func metricPopoverBinding(_ metric: TaskMetricFilter) -> Binding<Bool> {
+        Binding(get: { selectedMetric == metric }, set: { if !$0 { selectedMetric = nil } })
     }
 
     /// 范围内逐日数据 → 归一化柱图序列（超过 14 天聚合为桶，最多 14 根）。

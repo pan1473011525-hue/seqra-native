@@ -13,6 +13,7 @@ struct DataPage: View {
     @EnvironmentObject private var appState: AppState
     @State private var reportText: String?
     @State private var showCopiedToast = false
+    @State private var selectedMetric: TaskMetricFilter?
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var today: Date { Date().startOfDay }
@@ -127,31 +128,50 @@ struct DataPage: View {
         let rate = stats.total > 0 ? Int((Double(stats.done) / Double(stats.total) * 100).rounded()) : 0
 
         return HStack(spacing: SeqraTheme.spacing12) {
-            StatCard(
+            metricCard(.total) { StatCard(
                 label: "任务总数",
                 value: "\(stats.total)",
                 unit: "个",
                 trend: StatCard.Trend("本\(appState.cycleMode.currentPeriodTitle)范围", color: SeqraTheme.textTertiary)
-            )
-            StatCard(
+            ) }
+            metricCard(.done) { StatCard(
                 label: "已完成",
                 value: "\(stats.done)",
                 unit: "个",
                 trend: StatCard.Trend("剩余 \(max(stats.total - stats.done, 0)) 个", color: SeqraTheme.textTertiary)
-            )
-            StatCard(
+            ) }
+            metricCard(.progress) { StatCard(
                 label: "完成率",
                 value: "\(rate)",
                 unit: "%",
                 trend: StatCard.Trend(rate >= 60 ? "进展良好" : "继续加油", color: rate >= 60 ? SeqraTheme.success : SeqraTheme.warning)
-            )
-            StatCard(
+            ) }
+            metricCard(.overdue) { StatCard(
                 label: "逾期",
                 value: "\(stats.overdue)",
                 unit: "个",
                 trend: StatCard.Trend(stats.overdue > 0 ? "需要关注" : "无逾期", color: stats.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textTertiary)
-            )
+            ) }
         }
+    }
+
+    private func metricCard<Content: View>(_ metric: TaskMetricFilter, @ViewBuilder content: () -> Content) -> some View {
+        Button { selectedMetric = metric } label: { content() }
+            .buttonStyle(.plain)
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .help("查看\(metric.title)对应任务")
+            .popover(isPresented: metricPopoverBinding(metric), arrowEdge: .bottom) {
+                TaskMetricPopover(
+                    title: metric.title,
+                    color: metric.color,
+                    tasks: metric.tasks(in: rangeTasks, today: today),
+                    spaces: store.spaces
+                )
+            }
+    }
+
+    private func metricPopoverBinding(_ metric: TaskMetricFilter) -> Binding<Bool> {
+        Binding(get: { selectedMetric == metric }, set: { if !$0 { selectedMetric = nil } })
     }
 
     // MARK: - §2.7 状态分布（横向堆叠条 + 图例行）
@@ -427,6 +447,119 @@ struct DataPage: View {
     }
 
     private func monthDay(_ date: Date) -> String {
+        let calendar = Calendar.planner
+        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
+    }
+}
+
+/// 周期与数据页共享的统计明细筛选。卡片只负责聚合，点击后用此筛选还原对应任务。
+@MainActor
+enum TaskMetricFilter: Hashable {
+    case total, done, progress, overdue
+
+    var title: String {
+        switch self {
+        case .total: return "任务总数"
+        case .done: return "已完成任务"
+        case .progress: return "完成率明细"
+        case .overdue: return "逾期任务"
+        }
+    }
+
+    var color: Color {
+        switch self {
+        case .total: return SeqraTheme.info
+        case .done: return SeqraTheme.success
+        case .progress: return SeqraTheme.accent
+        case .overdue: return SeqraTheme.danger
+        }
+    }
+
+    func tasks(in tasks: [PlannerTask], today: Date) -> [PlannerTask] {
+        tasks.filter { task in
+            switch self {
+            case .total, .progress: return true
+            case .done: return task.status == .done
+            case .overdue: return task.status != .done && task.end.startOfDay < today.startOfDay
+            }
+        }
+        .sorted { $0.end < $1.end }
+    }
+}
+
+/// 统计卡的轻量明细层：只解释数字来源，不改变页面路由或当前筛选。
+@MainActor
+struct TaskMetricPopover: View {
+    let title: String
+    let color: Color
+    let tasks: [PlannerTask]
+    let spaces: [ProjectRecord]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Circle().fill(color).frame(width: 8, height: 8)
+                Text(title)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Text("\(tasks.count) 项")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            if tasks.isEmpty {
+                Text("当前范围内没有对应任务")
+                    .font(.system(size: 12))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .frame(maxWidth: .infinity, minHeight: 84)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(tasks) { task in
+                            taskRow(task)
+                            if task.id != tasks.last?.id {
+                                Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+                            }
+                        }
+                    }
+                }
+                .frame(maxHeight: 260)
+            }
+        }
+        .frame(width: 300)
+        .background(SeqraTheme.panelBackground)
+    }
+
+    private func taskRow(_ task: PlannerTask) -> some View {
+        HStack(spacing: 10) {
+            Circle().fill(SeqraTheme.statusColor(task.status)).frame(width: 7, height: 7)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(task.title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .lineLimit(1)
+                Text("\(spaceName(for: task)) · 截止 \(dateText(task.end)) · \(task.status.rawValue)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
+    }
+
+    private func spaceName(for task: PlannerTask) -> String {
+        guard let id = task.spaceID else { return "暂不分类" }
+        return spaces.first(where: { $0.id == id })?.name ?? "暂不分类"
+    }
+
+    private func dateText(_ date: Date) -> String {
         let calendar = Calendar.planner
         return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
     }
