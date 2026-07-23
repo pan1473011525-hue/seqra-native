@@ -195,6 +195,6 @@ struct TaskPage: View {
     private func toggleCompletion(_ task: PlannerTask) {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
-        store.updateTask(updated)
+        store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
     }
 }

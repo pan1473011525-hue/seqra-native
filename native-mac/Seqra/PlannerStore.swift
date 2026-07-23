@@ -4,6 +4,15 @@ import Foundation
 final class PlannerStore: ObservableObject {
     @Published var tasks: [PlannerTask] = []
 
+    /// Global, session-only history. We deliberately store minimal task snapshots
+    /// rather than a database snapshot, so undo never overwrites unrelated sync
+    /// changes that may have arrived after the original action.
+    @Published private(set) var undoActionName: String?
+    @Published private(set) var redoActionName: String?
+    private var undoHistory: [TaskHistoryEntry] = []
+    private var redoHistory: [TaskHistoryEntry] = []
+    private let historyLimit = 20
+
     // MARK: - Seqra 2.0 Workspace State
 
     /// Product-level Spaces. Persisted in the projects table.
@@ -66,15 +75,30 @@ final class PlannerStore: ObservableObject {
         // a failed write cannot leave a phantom item in the in-memory list.
         guard persistTasks({ try $0.saveTask(stamped) }) else { return }
         tasks.append(stamped)
+        registerHistory(.init(name: stamped.parentTaskID == nil ? "新建任务" : "新建子任务", before: [stamped.id: nil], after: [stamped.id: stamped]))
     }
 
-    func updateTask(_ task: PlannerTask) {
+    func updateTask(_ task: PlannerTask, actionName: String = "编辑任务") {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        let previous = tasks[index]
         var stamped = task
         stamp(&stamped)
         normalizeDates(&stamped)
         guard persistTasks({ try $0.saveTask(stamped) }) else { return }
         tasks[index] = stamped
+        registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
+    }
+
+    /// Changes a task's branch within its current Space. A nil module represents
+    /// the visible "未分配分支" column; cross-Space drops are intentionally rejected.
+    func moveTask(_ taskID: UUID, within spaceID: UUID, toModuleID moduleID: UUID?) {
+        guard let task = tasks.first(where: { $0.id == taskID && !$0.isDeleted && $0.spaceID == spaceID }) else { return }
+        guard task.spaceModuleID != moduleID else { return }
+        guard moduleID == nil || spaceModules.contains(where: { $0.id == moduleID && $0.spaceID == spaceID && $0.deletedAt == nil }) else { return }
+        let destination = moduleID.flatMap { id in spaceModules.first(where: { $0.id == id })?.name } ?? "未分配分支"
+        var updated = task
+        updated.spaceModuleID = moduleID
+        updateTask(updated, actionName: "移动任务至「\(destination)」")
     }
 
     /// 写入层兜底（K1）：归一化起止日期，保证 end >= start。
@@ -116,6 +140,7 @@ final class PlannerStore: ObservableObject {
         let affectedIDs = Set([task.id] + tasks
             .filter { $0.parentTaskID == task.id && !$0.isDeleted }
             .map(\.id))
+        let previous = Dictionary(uniqueKeysWithValues: tasks.filter { affectedIDs.contains($0.id) }.map { ($0.id, Optional($0)) })
         var updated = tasks.filter { affectedIDs.contains($0.id) }
         for itemIndex in updated.indices {
             updated[itemIndex].deletedAt = now
@@ -127,6 +152,7 @@ final class PlannerStore: ObservableObject {
                 tasks[taskIndex] = item
             }
         }
+        registerHistory(.init(name: task.parentTaskID == nil ? "移入回收站" : "移除子任务", before: previous, after: Dictionary(uniqueKeysWithValues: updated.map { ($0.id, Optional($0)) })))
     }
 
     func restore(_ task: PlannerTask) {
@@ -137,6 +163,7 @@ final class PlannerStore: ObservableObject {
         let affectedIDs = Set([task.id] + tasks
             .filter { $0.parentTaskID == task.id && $0.isDeleted }
             .map(\.id))
+        let previous = Dictionary(uniqueKeysWithValues: tasks.filter { affectedIDs.contains($0.id) }.map { ($0.id, Optional($0)) })
         var updated = tasks.filter { affectedIDs.contains($0.id) }
         for itemIndex in updated.indices {
             updated[itemIndex].deletedAt = nil
@@ -148,6 +175,24 @@ final class PlannerStore: ObservableObject {
                 tasks[taskIndex] = item
             }
         }
+        registerHistory(.init(name: task.parentTaskID == nil ? "恢复任务" : "恢复子任务", before: previous, after: Dictionary(uniqueKeysWithValues: updated.map { ($0.id, Optional($0)) })))
+    }
+
+    var canUndo: Bool { !undoHistory.isEmpty }
+    var canRedo: Bool { !redoHistory.isEmpty }
+
+    func undoLastOperation() {
+        guard let entry = undoHistory.last, applyHistory(entry.before) else { return }
+        undoHistory.removeLast()
+        redoHistory.append(entry)
+        refreshHistoryLabels()
+    }
+
+    func redoLastOperation() {
+        guard let entry = redoHistory.last, applyHistory(entry.after) else { return }
+        redoHistory.removeLast()
+        undoHistory.append(entry)
+        refreshHistoryLabels()
     }
 
     func permanentlyDelete(_ task: PlannerTask) {
@@ -166,6 +211,62 @@ final class PlannerStore: ObservableObject {
             return true
         } catch {
             NSLog("Incremental task save failed; preserving database and reloading: \(String(reflecting: error))")
+            load()
+            refreshDatabaseChangeToken()
+            return false
+        }
+    }
+
+    // MARK: - Session Undo / Redo
+
+    private struct TaskHistoryEntry {
+        let name: String
+        /// `nil` means the task did not exist at that point in history.
+        let before: [UUID: PlannerTask?]
+        let after: [UUID: PlannerTask?]
+    }
+
+    private func registerHistory(_ entry: TaskHistoryEntry) {
+        undoHistory.append(entry)
+        if undoHistory.count > historyLimit { undoHistory.removeFirst() }
+        redoHistory.removeAll()
+        refreshHistoryLabels()
+    }
+
+    private func refreshHistoryLabels() {
+        undoActionName = undoHistory.last?.name
+        redoActionName = redoHistory.last?.name
+    }
+
+    /// Applies a task-only snapshot without registering a new action. Every
+    /// restored task is stamped as a fresh local update, preserving the normal
+    /// SQLite and LAN-sync versioning contract.
+    @discardableResult
+    private func applyHistory(_ snapshot: [UUID: PlannerTask?]) -> Bool {
+        let removals = Set(snapshot.compactMap { id, task in task == nil ? id : nil })
+        var saved: [PlannerTask] = []
+        for (_, savedTask) in snapshot {
+            guard var task = savedTask else { continue }
+            stamp(&task)
+            normalizeDates(&task)
+            saved.append(task)
+        }
+
+        do {
+            if !removals.isEmpty { try repository.permanentlyDeleteTasks(ids: removals) }
+            if !saved.isEmpty { try repository.saveTasks(saved) }
+            tasks.removeAll { removals.contains($0.id) }
+            for task in saved {
+                if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                    tasks[index] = task
+                } else {
+                    tasks.append(task)
+                }
+            }
+            refreshDatabaseChangeToken()
+            return true
+        } catch {
+            NSLog("History action failed; reloading persisted state: \(String(reflecting: error))")
             load()
             refreshDatabaseChangeToken()
             return false
