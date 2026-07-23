@@ -49,9 +49,8 @@ struct SpacePage: View {
     @State private var canvasOffset = CGSize.zero
     @State private var canvasOffsetAtPanStart = CGSize.zero
     @State private var isPanningCanvas = false
+    @State private var isSpacePanActive = false
     @State private var canvasCenterRequest = 0
-    /// 由画布上报、由空间中部容器消费；全览永远不参与画布的坐标和裁剪。
-    @State private var canvasOverview = CanvasOverviewSnapshot()
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -341,24 +340,11 @@ struct SpacePage: View {
         VStack(spacing: 0) {
             detailHeader(space: space)
             if viewMode == .canvas {
-                canvasView(space: space)
+                canvasHost(space: space)
             } else {
                 listView(space: space)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if viewMode == .canvas, canvasOverview.branchCount > 0 {
-                CanvasOverviewMap(
-                    branchCount: canvasOverview.branchCount,
-                    contentSize: canvasOverview.contentSize,
-                    viewportSize: canvasOverview.viewportSize,
-                    canvasOffset: canvasOverview.canvasOffset
-                )
-                .padding(SeqraTheme.spacing16)
-                .allowsHitTesting(false)
-            }
-        }
-        .onPreferenceChange(CanvasOverviewPreferenceKey.self) { canvasOverview = $0 }
     }
 
     private func detailHeader(space: ProjectRecord) -> some View {
@@ -464,7 +450,50 @@ struct SpacePage: View {
 
     // MARK: - 画布视图
 
-    private func canvasView(space: ProjectRecord) -> some View {
+    private func canvasHost(space: ProjectRecord) -> some View {
+        let metrics = canvasMetrics(for: space)
+
+        return GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                canvasView(space: space, viewportSize: proxy.size)
+            }
+            .overlay(alignment: .bottomTrailing) {
+                CanvasOverviewMap(
+                    branchCount: metrics.branchCount,
+                    contentSize: metrics.contentSize,
+                    viewportSize: proxy.size,
+                    canvasOffset: canvasOffset,
+                    onNavigate: { worldPoint in
+                        canvasOffset = CGSize(
+                            width: proxy.size.width / 2 - worldPoint.x,
+                            height: proxy.size.height / 2 - worldPoint.y
+                        )
+                    }
+                )
+                .padding(SeqraTheme.spacing16)
+            }
+            .background(
+                CanvasInputMonitor(
+                    isSpacePanActive: $isSpacePanActive,
+                    onPan: { delta in
+                        canvasOffset.width += delta.width
+                        canvasOffset.height += delta.height
+                    },
+                    onZoomIn: { canvasScale = min(1.6, canvasScale + 0.1) },
+                    onZoomOut: { canvasScale = max(0.5, canvasScale - 0.1) },
+                    onResetZoom: { canvasScale = 1 },
+                    onCenter: { canvasCenterRequest += 1 }
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            )
+            .highPriorityGesture(
+                canvasSpacePanGesture,
+                including: isSpacePanActive ? .all : .gesture
+            )
+        }
+    }
+
+    private func canvasView(space: ProjectRecord, viewportSize: CGSize) -> some View {
         let modules = modulesFor(space)
         let unassigned = unassignedTasks(for: space)
         let columnCount = modules.count + (unassigned.isEmpty ? 0 : 1)
@@ -481,8 +510,7 @@ struct SpacePage: View {
         // 任务卡为内容驱动高度；这是无限画布上结构本身的实际范围，而非滚动边界。
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
-        return GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
                 // 放在内容后方：只在空白画布上接管拖动，任务卡自身的拖拽归属交互不受影响。
                 Color.clear
                     .contentShape(Rectangle())
@@ -528,15 +556,6 @@ struct SpacePage: View {
 
             }
             .clipped()
-            .preference(
-                key: CanvasOverviewPreferenceKey.self,
-                value: CanvasOverviewSnapshot(
-                    branchCount: stackColumnCount,
-                    contentSize: CGSize(width: contentWidth, height: contentHeight),
-                    viewportSize: proxy.size,
-                    canvasOffset: canvasOffset
-                )
-            )
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -552,15 +571,49 @@ struct SpacePage: View {
                     }
             )
             .onAppear {
-                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
             }
             .onChange(of: space.id) {
-                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
             }
             .onChange(of: canvasCenterRequest) {
-                canvasOffset = canvasCenteredOffset(viewportSize: proxy.size, contentSize: CGSize(width: contentWidth, height: contentHeight))
+                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
             }
-        }
+    }
+
+    private var canvasSpacePanGesture: some Gesture {
+        DragGesture(minimumDistance: 1)
+            .onChanged { value in
+                guard isSpacePanActive else { return }
+                if !isPanningCanvas {
+                    canvasOffsetAtPanStart = canvasOffset
+                    isPanningCanvas = true
+                }
+                canvasOffset = CGSize(
+                    width: canvasOffsetAtPanStart.width + value.translation.width,
+                    height: canvasOffsetAtPanStart.height + value.translation.height
+                )
+            }
+            .onEnded { _ in
+                if isSpacePanActive {
+                    isPanningCanvas = false
+                }
+            }
+    }
+
+    private func canvasMetrics(for space: ProjectRecord) -> CanvasMetrics {
+        let modules = modulesFor(space)
+        let unassigned = unassignedTasks(for: space)
+        let branchCount = modules.count + (unassigned.isEmpty ? 0 : 1) + 1
+        let stackWidth = CGFloat(branchCount) * columnWidth + CGFloat(max(0, branchCount - 1)) * columnSpacing
+        let largestColumn = max(modules.map { tasksFor($0).count }.max() ?? 0, unassigned.count)
+        return CanvasMetrics(
+            branchCount: branchCount,
+            contentSize: CGSize(
+                width: max(stackWidth, rootCardWidth),
+                height: max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
+            )
+        )
     }
 
     private func canvasCenteredOffset(viewportSize: CGSize, contentSize: CGSize) -> CGSize {
@@ -1523,23 +1576,11 @@ extension PlannerStore {
     }
 }
 
-// MARK: - 画布全览 / 视口追踪
+// MARK: - 画布全览 / 输入
 
-/// 画布结构与视区的轻量快照。它以 preference 上报给空间中部容器，
-/// 让全览固定在中部区域右下角，而不是随着无边界画布一起移动。
-private struct CanvasOverviewSnapshot: Equatable {
-    var branchCount = 0
-    var contentSize = CGSize.zero
-    var viewportSize = CGSize.zero
-    var canvasOffset = CGSize.zero
-}
-
-private struct CanvasOverviewPreferenceKey: PreferenceKey {
-    static let defaultValue = CanvasOverviewSnapshot()
-
-    static func reduce(value: inout CanvasOverviewSnapshot, nextValue: () -> CanvasOverviewSnapshot) {
-        value = nextValue()
-    }
+private struct CanvasMetrics {
+    let branchCount: Int
+    let contentSize: CGSize
 }
 
 private struct CanvasViewportState: Equatable {
@@ -1555,6 +1596,7 @@ private struct CanvasOverviewMap: View {
     let contentSize: CGSize
     let viewportSize: CGSize
     let canvasOffset: CGSize
+    let onNavigate: (CGPoint) -> Void
 
     var body: some View {
         GeometryReader { proxy in
@@ -1621,6 +1663,23 @@ private struct CanvasOverviewMap: View {
 
                 context.fill(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.cardBackground.opacity(0.28)))
                 context.stroke(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.accent.opacity(0.68)), lineWidth: 1)
+            }
+            .overlay {
+                Color.clear
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                let x = min(drawingRect.maxX, max(drawingRect.minX, value.location.x))
+                                let y = min(drawingRect.maxY, max(drawingRect.minY, value.location.y))
+                                onNavigate(
+                                    CGPoint(
+                                        x: worldRect.minX + (x - drawingRect.minX) / scale,
+                                        y: worldRect.minY + (y - drawingRect.minY) / scale
+                                    )
+                                )
+                            }
+                    )
             }
         }
         .frame(width: 156, height: 106)
@@ -1833,6 +1892,136 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
             default:
                 return event
             }
+        }
+    }
+}
+
+/// 仅在画布宿主存在时注册的本地输入处理器。它不会安装在侧栏、列表或详情面板中。
+private struct CanvasInputMonitor: NSViewRepresentable {
+    @Binding var isSpacePanActive: Bool
+    let onPan: (CGSize) -> Void
+    let onZoomIn: () -> Void
+    let onZoomOut: () -> Void
+    let onResetZoom: () -> Void
+    let onCenter: () -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        context.coordinator.attach(to: view)
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.isSpacePanActive = { self.isSpacePanActive = $0 }
+        context.coordinator.onPan = onPan
+        context.coordinator.onZoomIn = onZoomIn
+        context.coordinator.onZoomOut = onZoomOut
+        context.coordinator.onResetZoom = onResetZoom
+        context.coordinator.onCenter = onCenter
+        context.coordinator.attach(to: nsView)
+    }
+
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        coordinator.stop()
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    final class Coordinator {
+        var isSpacePanActive: ((Bool) -> Void)?
+        var onPan: ((CGSize) -> Void)?
+        var onZoomIn: (() -> Void)?
+        var onZoomOut: (() -> Void)?
+        var onResetZoom: (() -> Void)?
+        var onCenter: (() -> Void)?
+        private weak var view: NSView?
+        private var eventMonitor: Any?
+        private var middlePanning = false
+
+        func attach(to view: NSView) {
+            self.view = view
+            guard eventMonitor == nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(
+                matching: [.keyDown, .keyUp, .scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
+            ) { [weak self] event in
+                self?.handle(event) ?? event
+            }
+        }
+
+        func stop() {
+            if let eventMonitor {
+                NSEvent.removeMonitor(eventMonitor)
+            }
+            eventMonitor = nil
+            middlePanning = false
+            isSpacePanActive?(false)
+            view = nil
+        }
+
+        private func handle(_ event: NSEvent) -> NSEvent? {
+            guard let view, let window = view.window, event.window === window else { return event }
+
+            // 空格抬起时必须恢复，即使指针已经移出了画布。
+            if event.type == .keyUp, event.keyCode == 49 {
+                isSpacePanActive?(false)
+                return nil
+            }
+
+            guard isPointerInsideCanvas(event, view: view), !isTextEditing(in: window) else { return event }
+
+            switch event.type {
+            case .keyDown:
+                if event.keyCode == 49 {
+                    isSpacePanActive?(true)
+                    return nil
+                }
+                guard event.modifierFlags.contains(.command) else { return event }
+                switch event.keyCode {
+                case 24: // ⌘+
+                    onZoomIn?()
+                    return nil
+                case 27: // ⌘−
+                    onZoomOut?()
+                    return nil
+                case 29: // ⌘0
+                    onResetZoom?()
+                    return nil
+                default:
+                    return event
+                }
+
+            case .scrollWheel:
+                // 触控板双指与滚轮都只在鼠标位于画布上时转换为相机平移。
+                onPan?(CGSize(width: event.scrollingDeltaX, height: -event.scrollingDeltaY))
+                return nil
+
+            case .otherMouseDown:
+                guard event.buttonNumber == 2 else { return event }
+                middlePanning = true
+                return nil
+
+            case .otherMouseDragged:
+                guard middlePanning, event.buttonNumber == 2 else { return event }
+                onPan?(CGSize(width: event.deltaX, height: -event.deltaY))
+                return nil
+
+            case .otherMouseUp:
+                guard event.buttonNumber == 2 else { return event }
+                middlePanning = false
+                return nil
+
+            default:
+                return event
+            }
+        }
+
+        private func isPointerInsideCanvas(_ event: NSEvent, view: NSView) -> Bool {
+            let location = view.convert(event.locationInWindow, from: nil)
+            return view.bounds.contains(location)
+        }
+
+        private func isTextEditing(in window: NSWindow) -> Bool {
+            window.firstResponder is NSTextView || window.firstResponder is NSTextField
         }
     }
 }
