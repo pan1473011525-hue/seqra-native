@@ -350,7 +350,6 @@ struct SettingsView: View {
         // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
         .frame(minHeight: 680)
         .background(SeqraTheme.appBackground)
-        .background(SeqraWindowConfigurator(role: .settings))
         // v3：设置窗口不走 ContentView 的 .id(theme.revision) 重建，tint 在页内装配；
         // body 读取 theme.presetID（预设卡选中态），换主题时本页重渲染，tint 同步刷新。
         .tint(SeqraTheme.accent)

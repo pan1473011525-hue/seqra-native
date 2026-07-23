@@ -3,7 +3,6 @@ import SwiftUI
 @main
 struct SeqraApp: App {
     @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
-    @Environment(\.openWindow) private var openWindow
     @StateObject private var store: PlannerStore
     @StateObject private var appState = AppState()
 
@@ -38,7 +37,8 @@ struct SeqraApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("设置...") {
-                    openWindow(id: "settings")
+                    // 设置是主窗口内的路由页面，不额外创建 Window 场景，避免启动期闪现独立设置窗。
+                    appState.navigate(to: .settings)
                 }
                 .keyboardShortcut(",", modifiers: [.command])
 
@@ -67,11 +67,6 @@ struct SeqraApp: App {
             }
         }
 
-        Window("设置", id: "settings") {
-            SettingsView()
-                .environmentObject(ThemeManager.shared)
-        }
-        .windowResizability(.contentSize)
     }
 }
 

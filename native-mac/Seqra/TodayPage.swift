@@ -435,7 +435,12 @@ struct TodayPage: View {
         .buttonStyle(.plain)
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .help("查看\(metric.title)对应任务")
-        .popover(isPresented: weeklyMetricPopoverBinding(metric), arrowEdge: .bottom) {
+        // 明细层固定贴在卡片上方，避免第二张卡因系统自动锚定而向窗口外侧展开。
+        .popover(
+            isPresented: weeklyMetricPopoverBinding(metric),
+            attachmentAnchor: .rect(.bounds),
+            arrowEdge: .bottom
+        ) {
             TaskMetricPopover(
                 title: metric.title,
                 color: metric.color,
