@@ -45,11 +45,8 @@ struct SpacePage: View {
     @State private var canvasScale: CGFloat = 1
     @State private var canvasScaleAtGestureStart: CGFloat = 1
     @State private var isMagnifyingCanvas = false
-    /// 无边界画布的内容原点；拖动空白区域只更新此展示状态，不修改任务数据。
+    /// 无边界画布的内容原点；仅由触控板双指滚动和鼠标中键拖动更新，不修改任务数据。
     @State private var canvasOffset = CGSize.zero
-    @State private var canvasOffsetAtPanStart = CGSize.zero
-    @State private var isPanningCanvas = false
-    @State private var isSpacePanActive = false
     @State private var canvasCenterRequest = 0
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
@@ -474,23 +471,12 @@ struct SpacePage: View {
             }
             .background(
                 CanvasInputMonitor(
-                    isSpacePanActive: $isSpacePanActive,
                     onPan: { delta in
                         canvasOffset.width += delta.width
                         canvasOffset.height += delta.height
-                    },
-                    onZoomIn: { canvasScale = min(1.6, canvasScale + 0.1) },
-                    onZoomOut: { canvasScale = max(0.5, canvasScale - 0.1) },
-                    onResetZoom: { canvasScale = 1 },
-                    onCenter: { canvasCenterRequest += 1 }
+                    }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-            )
-            // 空格未按下时不安装这个优先级手势，避免它空转地抢走任务卡和
-            // 空白区域的普通拖动；按下空格后才以相机平移优先。
-            .highPriorityGesture(
-                canvasSpacePanGesture,
-                including: isSpacePanActive ? .all : .none
             )
         }
     }
@@ -513,26 +499,6 @@ struct SpacePage: View {
         let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
 
         return ZStack(alignment: .topLeading) {
-                // 放在内容后方：只在空白画布上接管拖动，任务卡自身的拖拽归属交互不受影响。
-                Color.clear
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 2)
-                            .onChanged { value in
-                                if !isPanningCanvas {
-                                    canvasOffsetAtPanStart = canvasOffset
-                                    isPanningCanvas = true
-                                }
-                                canvasOffset = CGSize(
-                                    width: canvasOffsetAtPanStart.width + value.translation.width,
-                                    height: canvasOffsetAtPanStart.height + value.translation.height
-                                )
-                            }
-                            .onEnded { _ in
-                                isPanningCanvas = false
-                            }
-                    )
-
                 VStack(alignment: .center, spacing: 0) {
                     rootCard(space: space)
                         .frame(width: rootCardWidth)
@@ -580,26 +546,6 @@ struct SpacePage: View {
             }
             .onChange(of: canvasCenterRequest) {
                 canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
-            }
-    }
-
-    private var canvasSpacePanGesture: some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { value in
-                guard isSpacePanActive else { return }
-                if !isPanningCanvas {
-                    canvasOffsetAtPanStart = canvasOffset
-                    isPanningCanvas = true
-                }
-                canvasOffset = CGSize(
-                    width: canvasOffsetAtPanStart.width + value.translation.width,
-                    height: canvasOffsetAtPanStart.height + value.translation.height
-                )
-            }
-            .onEnded { _ in
-                if isSpacePanActive {
-                    isPanningCanvas = false
-                }
             }
     }
 
@@ -1900,12 +1846,7 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
 
 /// 仅在画布宿主存在时注册的本地输入处理器。它不会安装在侧栏、列表或详情面板中。
 private struct CanvasInputMonitor: NSViewRepresentable {
-    @Binding var isSpacePanActive: Bool
     let onPan: (CGSize) -> Void
-    let onZoomIn: () -> Void
-    let onZoomOut: () -> Void
-    let onResetZoom: () -> Void
-    let onCenter: () -> Void
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: .zero)
@@ -1914,12 +1855,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        context.coordinator.isSpacePanActive = { self.isSpacePanActive = $0 }
         context.coordinator.onPan = onPan
-        context.coordinator.onZoomIn = onZoomIn
-        context.coordinator.onZoomOut = onZoomOut
-        context.coordinator.onResetZoom = onResetZoom
-        context.coordinator.onCenter = onCenter
         context.coordinator.attach(to: nsView)
     }
 
@@ -1930,12 +1866,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator() }
 
     final class Coordinator {
-        var isSpacePanActive: ((Bool) -> Void)?
         var onPan: ((CGSize) -> Void)?
-        var onZoomIn: (() -> Void)?
-        var onZoomOut: (() -> Void)?
-        var onResetZoom: (() -> Void)?
-        var onCenter: (() -> Void)?
         private weak var view: NSView?
         private var eventMonitor: Any?
         private var middlePanning = false
@@ -1944,7 +1875,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
             self.view = view
             guard eventMonitor == nil else { return }
             eventMonitor = NSEvent.addLocalMonitorForEvents(
-                matching: [.keyDown, .keyUp, .scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
+                matching: [.scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
             ) { [weak self] event in
                 self?.handle(event) ?? event
             }
@@ -1956,45 +1887,18 @@ private struct CanvasInputMonitor: NSViewRepresentable {
             }
             eventMonitor = nil
             middlePanning = false
-            isSpacePanActive?(false)
             view = nil
         }
 
         private func handle(_ event: NSEvent) -> NSEvent? {
             guard let view, let window = view.window, event.window === window else { return event }
 
-            // 空格抬起时必须恢复，即使指针已经移出了画布。
-            if event.type == .keyUp, event.keyCode == 49 {
-                isSpacePanActive?(false)
-                return nil
-            }
-
             guard isPointerInsideCanvas(event, view: view), !isTextEditing(in: window) else { return event }
 
             switch event.type {
-            case .keyDown:
-                if event.keyCode == 49 {
-                    isSpacePanActive?(true)
-                    return nil
-                }
-                guard event.modifierFlags.contains(.command) else { return event }
-                switch event.keyCode {
-                case 24: // ⌘+
-                    onZoomIn?()
-                    return nil
-                case 27: // ⌘−
-                    onZoomOut?()
-                    return nil
-                case 29: // ⌘0
-                    onResetZoom?()
-                    return nil
-                default:
-                    return event
-                }
-
             case .scrollWheel:
-                // 触控板双指与滚轮都只在鼠标位于画布上时转换为相机平移。
-                onPan?(CGSize(width: event.scrollingDeltaX, height: -event.scrollingDeltaY))
+                // 不额外反转纵向增量：保持用户在系统或鼠标软件中配置的滚动方向。
+                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
                 return nil
 
             case .otherMouseDown:
@@ -2004,7 +1908,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
             case .otherMouseDragged:
                 guard middlePanning, event.buttonNumber == 2 else { return event }
-                onPan?(CGSize(width: event.deltaX, height: -event.deltaY))
+                onPan?(CGSize(width: event.deltaX, height: event.deltaY))
                 return nil
 
             case .otherMouseUp:
