@@ -47,6 +47,8 @@ struct SpacePage: View {
     @State private var isMagnifyingCanvas = false
     /// 无边界画布的内容原点；仅由触控板双指滚动和鼠标中键拖动更新，不修改任务数据。
     @State private var canvasOffset = CGSize.zero
+    /// 中部画布视口尺寸。全览读取它，但全览本身不挂在画布内容层上。
+    @State private var canvasViewportSize = CGSize.zero
     @State private var canvasCenterRequest = 0
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
@@ -334,7 +336,9 @@ struct SpacePage: View {
     // MARK: - 详情（选中 Space）
 
     private func detailView(space: ProjectRecord) -> some View {
-        VStack(spacing: 0) {
+        let metrics = canvasMetrics(for: space)
+
+        return VStack(spacing: 0) {
             detailHeader(space: space)
             if viewMode == .canvas {
                 canvasHost(space: space)
@@ -345,6 +349,27 @@ struct SpacePage: View {
         // 画布是工作区的视口，而不是内容高度的容器。没有这一层约束时，
         // GeometryReader 会随分支内容收缩，导致下方被截断且右下角全览失去锚点。
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // 全览属于中部详情区域的 HUD，而不是无限画布内容的一部分：
+        // 它固定在工作区右下角，只从画布读取坐标与视口数据。
+        .overlay(alignment: .bottomTrailing) {
+            if viewMode == .canvas {
+                CanvasOverviewMap(
+                    branchCount: metrics.branchCount,
+                    contentSize: metrics.contentSize,
+                    viewportSize: canvasViewportSize,
+                    canvasOffset: canvasOffset,
+                    onNavigate: { worldPoint in
+                        canvasOffset = CGSize(
+                            width: canvasViewportSize.width / 2 - worldPoint.x,
+                            height: canvasViewportSize.height / 2 - worldPoint.y
+                        )
+                    }
+                )
+                .padding(SeqraTheme.spacing16)
+                .zIndex(1)
+            }
+        }
+        .clipped()
     }
 
     private func detailHeader(space: ProjectRecord) -> some View {
@@ -451,26 +476,9 @@ struct SpacePage: View {
     // MARK: - 画布视图
 
     private func canvasHost(space: ProjectRecord) -> some View {
-        let metrics = canvasMetrics(for: space)
-
         return GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 canvasView(space: space, viewportSize: proxy.size)
-            }
-            .overlay(alignment: .bottomTrailing) {
-                CanvasOverviewMap(
-                    branchCount: metrics.branchCount,
-                    contentSize: metrics.contentSize,
-                    viewportSize: proxy.size,
-                    canvasOffset: canvasOffset,
-                    onNavigate: { worldPoint in
-                        canvasOffset = CGSize(
-                            width: proxy.size.width / 2 - worldPoint.x,
-                            height: proxy.size.height / 2 - worldPoint.y
-                        )
-                    }
-                )
-                .padding(SeqraTheme.spacing16)
             }
             .background(
                 CanvasInputMonitor(
@@ -484,8 +492,15 @@ struct SpacePage: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             )
+            .onAppear {
+                canvasViewportSize = proxy.size
+            }
+            .onChange(of: proxy.size) {
+                canvasViewportSize = proxy.size
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
     }
 
     private func canvasView(space: ProjectRecord, viewportSize: CGSize) -> some View {
