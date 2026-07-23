@@ -41,6 +41,13 @@ rsync -a \
   --exclude ".DS_Store" \
   "$ROOT/server/" \
   "$RESOURCES/sync-server/"
+
+# Packaging is source-only: an installer must never ship a developer's local
+# database, WAL, JSON export, or backup by accident.
+if find "$APP_PATH" -type f \( -name '*.sqlite' -o -name '*.sqlite-wal' -o -name '*.sqlite-shm' -o -name 'native-planner*.json' \) -print -quit | grep -q .; then
+  echo "Refusing to package local planner data into the app bundle." >&2
+  exit 1
+fi
 NODE_REALPATH="$(realpath "$NODE_SOURCE")"
 ditto "$NODE_REALPATH" "$RESOURCES/node/bin/node"
 chmod +x "$RESOURCES/node/bin/node"

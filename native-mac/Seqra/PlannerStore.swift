@@ -32,14 +32,19 @@ final class PlannerStore: ObservableObject {
     private let trashRetentionDays = 15
     private let repository: PlannerRepository
     private let dailyBoardRepository: DailyBoardRepository?
+    /// A once-per-day safety checkpoint before task writes. It is unavailable
+    /// for legacy-only repositories.
+    private let safetyBackupService: SQLiteBackupService?
     private var databaseChangeToken = ""
     private var autoReloadTask: Task<Void, Never>?
 
     init(repository: PlannerRepository? = nil, dailyBoardRepository: DailyBoardRepository? = nil) {
         self.repository = repository ?? Self.makeDefaultRepository()
         self.dailyBoardRepository = dailyBoardRepository
+        self.safetyBackupService = self.repository is SQLitePlannerRepository
+            ? SQLiteBackupService(database: SQLiteDatabase())
+            : nil
         load()
-        seedDemoData()
         cleanExpiredTrash()
         refreshDatabaseChangeToken()
         startAutoReloadingExternalChanges()
@@ -84,7 +89,10 @@ final class PlannerStore: ObservableObject {
         var stamped = task
         stamp(&stamped)
         normalizeDates(&stamped)
-        guard persistTasks({ try $0.saveTask(stamped) }) else { return }
+        guard persistTasks({ repository in
+            try repository.saveTaskRevision(previous, reason: actionName)
+            try repository.saveTask(stamped)
+        }) else { return }
         tasks[index] = stamped
         registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
     }
@@ -146,7 +154,12 @@ final class PlannerStore: ObservableObject {
             updated[itemIndex].deletedAt = now
             stamp(&updated[itemIndex])
         }
-        guard persistTasks({ try $0.saveTasks(updated) }) else { return }
+        guard persistTasks({ repository in
+            for item in previous.values.compactMap({ $0 }) {
+                try repository.saveTaskRevision(item, reason: "移入回收站")
+            }
+            try repository.saveTasks(updated)
+        }) else { return }
         for item in updated {
             if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
                 tasks[taskIndex] = item
@@ -169,7 +182,12 @@ final class PlannerStore: ObservableObject {
             updated[itemIndex].deletedAt = nil
             stamp(&updated[itemIndex])
         }
-        guard persistTasks({ try $0.saveTasks(updated) }) else { return }
+        guard persistTasks({ repository in
+            for item in previous.values.compactMap({ $0 }) {
+                try repository.saveTaskRevision(item, reason: "恢复任务")
+            }
+            try repository.saveTasks(updated)
+        }) else { return }
         for item in updated {
             if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
                 tasks[taskIndex] = item
@@ -206,6 +224,7 @@ final class PlannerStore: ObservableObject {
     @discardableResult
     private func persistTasks(_ write: (PlannerRepository) throws -> Void) -> Bool {
         do {
+            createDailySafetyBackupIfNeeded()
             try write(repository)
             refreshDatabaseChangeToken()
             return true
@@ -214,6 +233,16 @@ final class PlannerStore: ObservableObject {
             load()
             refreshDatabaseChangeToken()
             return false
+        }
+    }
+
+    /// Frequent writes do not create frequent files: the backup service returns
+    /// early once today's automatic snapshot already exists.
+    private func createDailySafetyBackupIfNeeded() {
+        guard AppSettings.automaticDailyBackup, let safetyBackupService else { return }
+        let result = safetyBackupService.createDailyBackupIfNeeded(keepLatest: AppSettings.backupRetentionCount)
+        if result.status == .failed {
+            NSLog("[PlannerBackup] Daily safety checkpoint failed: \(result.message)")
         }
     }
 
@@ -871,9 +900,6 @@ final class PlannerStore: ObservableObject {
 
     func reloadFromDatabase() {
         load()
-        if spaces.count <= 1 {
-            seedDemoData()
-        }
         refreshDatabaseChangeToken()
     }
 
@@ -906,7 +932,6 @@ final class PlannerStore: ObservableObject {
 
     func exportData(to url: URL) {
         do {
-            save()
             try repository.exportLegacyJSON(to: url)
         } catch {
             NSLog("Failed to export planner data: \(error.localizedDescription)")
@@ -915,11 +940,20 @@ final class PlannerStore: ObservableObject {
 
     func importData(from url: URL) {
         do {
+            // Import replaces the whole task set in SQLite. Never begin it
+            // without a recoverable pre-import checkpoint.
+            if let safetyBackupService {
+                let backup = safetyBackupService.createManualBackup(keepLatest: AppSettings.backupRetentionCount)
+                guard backup.status == .created else {
+                    NSLog("Import cancelled because the protection backup failed: \(backup.message)")
+                    return
+                }
+            }
             try repository.importLegacyJSON(from: url)
             tasks = try repository.loadTasks()
             repairInvertedDates()
             cleanExpiredTrash()
-            save()
+            refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to import planner data: \(error.localizedDescription)")
         }

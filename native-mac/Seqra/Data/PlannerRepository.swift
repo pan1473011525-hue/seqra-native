@@ -11,6 +11,7 @@ protocol PlannerRepository {
 
     func saveTask(_ task: PlannerTask) throws
     func saveTasks(_ tasks: [PlannerTask]) throws
+    func saveTaskRevision(_ task: PlannerTask, reason: String) throws
     func deleteTask(id: UUID) throws
     func permanentlyDeleteTask(id: UUID) throws
     func permanentlyDeleteTasks(ids: Set<UUID>) throws
@@ -25,6 +26,10 @@ protocol PlannerRepository {
 }
 
 extension PlannerRepository {
+    func saveTaskRevision(_ task: PlannerTask, reason: String) throws {
+        // Non-SQLite fallback repositories preserve their existing behavior.
+    }
+
     func permanentlyDeleteTask(id: UUID) throws {
         throw CocoaError(.featureUnsupported)
     }

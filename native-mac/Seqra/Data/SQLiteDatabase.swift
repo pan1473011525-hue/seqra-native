@@ -282,6 +282,17 @@ final class SQLiteDatabase {
         deleted_at TEXT
     );
 
+    -- A compact, local-only safety net for task content. These snapshots are
+    -- not synced and do not alter task semantics; they make accidental edits or
+    -- deletions recoverable even after the in-memory undo stack has expired.
+    CREATE TABLE IF NOT EXISTS task_revisions (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        reason TEXT NOT NULL,
+        snapshot_json TEXT NOT NULL,
+        created_at TEXT NOT NULL
+    );
+
     """
 
     static let schemaIndexesSQL = """
@@ -299,6 +310,7 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_sync_events_created_at ON sync_events(created_at);
     CREATE INDEX IF NOT EXISTS idx_devices_user_id ON devices(user_id);
     CREATE INDEX IF NOT EXISTS idx_task_canvas_items_task ON task_canvas_items(task_id, deleted_at, z_index);
+    CREATE INDEX IF NOT EXISTS idx_task_revisions_task ON task_revisions(task_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_space_modules_project ON space_modules(project_id, sort_order, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_cycles_space ON cycles(space_id, start_date, end_date);

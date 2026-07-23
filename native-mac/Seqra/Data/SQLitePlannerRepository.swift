@@ -20,7 +20,6 @@ final class SQLitePlannerRepository: PlannerRepository {
         self.database = database
         try database.open()
         try ensureLocalUser()
-        try ensureDefaultSpace()
     }
 
     // MARK: - Task CRUD
@@ -238,6 +237,41 @@ final class SQLitePlannerRepository: PlannerRepository {
             for task in tasks {
                 try upsertTask(task)
             }
+        }
+    }
+
+    /// Retain the previous state before a destructive or editing write. The
+    /// newest 20 snapshots per task are kept locally; this is intentionally
+    /// separate from sync data and from the user's normal task list.
+    func saveTaskRevision(_ task: PlannerTask, reason: String) throws {
+        let snapshot = try String(decoding: JSONEncoder().encode(task), as: UTF8.self)
+        try transaction {
+            let statement = try prepare("""
+            INSERT INTO task_revisions (id, task_id, reason, snapshot_json, created_at)
+            VALUES (?, ?, ?, ?, ?);
+            """)
+            defer { sqlite3_finalize(statement) }
+            let now = Date()
+            try bind(UUID().uuidString, to: statement, at: 1)
+            try bind(task.id.uuidString, to: statement, at: 2)
+            try bind(reason, to: statement, at: 3)
+            try bind(snapshot, to: statement, at: 4)
+            try bind(date: now, to: statement, at: 5)
+            try stepDone(statement)
+
+            let trim = try prepare("""
+            DELETE FROM task_revisions
+            WHERE task_id = ? AND id NOT IN (
+                SELECT id FROM task_revisions
+                WHERE task_id = ?
+                ORDER BY created_at DESC, id DESC
+                LIMIT 20
+            );
+            """)
+            defer { sqlite3_finalize(trim) }
+            try bind(task.id.uuidString, to: trim, at: 1)
+            try bind(task.id.uuidString, to: trim, at: 2)
+            try stepDone(trim)
         }
     }
 
