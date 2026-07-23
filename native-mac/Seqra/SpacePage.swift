@@ -342,6 +342,9 @@ struct SpacePage: View {
                 listView(space: space)
             }
         }
+        // 画布是工作区的视口，而不是内容高度的容器。没有这一层约束时，
+        // GeometryReader 会随分支内容收缩，导致下方被截断且右下角全览失去锚点。
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func detailHeader(space: ProjectRecord) -> some View {
@@ -482,6 +485,7 @@ struct SpacePage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             )
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private func canvasView(space: ProjectRecord, viewportSize: CGSize) -> some View {
@@ -526,6 +530,8 @@ struct SpacePage: View {
                 .animation(.easeOut(duration: 0.22), value: store.tasks)
 
             }
+            // 以完整中部工作区作为无限坐标系的可视裁剪窗口；内容本身可以移出窗口。
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
             .simultaneousGesture(
                 MagnifyGesture()
@@ -1906,7 +1912,11 @@ private struct CanvasInputMonitor: NSViewRepresentable {
         private func handle(_ event: NSEvent) -> NSEvent? {
             guard let view, let window = view.window, event.window === window else { return event }
 
-            guard isPointerInsideCanvas(event, view: view), !isTextEditing(in: window) else { return event }
+            // 键盘快捷键在画布视图内即生效，不依赖键盘事件的鼠标坐标；滚动和
+            // 中键仍严格要求指针位于画布，避免影响侧栏、列表和详情面板。
+            if event.type != .keyDown, !isPointerInsideCanvas(event, view: view) {
+                return event
+            }
 
             switch event.type {
             case .keyDown:
@@ -1954,10 +1964,6 @@ private struct CanvasInputMonitor: NSViewRepresentable {
         private func isPointerInsideCanvas(_ event: NSEvent, view: NSView) -> Bool {
             let location = view.convert(event.locationInWindow, from: nil)
             return view.bounds.contains(location)
-        }
-
-        private func isTextEditing(in window: NSWindow) -> Bool {
-            window.firstResponder is NSTextView || window.firstResponder is NSTextField
         }
     }
 }
