@@ -50,6 +50,8 @@ struct SpacePage: View {
     @State private var canvasOffsetAtPanStart = CGSize.zero
     @State private var isPanningCanvas = false
     @State private var canvasCenterRequest = 0
+    /// 由画布上报、由空间中部容器消费；全览永远不参与画布的坐标和裁剪。
+    @State private var canvasOverview = CanvasOverviewSnapshot()
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
@@ -344,6 +346,19 @@ struct SpacePage: View {
                 listView(space: space)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if viewMode == .canvas, canvasOverview.branchCount > 0 {
+                CanvasOverviewMap(
+                    branchCount: canvasOverview.branchCount,
+                    contentSize: canvasOverview.contentSize,
+                    viewportSize: canvasOverview.viewportSize,
+                    canvasOffset: canvasOverview.canvasOffset
+                )
+                .padding(SeqraTheme.spacing16)
+                .allowsHitTesting(false)
+            }
+        }
+        .onPreferenceChange(CanvasOverviewPreferenceKey.self) { canvasOverview = $0 }
     }
 
     private func detailHeader(space: ProjectRecord) -> some View {
@@ -513,16 +528,15 @@ struct SpacePage: View {
 
             }
             .clipped()
-            .overlay(alignment: .bottomTrailing) {
-                CanvasOverviewMap(
+            .preference(
+                key: CanvasOverviewPreferenceKey.self,
+                value: CanvasOverviewSnapshot(
                     branchCount: stackColumnCount,
                     contentSize: CGSize(width: contentWidth, height: contentHeight),
                     viewportSize: proxy.size,
                     canvasOffset: canvasOffset
                 )
-                .padding(SeqraTheme.spacing16)
-                .allowsHitTesting(false)
-            }
+            )
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -1510,6 +1524,23 @@ extension PlannerStore {
 }
 
 // MARK: - 画布全览 / 视口追踪
+
+/// 画布结构与视区的轻量快照。它以 preference 上报给空间中部容器，
+/// 让全览固定在中部区域右下角，而不是随着无边界画布一起移动。
+private struct CanvasOverviewSnapshot: Equatable {
+    var branchCount = 0
+    var contentSize = CGSize.zero
+    var viewportSize = CGSize.zero
+    var canvasOffset = CGSize.zero
+}
+
+private struct CanvasOverviewPreferenceKey: PreferenceKey {
+    static let defaultValue = CanvasOverviewSnapshot()
+
+    static func reduce(value: inout CanvasOverviewSnapshot, nextValue: () -> CanvasOverviewSnapshot) {
+        value = nextValue()
+    }
+}
 
 private struct CanvasViewportState: Equatable {
     var origin: CGPoint = .zero
