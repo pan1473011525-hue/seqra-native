@@ -360,10 +360,11 @@ struct SpacePage: View {
                     contentSize: metrics.contentSize,
                     viewportSize: canvasViewportSize,
                     canvasOffset: canvasOffset,
+                    canvasScale: canvasScale,
                     onNavigate: { worldPoint in
                         canvasOffset = CGSize(
-                            width: canvasViewportSize.width / 2 - worldPoint.x,
-                            height: canvasViewportSize.height / 2 - worldPoint.y
+                            width: canvasViewportSize.width / 2 - worldPoint.x * canvasScale,
+                            height: canvasViewportSize.height / 2 - worldPoint.y * canvasScale
                         )
                     }
                 )
@@ -579,13 +580,18 @@ struct SpacePage: View {
         let modules = modulesFor(space)
         let unassigned = unassignedTasks(for: space)
         let branchCount = modules.count + (unassigned.isEmpty ? 0 : 1) + 1
-        let stackWidth = CGFloat(branchCount) * columnWidth + CGFloat(max(0, branchCount - 1)) * columnSpacing
+        // 全览使用不受观察缩放影响的逻辑布局尺寸；缩放只改变视窗框大小。
+        let overviewColumnWidth: CGFloat = 240
+        let overviewColumnSpacing: CGFloat = 16
+        let overviewRootCardWidth: CGFloat = 300
+        let stackWidth = CGFloat(branchCount) * overviewColumnWidth
+            + CGFloat(max(0, branchCount - 1)) * overviewColumnSpacing
         let largestColumn = max(modules.map { tasksFor($0).count }.max() ?? 0, unassigned.count)
         return CanvasMetrics(
             branchCount: branchCount,
             contentSize: CGSize(
-                width: max(stackWidth, rootCardWidth),
-                height: max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
+                width: max(stackWidth, overviewRootCardWidth),
+                height: max(CGFloat(largestColumn) * 96 + 190, 360)
             )
         )
     }
@@ -1639,25 +1645,24 @@ private struct CanvasOverviewMap: View {
     let contentSize: CGSize
     let viewportSize: CGSize
     let canvasOffset: CGSize
+    let canvasScale: CGFloat
     let onNavigate: (CGPoint) -> Void
-    /// 拖动过程中固定世界坐标范围，避免视框因实时重算缩略图范围而出现缩放感。
-    @State private var dragWorldRect: CGRect?
 
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
             let drawingRect = CGRect(x: 10, y: 10, width: size.width - 20, height: size.height - 20)
             let contentRect = CGRect(origin: .zero, size: contentSize)
+            let safeCanvasScale = max(canvasScale, 0.01)
             let viewportRectInWorld = CGRect(
-                x: -canvasOffset.width,
-                y: -canvasOffset.height,
-                width: viewportSize.width,
-                height: viewportSize.height
+                x: -canvasOffset.width / safeCanvasScale,
+                y: -canvasOffset.height / safeCanvasScale,
+                width: viewportSize.width / safeCanvasScale,
+                height: viewportSize.height / safeCanvasScale
             )
-            let representedRect = contentRect.union(viewportRectInWorld)
-            let padding = max(80, min(representedRect.width, representedRect.height) * 0.12)
-            let calculatedWorldRect = representedRect.insetBy(dx: -padding, dy: -padding)
-            let worldRect = dragWorldRect ?? calculatedWorldRect
+            // 缩略图永远以内容的逻辑坐标为基准：平移、缩放画布都不会改变结构图比例。
+            let padding = max(80, min(contentRect.width, contentRect.height) * 0.12)
+            let worldRect = contentRect.insetBy(dx: -padding, dy: -padding)
             let scale = min(drawingRect.width / max(worldRect.width, 1), drawingRect.height / max(worldRect.height, 1))
             let mapRect: (CGRect) -> CGRect = { rect in
                 CGRect(
@@ -1716,9 +1721,6 @@ private struct CanvasOverviewMap: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
-                                if dragWorldRect == nil {
-                                    dragWorldRect = calculatedWorldRect
-                                }
                                 let x = min(drawingRect.maxX, max(drawingRect.minX, value.location.x))
                                 let y = min(drawingRect.maxY, max(drawingRect.minY, value.location.y))
                                 onNavigate(
@@ -1727,9 +1729,6 @@ private struct CanvasOverviewMap: View {
                                         y: worldRect.minY + (y - drawingRect.minY) / scale
                                     )
                                 )
-                            }
-                            .onEnded { _ in
-                                dragWorldRect = nil
                             }
                     )
             }
