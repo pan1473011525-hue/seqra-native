@@ -302,11 +302,9 @@ struct SpaceCreateSheet: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        Spacer()
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
-                Spacer(minLength: 0)
             }
             .padding(20)
 
@@ -327,7 +325,9 @@ struct SpaceCreateSheet: View {
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
         }
-        .frame(width: 380, height: 360)
+        // 色板需要完整的呼吸空间；宽度与表单内边距保持和新建任务一致，
+        // 高度由内容决定，避免在小框体内挤压左右边缘。
+        .frame(width: 460)
         .background(SeqraTheme.panelBackground)
     }
 

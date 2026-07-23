@@ -149,20 +149,22 @@ struct SpacePage: View {
         } message: { module in
             Text("删除后，「\(module.name)」内任务将保留在空间中，并移入「未分配分支」。")
         }
-        .alert(
-            "新建分支",
+        .sheet(
             isPresented: Binding(
                 get: { addingBranchSpaceID != nil },
                 set: { if !$0 { addingBranchSpaceID = nil } }
             )
         ) {
-            TextField("分支名称", text: $branchNameDraft)
-            Button("取消", role: .cancel) { addingBranchSpaceID = nil }
-            Button("创建") {
-                if let spaceID = addingBranchSpaceID {
+            if let spaceID = addingBranchSpaceID {
+                BranchCreateSheet(
+                    isPresented: Binding(
+                        get: { addingBranchSpaceID != nil },
+                        set: { if !$0 { addingBranchSpaceID = nil } }
+                    ),
+                    name: $branchNameDraft
+                ) {
                     store.addSpaceModule(name: branchNameDraft, to: spaceID)
                 }
-                addingBranchSpaceID = nil
             }
         }
     }
@@ -1163,6 +1165,71 @@ struct SpacePage: View {
     }
 }
 
+// MARK: - 新建分支弹窗
+
+/// 与空间弹窗共用表单层级和按钮语义，替代系统 alert，保持空间页内操作的一致性。
+struct BranchCreateSheet: View {
+    @Binding var isPresented: Bool
+    @Binding var name: String
+    let onCreate: () -> Void
+
+    @FocusState private var isNameFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("新建分支")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Button("取消") { isPresented = false }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
+            .padding(.bottom, 12)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
+                SeqraSheetField("名称") {
+                    TextField("输入分支名称", text: $name)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12))
+                        .focused($isNameFocused)
+                        .seqraInputChrome()
+                }
+
+                Text("分支用于归类当前空间内的任务。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textTertiary)
+            }
+            .padding(20)
+
+            Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+
+            HStack(spacing: 8) {
+                Spacer()
+                Button("取消") { isPresented = false }
+                    .buttonStyle(SecondaryButtonStyle(height: 34))
+                Button("创建") {
+                    onCreate()
+                    isPresented = false
+                }
+                .buttonStyle(PrimaryButtonStyle(height: 34))
+                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .keyboardShortcut(.return, modifiers: [.command])
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+        }
+        .frame(width: 460)
+        .background(SeqraTheme.panelBackground)
+        .onAppear { isNameFocused = true }
+    }
+}
+
 // MARK: - 编辑空间弹窗（名称 / 描述 / 颜色）
 
 /// 根卡 "..." → 重命名空间弹窗。色板与 SpaceCreateSheet 预设一致。
@@ -1573,6 +1640,8 @@ private struct CanvasOverviewMap: View {
     let viewportSize: CGSize
     let canvasOffset: CGSize
     let onNavigate: (CGPoint) -> Void
+    /// 拖动过程中固定世界坐标范围，避免视框因实时重算缩略图范围而出现缩放感。
+    @State private var dragWorldRect: CGRect?
 
     var body: some View {
         GeometryReader { proxy in
@@ -1587,7 +1656,8 @@ private struct CanvasOverviewMap: View {
             )
             let representedRect = contentRect.union(viewportRectInWorld)
             let padding = max(80, min(representedRect.width, representedRect.height) * 0.12)
-            let worldRect = representedRect.insetBy(dx: -padding, dy: -padding)
+            let calculatedWorldRect = representedRect.insetBy(dx: -padding, dy: -padding)
+            let worldRect = dragWorldRect ?? calculatedWorldRect
             let scale = min(drawingRect.width / max(worldRect.width, 1), drawingRect.height / max(worldRect.height, 1))
             let mapRect: (CGRect) -> CGRect = { rect in
                 CGRect(
@@ -1646,6 +1716,9 @@ private struct CanvasOverviewMap: View {
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
+                                if dragWorldRect == nil {
+                                    dragWorldRect = calculatedWorldRect
+                                }
                                 let x = min(drawingRect.maxX, max(drawingRect.minX, value.location.x))
                                 let y = min(drawingRect.maxY, max(drawingRect.minY, value.location.y))
                                 onNavigate(
@@ -1654,6 +1727,9 @@ private struct CanvasOverviewMap: View {
                                         y: worldRect.minY + (y - drawingRect.minY) / scale
                                     )
                                 )
+                            }
+                            .onEnded { _ in
+                                dragWorldRect = nil
                             }
                     )
             }
