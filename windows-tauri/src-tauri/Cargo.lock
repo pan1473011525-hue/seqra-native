@@ -2608,7 +2608,7 @@ dependencies = [
 
 [[package]]
 name = "seqra-windows-tauri"
-version = "1.5.1"
+version = "2.0.1"
 dependencies = [
  "chrono",
  "rusqlite",
