@@ -474,7 +474,10 @@ struct SpacePage: View {
                     onPan: { delta in
                         canvasOffset.width += delta.width
                         canvasOffset.height += delta.height
-                    }
+                    },
+                    onZoomIn: { canvasScale = min(1.6, canvasScale + 0.1) },
+                    onZoomOut: { canvasScale = max(0.5, canvasScale - 0.1) },
+                    onResetZoom: { canvasScale = 1 }
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             )
@@ -1845,8 +1848,12 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
 }
 
 /// 仅在画布宿主存在时注册的本地输入处理器。它不会安装在侧栏、列表或详情面板中。
+/// 只接管画布相机操作；撤回/重做等全局快捷键始终向下传递。
 private struct CanvasInputMonitor: NSViewRepresentable {
     let onPan: (CGSize) -> Void
+    let onZoomIn: () -> Void
+    let onZoomOut: () -> Void
+    let onResetZoom: () -> Void
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView(frame: .zero)
@@ -1856,6 +1863,9 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
     func updateNSView(_ nsView: NSView, context: Context) {
         context.coordinator.onPan = onPan
+        context.coordinator.onZoomIn = onZoomIn
+        context.coordinator.onZoomOut = onZoomOut
+        context.coordinator.onResetZoom = onResetZoom
         context.coordinator.attach(to: nsView)
     }
 
@@ -1867,6 +1877,9 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
     final class Coordinator {
         var onPan: ((CGSize) -> Void)?
+        var onZoomIn: (() -> Void)?
+        var onZoomOut: (() -> Void)?
+        var onResetZoom: (() -> Void)?
         private weak var view: NSView?
         private var eventMonitor: Any?
         private var middlePanning = false
@@ -1875,7 +1888,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
             self.view = view
             guard eventMonitor == nil else { return }
             eventMonitor = NSEvent.addLocalMonitorForEvents(
-                matching: [.scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
+                matching: [.keyDown, .scrollWheel, .otherMouseDown, .otherMouseDragged, .otherMouseUp]
             ) { [weak self] event in
                 self?.handle(event) ?? event
             }
@@ -1896,6 +1909,23 @@ private struct CanvasInputMonitor: NSViewRepresentable {
             guard isPointerInsideCanvas(event, view: view), !isTextEditing(in: window) else { return event }
 
             switch event.type {
+            case .keyDown:
+                // 仅恢复既有的相机快捷键。⌘Z / ⇧⌘Z 及其他按键一律透传给应用。
+                guard event.modifierFlags.contains(.command) else { return event }
+                switch event.keyCode {
+                case 24: // ⌘+（同一物理键也覆盖 ⌘=）
+                    onZoomIn?()
+                    return nil
+                case 27: // ⌘−
+                    onZoomOut?()
+                    return nil
+                case 29: // ⌘0
+                    onResetZoom?()
+                    return nil
+                default:
+                    return event
+                }
+
             case .scrollWheel:
                 // 不额外反转纵向增量：保持用户在系统或鼠标软件中配置的滚动方向。
                 onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))
