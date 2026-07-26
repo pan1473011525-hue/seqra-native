@@ -78,6 +78,10 @@ final class PlannerStore: ObservableObject {
 
     func addTask(_ task: PlannerTask) {
         var stamped = task
+        // A new row has no server revision yet. It must remain version 1 until
+        // the server accepts it; incrementing here would make the next edit use
+        // a version the server has never issued.
+        stamped.syncStatus = .pendingCreate
         stamp(&stamped)
         normalizeDates(&stamped)
         if stamped.parentTaskID == nil {
@@ -171,6 +175,7 @@ final class PlannerStore: ObservableObject {
         for (index, taskID) in reorderedIDs.enumerated() {
             guard let taskIndex = tasks.firstIndex(where: { $0.id == taskID }) else { continue }
             tasks[taskIndex].order = Double((index + 1) * 10)
+            stamp(&tasks[taskIndex])
             affected.append(tasks[taskIndex])
         }
 
@@ -187,6 +192,7 @@ final class PlannerStore: ObservableObject {
         var updated = tasks.filter { affectedIDs.contains($0.id) }
         for itemIndex in updated.indices {
             updated[itemIndex].deletedAt = now
+            updated[itemIndex].syncStatus = .pendingDelete
             stamp(&updated[itemIndex])
         }
         guard persistTasks({ repository in
@@ -540,6 +546,61 @@ final class PlannerStore: ObservableObject {
         if didChange {
             normalizeWorkspaceSelection()
             refreshDatabaseChangeToken()
+        }
+    }
+
+    /// Applies a server-authoritative task snapshot without touching the
+    /// device-local folder-link table. Pending local edits are deliberately
+    /// retained so the server can reject them through optimistic locking rather
+    /// than a pull silently overwriting work made on this Mac.
+    func mergeRemoteTasks(_ remoteTasks: [PlannerTask]) {
+        var changed: [PlannerTask] = []
+        let localByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+
+        for remote in remoteTasks {
+            if let local = localByID[remote.id], local.syncStatus != .synced {
+                continue
+            }
+            changed.append(remote)
+        }
+
+        guard !changed.isEmpty, persistTasks({ try $0.saveTasks(changed) }) else { return }
+        for remote in changed {
+            if let index = tasks.firstIndex(where: { $0.id == remote.id }) {
+                tasks[index] = remote
+            } else {
+                tasks.append(remote)
+            }
+        }
+    }
+
+    /// Replaces local task revisions with the versions accepted by the server
+    /// and marks stale edits as explicit conflicts. This keeps `version` as the
+    /// last server-issued optimistic-lock token rather than a local counter.
+    func applySyncPushResult(_ result: SyncPushResultDTO) {
+        var changed: [PlannerTask] = []
+        for item in result.accepted {
+            guard let remote = item.task?.toPlannerTask(), let index = tasks.firstIndex(where: { $0.id == remote.id }) else { continue }
+            tasks[index] = remote
+            changed.append(remote)
+        }
+        for item in result.rejected where item.reason == "version_conflict" {
+            guard let id = UUID(uuidString: item.id), let index = tasks.firstIndex(where: { $0.id == id }) else { continue }
+            tasks[index].syncStatus = .conflict
+            if let serverVersion = item.serverVersion { tasks[index].version = serverVersion }
+            changed.append(tasks[index])
+        }
+        guard !changed.isEmpty else { return }
+        _ = persistTasks { try $0.saveTasks(changed) }
+    }
+
+    func mergeRemoteDailyFocus(_ placements: [DailyTaskPlacement]) {
+        guard let dailyBoardRepository else { return }
+        do {
+            try dailyBoardRepository.mergeRemoteDailyPlacements(placements)
+            loadTodayFocus(date: focusDate)
+        } catch {
+            NSLog("[PlannerSync] Failed to merge daily focus: \(error.localizedDescription)")
         }
     }
 
@@ -920,8 +981,12 @@ final class PlannerStore: ObservableObject {
 
     private func stamp(_ task: inout PlannerTask) {
         task.updatedAt = Date()
-        task.version += 1
         task.lastModifiedBy = "local_user"
+        // `version` is an optimistic-lock token issued by the server. A local
+        // edit changes sync state, not the server version expected by push.
+        if task.syncStatus != .pendingCreate && task.syncStatus != .pendingDelete {
+            task.syncStatus = .pendingUpdate
+        }
     }
 
     func save() {

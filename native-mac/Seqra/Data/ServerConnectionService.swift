@@ -183,7 +183,7 @@ struct ServerConnectionService: @unchecked Sendable {
     // MARK: - Sync API Methods
 
     func fetchTasks() async throws -> [ServerTaskDTO] {
-        try await getList("/api/v1/tasks")
+        try await getList("/api/v1/tasks?includeDeleted=1")
     }
 
     func fetchModules() async throws -> [ServerModuleDTO] {
@@ -201,6 +201,20 @@ struct ServerConnectionService: @unchecked Sendable {
     func fetchDailyFocusPlacements() async throws -> [DailyTaskPlacement] {
         try await getList("/api/v1/daily-task-placements")
             .compactMap { (dto: ServerDailyPlacementDTO) in dto.toDailyTaskPlacement() }
+    }
+
+    func fetchWorkspaceSnapshot() async throws -> ServerWorkspaceSnapshot {
+        async let tasks = fetchTasks()
+        async let spaces = fetchSpaces()
+        async let spaceModules = fetchSpaceModules()
+        async let dailyFocusPlacements = fetchDailyFocusPlacements()
+        let resolved = try await (tasks, spaces, spaceModules, dailyFocusPlacements)
+        return ServerWorkspaceSnapshot(
+            tasks: resolved.0,
+            spaces: resolved.1,
+            spaceModules: resolved.2,
+            dailyFocusPlacements: resolved.3
+        )
     }
 
     @discardableResult
@@ -225,6 +239,22 @@ struct ServerConnectionService: @unchecked Sendable {
             let _: APIResponse<[String: String]> = try await syncPatch("/api/v1/daily-task-placements/reorder", body: body)
         }
         return nil
+    }
+
+    /// Replays durable Daily Focus mutations FIFO. A failed request leaves that
+    /// mutation and everything after it intact for a later retry.
+    @discardableResult
+    func flushPendingDailyFocusMutations() async throws -> Int {
+        var flushed = 0
+        for mutation in DailyFocusMutationQueue.load() {
+            let accepted = try await pushDailyFocusMutation(mutation)
+            if let localID = mutation.placement?.id, let accepted, localID != accepted.id {
+                DailyFocusMutationQueue.remapPlacementID(from: localID, to: accepted.id)
+            }
+            DailyFocusMutationQueue.remove(id: mutation.id)
+            flushed += 1
+        }
+        return flushed
     }
 
     func listDevices() async throws -> [ServerDeviceDTO] {

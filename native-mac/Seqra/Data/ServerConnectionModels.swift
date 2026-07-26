@@ -147,3 +147,13 @@ struct ServerBootstrapResult {
         )
     }
 }
+
+/// Complete cross-device workspace snapshot. Device-local data such as
+/// `task_folder_links`, canvas image paths, backups and UI preferences are
+/// deliberately absent from this contract.
+struct ServerWorkspaceSnapshot {
+    let tasks: [ServerTaskDTO]
+    let spaces: [ServerSpaceDTO]
+    let spaceModules: [ServerSpaceModuleDTO]
+    let dailyFocusPlacements: [DailyTaskPlacement]
+}

@@ -254,6 +254,18 @@ async function run() {
     assert.equal(focusListPayload.data.length, 1);
     assert.equal(focusListPayload.data[0].id, localFocusID);
 
+    // macOS task-folder links are intentionally device-local. The shared
+    // server schema and emitted task payloads must never contain a filesystem
+    // path, bookmark or folder-link record that another device could receive.
+    const sharedFolderTables = db.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'task_folder_links'"
+    ).all();
+    assert.equal(sharedFolderTables.length, 0);
+    const latestTaskPayload = db.prepare(
+      "SELECT payload_json FROM sync_events WHERE entity_type = 'task' ORDER BY created_at DESC LIMIT 1"
+    ).pluck().get();
+    assert.equal(/folder|bookmark|file:\/\//i.test(latestTaskPayload), false);
+
     console.log("Seqra v2 sync verification passed.");
   } finally {
     await new Promise((resolve) => server.close(resolve));

@@ -30,6 +30,7 @@ private struct LocalLanAddress: Equatable {
 /// 旧外观系统等）；分组卡片 + 11 semibold secondary 组标题 + 统一行高。
 struct SettingsView: View {
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var store: PlannerStore
 
     @AppStorage(AppSettings.Keys.launchAtLogin) private var launchAtLogin = false
     @AppStorage(AppSettings.Keys.closeAction) private var closeAction = SeqraCloseAction.hide.rawValue
@@ -1145,12 +1146,63 @@ struct SettingsView: View {
         let url = resolvedServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
+        // Snapshot the MainActor-owned store before crossing into the network
+        // task. Paths from task_folder_links never enter these collections.
+        let localTasks = store.tasks
+        let localSpaces = store.spaces
+        let localModules = store.spaceModules
+        let deviceId: String = {
+            let key = "seqra.macos.deviceID"
+            if let existing = UserDefaults.standard.string(forKey: key) { return existing }
+            let created = UUID().uuidString
+            UserDefaults.standard.set(created, forKey: key)
+            return created
+        }()
         Task {
             do {
-                let remoteTasks = try await service.fetchTasks()
+                // Pull before push only to decide the initial-bootstrap set.
+                // Thereafter, push only local mutations/newer workspace records
+                // so ordinary syncs do not manufacture server revisions.
+                let before = try await service.fetchWorkspaceSnapshot()
+                let remoteTaskIDs = Set(before.tasks.compactMap { UUID(uuidString: $0.id) })
+                let remoteSpaces = Dictionary(uniqueKeysWithValues: before.spaces.compactMap { dto in
+                    dto.toProjectRecord().map { ($0.id, $0) }
+                })
+                let remoteModules = Dictionary(uniqueKeysWithValues: before.spaceModules.compactMap { dto in
+                    dto.toSpaceModuleRecord().map { ($0.id, $0) }
+                })
+                let isServerEmpty = before.tasks.isEmpty && before.spaces.isEmpty && before.spaceModules.isEmpty
+                let tasksToPush = isServerEmpty
+                    ? localTasks
+                    : localTasks.filter { $0.syncStatus != .synced || !remoteTaskIDs.contains($0.id) }
+                let spacesToPush = localSpaces.filter {
+                    isServerEmpty || remoteSpaces[$0.id] == nil || $0.updatedAt > (remoteSpaces[$0.id]?.updatedAt ?? .distantFuture)
+                }
+                let modulesToPush = localModules.filter {
+                    isServerEmpty || remoteModules[$0.id] == nil || $0.updatedAt > (remoteModules[$0.id]?.updatedAt ?? .distantFuture)
+                }
+
+                let push = try await service.pushWorkspace(
+                    tasks: tasksToPush,
+                    spaces: spacesToPush,
+                    spaceModules: modulesToPush,
+                    deviceId: deviceId
+                )
+                let flushedDailyMutations = try await service.flushPendingDailyFocusMutations()
+                let after = try await service.fetchWorkspaceSnapshot()
                 await MainActor.run {
+                    store.applySyncPushResult(push)
+                    store.mergeRemoteWorkspace(
+                        spaces: after.spaces.compactMap { $0.toProjectRecord() },
+                        spaceModules: after.spaceModules.compactMap { $0.toSpaceModuleRecord() }
+                    )
+                    store.mergeRemoteTasks(after.tasks.map { $0.toPlannerTask() })
+                    store.mergeRemoteDailyFocus(after.dailyFocusPlacements)
                     isSyncing = false
-                    syncMessage = "同步成功：拉取 \(remoteTasks.count) 项任务"
+                    let conflicts = push.rejected.filter { $0.reason == "version_conflict" }.count
+                    syncMessage = conflicts == 0
+                        ? "同步成功：\(after.tasks.count) 项任务、\(after.spaces.count) 个空间；今日重点回放 \(flushedDailyMutations) 项"
+                        : "同步完成，但有 \(conflicts) 项任务版本冲突待处理"
                     NotificationCenter.default.post(name: .seqraSyncCompleted, object: nil)
                 }
             } catch {
