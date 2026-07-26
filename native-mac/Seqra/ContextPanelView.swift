@@ -258,37 +258,43 @@ struct ContextPanelView: View {
     }
 
     /// 元信息卡：label-value 行（11 secondary label 宽 56，值 12）。
-    /// 无值行不显示；Space / 分支全无归属时以一行"暂不分类"代替。
+    /// label 为 SF Symbol 图标 + 中文文字（与侧栏导航同一套线性图标风格），无值行不显示；
+    /// 空间 / 分支全无归属时以一行"暂不分类"代替。
     @ViewBuilder
     private func metaCard(_ task: PlannerTask) -> some View {
         let spaceName = spaceName(for: task)
         let moduleName = moduleName(for: task)
 
         VStack(alignment: .leading, spacing: 8) {
-            metaRow(label: "📅 日期", value: dateLine(task), valueColor: SeqraTheme.textPrimary)
+            metaRow(icon: "calendar", label: "日期", value: dateLine(task), valueColor: SeqraTheme.textPrimary)
             if !task.owner.isEmpty {
-                metaRow(label: "👤 负责人", value: task.owner, valueColor: SeqraTheme.textPrimary)
+                metaRow(icon: "person", label: "负责人", value: task.owner, valueColor: SeqraTheme.textPrimary)
             }
-            metaRow(label: "🏷 优先级", value: task.priority.rawValue, valueColor: SeqraTheme.priorityColor(task.priority))
+            metaRow(icon: "flag", label: "优先级", value: task.priority.rawValue, valueColor: SeqraTheme.priorityColor(task.priority))
             if let spaceName {
-                metaRow(label: "⌂ Space", value: spaceName, valueColor: SeqraTheme.textPrimary)
+                metaRow(icon: "square.grid.2x2", label: "空间", value: spaceName, valueColor: SeqraTheme.textPrimary)
             }
             if let moduleName {
-                metaRow(label: "⑂ 分支", value: moduleName, valueColor: SeqraTheme.textPrimary)
+                metaRow(icon: "arrow.triangle.branch", label: "分支", value: moduleName, valueColor: SeqraTheme.textPrimary)
             }
             if spaceName == nil && moduleName == nil {
-                metaRow(label: "⌂ 归属", value: "暂不分类", valueColor: SeqraTheme.textTertiary)
+                metaRow(icon: "folder", label: "归属", value: "暂不分类", valueColor: SeqraTheme.textTertiary)
             }
         }
         .panelCard()
     }
 
-    private func metaRow(label: String, value: String, valueColor: Color) -> some View {
+    private func metaRow(icon: String, label: String, value: String, valueColor: Color) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(SeqraTheme.textSecondary)
-                .frame(width: 56, alignment: .leading)
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11))
+                    .frame(width: 13, alignment: .leading)
+                Text(label)
+                    .font(.system(size: 11))
+            }
+            .foregroundStyle(SeqraTheme.textSecondary)
+            .frame(width: 56, alignment: .leading)
             Text(value)
                 .font(.system(size: 12))
                 .foregroundStyle(valueColor)

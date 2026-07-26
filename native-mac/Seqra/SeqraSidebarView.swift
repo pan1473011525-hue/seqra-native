@@ -76,6 +76,7 @@ struct SeqraSidebarView: View {
 
     /// 导航项（v2-7 加大）：icon(17) + 文字(13)，左右 padding 12/8（行高 ~34），项间距 5；
     /// 选中 = accentSoft 底 + accentDeep 文字图标；未选中 = textSecondary；hover 浅灰底（spec §1.4）。
+    /// 图标在 22 宽槽内单独左对齐（SF Symbols 宽度不一，居中会导致左缘错位），文字位置不变。
     private func navButton(_ route: SeqraRoute) -> some View {
         let isActive = appState.route == route
         let isHovered = hoveredRoute == route
@@ -85,7 +86,7 @@ struct SeqraSidebarView: View {
             HStack(spacing: 10) {
                 Image(systemName: route.systemImage)
                     .font(.system(size: 17))
-                    .frame(width: 22)
+                    .frame(width: 22, alignment: .leading)
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                 Spacer(minLength: 4)
@@ -187,6 +188,8 @@ struct SeqraSidebarView: View {
         }
     }
 
+    /// 底部双按钮（v2-6 贴底）：两半等宽 pill；文字固定等宽（40，容纳 3 字），
+    /// 使两组 icon+文字 实际同宽，左右外边距一致、整组关于侧栏中线对称（v2-9）。
     private func bottomButton(title: String, systemImage: String, route: SeqraRoute) -> some View {
         let isActive = appState.route == route
         let isHovered = hoveredBottom == route
@@ -196,8 +199,10 @@ struct SeqraSidebarView: View {
             HStack(spacing: 6) {
                 Image(systemName: systemImage)
                     .font(.system(size: 12))
+                    .frame(width: 14)
                 Text(title)
                     .font(.system(size: 12, weight: isActive ? .semibold : .regular))
+                    .frame(width: 40)
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
