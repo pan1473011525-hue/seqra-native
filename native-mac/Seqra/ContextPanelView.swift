@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// Seqra 2.0 Context Panel（spec §2.8）— 常驻右侧 320px。
 ///
@@ -18,6 +19,8 @@ struct ContextPanelView: View {
     @State private var newStepTitle = ""
     @State private var showTrashConfirm = false
     @State private var stepPendingDelete: PlannerTask?
+    @State private var draggingStepID: UUID?
+    @State private var stepDropTarget: StepDropTarget?
 
     var body: some View {
         ScrollView {
@@ -350,6 +353,10 @@ struct ContextPanelView: View {
             }
 
             ForEach(steps) { step in
+                let isDragging = draggingStepID == step.id
+                let isDropBefore = stepDropTarget == .init(stepID: step.id, placement: .before)
+                let isDropAfter = stepDropTarget == .init(stepID: step.id, placement: .after)
+
                 HStack(spacing: 8) {
                     TaskCheckbox(isDone: step.status == .done, onToggle: { toggleStep(step) }, priority: step.priority)
 
@@ -367,6 +374,43 @@ struct ContextPanelView: View {
                         .foregroundStyle(SeqraTheme.textTertiary)
                         .monospacedDigit()
                 }
+                .padding(.vertical, 4)
+                .frame(minHeight: 30)
+                .background(
+                    isDragging ? SeqraTheme.accentSoft : Color.clear,
+                    in: RoundedRectangle(cornerRadius: SeqraTheme.radiusChip)
+                )
+                .scaleEffect(isDragging ? 1.015 : 1)
+                .opacity(isDragging ? 0.72 : 1)
+                .shadow(color: isDragging ? SeqraTheme.accent.opacity(0.22) : .clear, radius: 5, y: 2)
+                .overlay(alignment: .top) {
+                    if isDropBefore { stepInsertionIndicator }
+                }
+                .overlay(alignment: .bottom) {
+                    if isDropAfter { stepInsertionIndicator }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
+                .onDrag {
+                    draggingStepID = step.id
+                    return NSItemProvider(object: step.id.uuidString as NSString)
+                }
+                .onDrop(
+                    of: [.text],
+                    delegate: StepReorderDropDelegate(
+                        targetStepID: step.id,
+                        parentID: task.id,
+                        draggingStepID: $draggingStepID,
+                        dropTarget: $stepDropTarget,
+                        onReorder: { parentID, draggedStepID, targetStepID, placingAfterTarget in
+                            store.reorderSteps(
+                                parentID: parentID,
+                                dragging: draggedStepID,
+                                target: targetStepID,
+                                placingAfterTarget: placingAfterTarget
+                            )
+                        }
+                    )
+                )
                 .contextMenu {
                     Button("删除子任务", role: .destructive) {
                         stepPendingDelete = step
@@ -394,6 +438,14 @@ struct ContextPanelView: View {
                     .strokeBorder(SeqraTheme.fieldStroke, lineWidth: 1)
             )
         }
+    }
+
+    private var stepInsertionIndicator: some View {
+        Capsule()
+            .fill(SeqraTheme.accent)
+            .frame(height: 2)
+            .padding(.horizontal, 2)
+            .shadow(color: SeqraTheme.accent.opacity(0.35), radius: 2)
     }
 
     private func toggleStep(_ step: PlannerTask) {
@@ -628,6 +680,52 @@ struct ContextPanelView: View {
             get: { stepPendingDelete != nil },
             set: { if !$0 { stepPendingDelete = nil } }
         )
+    }
+}
+
+private struct StepDropTarget: Equatable {
+    enum Placement: Equatable { case before, after }
+
+    let stepID: UUID
+    let placement: Placement
+}
+
+/// 子任务行之间的局部拖拽代理。Drop 仅会重排同一个父任务的 stepOrder。
+private struct StepReorderDropDelegate: DropDelegate {
+    let targetStepID: UUID
+    let parentID: UUID
+    @Binding var draggingStepID: UUID?
+    @Binding var dropTarget: StepDropTarget?
+    let onReorder: (UUID, UUID, UUID, Bool) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        draggingStepID != nil
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard let draggingStepID, draggingStepID != targetStepID else { return nil }
+        // 子任务行最低 30pt；上半区 = 插入前、下半区 = 插入后。
+        let placement: StepDropTarget.Placement = info.location.y >= 15 ? .after : .before
+        dropTarget = StepDropTarget(stepID: targetStepID, placement: placement)
+        return DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        if let draggingStepID,
+           draggingStepID != targetStepID,
+           let dropTarget,
+           dropTarget.stepID == targetStepID {
+            onReorder(parentID, draggingStepID, targetStepID, dropTarget.placement == .after)
+        }
+        draggingStepID = nil
+        dropTarget = nil
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTarget?.stepID == targetStepID {
+            dropTarget = nil
+        }
     }
 }
 
