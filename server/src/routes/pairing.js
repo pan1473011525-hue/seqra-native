@@ -19,7 +19,7 @@ function fail(code, message, status = 500) {
 
 // ── In-memory pairing code store ─────────────────────────
 
-const pairingStore = new Map(); // code -> { serverURL, expiresAt, deviceId }
+const pairingStore = new Map(); // code -> { serverURL, expiresAt }
 
 function cleanExpiredCodes() {
   const now = Date.now();
@@ -48,8 +48,14 @@ router.post("/api/v1/pairing/generate", (req, res) => {
 
   const payload = JSON.stringify({
     app: "Seqra",
+    type: "seqra-pairing",
+    version: 2,
     server: serverURL,
     pairingCode: code,
+    security: {
+      requestSigning: "p256-ecdsa-sha256",
+      publicKeyFormats: ["p256-raw", "spki-der"],
+    },
     expiresAt: new Date(expiresAt).toISOString(),
   });
 
@@ -69,9 +75,17 @@ router.post("/api/v1/pairing/verify", (req, res) => {
   const code = (req.body.pairingCode || "").trim();
   const deviceName = (req.body.deviceName || "iPhone").trim();
   const platform = (req.body.platform || "ios").trim();
+  const publicKey = (req.body.publicKey || "").trim();
+  const publicKeyFormat = (req.body.publicKeyFormat || "p256-raw").trim();
 
   if (!code) {
     fail("MISSING_CODE", "pairingCode 不能为空", 400);
+  }
+  if (!publicKey) {
+    fail("DEVICE_KEY_REQUIRED", "当前 Seqra 同步要求设备公钥，请升级手机端后重新配对", 426);
+  }
+  if (!["p256-raw", "spki-der"].includes(publicKeyFormat)) {
+    fail("DEVICE_KEY_FORMAT_UNSUPPORTED", "设备公钥格式不支持", 400);
   }
 
   cleanExpiredCodes();
@@ -86,9 +100,9 @@ router.post("/api/v1/pairing/verify", (req, res) => {
   const now = new Date().toISOString();
 
   db.prepare(`
-    INSERT INTO devices (id, user_id, device_name, platform, last_seen_at, created_at)
-    VALUES (?, ?, ?, ?, ?, ?)
-  `).run(deviceId, "local_user", deviceName, platform, now, now);
+    INSERT INTO devices (id, user_id, device_name, platform, public_key, public_key_format, last_seen_at, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(deviceId, "local_user", deviceName, platform, publicKey, publicKeyFormat, now, now);
 
   // Remove used code
   pairingStore.delete(code);

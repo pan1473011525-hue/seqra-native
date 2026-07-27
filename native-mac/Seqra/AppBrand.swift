@@ -3,7 +3,7 @@ import Foundation
 enum AppBrand {
     static let nameCN = "序格"
     static let nameEN = "Seqra"
-    static let version = "2.1.5"
+    static let version = "2.2.0-dev"
 
     // Debug builds use an isolated store. This prevents exploratory debug tests
     // from mutating the Release user's database and its sync tombstones.

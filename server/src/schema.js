@@ -113,8 +113,11 @@ function createTables(db) {
       user_id     TEXT,
       device_name TEXT NOT NULL,
       platform    TEXT NOT NULL,
+      public_key  TEXT,
+      public_key_format TEXT NOT NULL DEFAULT 'p256-raw',
       last_seen_at TEXT,
-      created_at  TEXT NOT NULL
+      created_at  TEXT NOT NULL,
+      revoked_at  TEXT
     );
 
     CREATE TABLE IF NOT EXISTS daily_task_placements (
@@ -243,6 +246,9 @@ function runMigrations(db) {
     "ALTER TABLE space_modules ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE space_modules ADD COLUMN last_modified_by TEXT",
     "ALTER TABLE space_modules ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
+    "ALTER TABLE devices ADD COLUMN public_key TEXT",
+    "ALTER TABLE devices ADD COLUMN public_key_format TEXT NOT NULL DEFAULT 'p256-raw'",
+    "ALTER TABLE devices ADD COLUMN revoked_at TEXT",
   ];
 
   for (const sql of migrations) {

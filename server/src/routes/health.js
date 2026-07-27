@@ -22,6 +22,12 @@ router.get("/health", (_req, res) => {
     time: new Date().toISOString(),
     serverId: meta.server_id || null,
     schemaVersion: meta.schema_version || null,
+    security: {
+      publicHttpBlocked: true,
+      lanRequestsRequireDeviceSignature: true,
+      requestSignature: "p256-ecdsa-sha256",
+      databaseEncryption: "pending-sqlcipher",
+    },
   });
 });
 

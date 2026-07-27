@@ -282,6 +282,15 @@ struct SettingsView: View {
                 .fixedSize()
             }
 
+            settingRow(
+                title: "同步安全",
+                detail: "公网明文 HTTP 已阻断；移动端同步需设备签名。本机数据库 SQLCipher 加密待接入。"
+            ) {
+                Image(systemName: "checkmark.shield")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            }
+
             if !pairedDevices.isEmpty {
                 settingRow(title: "已配对设备", detail: "共 \(pairedDevices.count) 台设备") {
                     Menu {
