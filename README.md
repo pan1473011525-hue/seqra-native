@@ -25,19 +25,21 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 ## macOS 实机截图
 
-以下截图来自隔离的 macOS Debug 展示包，数据为演示种子数据，不包含个人真实任务、同步地址或本机隐私内容。
+以下截图来自隔离的 macOS Debug 展示包，数据为演示种子数据，不包含个人真实任务、同步地址或本机隐私内容。演示数据覆盖今日重点、周期排期、任务详情、备注、子任务、空间-分支-任务画布、数据概览和主题切换。
 
 ![今日重点](docs/screenshots/seqra-macos-today.png)
 
+![任务详情与子任务](docs/screenshots/seqra-macos-task-detail.png)
+
+![空间分支任务画布](docs/screenshots/seqra-macos-space-canvas.png)
+
 ![周期排期](docs/screenshots/seqra-macos-cycle.png)
-
-![任务列表](docs/screenshots/seqra-macos-task.png)
-
-![空间分支](docs/screenshots/seqra-macos-space.png)
 
 ![数据概览](docs/screenshots/seqra-macos-data.png)
 
 ![设置与本地数据](docs/screenshots/seqra-macos-settings.png)
+
+![暗夜蓝主题切换](docs/screenshots/seqra-macos-settings-theme-dark.png)
 
 ## 功能亮点
 

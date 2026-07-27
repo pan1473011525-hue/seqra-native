@@ -15,6 +15,7 @@ struct RouteWorkspaceView: View {
         plannerShell
             .onAppear {
                 store.loadTodayFocus(date: appState.todayDate)
+                applyDebugPresentationStateIfNeeded()
             }
             .onChange(of: appState.todayDate) { _, newDate in
                 // 今日重点按天隔离（v2-11）：日期切换即重载对应日期的 placements。
@@ -62,5 +63,25 @@ struct RouteWorkspaceView: View {
         withAnimation(SeqraMotion.selection) {
             appState.navigate(to: route)
         }
+    }
+
+    private func applyDebugPresentationStateIfNeeded() {
+        #if DEBUG
+        guard ProcessInfo.processInfo.arguments.contains("--seqra-demo-data") else { return }
+        switch appState.route {
+        case .task:
+            if appState.selectedTask == nil,
+               let task = store.executionTasks().first(where: { store.stepProgress(for: $0).total > 0 }) {
+                appState.selectTask(task)
+            }
+        case .space:
+            if appState.selectedSpaceID == nil,
+               let space = store.spaces.first(where: { $0.deletedAt == nil }) {
+                appState.selectSpace(space.id)
+            }
+        default:
+            break
+        }
+        #endif
     }
 }

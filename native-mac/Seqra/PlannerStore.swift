@@ -1250,13 +1250,22 @@ final class PlannerStore: ObservableObject {
         let weekStart = derivedWeek.interval.start.startOfDay
         let weekEnd = Calendar.planner.date(byAdding: .day, value: -1, to: derivedWeek.interval.end)?.startOfDay ?? weekStart
 
-        let demoTasks: [(title: String, note: String, status: TaskStatus, priority: TaskPriority, color: NoteColor, spaceID: UUID, moduleID: UUID)] = [
-            ("完成新版 Dashboard 设计", "优先完成信息架构和视觉稿，周五前内审。", .active, .high, .sage, space1ID, mods1[0].id),
-            ("完成 SQLite 同步改造", "将 Sync 层从 JSON 迁移到 SQLite 直读。", .planning, .high, .sky, space1ID, mods1[1].id),
-            ("完成 Beta 测试准备", "整理测试用例，准备内部 Beta 环境。", .todo, .medium, .lavender, space1ID, mods1[2].id),
-            ("新版角色卡优化", "优化角色卡布局和交互细节。", .active, .high, .peach, space2ID, mods2[0].id),
-            ("表情包系列制作", "制作 12 款日常表情包。", .planning, .medium, .wheat, space2ID, mods2[1].id),
-            ("门店展示方案设计", "为线下门店设计 IP 展示方案。", .todo, .low, .paper, space2ID, mods2[2].id)
+        let demoTasks: [(title: String, note: String, status: TaskStatus, priority: TaskPriority, color: NoteColor, spaceID: UUID, moduleID: UUID, startOffset: Int, endOffset: Int)] = [
+            ("完成新版 Dashboard 设计", "本轮聚焦信息层级、今日重点入口、任务卡密度和右侧上下文面板。截图演示用任务，包含备注与子任务，用于展示选中任务后的完整工作流。", .active, .high, .sage, space1ID, mods1[0].id, 0, 5),
+            ("整理 2.1.5 README 展示结构", "把版本状态、实机截图、隐私说明和构建方式收敛到 README 首屏。", .active, .medium, .paper, space1ID, mods1[0].id, 0, 2),
+            ("确认周期导航文案", "检查周、月、季度和全览的日期表达是否统一。", .done, .low, .wheat, space1ID, mods1[0].id, -3, 0),
+            ("完成 SQLite 同步改造", "将 Sync 层从 JSON 迁移到 SQLite 直读，保留本地优先与同步冲突字段。", .planning, .high, .sky, space1ID, mods1[1].id, 0, 5),
+            ("接入每日重点持久化", "daily_task_placements 支持按天隔离、重启恢复、排序和移动端同步读取。", .active, .high, .lavender, space1ID, mods1[1].id, 1, 4),
+            ("清理旧画布数据入口", "保留数据层兼容，主界面转向空间-分支-任务画布。", .todo, .medium, .sage, space1ID, mods1[1].id, 2, 5),
+            ("完成 Beta 测试准备", "整理测试用例，准备内部 Beta 环境。", .todo, .medium, .lavender, space1ID, mods1[2].id, 1, 5),
+            ("打包 2.1.5 DMG 验证", "确认 app 版本、签名、LAN server runtime 和 hdiutil verify。", .planning, .high, .peach, space1ID, mods1[2].id, 2, 5),
+            ("记录隐私隔离检查", "确认 Debug 数据、截图数据和 Release 个人数据完全隔离。", .done, .medium, .sage, space1ID, mods1[2].id, -1, 0),
+            ("新版角色卡优化", "优化角色卡布局和交互细节。", .active, .high, .peach, space2ID, mods2[0].id, 0, 5),
+            ("角色表情规范整理", "确定角色卡在不同场景中的表情、色彩和留白规范。", .planning, .medium, .lavender, space2ID, mods2[0].id, 1, 4),
+            ("表情包系列制作", "制作 12 款日常表情包。", .planning, .medium, .wheat, space2ID, mods2[1].id, 0, 5),
+            ("短视频脚本拆分", "把内容主题拆成开场、冲突、转折和收束四段。", .todo, .medium, .sky, space2ID, mods2[1].id, 2, 5),
+            ("门店展示方案设计", "为线下门店设计 IP 展示方案。", .todo, .low, .paper, space2ID, mods2[2].id, 1, 5),
+            ("商业合作素材包", "整理合作提案所需的角色图、海报和场景说明。", .done, .medium, .sage, space2ID, mods2[2].id, -4, -1)
         ]
 
         let baseOrder = tasks.map(\.order).max() ?? 0
@@ -1265,8 +1274,8 @@ final class PlannerStore: ObservableObject {
                 id: UUID(),
                 title: item.title,
                 owner: "我",
-                start: weekStart,
-                end: weekEnd,
+                start: Calendar.planner.date(byAdding: .day, value: item.startOffset, to: weekStart) ?? weekStart,
+                end: Calendar.planner.date(byAdding: .day, value: item.endOffset, to: weekStart) ?? weekEnd,
                 order: baseOrder + Double((index + 1) * 10),
                 priority: item.priority,
                 status: item.status,
@@ -1279,11 +1288,43 @@ final class PlannerStore: ObservableObject {
             )
             tasks.append(task)
         }
+        seedDemoSteps()
 
         save()
         seedDemoDailyFocus()
         UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
         NSLog("[PlannerStore] Seeded demo workspace: \(spaces.count) spaces, \(tasks.count) tasks.")
+    }
+
+    private func seedDemoSteps() {
+        guard let parent = tasks.first(where: { $0.title == "完成新版 Dashboard 设计" }) else { return }
+        let stepTitles: [(String, TaskStatus)] = [
+            ("梳理首页信息层级与右侧上下文面板字段", .done),
+            ("补齐任务卡备注、优先级和空间标签展示", .active),
+            ("检查今日重点与周期甘特的视觉一致性", .planning),
+            ("截取 README 对外展示图并做隐私复核", .todo)
+        ]
+        let baseOrder = parent.stepOrder
+        for (index, item) in stepTitles.enumerated() {
+            tasks.append(PlannerTask(
+                id: UUID(),
+                title: item.0,
+                owner: parent.owner,
+                start: parent.start,
+                end: parent.end,
+                order: 0,
+                priority: parent.priority,
+                status: item.1,
+                noteColor: parent.noteColor,
+                note: "",
+                deletedAt: nil,
+                spaceID: parent.spaceID,
+                spaceModuleID: parent.spaceModuleID,
+                cycleID: nil,
+                parentTaskID: parent.id,
+                stepOrder: baseOrder + Double((index + 1) * 10)
+            ))
+        }
     }
 
     private func seedDemoDailyFocus() {
