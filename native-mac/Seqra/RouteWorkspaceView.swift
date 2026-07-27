@@ -9,6 +9,7 @@ import SwiftUI
 struct RouteWorkspaceView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var theme: ThemeManager
 
     var body: some View {
         plannerShell
@@ -31,7 +32,9 @@ struct RouteWorkspaceView: View {
             workspace: {
                 VStack(spacing: 0) {
                     WorkspaceHeaderView()
-                    Rectangle().fill(SeqraTheme.divider).frame(height: 1)
+                    if !theme.palette.isDark {
+                        Rectangle().fill(theme.palette.divider).frame(height: 1)
+                    }
                     WorkspaceRouterView()
                 }
             },
@@ -39,6 +42,8 @@ struct RouteWorkspaceView: View {
                 ContextPanelView(selectedTask: selectedTaskForContext)
             }
         )
+        // 建立主题依赖；AppShell 会按区域重建静态 token 的使用者。
+        .tint(theme.palette.accent)
     }
 
     private var sidebar: some View {

@@ -36,6 +36,10 @@ final class SQLiteDatabase {
             throw DatabaseError.openFailed(lastErrorMessage)
         }
 
+        // Planner, Daily Focus and backup services intentionally use separate
+        // connections. Give a concurrent writer time to finish instead of
+        // surfacing an intermittent SQLITE_BUSY to a user action.
+        sqlite3_busy_timeout(connection, 5_000)
         try execute("PRAGMA foreign_keys = ON;")
         try execute("PRAGMA journal_mode = WAL;")
         try createSchemaIfNeeded()

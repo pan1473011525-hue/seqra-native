@@ -3,11 +3,7 @@ import SwiftUI
 /// Seqra 2.0 主题引擎（v2-14）：accent + background + foreground 三元模型。
 ///
 /// `ThemeManager.shared` 持有当前 `ThemePalette`；SeqraTheme 全部静态 token
-/// 从 palette 派生，视图代码零改动。换主题时 `revision` +1，根视图用
-/// `.id(theme.revision)` 整树重建使运行期生效。
-///
-/// 持久化：UserDefaults 键 theme.accent / theme.background / theme.foreground /
-/// theme.presetID（"custom" 表示自定义三槽）。
+/// 从 palette 派生。主题仅能来自内置选项，以保证文字和表面的对比度。
 
 // MARK: - RGB 工具
 
@@ -80,9 +76,9 @@ struct ThemeRGB {
     }
 }
 
-// MARK: - 主题预设（v2-14 色值）
+// MARK: - 内置主题（v2-14 色值）
 
-enum ThemePreset: String, CaseIterable, Identifiable {
+enum ThemeOption: String, CaseIterable, Identifiable {
     case seqraPurple
     case nightBlue
     case ricePaper
@@ -119,7 +115,8 @@ enum ThemePreset: String, CaseIterable, Identifiable {
         case .seqraPurple: return "#F6F7FB"
         case .nightBlue: return "#181A1F"
         case .ricePaper: return "#F5F1E8"
-        case .inkGreen: return "#101816"
+        // 绿色只用于强调；工作区底色收敛为近中性炭黑，避免整屏泛绿。
+        case .inkGreen: return "#171A1A"
         case .sakuraPink: return "#FBF3F6"
         case .graphite: return "#F2F3F5"
         }
@@ -130,7 +127,7 @@ enum ThemePreset: String, CaseIterable, Identifiable {
         case .seqraPurple: return "#FFFFFF"
         case .nightBlue: return "#23262D"
         case .ricePaper: return "#FFFDF8"
-        case .inkGreen: return "#1B2422"
+        case .inkGreen: return "#242827"
         case .sakuraPink: return "#FFFFFF"
         case .graphite: return "#FFFFFF"
         }
@@ -150,6 +147,8 @@ struct ThemePalette {
     let accentHex: String
     let backgroundHex: String
     let foregroundHex: String
+    /// 是否为暗色主题。用于决定窗口级 chrome 是否需要显式分栏线。
+    let isDark: Bool
 
     // 强调色族
     let accent: Color
@@ -189,7 +188,7 @@ struct ThemePalette {
 
     init(accentHex: String, backgroundHex: String, foregroundHex: String) {
         // 非法输入回落到序格紫对应槽位，保证 palette 永远可用。
-        let fallback = ThemePreset.seqraPurple
+        let fallback = ThemeOption.seqraPurple
         let accentRGB = ThemeRGB(hexString: accentHex) ?? ThemeRGB(hexString: fallback.accentHex)!
         let backgroundRGB = ThemeRGB(hexString: backgroundHex) ?? ThemeRGB(hexString: fallback.backgroundHex)!
         let foregroundRGB = ThemeRGB(hexString: foregroundHex) ?? ThemeRGB(hexString: fallback.foregroundHex)!
@@ -197,6 +196,7 @@ struct ThemePalette {
         self.accentHex = accentRGB.hexString
         self.backgroundHex = backgroundRGB.hexString
         self.foregroundHex = foregroundRGB.hexString
+        isDark = !backgroundRGB.isLight
 
         accent = accentRGB.color
         accentDeep = accentRGB.darkened(by: 0.10).color
@@ -233,7 +233,7 @@ struct ThemePalette {
 
     /// Hero 渐变：accent 提亮 28% → accent 压暗 12%（135° 视觉）。
     var heroGradient: LinearGradient {
-        let rgb = ThemeRGB(hexString: accentHex) ?? ThemeRGB(hexString: ThemePreset.seqraPurple.accentHex)!
+        let rgb = ThemeRGB(hexString: accentHex) ?? ThemeRGB(hexString: ThemeOption.seqraPurple.accentHex)!
         return LinearGradient(
             colors: [rgb.lightened(by: 0.28).color, rgb.darkened(by: 0.12).color],
             startPoint: .topLeading,
@@ -248,74 +248,43 @@ struct ThemePalette {
 final class ThemeManager: ObservableObject {
     static let shared = ThemeManager()
 
-    /// UserDefaults 键（v2-14 持久化约定）。
+    /// UserDefaults 键。旧颜色槽仅用于启动时清理历史自定义配置。
     enum Keys {
-        static let accent = "theme.accent"
-        static let background = "theme.background"
-        static let foreground = "theme.foreground"
         static let presetID = "theme.presetID"
+        static let legacyAccent = "theme.accent"
+        static let legacyBackground = "theme.background"
+        static let legacyForeground = "theme.foreground"
     }
-
-    /// 自定义三槽时 presetID 的值。
-    static let customPresetID = "custom"
 
     /// 当前色板（SeqraTheme 静态 token 的唯一来源）。
     @Published private(set) var palette: ThemePalette
-    /// 换主题 +1；根视图 `.id(theme.revision)` 整树重建。
-    @Published private(set) var revision: Int = 0
-    /// 当前预设 ID；自定义三槽为 "custom"。
+    /// 当前主题 ID。
     @Published private(set) var presetID: String
 
     private let defaults = UserDefaults.standard
 
     private init() {
-        let fallback = ThemePreset.seqraPurple
-        let accent = defaults.string(forKey: Keys.accent) ?? fallback.accentHex
-        let background = defaults.string(forKey: Keys.background) ?? fallback.backgroundHex
-        let foreground = defaults.string(forKey: Keys.foreground) ?? fallback.foregroundHex
-        palette = ThemePalette(accentHex: accent, backgroundHex: background, foregroundHex: foreground)
-        presetID = defaults.string(forKey: Keys.presetID) ?? fallback.id
+        let fallback = ThemeOption.seqraPurple
+        let selected = defaults.string(forKey: Keys.presetID)
+            .flatMap(ThemeOption.init(rawValue:)) ?? fallback
+        palette = selected.palette
+        presetID = selected.id
+        defaults.set(selected.id, forKey: Keys.presetID)
+        defaults.removeObject(forKey: Keys.legacyAccent)
+        defaults.removeObject(forKey: Keys.legacyBackground)
+        defaults.removeObject(forKey: Keys.legacyForeground)
     }
 
     // MARK: - 公开 API（G4 设置页用）
 
-    /// 全部预设（设置页预设色卡）。
-    var presets: [ThemePreset] { ThemePreset.allCases }
+    /// 所有内置主题。
+    var themes: [ThemeOption] { ThemeOption.allCases }
 
-    /// 当前三个颜色槽的 hex（规范化 "#RRGGBB"）。
-    var accentHex: String { palette.accentHex }
-    var backgroundHex: String { palette.backgroundHex }
-    var foregroundHex: String { palette.foregroundHex }
-
-    /// 应用预设：三槽写入预设色值，presetID 记录，revision +1 运行期生效。
-    func applyPreset(_ preset: ThemePreset) {
-        apply(palette: preset.palette, presetID: preset.id)
-    }
-
-    /// 自定义三槽（"custom"）。非法 hex 回落到当前值对应槽位。
-    func setCustom(accent: String, background: String, foreground: String) {
-        let newPalette = ThemePalette(
-            accentHex: ThemeRGB(hexString: accent)?.hexString ?? palette.accentHex,
-            backgroundHex: ThemeRGB(hexString: background)?.hexString ?? palette.backgroundHex,
-            foregroundHex: ThemeRGB(hexString: foreground)?.hexString ?? palette.foregroundHex
-        )
-        apply(palette: newPalette, presetID: Self.customPresetID)
-    }
-
-    /// hex 字符串合法性校验（"#RRGGBB" / "RRGGBB"），供设置页输入框即时校验。
-    static func isValidHex(_ value: String) -> Bool {
-        ThemeRGB(hexString: value) != nil
-    }
-
-    // MARK: - 内部
-
-    private func apply(palette: ThemePalette, presetID: String) {
-        self.palette = palette
-        self.presetID = presetID
-        defaults.set(palette.accentHex, forKey: Keys.accent)
-        defaults.set(palette.backgroundHex, forKey: Keys.background)
-        defaults.set(palette.foregroundHex, forKey: Keys.foreground)
-        defaults.set(presetID, forKey: Keys.presetID)
-        revision += 1
+    /// 应用内置主题。
+    func applyTheme(_ theme: ThemeOption) {
+        guard presetID != theme.id else { return }
+        palette = theme.palette
+        presetID = theme.id
+        defaults.set(theme.id, forKey: Keys.presetID)
     }
 }

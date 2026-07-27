@@ -6,7 +6,7 @@ import AppKit
 /// v2-14 起为 ThemeManager 兼容层：全部颜色 token 从
 /// `ThemeManager.shared.palette` 派生（accent + background + foreground 三元模型），
 /// 视图代码继续以 `SeqraTheme.xxx` 静态方式引用，零改动。
-/// 换主题由根视图 `.id(theme.revision)` 整树重建使运行期生效。
+/// 根视图观察 ThemeManager 的色板；切换主题不会重置导航或编辑状态。
 /// radius / spacing / 宽度常量为固定值，不随主题变化。
 @MainActor
 enum SeqraTheme {

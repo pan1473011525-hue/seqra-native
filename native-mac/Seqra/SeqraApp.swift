@@ -23,9 +23,7 @@ struct SeqraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            // 2.0 动态主题（v2-14）：外观由 ThemeManager 三元模型驱动，
-            // 旧浅/暗 appearanceMode / colorPreset / surfacePreset 装配已删除；
-            // 换主题整树重建由 ContentView 内 `.id(theme.revision)` 承担（G1）。
+            // 六款内置主题由 ThemeManager 统一驱动。
             ContentView()
                 .environmentObject(store)
                 .environmentObject(appState)

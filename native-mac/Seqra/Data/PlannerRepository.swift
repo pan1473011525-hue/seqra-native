@@ -17,6 +17,14 @@ protocol PlannerRepository {
     func permanentlyDeleteTasks(ids: Set<UUID>) throws
     func saveSpace(_ space: ProjectRecord) throws
     func saveSpaceModule(_ module: SpaceModuleRecord) throws
+    /// Persists a related Space / Module / Task change as one unit. SQLite
+    /// repositories override this with a single transaction; fallback stores
+    /// retain their best-effort sequential behavior.
+    func saveWorkspaceChanges(
+        spaces: [ProjectRecord],
+        spaceModules: [SpaceModuleRecord],
+        tasks: [PlannerTask]
+    ) throws
 
     func saveModules(_ modules: [String]) throws
     func exportLegacyJSON() throws -> PlannerData
@@ -35,6 +43,15 @@ protocol TaskFolderLinkRepository: AnyObject {
 }
 
 extension PlannerRepository {
+    func saveWorkspaceChanges(
+        spaces: [ProjectRecord],
+        spaceModules: [SpaceModuleRecord],
+        tasks: [PlannerTask]
+    ) throws {
+        for space in spaces { try saveSpace(space) }
+        for module in spaceModules { try saveSpaceModule(module) }
+        if !tasks.isEmpty { try saveTasks(tasks) }
+    }
     func saveTaskRevision(_ task: PlannerTask, reason: String) throws {
         // Non-SQLite fallback repositories preserve their existing behavior.
     }

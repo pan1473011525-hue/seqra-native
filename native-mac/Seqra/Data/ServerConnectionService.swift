@@ -17,12 +17,17 @@ struct ServerConnectionService: @unchecked Sendable {
         let syncProtocolVersion: Int
     }
 
-    init(urlSession: URLSession = .shared, defaults: UserDefaults = .standard) {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 5
-        config.timeoutIntervalForResource = 5
-        self.urlSession = URLSession(configuration: config)
+    init(urlSession: URLSession? = nil, defaults: UserDefaults = .standard) {
+        self.urlSession = urlSession ?? Self.makeSession(timeout: 10)
         self.defaults = defaults
+    }
+
+    private static func makeSession(timeout: TimeInterval) -> URLSession {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = timeout
+        config.timeoutIntervalForResource = timeout
+        config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: config)
     }
 
     // MARK: - Server Base URL
@@ -322,13 +327,6 @@ struct ServerConnectionService: @unchecked Sendable {
 
     // MARK: - HTTP helpers
 
-    private var syncSession: URLSession {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 10
-        config.timeoutIntervalForResource = 10
-        return URLSession(configuration: config)
-    }
-
     private func syncGet<T: Codable>(_ path: String) async throws -> APIResponse<T> {
         guard let baseURL = getServerBaseURL() else {
             throw ServerConnectionError.invalidURL("not configured")
@@ -397,7 +395,7 @@ struct ServerConnectionService: @unchecked Sendable {
     }
 
     private func syncPerform<T: Codable>(_ request: URLRequest) async throws -> APIResponse<T> {
-        let (data, response) = try await syncSession.data(for: request)
+        let (data, response) = try await urlSession.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ServerConnectionError.invalidURL("Not an HTTP response")

@@ -187,16 +187,12 @@ struct SpacePage: View {
     }
 
     private func tasksFor(_ module: SpaceModuleRecord) -> [PlannerTask] {
-        presentationSorted(store.executionTasks()
-            .filter { !$0.isDeleted && $0.spaceModuleID == module.id }
-        )
+        presentationSorted(store.executionTasks(inModule: module.id))
     }
 
     /// 归属 Space 但未选分支的任务（P0-8，"未分配分支"列/区）。
     private func unassignedTasks(for space: ProjectRecord) -> [PlannerTask] {
-        presentationSorted(store.executionTasks()
-            .filter { !$0.isDeleted && $0.spaceID == space.id && $0.spaceModuleID == nil }
-        )
+        presentationSorted(store.executionTasks(inSpace: space.id).filter { $0.spaceModuleID == nil })
     }
 
     /// Canvas order is intentionally semantic rather than manually sortable:
@@ -223,8 +219,7 @@ struct SpacePage: View {
     }
 
     private var unclassifiedTasks: [PlannerTask] {
-        store.executionTasks()
-            .filter { !$0.isDeleted && $0.spaceID == nil }
+        store.unclassifiedExecutionTasks()
             .sorted { $0.order < $1.order }
     }
 
@@ -1874,6 +1869,7 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    @MainActor
     final class Coordinator {
         private var eventMonitor: Any?
         private weak var scrollView: NSScrollView?
@@ -1968,6 +1964,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    @MainActor
     final class Coordinator {
         var onPan: ((CGSize) -> Void)?
         var onZoomIn: (() -> Void)?

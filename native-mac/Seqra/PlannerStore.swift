@@ -12,7 +12,16 @@ enum TaskFolderLinkError: LocalizedError {
 
 @MainActor
 final class PlannerStore: ObservableObject {
-    @Published var tasks: [PlannerTask] = []
+    @Published var tasks: [PlannerTask] = [] {
+        didSet { rebuildTaskIndexes() }
+    }
+    /// Frequently rendered surfaces (Today, Task and Space canvas) only need
+    /// executable, non-deleted tasks. Keep that projection current when the
+    /// source collection changes instead of rebuilding it in every view body.
+    private var executionTasksIndex: [PlannerTask] = []
+    private var executionTasksByModuleID: [UUID: [PlannerTask]] = [:]
+    private var executionTasksBySpaceID: [UUID: [PlannerTask]] = [:]
+    private var unclassifiedExecutionTasksIndex: [PlannerTask] = []
 
     /// Global, session-only history. We deliberately store minimal task snapshots
     /// rather than a database snapshot, so undo never overwrites unrelated sync
@@ -183,7 +192,7 @@ final class PlannerStore: ObservableObject {
     }
 
     func moveToTrash(_ task: PlannerTask) {
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        guard tasks.contains(where: { $0.id == task.id }) else { return }
         let now = Date()
         let affectedIDs = Set([task.id] + tasks
             .filter { $0.parentTaskID == task.id && !$0.isDeleted }
@@ -210,7 +219,7 @@ final class PlannerStore: ObservableObject {
     }
 
     func restore(_ task: PlannerTask) {
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+        guard tasks.contains(where: { $0.id == task.id }) else { return }
         // Steps are an inseparable part of their parent in the UI. Restoring a
         // parent therefore restores its deleted direct steps in the same SQLite
         // transaction, preventing invisible active children.
@@ -380,11 +389,12 @@ final class PlannerStore: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = spaces.firstIndex(where: { $0.id == id }) else { return }
 
-        spaces[index].name = trimmed
-        spaces[index].updatedAt = Date()
-        let updated = spaces[index]
+        var updated = spaces[index]
+        updated.name = trimmed
+        updated.updatedAt = Date()
         do {
             try repository.saveSpace(updated)
+            spaces[index] = updated
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to rename space: \(error.localizedDescription)")
@@ -397,39 +407,43 @@ final class PlannerStore: ObservableObject {
         guard let index = spaces.firstIndex(where: { $0.id == id }) else { return }
         let now = Date()
 
-        spaces[index].deletedAt = now
-        spaces[index].updatedAt = now
-        let deletedSpace = spaces[index]
+        var deletedSpace = spaces[index]
+        deletedSpace.deletedAt = now
+        deletedSpace.updatedAt = now
 
-        var deletedModules: [SpaceModuleRecord] = []
-        for mIndex in spaceModules.indices where spaceModules[mIndex].spaceID == id && spaceModules[mIndex].deletedAt == nil {
-            spaceModules[mIndex].deletedAt = now
-            spaceModules[mIndex].updatedAt = now
-            deletedModules.append(spaceModules[mIndex])
-        }
+        let deletedModules = spaceModules
+            .filter { $0.spaceID == id && $0.deletedAt == nil }
+            .map { module -> SpaceModuleRecord in
+                var updated = module
+                updated.deletedAt = now
+                updated.updatedAt = now
+                return updated
+            }
 
-        var affectedTasks: [PlannerTask] = []
-        for tIndex in tasks.indices where tasks[tIndex].spaceID == id {
-            tasks[tIndex].spaceID = nil
-            tasks[tIndex].spaceModuleID = nil
-            stamp(&tasks[tIndex])
-            affectedTasks.append(tasks[tIndex])
-        }
+        let affectedTasks = tasks
+            .filter { $0.spaceID == id }
+            .map { task -> PlannerTask in
+                var updated = task
+                updated.spaceID = nil
+                updated.spaceModuleID = nil
+                stamp(&updated)
+                return updated
+            }
 
         do {
-            try repository.saveSpace(deletedSpace)
-            for module in deletedModules {
-                try repository.saveSpaceModule(module)
-            }
-            if !affectedTasks.isEmpty {
-                try repository.saveTasks(affectedTasks)
-            }
+            try repository.saveWorkspaceChanges(
+                spaces: [deletedSpace],
+                spaceModules: deletedModules,
+                tasks: affectedTasks
+            )
+            spaces[index] = deletedSpace
+            replaceSpaceModules(deletedModules)
+            replaceTasks(affectedTasks)
             refreshDatabaseChangeToken()
+            normalizeWorkspaceSelection()
         } catch {
             NSLog("Failed to delete space: \(error.localizedDescription)")
         }
-
-        normalizeWorkspaceSelection()
     }
 
     /// 重命名分支（Space Module）。
@@ -437,11 +451,12 @@ final class PlannerStore: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = spaceModules.firstIndex(where: { $0.id == id }) else { return }
 
-        spaceModules[index].name = trimmed
-        spaceModules[index].updatedAt = Date()
-        let updated = spaceModules[index]
+        var updated = spaceModules[index]
+        updated.name = trimmed
+        updated.updatedAt = Date()
         do {
             try repository.saveSpaceModule(updated)
+            spaceModules[index] = updated
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to rename space module: \(error.localizedDescription)")
@@ -453,22 +468,27 @@ final class PlannerStore: ObservableObject {
         guard let index = spaceModules.firstIndex(where: { $0.id == id }) else { return }
         let now = Date()
 
-        spaceModules[index].deletedAt = now
-        spaceModules[index].updatedAt = now
-        let deletedModule = spaceModules[index]
+        var deletedModule = spaceModules[index]
+        deletedModule.deletedAt = now
+        deletedModule.updatedAt = now
 
-        var affectedTasks: [PlannerTask] = []
-        for tIndex in tasks.indices where tasks[tIndex].spaceModuleID == id {
-            tasks[tIndex].spaceModuleID = nil
-            stamp(&tasks[tIndex])
-            affectedTasks.append(tasks[tIndex])
-        }
+        let affectedTasks = tasks
+            .filter { $0.spaceModuleID == id }
+            .map { task -> PlannerTask in
+                var updated = task
+                updated.spaceModuleID = nil
+                stamp(&updated)
+                return updated
+            }
 
         do {
-            try repository.saveSpaceModule(deletedModule)
-            if !affectedTasks.isEmpty {
-                try repository.saveTasks(affectedTasks)
-            }
+            try repository.saveWorkspaceChanges(
+                spaces: [],
+                spaceModules: [deletedModule],
+                tasks: affectedTasks
+            )
+            spaceModules[index] = deletedModule
+            replaceTasks(affectedTasks)
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to delete space module: \(error.localizedDescription)")
@@ -511,41 +531,55 @@ final class PlannerStore: ObservableObject {
         spaces remoteSpaces: [ProjectRecord],
         spaceModules remoteModules: [SpaceModuleRecord]
     ) {
-        var didChange = false
-
-        for remote in remoteSpaces {
-            if let index = spaces.firstIndex(where: { $0.id == remote.id }) {
-                guard remote.updatedAt > spaces[index].updatedAt else { continue }
-                spaces[index] = remote
-            } else {
-                spaces.append(remote)
-            }
-            do {
-                try repository.saveSpace(remote)
-                didChange = true
-            } catch {
-                NSLog("Failed to merge remote space \(remote.id): \(error.localizedDescription)")
-            }
+        let spacesToMerge = remoteSpaces.filter { remote in
+            guard let local = spaces.first(where: { $0.id == remote.id }) else { return true }
+            return remote.updatedAt > local.updatedAt
         }
-
-        for remote in remoteModules {
-            if let index = spaceModules.firstIndex(where: { $0.id == remote.id }) {
-                guard remote.updatedAt > spaceModules[index].updatedAt else { continue }
-                spaceModules[index] = remote
-            } else {
-                spaceModules.append(remote)
-            }
-            do {
-                try repository.saveSpaceModule(remote)
-                didChange = true
-            } catch {
-                NSLog("Failed to merge remote space module \(remote.id): \(error.localizedDescription)")
-            }
+        let modulesToMerge = remoteModules.filter { remote in
+            guard let local = spaceModules.first(where: { $0.id == remote.id }) else { return true }
+            return remote.updatedAt > local.updatedAt
         }
-
-        if didChange {
+        guard !spacesToMerge.isEmpty || !modulesToMerge.isEmpty else { return }
+        do {
+            try repository.saveWorkspaceChanges(spaces: spacesToMerge, spaceModules: modulesToMerge, tasks: [])
+            replaceSpaces(spacesToMerge)
+            replaceSpaceModules(modulesToMerge)
             normalizeWorkspaceSelection()
             refreshDatabaseChangeToken()
+        } catch {
+            NSLog("Failed to merge remote workspace: \(error.localizedDescription)")
+        }
+    }
+
+    /// Apply a successfully persisted subset without exposing an intermediate
+    /// half-updated workspace to SwiftUI.
+    private func replaceTasks(_ updated: [PlannerTask]) {
+        for task in updated {
+            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
+                tasks[index] = task
+            } else {
+                tasks.append(task)
+            }
+        }
+    }
+
+    private func replaceSpaces(_ updated: [ProjectRecord]) {
+        for space in updated {
+            if let index = spaces.firstIndex(where: { $0.id == space.id }) {
+                spaces[index] = space
+            } else {
+                spaces.append(space)
+            }
+        }
+    }
+
+    private func replaceSpaceModules(_ updated: [SpaceModuleRecord]) {
+        for module in updated {
+            if let index = spaceModules.firstIndex(where: { $0.id == module.id }) {
+                spaceModules[index] = module
+            } else {
+                spaceModules.append(module)
+            }
         }
     }
 
@@ -706,7 +740,20 @@ final class PlannerStore: ObservableObject {
     }
 
     func executionTasks(from source: [PlannerTask]? = nil) -> [PlannerTask] {
-        (source ?? tasks).filter(isExecutionTask)
+        guard let source else { return executionTasksIndex }
+        return source.filter(isExecutionTask)
+    }
+
+    func executionTasks(inSpace spaceID: UUID) -> [PlannerTask] {
+        executionTasksBySpaceID[spaceID] ?? []
+    }
+
+    func executionTasks(inModule moduleID: UUID) -> [PlannerTask] {
+        executionTasksByModuleID[moduleID] ?? []
+    }
+
+    func unclassifiedExecutionTasks() -> [PlannerTask] {
+        unclassifiedExecutionTasksIndex
     }
 
     /// 子任务（Task Step）列表。
@@ -925,6 +972,7 @@ final class PlannerStore: ObservableObject {
         }
         repairInvertedDates()
         repairOrphanedSteps()
+        rebuildTaskIndexes()
         normalizeWorkspaceSelection()
         loadTodayFocus(date: focusDate)
     }
@@ -1007,7 +1055,10 @@ final class PlannerStore: ObservableObject {
         autoReloadTask?.cancel()
         autoReloadTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(2))
+                // External writes are uncommon; a five-second cadence avoids
+                // repeatedly querying SQLite on the main actor while a user is
+                // actively editing, while still converging promptly.
+                try? await Task.sleep(for: .seconds(5))
                 await MainActor.run {
                     self?.reloadIfDatabaseChangedExternally()
                 }
@@ -1028,6 +1079,24 @@ final class PlannerStore: ObservableObject {
 
     private func refreshDatabaseChangeToken() {
         databaseChangeToken = (try? repository.changeToken()) ?? ""
+    }
+
+    private func rebuildTaskIndexes() {
+        let execution = tasks.filter { !$0.isDeleted && isExecutionTask($0) }
+        executionTasksIndex = execution
+        var byModule: [UUID: [PlannerTask]] = [:]
+        var bySpace: [UUID: [PlannerTask]] = [:]
+        for task in execution {
+            if let moduleID = task.spaceModuleID {
+                byModule[moduleID, default: []].append(task)
+            }
+            if let spaceID = task.spaceID {
+                bySpace[spaceID, default: []].append(task)
+            }
+        }
+        executionTasksByModuleID = byModule
+        executionTasksBySpaceID = bySpace
+        unclassifiedExecutionTasksIndex = execution.filter { $0.spaceID == nil }
     }
 
     func exportData(to url: URL) {
