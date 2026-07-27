@@ -22,6 +22,7 @@ struct TaskCreationSheet: View {
     @State private var status: TaskStatus = .todo
     @State private var priority: TaskPriority = .medium
     @State private var owner: String = AppSettings.defaultTaskOwner
+    @State private var noteColor: NoteColor = .paper
     @State private var startDate = Date().startOfDay
     @State private var endDate = Calendar.planner.date(byAdding: .day, value: 3, to: Date().startOfDay) ?? Date()
     /// 低频行内新建态：点菜单底部「新建空间…/新建分支…」后字段原位变输入框。
@@ -57,7 +58,7 @@ struct TaskCreationSheet: View {
                     noteField
                     spaceAndModuleFields
                     statusAndPriorityFields
-                    ownerField
+                    ownerAndColorFields
                     dateFields
                 }
                 .padding(20)
@@ -233,12 +234,19 @@ struct TaskCreationSheet: View {
         }
     }
 
-    private var ownerField: some View {
-        SeqraSheetField("负责人") {
-            TextField("负责人", text: $owner)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .seqraInputChrome()
+    private var ownerAndColorFields: some View {
+        HStack(spacing: 16) {
+            SeqraSheetField("负责人") {
+                TextField("负责人", text: $owner)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .seqraInputChrome()
+            }
+            SeqraSheetField("卡片颜色") {
+                SeqraMenuField(items: noteColorMenuItems) {
+                    SeqraDotLabel(color: noteColor.accent, text: noteColor.title)
+                }
+            }
         }
     }
 
@@ -312,6 +320,14 @@ struct TaskCreationSheet: View {
         }
     }
 
+    private var noteColorMenuItems: [SeqraMenuItem] {
+        NoteColor.allCases.map { color in
+            SeqraMenuItem(text: color.title, dotColor: color.accent, isSelected: noteColor == color) {
+                noteColor = color
+            }
+        }
+    }
+
     /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。
     private func spaceColor(_ space: ProjectRecord) -> Color {
         if let hex = space.color, let color = Color(hexString: hex) {
@@ -337,7 +353,7 @@ struct TaskCreationSheet: View {
             order: Double((store.tasks.count + 1) * 10),
             priority: priority,
             status: status,
-            noteColor: .paper,
+            noteColor: noteColor,
             note: note.trimmingCharacters(in: .whitespacesAndNewlines),
             deletedAt: nil,
             spaceID: selectedSpaceID,

@@ -98,7 +98,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     func loadSpaces() throws -> [ProjectRecord] {
         let statement = try prepare("""
-        SELECT id, name, description, color, created_at, updated_at, deleted_at
+        SELECT id, name, description, color, icon, created_at, updated_at, deleted_at
         FROM projects
         ORDER BY updated_at DESC, name ASC;
         """)
@@ -112,9 +112,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 name: requiredText(statement, 1),
                 description: optionalText(statement, 2),
                 color: optionalText(statement, 3),
-                createdAt: decodeDate(requiredText(statement, 4)),
-                updatedAt: decodeDate(requiredText(statement, 5)),
-                deletedAt: optionalText(statement, 6).map(decodeDate)
+                icon: optionalText(statement, 4) ?? "folder",
+                createdAt: decodeDate(requiredText(statement, 5)),
+                updatedAt: decodeDate(requiredText(statement, 6)),
+                deletedAt: optionalText(statement, 7).map(decodeDate)
             ))
         }
         return spaces
@@ -184,12 +185,13 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     func saveSpace(_ space: ProjectRecord) throws {
         let statement = try prepare("""
-        INSERT INTO projects (id, name, description, color, created_at, updated_at, deleted_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO projects (id, name, description, color, icon, created_at, updated_at, deleted_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             description = excluded.description,
             color = excluded.color,
+            icon = excluded.icon,
             updated_at = excluded.updated_at,
             deleted_at = excluded.deleted_at;
         """)
@@ -198,9 +200,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try bind(space.name, to: statement, at: 2)
         try bind(space.description, to: statement, at: 3)
         try bind(space.color, to: statement, at: 4)
-        try bind(date: space.createdAt, to: statement, at: 5)
-        try bind(date: space.updatedAt, to: statement, at: 6)
-        try bind(date: space.deletedAt, to: statement, at: 7)
+        try bind(space.icon, to: statement, at: 5)
+        try bind(date: space.createdAt, to: statement, at: 6)
+        try bind(date: space.updatedAt, to: statement, at: 7)
+        try bind(date: space.deletedAt, to: statement, at: 8)
         try stepDone(statement)
     }
 

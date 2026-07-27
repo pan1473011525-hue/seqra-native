@@ -4,7 +4,7 @@ import SwiftUI
 /// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
 ///
 /// 区块顺序：主标题行（今日重点 🔥 20 bold + 日期/农历副文本）→ 按天日期导航行 →
-/// 今日重点卡片 → 今日任务 → 本周推进。
+/// 今日重点卡片 → 今日任务。
 /// v2-11：问候头已删除；日期导航按天（appState.todayDate），今日重点按天隔离；
 /// v2-5：今日时间线区块已删除；v2-3：今日重点任务不再重复出现在今日任务等其他区块。
 struct TodayPage: View {
@@ -15,9 +15,8 @@ struct TodayPage: View {
     @State private var showsCompleted = false
     /// 待确认移入回收站的任务（右键菜单触发）。
     @State private var taskPendingTrash: PlannerTask?
-    /// 本周推进卡片当前展开的任务明细；仅用于今日页底部统计卡。
+    /// 保留给历史统计明细的状态承载；今日页不再渲染本周推进模块。
     @State private var selectedWeeklyMetric: TodayWeeklyMetric?
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
@@ -25,7 +24,6 @@ struct TodayPage: View {
                 dayNavigationRow
                 focusSection
                 todayTasksSection
-                weeklySection
             }
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
@@ -161,7 +159,7 @@ struct TodayPage: View {
         }
         .padding(SeqraTheme.spacing16)
         .frame(height: 108, alignment: .top)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusCard, isSelected: isSelected)
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                 .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)

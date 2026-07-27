@@ -984,7 +984,7 @@ struct SpacePage: View {
             .fill(spaceColor(space, index: index))
             .frame(width: size, height: size)
             .overlay {
-                Image(systemName: "target")
+                Image(systemName: space.icon)
                     .font(.system(size: size * 0.44, weight: .semibold))
                     .foregroundStyle(.white)
             }
@@ -1242,12 +1242,14 @@ struct SpaceEditSheet: View {
     @State private var name: String
     @State private var spaceDescription: String
     @State private var selectedColorHex: String?
+    @State private var selectedIcon: String
 
     init(space: ProjectRecord) {
         self.space = space
         _name = State(initialValue: space.name)
         _spaceDescription = State(initialValue: space.description ?? "")
         _selectedColorHex = State(initialValue: space.color ?? SpaceCreateSheet.presetColorHexes.first)
+        _selectedIcon = State(initialValue: space.icon)
     }
 
     var body: some View {
@@ -1313,6 +1315,8 @@ struct SpaceEditSheet: View {
                         }
                     }
                 }
+
+                SpaceIconPicker(selection: $selectedIcon)
             }
             .padding(20)
 
@@ -1341,7 +1345,8 @@ struct SpaceEditSheet: View {
             space.id,
             name: name,
             description: trimmedDescription.isEmpty ? nil : trimmedDescription,
-            color: selectedColorHex
+            color: selectedColorHex,
+            icon: selectedIcon
         )
         dismiss()
     }
@@ -1602,12 +1607,13 @@ struct BranchAddTaskSheet: View {
 // MARK: - PlannerStore 扩展（Space 页专用）
 
 extension PlannerStore {
-    /// 更新 Space 的名称 / 描述 / 颜色。
+    /// 更新 Space 的名称 / 描述 / 颜色 / 图标。
     /// 先写入内存记录，再复用 `renameSpace` 的全量记录持久化通道落库。
-    func updateSpaceProfile(_ id: UUID, name: String, description: String?, color: String?) {
+    func updateSpaceProfile(_ id: UUID, name: String, description: String?, color: String?, icon: String) {
         guard let index = spaces.firstIndex(where: { $0.id == id && $0.deletedAt == nil }) else { return }
         spaces[index].description = description
         spaces[index].color = color
+        spaces[index].icon = icon
         spaces[index].updatedAt = Date()
         renameSpace(id, name: name)
     }

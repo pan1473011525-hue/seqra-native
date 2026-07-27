@@ -350,15 +350,16 @@ struct DataPage: View {
             }
 
             if let reportText {
-                ScrollView {
-                    Text(reportText)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(SeqraTheme.textPrimary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .textSelection(.enabled)
-                        .padding(12)
-                }
-                .frame(maxHeight: 320)
+                // 汇报框保留初始阅读高度；长文本直接撑开，由页面唯一的外层滚动负责浏览。
+                // 这避免容器内外同时出现滚动条，选择和复制文本也更顺畅。
+                Text(reportText)
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
                 .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
                 .overlay(
                     RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
@@ -386,56 +387,104 @@ struct DataPage: View {
         }
     }
 
-    /// 生成中文纯文本汇报：范围、任务总数/完成/完成率/逾期、
-    /// 按 Space 分组的进展、今日重点列表（参考 1.x SummaryView.buildReportText）。
+    /// 生成面向工作回顾的中文汇报：只纳入本周期确实有更新的已启动任务，
+    /// 以子任务步骤说明完成与持续推进，而非用任务数量、完成率等统计替代内容。
     private func buildReportText() -> String {
-        let stats = currentStats
-        let rate = stats.total > 0 ? Int((Double(stats.done) / Double(stats.total) * 100).rounded()) : 0
-
         var lines: [String] = []
         lines.append("\(reportTitle)（\(derived.displayText)）")
-        lines.append("任务总数：\(stats.total) 项")
-        lines.append("已完成：\(stats.done) 项")
-        lines.append("完成率：\(rate)%")
-        lines.append("逾期：\(stats.overdue) 项")
 
-        // 今日重点列表
-        let focusTasks = store.todayFocusTaskIDs.compactMap { id in
-            store.tasks.first { $0.id == id && !$0.isDeleted }
-        }
-        if !focusTasks.isEmpty {
+        let progressedTasks = rangeTasks.filter(hasSubstantiveActivity)
+        let completedTasks = progressedTasks.filter { $0.status == .done && updatedInCurrentCycle($0) }
+        let continuingTasks = progressedTasks.filter { $0.status != .done }
+
+        if progressedTasks.isEmpty {
             lines.append("")
-            lines.append("今日重点（\(focusTasks.count)）：")
-            for (index, task) in focusTasks.enumerated() {
-                lines.append("\(index + 1). \(task.title)｜\(task.status.rawValue)｜截止 \(monthDay(task.end))")
+            lines.append("本周期未记录到已启动任务的实质更新或子任务步骤更新。")
+            lines.append("仅创建、领取或维持原状态的任务未计入本次工作回顾。")
+            return lines.joined(separator: "\n")
+        }
+
+        if !completedTasks.isEmpty {
+            lines.append("")
+            lines.append("已完成")
+            for task in completedTasks.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+                let finishedSteps = completedStepsUpdatedThisCycle(for: task)
+                let detail = finishedSteps.isEmpty
+                    ? "本周期完成该任务"
+                    : "完成步骤：\(finishedSteps.map(\.title).joined(separator: "、"))"
+                lines.append("- \(task.title)：\(detail)")
             }
         }
 
-        // 按 Space 分组的进展
-        let spaces = activeSpaces
-        if !spaces.isEmpty {
+        if !continuingTasks.isEmpty {
             lines.append("")
-            lines.append("各 Space 进展：")
-            for space in spaces {
-                let spaceStat = store.spaceStats(for: space)
-                let spaceRate = spaceStat.total > 0
-                    ? Int((Double(spaceStat.done) / Double(spaceStat.total) * 100).rounded())
-                    : 0
-                lines.append("· \(space.name)：完成 \(spaceStat.done)/\(spaceStat.total)（\(spaceRate)%），推进中 \(spaceStat.active) 项")
-
-                // 该 Space 下当前范围内未完成任务（最多列 5 条）
-                let pending = rangeTasks
-                    .filter { $0.spaceID == space.id && $0.status != .done }
-                    .sorted { $0.end < $1.end }
-                    .prefix(5)
-                for task in pending {
-                    let overdueMark = task.end.startOfDay < today ? "（已逾期）" : ""
-                    lines.append("    - \(task.title)｜\(task.status.rawValue)｜截止 \(monthDay(task.end))\(overdueMark)")
-                }
+            lines.append("持续推进")
+            for task in continuingTasks.sorted(by: { $0.updatedAt > $1.updatedAt }) {
+                lines.append("- \(task.title)：\(progressNarrative(for: task))")
             }
+        }
+
+        let inactiveTasks = rangeTasks
+            .filter { !$0.isDeleted && $0.status != .done && !hasSubstantiveActivity($0) }
+            .sorted { $0.end < $1.end }
+        if !inactiveTasks.isEmpty {
+            lines.append("")
+            lines.append("未计入进度")
+            lines.append("以下任务在本周期没有记录到状态或步骤更新，仅作为待办保留：\(inactiveTasks.prefix(6).map(\.title).joined(separator: "、"))\(inactiveTasks.count > 6 ? "等 \(inactiveTasks.count) 项" : "")")
         }
 
         return lines.joined(separator: "\n")
+    }
+
+    /// 是否落在当前自然周期的闭区间内（周期派生以日期起止日为边界）。
+    private func isInCurrentCycle(_ date: Date) -> Bool {
+        date >= derived.interval.start && date <= derived.interval.end.addingTimeInterval(86_399)
+    }
+
+    private func updatedInCurrentCycle(_ task: PlannerTask) -> Bool {
+        isInCurrentCycle(task.updatedAt)
+    }
+
+    private func createdInCurrentCycle(_ task: PlannerTask) -> Bool {
+        isInCurrentCycle(task.createdAt)
+    }
+
+    /// 正文准入：父任务本周期有更新且不是“只领取未启动”，或至少有一个子任务在本期变更。
+    private func hasSubstantiveActivity(_ task: PlannerTask) -> Bool {
+        let steps = store.steps(for: task)
+        let hasStepActivity = steps.contains { updatedInCurrentCycle($0) || createdInCurrentCycle($0) }
+        let parentUpdatedAfterCreation = updatedInCurrentCycle(task) && task.updatedAt > task.createdAt
+        let startedThisCycle = updatedInCurrentCycle(task) && task.status != .todo
+        return hasStepActivity || parentUpdatedAfterCreation || startedThisCycle
+    }
+
+    private func completedStepsUpdatedThisCycle(for task: PlannerTask) -> [PlannerTask] {
+        store.steps(for: task).filter { $0.status == .done && updatedInCurrentCycle($0) }
+    }
+
+    private func progressNarrative(for task: PlannerTask) -> String {
+        let steps = store.steps(for: task)
+        let completedSteps = completedStepsUpdatedThisCycle(for: task)
+        let changedOpenSteps = steps.filter { $0.status != .done && (updatedInCurrentCycle($0) || createdInCurrentCycle($0)) }
+        var fragments: [String] = []
+
+        if createdInCurrentCycle(task) && task.status != .todo {
+            fragments.append("本周期启动")
+        }
+        if !completedSteps.isEmpty {
+            fragments.append("完成步骤：\(completedSteps.map(\.title).joined(separator: "、"))")
+        }
+        if !changedOpenSteps.isEmpty {
+            fragments.append("正在推进：\(changedOpenSteps.map(\.title).joined(separator: "、"))")
+        }
+        if fragments.isEmpty {
+            fragments.append("已更新，当前状态为\(task.status.rawValue)")
+        }
+        if !steps.isEmpty {
+            let doneCount = steps.filter { $0.status == .done }.count
+            fragments.append("整体步骤 \(doneCount)/\(steps.count)")
+        }
+        return fragments.joined(separator: "；")
     }
 
     private var reportTitle: String {
@@ -552,6 +601,7 @@ struct TaskMetricPopover: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 9)
+        .taskCardColorSurface(task, cornerRadius: 0)
     }
 
     private func spaceName(for task: PlannerTask) -> String {

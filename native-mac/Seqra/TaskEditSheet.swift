@@ -27,6 +27,7 @@ struct TaskEditSheet: View {
     @State private var status: TaskStatus
     @State private var priority: TaskPriority
     @State private var owner: String
+    @State private var noteColor: NoteColor
     @State private var startDate: Date
     @State private var endDate: Date
     @State private var selectedSpaceID: UUID?
@@ -39,6 +40,7 @@ struct TaskEditSheet: View {
         _status = State(initialValue: task.status)
         _priority = State(initialValue: task.priority)
         _owner = State(initialValue: task.owner)
+        _noteColor = State(initialValue: task.noteColor)
         // 展示层兜底（K1）：存量倒挂数据（end < start）初始化时立即本地纠正，
         // 弹窗永远不展示倒挂日期；onChange 联动与保存钳制继续生效。
         _startDate = State(initialValue: task.start)
@@ -68,7 +70,7 @@ struct TaskEditSheet: View {
                     noteField
                     spaceAndModuleFields
                     statusAndPriorityFields
-                    ownerField
+                    ownerAndColorFields
                     dateFields
                 }
                 .padding(20)
@@ -174,12 +176,19 @@ struct TaskEditSheet: View {
         }
     }
 
-    private var ownerField: some View {
-        SeqraSheetField("负责人") {
-            TextField("负责人", text: $owner)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .seqraInputChrome()
+    private var ownerAndColorFields: some View {
+        HStack(spacing: 16) {
+            SeqraSheetField("负责人") {
+                TextField("负责人", text: $owner)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .seqraInputChrome()
+            }
+            SeqraSheetField("卡片颜色") {
+                SeqraMenuField(items: noteColorMenuItems) {
+                    SeqraDotLabel(color: noteColor.accent, text: noteColor.title)
+                }
+            }
         }
     }
 
@@ -253,6 +262,14 @@ struct TaskEditSheet: View {
         }
     }
 
+    private var noteColorMenuItems: [SeqraMenuItem] {
+        NoteColor.allCases.map { color in
+            SeqraMenuItem(text: color.title, dotColor: color.accent, isSelected: noteColor == color) {
+                noteColor = color
+            }
+        }
+    }
+
     /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。
     private func spaceColor(_ space: ProjectRecord) -> Color {
         if let hex = space.color, let color = Color(hexString: hex) {
@@ -273,6 +290,7 @@ struct TaskEditSheet: View {
         updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.status = status
         updated.priority = priority
+        updated.noteColor = noteColor
         let trimmedOwner = owner.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.owner = trimmedOwner.isEmpty ? "我" : trimmedOwner
         updated.start = startDate.startOfDay

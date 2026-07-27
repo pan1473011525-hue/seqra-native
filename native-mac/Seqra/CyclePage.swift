@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Seqra 2.0 Cycle 页（v2 修订第 1 条：统一甘特式时间轴）。
+/// Seqra 2.1 Cycle 页：任务周期时间轴。
 ///
-/// 顶部控制区固定（视图切换 + 范围导航 + 4 张统计卡），中段为甘特视图：
+/// 顶部控制区固定（周期尺度 + 状态筛选 + 范围导航），中段始终使用
+/// 时间轴比较任务重叠与持续时间。
 /// 左侧固定任务列 + 右侧按可用宽度均分的时间轴（周=7 天逐日列 /
 /// 月=含 1 日的周起 4–6 个周格 / 季度=13 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
 /// 已是重叠语义），bar 从 max(start, 范围起) 画到 min(end, 范围尾) 按格子取整。
@@ -14,8 +15,6 @@ struct CyclePage: View {
 
     @State private var trashTarget: PlannerTask?
     @State private var statusFilter: GanttStatusFilter = .all
-    @State private var selectedMetric: TaskMetricFilter?
-
     /// 甘特任务状态筛选（全部 / 未完成 / 已完成）。
     private enum GanttStatusFilter: String, CaseIterable, Identifiable {
         case all, unfinished, done
@@ -89,21 +88,20 @@ struct CyclePage: View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
             modeSwitcher
             rangeNavigation
-            statCards
         }
         .padding(.horizontal, SeqraTheme.spacing24)
         .padding(.top, SeqraTheme.spacing20)
         .padding(.bottom, SeqraTheme.spacing16)
     }
 
-    /// §2.4-1 视图切换 segmented：选中 = accentSoft 底 + accentDeep 文字胶囊。
+    /// 左侧为周期尺度，右侧为任务状态筛选；两组操作各自成组，避免与导航混杂。
     private var modeSwitcher: some View {
         HStack {
             HStack(spacing: 2) {
                 ForEach(CycleMode.allCases) { mode in
                     let selected = appState.cycleMode == mode
                     Button {
-                        appState.cycleMode = mode
+                        selectCycleMode(mode)
                     } label: {
                         Text(mode.title)
                             .font(.system(size: 12, weight: .medium))
@@ -166,87 +164,11 @@ struct CyclePage: View {
         today >= derived.interval.start && today <= derived.interval.end
     }
 
-    // MARK: - §2.4-3 统计卡
-
-    private var statCards: some View {
-        let stats = store.cycleStats(mode: appState.cycleMode, anchor: appState.cycleAnchorDate)
-        let current = stats.current
-        let previous = stats.previous
-        let rate = current.total > 0 ? Double(current.done) / Double(current.total) : 0
-        let prevRate = previous.total > 0 ? Double(previous.done) / Double(previous.total) : 0
-        let rateDiff = Int(((rate - prevRate) * 100).rounded())
-        let remaining = max(current.total - current.done, 0)
-
-        return HStack(spacing: SeqraTheme.spacing12) {
-            metricCard(.progress) { CycleStatCard(
-                label: "本期目标进度",
-                value: "\(Int((rate * 100).rounded()))",
-                unit: "%",
-                trend: ("较上期 \(rateDiff >= 0 ? "+" : "")\(rateDiff)%",
-                        rateDiff > 0 ? SeqraTheme.success : rateDiff < 0 ? SeqraTheme.danger : SeqraTheme.textTertiary),
-                bars: dailySeries { day in dailyDoneCount(on: day) },
-                barColor: SeqraTheme.accent
-            ) }
-            metricCard(.done) { CycleStatCard(
-                label: "完成任务",
-                value: "\(current.done)/\(current.total)",
-                trend: ("剩余 \(remaining) 个", SeqraTheme.textTertiary),
-                bars: dailySeries { day in dailyDoneCount(on: day) },
-                barColor: SeqraTheme.warning
-            ) }
-            metricCard(.total) { CycleStatCard(
-                label: "本期任务总数",
-                value: "\(current.total)",
-                unit: "个",
-                bars: dailySeries { day in dailyTaskCount(on: day) },
-                barColor: SeqraTheme.info
-            ) }
-            metricCard(.overdue) { CycleStatCard(
-                label: "逾期",
-                value: "\(current.overdue)",
-                unit: "个",
-                valueColor: current.overdue > 0 ? SeqraTheme.danger : SeqraTheme.textTertiary
-            ) }
+    /// 季度以时间轴承载，避免将三个月历压缩到不可读。点击日历时自然回到当前月。
+    private func selectCycleMode(_ mode: CycleMode) {
+        withAnimation(SeqraMotion.selection) {
+            appState.cycleMode = mode
         }
-    }
-
-    private func metricCard<Content: View>(_ metric: TaskMetricFilter, @ViewBuilder content: () -> Content) -> some View {
-        Button { selectedMetric = metric } label: { content() }
-            .buttonStyle(.plain)
-            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-            .help("查看\(metric.title)对应任务")
-            .popover(isPresented: metricPopoverBinding(metric), arrowEdge: .bottom) {
-                TaskMetricPopover(
-                    title: metric.title,
-                    color: metric.color,
-                    tasks: metric.tasks(in: rangeTasks, today: today),
-                    spaces: store.spaces
-                )
-            }
-    }
-
-    private func metricPopoverBinding(_ metric: TaskMetricFilter) -> Binding<Bool> {
-        Binding(get: { selectedMetric == metric }, set: { if !$0 { selectedMetric = nil } })
-    }
-
-    /// 范围内逐日数据 → 归一化柱图序列（超过 14 天聚合为桶，最多 14 根）。
-    private func dailySeries(_ valueForDay: (Date) -> Int) -> [Double] {
-        let days = rangeDays()
-        guard !days.isEmpty else { return [] }
-        let bucketSize = max(1, Int(ceil(Double(days.count) / 14.0)))
-        var buckets: [Int] = []
-        var index = 0
-        while index < days.count {
-            var sum = 0
-            for day in days[index..<min(index + bucketSize, days.count)] {
-                sum += valueForDay(day)
-            }
-            buckets.append(sum)
-            index += bucketSize
-        }
-        let peak = buckets.max() ?? 0
-        guard peak > 0 else { return buckets.map { _ in 0 } }
-        return buckets.map { Double($0) / Double(peak) }
     }
 
     /// 当前范围内的逐日序列（startOfDay）。
@@ -262,14 +184,200 @@ struct CyclePage: View {
         return days
     }
 
-    /// 某日到期且已完成的任务数（无 completedAt 字段，以截止日近似完成日）。
-    private func dailyDoneCount(on day: Date) -> Int {
-        rangeTasks.filter { $0.status == .done && $0.end.startOfDay == day }.count
+    // MARK: - 日历视图（2.1.5）
+
+    /// 日历是周期页的主工作面：不附带统计或任务索引，留出完整宽度阅读任务跨度。
+    private var calendarSection: some View {
+        calendarCanvas
     }
 
-    /// 某日进行覆盖的任务数（start ≤ day ≤ end）。
-    private func dailyTaskCount(on day: Date) -> Int {
-        rangeTasks.filter { $0.start.startOfDay <= day && $0.end.startOfDay >= day }.count
+    @ViewBuilder
+    private var calendarCanvas: some View {
+        switch appState.cycleMode {
+        case .week:
+            calendarGrid(days: weekCalendarDays, showsOutsideMonth: true)
+        case .month:
+            calendarGrid(days: monthCalendarDays, showsOutsideMonth: true)
+        case .quarter:
+            // 防御性回退：正常路径下选择季度会切换到时间轴。
+            calendarGrid(days: calendarDays(in: derived.interval.start), showsOutsideMonth: true)
+        }
+    }
+
+    private var weekCalendarDays: [Date] { rangeDays() }
+
+    /// 月历固定从包含 1 日的一周开始，补足到完整周，因而可以稳定展示 5–6 行。
+    private var monthCalendarDays: [Date] { calendarDays(in: derived.interval.start) }
+
+    private func calendarDays(in month: Date) -> [Date] {
+        guard let monthInterval = calendar.dateInterval(of: .month, for: month) else { return [] }
+        let start = calendar.startOfPlannerWeek(for: monthInterval.start)
+        let lastDay = (calendar.date(byAdding: .day, value: -1, to: monthInterval.end) ?? monthInterval.end).startOfDay
+        let endWeekStart = calendar.startOfPlannerWeek(for: lastDay)
+        let end = calendar.date(byAdding: .day, value: 6, to: endWeekStart) ?? endWeekStart
+        var days: [Date] = []
+        var day = start
+        while day <= end {
+            days.append(day)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return days
+    }
+
+    /// 顶部周期导航已说明当前范围。任务不再塞进单日格，而是在每周的独立轨道层
+    /// 连续延展，避免日期分格切断一个任务的时间跨度。
+    private func calendarGrid(days: [Date], showsOutsideMonth: Bool) -> some View {
+        let lanes = calendarTaskLanes()
+        return VStack(spacing: 0) {
+            HStack(spacing: 0) {
+                ForEach(0..<7, id: \.self) { index in
+                    Text(weekdayTitle(at: index))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
+                }
+            }
+            ForEach(Array(calendarWeeks(from: days).enumerated()), id: \.offset) { _, week in
+                calendarWeekRow(week, lanes: lanes, showsOutsideMonth: showsOutsideMonth)
+            }
+        }
+    }
+
+    /// 将任务按相互重叠关系分配稳定轨道；同一任务跨周时仍在同一高度。
+    private func calendarTaskLanes() -> [UUID: Int] {
+        var laneEnds: [Date] = []
+        var lanes: [UUID: Int] = [:]
+        for task in rangeTasks.sorted(by: { $0.start == $1.start ? $0.end < $1.end : $0.start < $1.start }) {
+            if let index = laneEnds.firstIndex(where: { $0 < task.start.startOfDay }) {
+                lanes[task.id] = index
+                laneEnds[index] = task.end.startOfDay
+            } else {
+                lanes[task.id] = laneEnds.count
+                laneEnds.append(task.end.startOfDay)
+            }
+        }
+        return lanes
+    }
+
+    private func calendarWeeks(from days: [Date]) -> [[Date]] {
+        stride(from: 0, to: days.count, by: 7).map { start in
+            Array(days[start..<min(start + 7, days.count)])
+        }
+    }
+
+    private func calendarWeekRow(_ week: [Date], lanes: [UUID: Int], showsOutsideMonth: Bool) -> some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .topLeading) {
+                HStack(spacing: 0) {
+                    ForEach(week, id: \.self) { day in
+                        calendarDayCell(day, lanes: lanes, showsOutsideMonth: showsOutsideMonth)
+                    }
+                }
+                ForEach(visibleTasks(in: week, lanes: lanes)) { task in
+                    calendarTaskBar(task, in: week, lane: lanes[task.id] ?? 0, availableWidth: geometry.size.width)
+                }
+            }
+        }
+        .frame(height: calendarCellHeight)
+    }
+
+    private func calendarDayCell(_ day: Date, lanes: [UUID: Int], showsOutsideMonth: Bool) -> some View {
+        let inCurrentMonth = calendar.component(.month, from: day) == calendar.component(.month, from: derived.interval.start)
+        let hiddenCount = rangeTasks.filter { taskCovers($0, day: day) && (lanes[$0.id] ?? 0) >= calendarVisibleLanes }.count
+
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text("\(calendar.component(.day, from: day))")
+                    .font(.system(size: 10, weight: day == today ? .bold : .medium))
+                    .foregroundStyle(day == today ? SeqraTheme.accentDeep : (showsOutsideMonth && !inCurrentMonth ? SeqraTheme.textTertiary : SeqraTheme.textSecondary))
+                Spacer()
+                if hiddenCount > 0 {
+                    Text("+\(hiddenCount)")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(5)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: calendarCellHeight, maxHeight: calendarCellHeight, alignment: .topLeading)
+        .background(day == today ? SeqraTheme.accentSoft.opacity(0.45) : Color.clear)
+        .overlay(alignment: .topLeading) { Rectangle().fill(SeqraTheme.divider).frame(height: 1) }
+        .overlay(alignment: .leading) { Rectangle().fill(SeqraTheme.divider).frame(width: 1) }
+    }
+
+    private var calendarCellHeight: CGFloat { appState.cycleMode == .week ? 420 : 104 }
+    private var calendarVisibleLanes: Int { appState.cycleMode == .week ? 12 : 3 }
+    private var calendarTaskTopInset: CGFloat { 25 }
+    private var calendarTaskHeight: CGFloat { 18 }
+    private var calendarTaskSpacing: CGFloat { 4 }
+
+    private func visibleTasks(in week: [Date], lanes: [UUID: Int]) -> [PlannerTask] {
+        guard let first = week.first, let last = week.last else { return [] }
+        return rangeTasks
+            .filter { $0.start.startOfDay <= last && $0.end.startOfDay >= first }
+            .filter { (lanes[$0.id] ?? 0) < calendarVisibleLanes }
+            .sorted { (lanes[$0.id] ?? 0) < (lanes[$1.id] ?? 0) }
+    }
+
+    /// 每个任务在一周内只画一条连续色带；跨周时在下一行同轨道续接。
+    @ViewBuilder
+    private func calendarTaskBar(_ task: PlannerTask, in week: [Date], lane: Int, availableWidth: CGFloat) -> some View {
+        if let firstDay = week.first,
+           let lastDay = week.last {
+            let segmentStart = max(task.start.startOfDay, firstDay)
+            let segmentEnd = min(task.end.startOfDay, lastDay)
+            if let startIndex = week.firstIndex(of: segmentStart),
+               let endIndex = week.firstIndex(of: segmentEnd) {
+                let selected = appState.selectedTask?.id == task.id
+                let startsVisibleSegment = segmentStart == task.start.startOfDay || startIndex == 0
+                let dayWidth = availableWidth / CGFloat(week.count)
+                let horizontalInset: CGFloat = 4
+                let width = max(dayWidth * CGFloat(endIndex - startIndex + 1) - horizontalInset * 2, 6)
+
+                Button { appState.selectTask(task) } label: {
+                    HStack(spacing: 4) {
+                        if startsVisibleSegment {
+                            Circle()
+                                .fill(SeqraTheme.statusColor(task.status))
+                                .frame(width: 4, height: 4)
+                            Text(task.title)
+                                .font(.system(size: 9, weight: .semibold))
+                                .lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 6)
+                    .frame(width: width, height: calendarTaskHeight, alignment: .leading)
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                    .background(task.noteColor.accent.opacity(selected ? 1 : 0.82), in: RoundedRectangle(cornerRadius: 5))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 5)
+                            .stroke(task.noteColor.accent.opacity(selected ? 1 : 0.42), lineWidth: selected ? 1.5 : 0.75)
+                    }
+                    .shadow(color: selected ? task.noteColor.accent.opacity(0.32) : .clear, radius: 3, y: 1)
+                }
+                .buttonStyle(.plain)
+                .help(taskDateRangeText(task))
+                .offset(
+                    x: dayWidth * CGFloat(startIndex) + horizontalInset,
+                    y: calendarTaskTopInset + CGFloat(lane) * (calendarTaskHeight + calendarTaskSpacing)
+                )
+            }
+        }
+    }
+
+    private func taskCovers(_ task: PlannerTask, day: Date) -> Bool {
+        task.start.startOfDay <= day.startOfDay && task.end.startOfDay >= day.startOfDay
+    }
+
+    private func taskDateRangeText(_ task: PlannerTask) -> String {
+        let start = monthDayShort(task.start)
+        let end = monthDayShort(task.end)
+        let length = (calendar.dateComponents([.day], from: task.start.startOfDay, to: task.end.startOfDay).day ?? 0) + 1
+        return "\(start) – \(end) · \(length)天"
     }
 
     // MARK: - 甘特视图（v2 第 1 条）
@@ -402,12 +510,9 @@ struct CyclePage: View {
                 }
             }
         }
-        .padding(SeqraTheme.spacing12)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        )
+        // 时间轴直接融入工作区，以主题派生的网格与当前列强调建立层级，
+        // 避免额外卡片容器和页面背景相互割裂。
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 左上角格：任务列表头。
@@ -535,16 +640,21 @@ struct CyclePage: View {
         .contextMenu { taskContextMenu(task) }
     }
 
-    /// 甘特 bar 只表达任务时间和状态，任务标题保留在左侧固定任务列，避免重复阅读。
+    /// 甘特条以任务色直接表达时间跨度；状态仍保留在左侧任务列，避免与颜色含义冲突。
     private func ganttBar(_ task: PlannerTask, width: CGFloat) -> some View {
-        let color = SeqraTheme.statusColor(task.status)
+        let selected = appState.selectedTask?.id == task.id
 
         return Button {
             appState.selectTask(task)
         } label: {
             RoundedRectangle(cornerRadius: 4)
-                .fill(color)
+                .fill(task.noteColor.accent.opacity(selected ? 1 : 0.86))
             .frame(width: width, height: Self.barHeight)
+            .overlay {
+                RoundedRectangle(cornerRadius: 4)
+                    .stroke(task.noteColor.accent.opacity(selected ? 1 : 0.42), lineWidth: selected ? 1.5 : 0.75)
+            }
+            .shadow(color: selected ? task.noteColor.accent.opacity(0.30) : .clear, radius: 3, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
@@ -584,81 +694,6 @@ struct CyclePage: View {
         case .medium: return 1
         case .low: return 2
         }
-    }
-}
-
-// MARK: - Cycle 页本地组件
-
-/// 统计卡（Cycle 页专用）：与共享 StatCard 视觉一致（白卡 12 圆角 + 1px 描边、
-/// label 11 secondary、大数字 26 bold、底部趋势/迷你柱图区），额外支持
-/// 数值着色（逾期红）与"趋势小字 + 柱图"同显——共享 StatCard 二者只能取其一。
-private struct CycleStatCard: View {
-    let label: String
-    let value: String
-    var unit: String? = nil
-    var valueColor: Color = SeqraTheme.textPrimary
-    var trend: (text: String, color: Color)? = nil
-    var bars: [Double]? = nil
-    var barColor: Color = SeqraTheme.accent
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-            Text(label)
-                .font(.system(size: 11))
-                .foregroundStyle(SeqraTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(value)
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundStyle(valueColor)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                if let unit {
-                    Text(unit)
-                        .font(.system(size: 12))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                }
-            }
-
-            HStack(alignment: .bottom, spacing: 8) {
-                if let trend {
-                    Text(trend.text)
-                        .font(.system(size: 11))
-                        .foregroundStyle(trend.color)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        .layoutPriority(1)
-                }
-                Spacer(minLength: 0)
-                if let bars, !bars.isEmpty {
-                    HStack(alignment: .bottom, spacing: 3) {
-                        ForEach(Array(bars.enumerated()), id: \.offset) { _, bar in
-                            let clamped = max(0.04, min(1, bar))
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(barColor.opacity(0.55))
-                                // 宽度弹性（2–8pt）：卡片被压缩时柱图收缩而不是把整行撑出容器。
-                                .frame(minWidth: 2, idealWidth: 8, maxWidth: 8)
-                                .frame(height: 20 * clamped + 2)
-                        }
-                    }
-                }
-            }
-            .frame(minWidth: 0)
-            .frame(height: 22, alignment: .bottom)
-        }
-        .padding(14)
-        // 严格等宽弹性：minWidth 0 允许卡片收缩到内容最小宽度之下，
-        // 保证 4 卡 + 间距总宽永远等于容器宽，不再溢出裁切（v5 实测反馈 b）。
-        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        )
-        .clipped()
     }
 }
 

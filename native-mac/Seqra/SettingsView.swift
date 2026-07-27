@@ -65,6 +65,7 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
                 appearanceSection
+                mobileSyncSection
 
                 settingsSection("通用") {
                     settingRow(
@@ -114,7 +115,7 @@ struct SettingsView: View {
                             .textFieldStyle(.plain)
                             .font(.system(size: 12))
                             .multilineTextAlignment(.trailing)
-                            .frame(width: 160)
+                            .frame(width: 80)
                             .settingsFieldChrome()
                     }
                 }
@@ -169,147 +170,6 @@ struct SettingsView: View {
                     }
                 }
 
-                settingsSection("手机同步") {
-                    settingRow(
-                        title: "本机网络",
-                        detail: networkDetail
-                    ) {
-                        if isDetectingNetwork {
-                            ProgressView().scaleEffect(0.6)
-                        } else {
-                            HStack(spacing: 6) {
-                                Image(systemName: localLanAddress == nil ? "wifi.slash" : "wifi")
-                                    .font(.caption)
-                                    .foregroundStyle(localLanAddress == nil ? SeqraTheme.danger : SeqraTheme.success)
-                                Text(localLanAddress?.address ?? "未检测到")
-                                    .font(.caption.monospaced())
-                                    .foregroundStyle(SeqraTheme.textPrimary)
-                            }
-                        }
-                    }
-
-                    settingRow(
-                        title: "服务器连接",
-                        detail: syncServerDetail
-                    ) {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(serverStatusDotColor)
-                                .frame(width: 6, height: 6)
-                            if isStartingServer || isCheckingSyncServer {
-                                ProgressView().scaleEffect(0.6)
-                            }
-                        }
-                    }
-
-                    HStack(spacing: 10) {
-                        Button {
-                            startServer()
-                        } label: {
-                            Label("启动服务", systemImage: "play.fill")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle())
-                        .disabled(isServerRunning || isStartingServer || isStoppingServer)
-                        .fixedSize()
-
-                        Button {
-                            stopServer()
-                        } label: {
-                            Label("停止服务", systemImage: "stop.fill")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle())
-                        .disabled(isStartingServer || isStoppingServer)
-                        .fixedSize()
-
-                        Button {
-                            refreshServer()
-                        } label: {
-                            Label("刷新服务", systemImage: "arrow.clockwise")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
-                        .fixedSize()
-
-                        if isStoppingServer {
-                            ProgressView().scaleEffect(0.7)
-                        }
-                    }
-                    .padding(.vertical, 8)
-
-                    settingRow(
-                        title: "配对码",
-                        detail: pairingDetail
-                    ) {
-                        Button {
-                            ensureServerThenPair()
-                        } label: {
-                            Label("生成配对码", systemImage: "qrcode")
-                                .font(.caption)
-                        }
-                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isStartingServer || localLanAddress == nil)
-                        .fixedSize()
-                    }
-
-                    if !pairedDevices.isEmpty {
-                        settingRow(
-                            title: "已配对设备",
-                            detail: "共 \(pairedDevices.count) 台设备"
-                        ) {
-                            Menu {
-                                ForEach(pairedDevices, id: \.id) { device in
-                                    Button(role: .destructive) {
-                                        removeDevice(device.id)
-                                    } label: {
-                                        Label("移除 \(device.device_name)", systemImage: "xmark.circle")
-                                    }
-                                }
-                            } label: {
-                                Label("管理", systemImage: "ellipsis.circle")
-                                    .font(.caption)
-                            }
-                            .buttonStyle(SettingsActionButtonStyle())
-                            .fixedSize()
-                        }
-
-                        ForEach(pairedDevices, id: \.id) { device in
-                            HStack(spacing: 6) {
-                                Image(systemName: device.platform == "ios" ? "iphone" : "desktopcomputer")
-                                    .font(.caption)
-                                    .foregroundStyle(SeqraTheme.accent)
-                                Text(device.device_name)
-                                    .font(.caption)
-                                    .foregroundStyle(SeqraTheme.textPrimary)
-                                Spacer()
-                            }
-                            .padding(.vertical, 3)
-                        }
-                    }
-
-                    HStack(spacing: 10) {
-                        Button {
-                            ensureServerThenSync()
-                        } label: {
-                            Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                        .disabled(isSyncing || isStartingServer || localLanAddress == nil)
-                        .fixedSize()
-
-                        if isSyncing || isStartingServer {
-                            ProgressView().scaleEffect(0.7)
-                        }
-
-                        if !syncMessage.isEmpty {
-                            Text(syncMessage)
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(syncMessage.contains("失败") || syncMessage.contains("无法") ? SeqraTheme.danger : SeqraTheme.textSecondary)
-                                .lineLimit(2)
-                        }
-                    }
-                    .padding(.vertical, 8)
-                }
-
                 settingsSection("关于") {
                     HStack(spacing: 10) {
                         Image("SidebarIcon")
@@ -353,6 +213,125 @@ struct SettingsView: View {
             if showQRPopover {
                 qrPopover
             }
+        }
+    }
+
+    private var mobileSyncSection: some View {
+        settingsSection("手机同步") {
+            settingRow(title: "本机网络", detail: networkDetail) {
+                if isDetectingNetwork {
+                    ProgressView().scaleEffect(0.6)
+                } else {
+                    HStack(spacing: 6) {
+                        Image(systemName: localLanAddress == nil ? "wifi.slash" : "wifi")
+                            .font(.caption)
+                            .foregroundStyle(localLanAddress == nil ? SeqraTheme.danger : SeqraTheme.success)
+                        Text(localLanAddress?.address ?? "未检测到")
+                            .font(.caption.monospaced())
+                            .foregroundStyle(SeqraTheme.textPrimary)
+                    }
+                }
+            }
+
+            settingRow(title: "服务器连接", detail: syncServerDetail) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(serverStatusDotColor)
+                        .frame(width: 6, height: 6)
+                    if isStartingServer || isCheckingSyncServer {
+                        ProgressView().scaleEffect(0.6)
+                    }
+                }
+            }
+
+            HStack(spacing: 10) {
+                Button { startServer() } label: {
+                    Label("启动服务", systemImage: "play.fill")
+                }
+                .buttonStyle(SettingsActionButtonStyle())
+                .disabled(isServerRunning || isStartingServer || isStoppingServer)
+                .fixedSize()
+
+                Button { stopServer() } label: {
+                    Label("停止服务", systemImage: "stop.fill")
+                }
+                .buttonStyle(SettingsActionButtonStyle())
+                .disabled(isStartingServer || isStoppingServer)
+                .fixedSize()
+
+                Button { refreshServer() } label: {
+                    Label("刷新服务", systemImage: "arrow.clockwise")
+                }
+                .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
+                .fixedSize()
+
+                if isStoppingServer {
+                    ProgressView().scaleEffect(0.7)
+                }
+            }
+            .padding(.vertical, 8)
+
+            settingRow(title: "配对码", detail: pairingDetail) {
+                Button { ensureServerThenPair() } label: {
+                    Label("生成配对码", systemImage: "qrcode")
+                        .font(.caption)
+                }
+                .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                .disabled(isStartingServer || localLanAddress == nil)
+                .fixedSize()
+            }
+
+            if !pairedDevices.isEmpty {
+                settingRow(title: "已配对设备", detail: "共 \(pairedDevices.count) 台设备") {
+                    Menu {
+                        ForEach(pairedDevices, id: \.id) { device in
+                            Button(role: .destructive) { removeDevice(device.id) } label: {
+                                Label("移除 \(device.device_name)", systemImage: "xmark.circle")
+                            }
+                        }
+                    } label: {
+                        Label("管理", systemImage: "ellipsis.circle")
+                            .font(.caption)
+                    }
+                    .buttonStyle(SettingsActionButtonStyle())
+                    .fixedSize()
+                }
+
+                ForEach(pairedDevices, id: \.id) { device in
+                    HStack(spacing: 6) {
+                        Image(systemName: device.platform == "ios" ? "iphone" : "desktopcomputer")
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.accent)
+                        Text(device.device_name)
+                            .font(.caption)
+                            .foregroundStyle(SeqraTheme.textPrimary)
+                        Spacer()
+                    }
+                    .padding(.vertical, 3)
+                }
+            }
+
+            HStack(spacing: 10) {
+                Button { ensureServerThenSync() } label: {
+                    Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                .disabled(isSyncing || isStartingServer || localLanAddress == nil)
+                .fixedSize()
+
+                if isSyncing || isStartingServer {
+                    ProgressView().scaleEffect(0.7)
+                }
+
+                if !syncMessage.isEmpty {
+                    Text(syncMessage)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(syncMessage.contains("失败") || syncMessage.contains("无法") ? SeqraTheme.danger : SeqraTheme.textSecondary)
+                        .lineLimit(2)
+                }
+            }
+            .padding(.vertical, 8)
         }
     }
 

@@ -158,6 +158,7 @@ final class SQLiteDatabase {
         name TEXT NOT NULL,
         description TEXT,
         color TEXT,
+        icon TEXT NOT NULL DEFAULT 'folder',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT
@@ -331,7 +332,7 @@ final class SQLiteDatabase {
     CREATE INDEX IF NOT EXISTS idx_cycles_space ON cycles(space_id, start_date, end_date);
     """
 
-    static let currentSchemaVersion = 5
+    static let currentSchemaVersion = 6
 
     /// 各表完整列清单（v4 目标结构），用于旧库迁移时逐列比对补齐。
     /// ddl 为 ALTER TABLE ADD COLUMN 可用的列定义（不含主键/外键约束，
@@ -348,6 +349,7 @@ final class SQLiteDatabase {
             ("name", "TEXT NOT NULL DEFAULT ''"),
             ("description", "TEXT"),
             ("color", "TEXT"),
+            ("icon", "TEXT NOT NULL DEFAULT 'folder'"),
             ("created_at", "TEXT NOT NULL DEFAULT ''"),
             ("updated_at", "TEXT NOT NULL DEFAULT ''"),
             ("deleted_at", "TEXT")

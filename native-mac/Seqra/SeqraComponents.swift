@@ -345,13 +345,10 @@ struct TaskRow<ContextMenuContent: View>: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 38)
-            .background(
-                isSelected ? SeqraTheme.accentSoft : SeqraTheme.cardBackground,
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-            )
+            .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusControl, isSelected: isSelected)
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                    .strokeBorder(isSelected ? Color.clear : SeqraTheme.cardBorder, lineWidth: 1)
+                    .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         }
@@ -362,6 +359,41 @@ struct TaskRow<ContextMenuContent: View>: View {
     static func monthDay(_ date: Date) -> String {
         let calendar = Calendar.planner
         return "\(calendar.component(.month, from: date))/\(calendar.component(.day, from: date))"
+    }
+}
+
+/// 任务卡片的底色由全局主题提供；任务色只作为位于内容之下的半透明色层。
+/// 这样列表与「今日」等信息密集区域保留主题一致性，同时仍能一眼分辨任务归属色。
+private struct TaskCardColorSurface: ViewModifier {
+    let task: PlannerTask
+    let cornerRadius: CGFloat
+    let isSelected: Bool
+
+    func body(content: Content) -> some View {
+        content.background {
+            let shape = RoundedRectangle(cornerRadius: cornerRadius)
+            shape
+                .fill(SeqraTheme.cardBackground)
+                .overlay {
+                    shape.fill(task.noteColor.accent.opacity(isSelected ? 0.23 : 0.20))
+                }
+                .overlay {
+                    // 浅色主题中，选中态向白提亮而非向主题色压暗；暗色主题保持原有的克制感。
+                    if isSelected && !SeqraTheme.isDarkTheme {
+                        shape.fill(Color.white.opacity(0.24))
+                    }
+                }
+                .overlay {
+                    shape.stroke(task.noteColor.accent.opacity(0.12), lineWidth: 0.75)
+                }
+        }
+    }
+}
+
+extension View {
+    /// 在主题任务卡片之上增加任务色的低不透明度表层，内容始终位于最上方。
+    func taskCardColorSurface(_ task: PlannerTask, cornerRadius: CGFloat, isSelected: Bool = false) -> some View {
+        modifier(TaskCardColorSurface(task: task, cornerRadius: cornerRadius, isSelected: isSelected))
     }
 }
 

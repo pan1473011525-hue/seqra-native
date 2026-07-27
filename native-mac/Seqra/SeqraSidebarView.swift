@@ -158,9 +158,10 @@ struct SeqraSidebarView: View {
             onNavigate(.space)
         } label: {
             HStack(spacing: 9) {
-                Circle()
-                    .fill(dotColor)
-                    .frame(width: 8, height: 8)
+                Image(systemName: space.icon)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(dotColor)
+                    .frame(width: 16, height: 16)
                 Text(space.name)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                     .lineLimit(1)
@@ -235,11 +236,20 @@ struct SpaceCreateSheet: View {
     @State private var name = ""
     @State private var spaceDescription = ""
     @State private var selectedColorHex: String? = SpaceCreateSheet.presetColorHexes.first
+    @State private var selectedIcon = SpaceCreateSheet.presetIcons.first ?? "folder"
 
     /// 预设色板（hex 字符串，与 ProjectRecord.color 存储格式一致）。
     static let presetColorHexes: [String] = [
         "#7C6CF0", "#4C8DFF", "#34C08B", "#F5A623",
         "#F2635B", "#E15A9B", "#1FA9A0", "#6B7288"
+    ]
+
+    /// 空间图标仅使用系统 SF Symbols，避免引入图片资产，并能在所有主题下保持一致。
+    static let presetIcons: [String] = [
+        "folder", "briefcase", "building.2", "person.2", "megaphone",
+        "camera", "video", "photo", "pencil.and.scribble", "paintpalette",
+        "hammer", "curlybraces", "wrench.and.screwdriver", "target", "calendar",
+        "chart.bar", "house", "heart", "book", "figure.run"
     ]
 
     var body: some View {
@@ -310,6 +320,8 @@ struct SpaceCreateSheet: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                SpaceIconPicker(selection: $selectedIcon)
             }
             .padding(20)
 
@@ -343,11 +355,64 @@ struct SpaceCreateSheet: View {
         store.addSpace(
             name: trimmed,
             description: description.isEmpty ? nil : description,
-            color: selectedColorHex
+            color: selectedColorHex,
+            icon: selectedIcon
         )
         if let newSpace = store.spaces.last {
             onCreated?(newSpace.id)
         }
         isPresented = false
+    }
+}
+
+/// 创建与编辑空间共用的预设图标选择器。图标有名称标签，既支持视觉浏览也保留用途语义。
+struct SpaceIconPicker: View {
+    @Binding var selection: String
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 5)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("图标")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SeqraTheme.textSecondary)
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(SpaceCreateSheet.presetIcons, id: \.self) { icon in
+                    let isSelected = selection == icon
+                    Button {
+                        selection = icon
+                    } label: {
+                        Image(systemName: icon)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+                            .frame(width: 34, height: 30)
+                            .background(isSelected ? SeqraTheme.accentSoft : SeqraTheme.controlFill,
+                                        in: RoundedRectangle(cornerRadius: 6))
+                            .overlay {
+                                RoundedRectangle(cornerRadius: 6)
+                                    .stroke(isSelected ? SeqraTheme.accent : Color.clear, lineWidth: 1)
+                            }
+                            .contentShape(RoundedRectangle(cornerRadius: 6))
+                    }
+                    .buttonStyle(.plain)
+                    .help(iconLabel(icon))
+                }
+            }
+        }
+    }
+
+    private func iconLabel(_ icon: String) -> String {
+        switch icon {
+        case "briefcase": return "工作"
+        case "building.2": return "协作"
+        case "person.2": return "团队"
+        case "megaphone": return "传播"
+        case "camera", "video", "photo": return "内容"
+        case "pencil.and.scribble", "paintpalette": return "创作"
+        case "hammer", "curlybraces", "wrench.and.screwdriver": return "开发"
+        case "target", "calendar", "chart.bar": return "规划"
+        case "house", "heart", "book", "figure.run": return "个人"
+        default: return "通用空间"
+        }
     }
 }

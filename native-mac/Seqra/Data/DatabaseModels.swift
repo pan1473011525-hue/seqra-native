@@ -114,6 +114,8 @@ struct ProjectRecord: Codable, Identifiable, Equatable {
     var description: String?
     /// Space 显示颜色（hex 字符串，如 "#7C6CF0"）；nil 时由 UI 循环取色。
     var color: String? = nil
+    /// SF Symbol 名称；旧空间为空时回退 folder，保证升级后仍可识别。
+    var icon: String = "folder"
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?

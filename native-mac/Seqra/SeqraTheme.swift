@@ -39,6 +39,8 @@ enum SeqraTheme {
     static var accentDeep: Color { palette.accentDeep }
     /// 选中胶囊底、强调浅底（accent 12% 混合）
     static var accentSoft: Color { palette.accentSoft }
+    /// 当前主题是否为暗色；任务卡选中态据此决定使用提亮还是既有暗色表层。
+    static var isDarkTheme: Bool { palette.isDark }
 
     // MARK: - 语义色（固定，不随主题变化）
 

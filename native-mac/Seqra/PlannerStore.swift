@@ -399,7 +399,7 @@ final class PlannerStore: ObservableObject {
     // MARK: - Space / Module Management
 
     @discardableResult
-    func addSpace(name: String, description: String? = nil, color: String? = nil) -> ProjectRecord? {
+    func addSpace(name: String, description: String? = nil, color: String? = nil, icon: String = "folder") -> ProjectRecord? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
@@ -409,6 +409,7 @@ final class PlannerStore: ObservableObject {
             name: trimmed,
             description: description,
             color: color,
+            icon: icon,
             createdAt: now,
             updatedAt: now,
             deletedAt: nil
