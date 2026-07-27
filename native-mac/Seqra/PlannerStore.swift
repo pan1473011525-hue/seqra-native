@@ -193,18 +193,24 @@ final class PlannerStore: ObservableObject {
 
     /// 对同一父任务下的子任务重新排序。重排后的 stepOrder 使用间隔值，便于
     /// 后续插入；全部受影响子任务作为一个批次落库，确保同步端看到完整顺序。
-    func reorderSteps(parentID: UUID, dragging draggedStepID: UUID, target targetStepID: UUID) {
+    func reorderSteps(
+        parentID: UUID,
+        dragging draggedStepID: UUID,
+        target targetStepID: UUID,
+        placingAfterTarget: Bool
+    ) {
         guard draggedStepID != targetStepID else { return }
 
         let currentSteps = steps(forParentID: parentID)
         var orderedIDs = currentSteps.map(\.id)
         guard
-            let fromIndex = orderedIDs.firstIndex(of: draggedStepID),
-            let toIndex = orderedIDs.firstIndex(of: targetStepID)
+            let fromIndex = orderedIDs.firstIndex(of: draggedStepID)
         else { return }
 
         let movedID = orderedIDs.remove(at: fromIndex)
-        orderedIDs.insert(movedID, at: toIndex)
+        guard let targetIndex = orderedIDs.firstIndex(of: targetStepID) else { return }
+        let insertionIndex = targetIndex + (placingAfterTarget ? 1 : 0)
+        orderedIDs.insert(movedID, at: insertionIndex)
 
         let previous = Dictionary(uniqueKeysWithValues: currentSteps.map { ($0.id, Optional($0)) })
         var updatedSteps: [PlannerTask] = []
