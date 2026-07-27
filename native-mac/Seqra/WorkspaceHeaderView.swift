@@ -9,6 +9,7 @@ import SwiftUI
 struct WorkspaceHeaderView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var theme: ThemeManager
 
     @State private var query = ""
     @State private var showTaskSheet = false
@@ -38,7 +39,7 @@ struct WorkspaceHeaderView: View {
         .padding(.vertical, 12)
         // 固定为 64pt，与回收站等页面共用同一顶栏基线；路由切到设置时不再发生纵向跳动。
         .frame(height: 64)
-        .background(SeqraTheme.appBackground)
+        .background(theme.palette.appBackground)
         .sheet(isPresented: $showTaskSheet) {
             TaskCreationSheet(isPresented: $showTaskSheet)
                 .environmentObject(store)

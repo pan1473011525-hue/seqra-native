@@ -3,7 +3,7 @@ import Foundation
 enum AppBrand {
     static let nameCN = "序格"
     static let nameEN = "Seqra"
-    static let version = "2.1.2"
+    static let version = "2.1.3"
 
     // Debug builds use an isolated store. This prevents exploratory debug tests
     // from mutating the Release user's database and its sync tombstones.
@@ -45,7 +45,7 @@ enum AppBrandMigration {
         // Never seed a debug sandbox from the user's legacy Release data.
         // The debug bundle has its own defaults and data store by design.
         return
-        #endif
+        #else
         let newDirectory = AppBrand.supportDirectoryURL
         let legacyDirectory = AppBrand.legacySupportDirectoryURL
 
@@ -68,6 +68,7 @@ enum AppBrandMigration {
         }
 
         migrateLegacyServerDefaultsIfNeeded()
+        #endif
     }
 
     private static func migrateSQLiteFileNames(in directory: URL, fileManager: FileManager) throws {

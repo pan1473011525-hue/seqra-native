@@ -8,6 +8,7 @@ import SwiftUI
 struct SeqraSidebarView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var theme: ThemeManager
 
     let onNavigate: (SeqraRoute) -> Void
 
@@ -42,6 +43,8 @@ struct SeqraSidebarView: View {
             }
             .environmentObject(store)
         }
+        // 侧栏文字、悬浮态和选中态均使用主题 token；显式订阅保证切换时立即重绘。
+        .tint(theme.palette.accent)
     }
 
     // MARK: - Brand

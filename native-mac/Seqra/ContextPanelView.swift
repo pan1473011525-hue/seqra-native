@@ -10,6 +10,7 @@ import AppKit
 struct ContextPanelView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var theme: ThemeManager
 
     let selectedTask: PlannerTask?
 
@@ -28,7 +29,7 @@ struct ContextPanelView: View {
                 cycleOverview
             }
         }
-        .background(SeqraTheme.panelBackground)
+        .background(theme.palette.panelBackground)
         .seqraPlainScroll()
         .sheet(item: $editingTask) { task in
             TaskEditSheet(task: task)

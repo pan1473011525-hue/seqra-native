@@ -240,6 +240,23 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         }
     }
 
+    func saveWorkspaceChanges(
+        spaces: [ProjectRecord],
+        spaceModules: [SpaceModuleRecord],
+        tasks: [PlannerTask]
+    ) throws {
+        try transaction {
+            // Parents must exist before modules, and task writes must see the
+            // resulting module state so the database triggers remain valid.
+            for space in spaces { try saveSpace(space) }
+            for module in spaceModules { try saveSpaceModule(module) }
+            if !tasks.isEmpty {
+                try ensureLocalUser()
+                for task in tasks { try upsertTask(task) }
+            }
+        }
+    }
+
     /// Retain the previous state before a destructive or editing write. The
     /// newest 20 snapshots per task are kept locally; this is intentionally
     /// separate from sync data and from the user's normal task list.

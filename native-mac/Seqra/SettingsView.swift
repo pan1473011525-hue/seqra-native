@@ -25,7 +25,7 @@ private struct LocalLanAddress: Equatable {
 }
 
 /// Seqra 2.0 设置页（v2-9/14）。
-/// 分区：外观（预设色卡 + 三元颜色槽，ThemeManager 驱动）/ 通用 / 窗口 / 任务 /
+/// 分区：主题（六款内置主题，ThemeManager 驱动）/ 通用 / 窗口 / 任务 /
 /// 数据与备份 / 手机同步 / 关于。已删除 1.x 失效项（任务密度、默认视图、默认排序、
 /// 旧外观系统等）；分组卡片 + 11 semibold secondary 组标题 + 统一行高。
 struct SettingsView: View {
@@ -53,22 +53,13 @@ struct SettingsView: View {
     @State private var pairedDevices: [ServerDeviceDTO] = []
     @State private var syncMessage = ""
     @State private var isSyncing = false
+    @State private var syncGate = WorkspaceSyncGate()
     @State private var localLanAddress: LocalLanAddress?
     @State private var detectedWiFiSSID: String?
     @State private var isDetectingNetwork = false
     @State private var isServerRunning = false
     @State private var isStartingServer = false
     @State private var isStoppingServer = false
-
-    // 外观颜色槽本地编辑态（onAppear / theme.revision 时从 ThemeManager 同步）。
-    @State private var accentHexText = ""
-    @State private var backgroundHexText = ""
-    @State private var foregroundHexText = ""
-    @State private var accentColor = Color.purple
-    @State private var backgroundColor = Color.white
-    @State private var foregroundColor = Color.white
-    /// ColorPicker 提交防抖：拖动取色不连续提交，停下 0.4s 后才 setCustom（避免全树高频重建）。
-    @State private var colorCommitWork: DispatchWorkItem?
 
     var body: some View {
         ScrollView {
@@ -350,17 +341,13 @@ struct SettingsView: View {
         // v3：删除固定 .frame(width: 620)——内容列与其他页一致（max 860 居中 + 24/20 padding），
         // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
         .background(SeqraTheme.appBackground)
-        // v3：设置窗口不走 ContentView 的 .id(theme.revision) 重建，tint 在页内装配；
-        // body 读取 theme.presetID（预设卡选中态），换主题时本页重渲染，tint 同步刷新。
+        // Settings observes the selected theme directly, so choosing a theme
+        // refreshes its tint and selection state without rebuilding the app.
         .tint(SeqraTheme.accent)
         .onAppear {
-            syncSlotsFromTheme()
             detectNetwork()
             launchAtLogin = AppSettings.launchAtLoginToggleValue
             launchAtLoginMessage = AppSettings.launchAtLoginStatusText
-        }
-        .onChange(of: theme.revision) { _, _ in
-            syncSlotsFromTheme()
         }
         .overlay {
             if showQRPopover {
@@ -388,50 +375,37 @@ struct SettingsView: View {
         }
     }
 
-    // MARK: - 外观（v2-14 主题 UI）
+    // MARK: - 主题
 
-    /// 外观区：6 款预设色卡横排 + 三个颜色槽（强调色 / 背景色 / 前景色）。
+    /// 仅提供六款经过可读性校验的内置主题。
     private var appearanceSection: some View {
-        settingsSection("外观") {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("预设主题")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-
-                HStack(spacing: 8) {
-                    ForEach(theme.presets) { preset in
-                        presetCard(preset)
+        settingsSection("主题") {
+            HStack(spacing: 0) {
+                ForEach(Array(theme.themes.enumerated()), id: \.element.id) { index, option in
+                    themeCard(option)
+                        .fixedSize()
+                    if index < theme.themes.count - 1 {
+                        // Cards keep their fixed visual size. The flexible gaps
+                        // absorb all horizontal resizing so the row stays aligned
+                        // with every other settings card.
+                        Spacer(minLength: 8)
                     }
                 }
             }
-            .padding(.vertical, 10)
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("自定义颜色")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textSecondary)
-
-                colorSlotRow(title: "强调色", slot: .accent, hex: $accentHexText, color: $accentColor)
-                colorSlotRow(title: "背景色", slot: .background, hex: $backgroundHexText, color: $backgroundColor)
-                colorSlotRow(title: "前景色", slot: .foreground, hex: $foregroundHexText, color: $foregroundColor)
-
-                Text("手动调整任意颜色槽后自动切换为自定义主题。")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 10)
         }
     }
 
-    /// 预设色卡：三色小样圆角块（背景底 + 前景卡 + 强调条）+ 名称，选中态 accent 描边。
-    private func presetCard(_ preset: ThemePreset) -> some View {
-        let isSelected = theme.presetID == preset.id
-        let bg = Color(hexString: preset.backgroundHex) ?? SeqraTheme.appBackground
-        let fg = Color(hexString: preset.foregroundHex) ?? SeqraTheme.cardBackground
-        let ac = Color(hexString: preset.accentHex) ?? SeqraTheme.accent
+    /// 主题卡：三色小样圆角块（背景底 + 前景卡 + 强调条）+ 名称，选中态 accent 描边。
+    private func themeCard(_ option: ThemeOption) -> some View {
+        let isSelected = theme.presetID == option.id
+        let bg = Color(hexString: option.backgroundHex) ?? SeqraTheme.appBackground
+        let fg = Color(hexString: option.foregroundHex) ?? SeqraTheme.cardBackground
+        let ac = Color(hexString: option.accentHex) ?? SeqraTheme.accent
 
         return Button {
-            theme.applyPreset(preset)
+            theme.applyTheme(option)
         } label: {
             VStack(spacing: 6) {
                 ZStack {
@@ -452,112 +426,12 @@ struct SettingsView: View {
                         .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: isSelected ? 2 : 1)
                 )
 
-                Text(preset.title)
+                Text(option.title)
                     .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
             }
         }
         .buttonStyle(.plain)
-    }
-
-    private enum ThemeSlotKind {
-        case accent
-        case background
-        case foreground
-    }
-
-    /// 颜色槽行：色点圆圈 + hex 文本框（isValidHex 即时校验，非法红描边不提交）+ 系统 ColorPicker。
-    private func colorSlotRow(title: String, slot: ThemeSlotKind, hex: Binding<String>, color: Binding<Color>) -> some View {
-        let isValid = ThemeManager.isValidHex(hex.wrappedValue)
-        return HStack(spacing: 10) {
-            Circle()
-                .fill(color.wrappedValue)
-                .frame(width: 16, height: 16)
-                .overlay(Circle().strokeBorder(SeqraTheme.cardBorder, lineWidth: 1))
-
-            Text(title)
-                .font(.system(size: 12))
-                .foregroundStyle(SeqraTheme.textPrimary)
-
-            Spacer()
-
-            TextField("#RRGGBB", text: hex)
-                .textFieldStyle(.plain)
-                .font(.system(size: 11, design: .monospaced))
-                .multilineTextAlignment(.trailing)
-                .frame(width: 86)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 7))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7)
-                        .stroke(isValid ? SeqraTheme.fieldStroke : SeqraTheme.danger, lineWidth: 1)
-                )
-                .onChange(of: hex.wrappedValue) { _, newValue in
-                    commitHexText(newValue, slot: slot)
-                }
-                .onSubmit {
-                    commitHexText(hex.wrappedValue, slot: slot)
-                }
-
-            ColorPicker("", selection: color, supportsOpacity: false)
-                .labelsHidden()
-                .onChange(of: color.wrappedValue) { _, _ in
-                    scheduleColorCommit()
-                }
-        }
-        .frame(height: 32)
-    }
-
-    /// hex 文本提交：合法且与当前值不同才写回 ThemeManager（非法输入红描边不提交）。
-    private func commitHexText(_ text: String, slot: ThemeSlotKind) {
-        guard let normalized = ThemeRGB(hexString: text)?.hexString else { return }
-        switch slot {
-        case .accent:
-            guard normalized != theme.accentHex else { return }
-            theme.setCustom(accent: text, background: theme.backgroundHex, foreground: theme.foregroundHex)
-        case .background:
-            guard normalized != theme.backgroundHex else { return }
-            theme.setCustom(accent: theme.accentHex, background: text, foreground: theme.foregroundHex)
-        case .foreground:
-            guard normalized != theme.foregroundHex else { return }
-            theme.setCustom(accent: theme.accentHex, background: theme.backgroundHex, foreground: text)
-        }
-    }
-
-    /// ColorPicker 防抖提交：拖动过程不连续 setCustom，停下 0.4s 后一次性提交三槽。
-    private func scheduleColorCommit() {
-        colorCommitWork?.cancel()
-        let work = DispatchWorkItem { [accentColor, backgroundColor, foregroundColor] in
-            let accent = Self.hexString(from: accentColor) ?? theme.accentHex
-            let background = Self.hexString(from: backgroundColor) ?? theme.backgroundHex
-            let foreground = Self.hexString(from: foregroundColor) ?? theme.foregroundHex
-            guard accent != theme.accentHex || background != theme.backgroundHex || foreground != theme.foregroundHex else { return }
-            theme.setCustom(accent: accent, background: background, foreground: foreground)
-        }
-        colorCommitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
-    }
-
-    /// 从 ThemeManager 同步三个颜色槽的本地编辑态（预设切换 / 外部变更 / 提交后规范化回写）。
-    private func syncSlotsFromTheme() {
-        accentHexText = theme.accentHex
-        backgroundHexText = theme.backgroundHex
-        foregroundHexText = theme.foregroundHex
-        accentColor = Color(hexString: theme.accentHex) ?? accentColor
-        backgroundColor = Color(hexString: theme.backgroundHex) ?? backgroundColor
-        foregroundColor = Color(hexString: theme.foregroundHex) ?? foregroundColor
-    }
-
-    /// Color → "#RRGGBB"（sRGB）。
-    private static func hexString(from color: Color) -> String? {
-        guard let srgb = NSColor(color).usingColorSpace(.sRGB) else { return nil }
-        return String(
-            format: "#%02X%02X%02X",
-            Int((srgb.redComponent * 255).rounded()),
-            Int((srgb.greenComponent * 255).rounded()),
-            Int((srgb.blueComponent * 255).rounded())
-        )
     }
 
     // MARK: - Sync computed
@@ -1141,8 +1015,6 @@ struct SettingsView: View {
     }
 
     private func performSync() {
-        isSyncing = true
-        syncMessage = ""
         let url = resolvedServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
@@ -1159,6 +1031,16 @@ struct SettingsView: View {
             return created
         }()
         Task {
+            guard await syncGate.acquire() else {
+                await MainActor.run {
+                    syncMessage = "已有同步正在进行，请稍候。"
+                }
+                return
+            }
+            await MainActor.run {
+                isSyncing = true
+                syncMessage = ""
+            }
             do {
                 // Pull before push only to decide the initial-bootstrap set.
                 // Thereafter, push only local mutations/newer workspace records
@@ -1207,9 +1089,12 @@ struct SettingsView: View {
                 }
             } catch {
                 await MainActor.run {
-                    isSyncing = false
                     syncMessage = generateErrorMessage(error)
                 }
+            }
+            await syncGate.release()
+            await MainActor.run {
+                isSyncing = false
             }
         }
     }
@@ -1226,6 +1111,23 @@ struct SettingsView: View {
             return "未配置服务器。请先确认本机已连接 Wi-Fi。"
         }
         return "操作失败: \(msg)"
+    }
+}
+
+/// Ensures a manual sync has one owner from its initial pull through durable
+/// Daily Focus replay. Without this gate, two button presses can replay and
+/// remove the same FIFO mutations concurrently.
+private actor WorkspaceSyncGate {
+    private var isRunning = false
+
+    func acquire() -> Bool {
+        guard !isRunning else { return false }
+        isRunning = true
+        return true
+    }
+
+    func release() {
+        isRunning = false
     }
 }
 
