@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import UniformTypeIdentifiers
 
 /// Seqra 2.0 Context Panel（spec §2.8）— 常驻右侧 320px。
 ///
@@ -18,6 +19,7 @@ struct ContextPanelView: View {
     @State private var newStepTitle = ""
     @State private var showTrashConfirm = false
     @State private var stepPendingDelete: PlannerTask?
+    @State private var draggingStepID: UUID?
 
     var body: some View {
         ScrollView {
@@ -367,6 +369,25 @@ struct ContextPanelView: View {
                         .foregroundStyle(SeqraTheme.textTertiary)
                         .monospacedDigit()
                 }
+                .padding(.vertical, 3)
+                .background(
+                    draggingStepID == step.id ? SeqraTheme.accentSoft : Color.clear,
+                    in: RoundedRectangle(cornerRadius: SeqraTheme.radiusChip)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
+                .onDrag {
+                    draggingStepID = step.id
+                    return NSItemProvider(object: step.id.uuidString as NSString)
+                }
+                .onDrop(
+                    of: [.text],
+                    delegate: StepReorderDropDelegate(
+                        targetStepID: step.id,
+                        parentID: task.id,
+                        draggingStepID: $draggingStepID,
+                        onReorder: store.reorderSteps
+                    )
+                )
                 .contextMenu {
                     Button("删除子任务", role: .destructive) {
                         stepPendingDelete = step
@@ -628,6 +649,30 @@ struct ContextPanelView: View {
             get: { stepPendingDelete != nil },
             set: { if !$0 { stepPendingDelete = nil } }
         )
+    }
+}
+
+/// 子任务行之间的局部拖拽代理。Drop 仅会重排同一个父任务的 stepOrder。
+private struct StepReorderDropDelegate: DropDelegate {
+    let targetStepID: UUID
+    let parentID: UUID
+    @Binding var draggingStepID: UUID?
+    let onReorder: (UUID, UUID, UUID) -> Void
+
+    func dropEntered(info: DropInfo) {
+        // 保持原列表稳定，直到用户实际松开鼠标再持久化排序。
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        if let draggingStepID, draggingStepID != targetStepID {
+            onReorder(parentID, draggingStepID, targetStepID)
+        }
+        draggingStepID = nil
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        // 保留 draggingStepID 供相邻目标高亮；最终 drop / 取消由系统收尾。
     }
 }
 

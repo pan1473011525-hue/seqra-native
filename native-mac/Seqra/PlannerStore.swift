@@ -191,6 +191,44 @@ final class PlannerStore: ObservableObject {
         persistTasks { try $0.saveTasks(affected) }
     }
 
+    /// 对同一父任务下的子任务重新排序。重排后的 stepOrder 使用间隔值，便于
+    /// 后续插入；全部受影响子任务作为一个批次落库，确保同步端看到完整顺序。
+    func reorderSteps(parentID: UUID, dragging draggedStepID: UUID, target targetStepID: UUID) {
+        guard draggedStepID != targetStepID else { return }
+
+        let currentSteps = steps(forParentID: parentID)
+        var orderedIDs = currentSteps.map(\.id)
+        guard
+            let fromIndex = orderedIDs.firstIndex(of: draggedStepID),
+            let toIndex = orderedIDs.firstIndex(of: targetStepID)
+        else { return }
+
+        let movedID = orderedIDs.remove(at: fromIndex)
+        orderedIDs.insert(movedID, at: toIndex)
+
+        let previous = Dictionary(uniqueKeysWithValues: currentSteps.map { ($0.id, Optional($0)) })
+        var updatedSteps: [PlannerTask] = []
+        for (index, stepID) in orderedIDs.enumerated() {
+            guard let original = currentSteps.first(where: { $0.id == stepID }) else { continue }
+            var updated = original
+            updated.stepOrder = Double((index + 1) * 10)
+            stamp(&updated)
+            updatedSteps.append(updated)
+        }
+
+        guard persistTasks({ try $0.saveTasks(updatedSteps) }) else { return }
+        for updated in updatedSteps {
+            if let index = tasks.firstIndex(where: { $0.id == updated.id }) {
+                tasks[index] = updated
+            }
+        }
+        registerHistory(.init(
+            name: "调整子任务顺序",
+            before: previous,
+            after: Dictionary(uniqueKeysWithValues: updatedSteps.map { ($0.id, Optional($0)) })
+        ))
+    }
+
     func moveToTrash(_ task: PlannerTask) {
         guard tasks.contains(where: { $0.id == task.id }) else { return }
         let now = Date()
@@ -758,7 +796,11 @@ final class PlannerStore: ObservableObject {
 
     /// 子任务（Task Step）列表。
     func steps(for task: PlannerTask) -> [PlannerTask] {
-        tasks.filter { !$0.isDeleted && $0.parentTaskID == task.id }
+        steps(forParentID: task.id)
+    }
+
+    private func steps(forParentID parentID: UUID) -> [PlannerTask] {
+        tasks.filter { !$0.isDeleted && $0.parentTaskID == parentID }
             .sorted { lhs, rhs in
                 if lhs.stepOrder != rhs.stepOrder { return lhs.stepOrder < rhs.stepOrder }
                 if lhs.createdAt != rhs.createdAt { return lhs.createdAt < rhs.createdAt }
