@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 const MIN_SYNC_PROTOCOL_VERSION = 2;
 
 /**
@@ -30,6 +30,7 @@ function createTables(db) {
       id          TEXT PRIMARY KEY,
       name        TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
+      icon        TEXT NOT NULL DEFAULT 'folder',
       status      TEXT NOT NULL DEFAULT 'active',
       created_by  TEXT,
       created_at  TEXT NOT NULL,
@@ -238,6 +239,7 @@ function runMigrations(db) {
     "ALTER TABLE projects ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN last_modified_by TEXT",
     "ALTER TABLE projects ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",
+    "ALTER TABLE projects ADD COLUMN icon TEXT NOT NULL DEFAULT 'folder'",
     "ALTER TABLE space_modules ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE space_modules ADD COLUMN last_modified_by TEXT",
     "ALTER TABLE space_modules ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",

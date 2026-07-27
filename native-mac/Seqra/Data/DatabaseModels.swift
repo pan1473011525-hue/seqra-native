@@ -294,6 +294,7 @@ struct ServerSpaceDTO: Codable {
     var id: String
     var name: String
     var description: String?
+    var icon: String?
     var created_at: String?
     var updated_at: String?
     var deleted_at: String?
@@ -305,6 +306,7 @@ struct ServerSpaceDTO: Codable {
             id: space.id.uuidString,
             name: space.name,
             description: space.description,
+            icon: space.icon,
             created_at: formatter.string(from: space.createdAt),
             updated_at: formatter.string(from: space.updatedAt),
             deleted_at: space.deletedAt.map { formatter.string(from: $0) },
@@ -477,6 +479,7 @@ extension ServerSpaceDTO {
             id: uuid,
             name: name,
             description: description,
+            icon: icon ?? "folder",
             createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
             updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
             deletedAt: deleted_at.flatMap { formatter.date(from: $0) }

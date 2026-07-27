@@ -108,7 +108,7 @@ router.get("/api/v1/projects", (_req, res) => {
 router.get("/api/v1/spaces", (_req, res) => {
   const db = getDatabase();
   const rows = db.prepare(`
-      SELECT id, name, description, status, created_by, created_at, updated_at, deleted_at,
+      SELECT id, name, description, icon, status, created_by, created_at, updated_at, deleted_at,
              version, last_modified_by, sync_status
     FROM projects
     ORDER BY updated_at DESC

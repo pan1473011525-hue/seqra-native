@@ -57,13 +57,14 @@ function upsertSpace(db, space, { userId, deviceId, now }) {
   const name = space.name !== undefined ? String(space.name).trim() : existing?.name;
   if (!name) return { rejected: { id: space.id, reason: "space name required" } };
   const description = space.description !== undefined ? String(space.description || "") : (existing?.description || "");
+  const icon = space.icon !== undefined ? String(space.icon || "folder") : (existing?.icon || "folder");
   const deletedAt = space.deleted_at !== undefined ? space.deleted_at : (space.deletedAt !== undefined ? space.deletedAt : existing?.deleted_at || null);
   if (!existing) {
-    db.prepare(`INSERT INTO projects (id,name,description,status,created_by,created_at,updated_at,deleted_at,version,last_modified_by,sync_status)
-      VALUES (?,?,?,?,?,?,?,?,1,?,'synced')`).run(space.id, name, description, "active", userId, now, now, deletedAt, userId);
+    db.prepare(`INSERT INTO projects (id,name,description,icon,status,created_by,created_at,updated_at,deleted_at,version,last_modified_by,sync_status)
+      VALUES (?,?,?,?,?,?,?,?,?,1,?,'synced')`).run(space.id, name, description, icon, "active", userId, now, now, deletedAt, userId);
   } else {
-    db.prepare(`UPDATE projects SET name=?, description=?, updated_at=?, deleted_at=?, version=?, last_modified_by=?, sync_status='synced' WHERE id=?`)
-      .run(name, description, now, deletedAt, existing.version + 1, userId, space.id);
+    db.prepare(`UPDATE projects SET name=?, description=?, icon=?, updated_at=?, deleted_at=?, version=?, last_modified_by=?, sync_status='synced' WHERE id=?`)
+      .run(name, description, icon, now, deletedAt, existing.version + 1, userId, space.id);
   }
   const row = db.prepare("SELECT * FROM projects WHERE id = ?").get(space.id);
   recordSyncEvent(db, "space", row.id, row.deleted_at ? "delete" : (existing ? "update" : "create"), userId, deviceId, row);
