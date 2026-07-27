@@ -1221,8 +1221,6 @@ final class PlannerStore: ObservableObject {
             UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
             return
         }
-        guard let cycle = cycles.first else { return }
-
         // ── Space 1: Seqra 2.0 产品升级 ──
         var beforeCount = spaces.count
         addSpace(name: "Seqra 2.0 产品升级", description: "Mac 端 2.0 架构重构与功能升级")
@@ -1248,8 +1246,9 @@ final class PlannerStore: ObservableObject {
             return
         }
 
-        let weekStart = cycle.startDate.startOfDay
-        let weekEnd = cycle.endDate.startOfDay
+        let derivedWeek = CycleDerivation.derive(mode: .week, anchor: Date().startOfDay)
+        let weekStart = derivedWeek.interval.start.startOfDay
+        let weekEnd = Calendar.planner.date(byAdding: .day, value: -1, to: derivedWeek.interval.end)?.startOfDay ?? weekStart
 
         let demoTasks: [(title: String, note: String, status: TaskStatus, priority: TaskPriority, color: NoteColor, spaceID: UUID, moduleID: UUID)] = [
             ("完成新版 Dashboard 设计", "优先完成信息架构和视觉稿，周五前内审。", .active, .high, .sage, space1ID, mods1[0].id),
@@ -1276,14 +1275,28 @@ final class PlannerStore: ObservableObject {
                 deletedAt: nil,
                 spaceID: item.spaceID,
                 spaceModuleID: item.moduleID,
-                cycleID: cycle.id
+                cycleID: nil
             )
             tasks.append(task)
         }
 
         save()
+        seedDemoDailyFocus()
         UserDefaults.standard.set(true, forKey: Self.demoSeedKey)
         NSLog("[PlannerStore] Seeded demo workspace: \(spaces.count) spaces, \(tasks.count) tasks.")
+    }
+
+    private func seedDemoDailyFocus() {
+        guard let dailyBoardRepository else { return }
+        let today = Date().startOfDay
+        for task in tasks.filter({ !$0.isDeleted }).prefix(3) {
+            do {
+                try dailyBoardRepository.addTaskToDailyBoard(taskId: task.id.uuidString, date: today)
+            } catch {
+                NSLog("[PlannerStore] Failed to seed demo daily focus: \(error.localizedDescription)")
+            }
+        }
+        loadTodayFocus(date: today)
     }
 
     private static func makeDefaultRepository() -> PlannerRepository {

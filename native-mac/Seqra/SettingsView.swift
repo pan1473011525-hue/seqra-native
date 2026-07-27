@@ -226,7 +226,7 @@ struct SettingsView: View {
                         Image(systemName: localLanAddress == nil ? "wifi.slash" : "wifi")
                             .font(.caption)
                             .foregroundStyle(localLanAddress == nil ? SeqraTheme.danger : SeqraTheme.success)
-                        Text(localLanAddress?.address ?? "未检测到")
+                        Text(displayLanAddress)
                             .font(.caption.monospaced())
                             .foregroundStyle(SeqraTheme.textPrimary)
                     }
@@ -416,6 +416,9 @@ struct SettingsView: View {
     // MARK: - Sync computed
 
     private var networkDetail: String {
+        if isDemoScreenshotMode {
+            return "演示网络 · en0 — 移动端需连接同一 Wi-Fi。"
+        }
         guard let localLanAddress else {
             return "无法获取局域网地址，请检查网络连接。"
         }
@@ -450,8 +453,26 @@ struct SettingsView: View {
     }
 
     private var resolvedServerURL: String {
+        if isDemoScreenshotMode {
+            return "http://192.168.0.42:3100"
+        }
         guard let localLanAddress else { return "" }
         return "http://\(localLanAddress.address):3100"
+    }
+
+    private var displayLanAddress: String {
+        if isDemoScreenshotMode {
+            return "192.168.0.42"
+        }
+        return localLanAddress?.address ?? "未检测到"
+    }
+
+    private var isDemoScreenshotMode: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("--seqra-demo-data")
+        #else
+        false
+        #endif
     }
 
     // MARK: - QR Popover

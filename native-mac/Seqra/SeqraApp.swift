@@ -14,7 +14,13 @@ struct SeqraApp: App {
         // task_canvas_items 表由 SQLiteDatabase 统一补建；2.0 无画布 UI，
         // 画布仓库仅保留 Data 层代码，启动期不再实例化。
         let dailyBoard = Self.makeDailyBoardRepository()
-        _store = StateObject(wrappedValue: PlannerStore(repository: repository, dailyBoardRepository: dailyBoard))
+        let plannerStore = PlannerStore(repository: repository, dailyBoardRepository: dailyBoard)
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--seqra-demo-data") {
+            plannerStore.seedDemoData()
+        }
+        #endif
+        _store = StateObject(wrappedValue: plannerStore)
 
         #if DEBUG
         runDebugMigrationVerificationIfRequested()

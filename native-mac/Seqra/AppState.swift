@@ -101,6 +101,17 @@ final class AppState: ObservableObject {
     // AppState 不再保留内存态副本；todayDate 变化时由外层视图联动
     // store.loadTodayFocus(date: todayDate)。
 
+    init() {
+        #if DEBUG
+        if let routeArgument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--seqra-route=") }) {
+            let rawRoute = routeArgument.replacingOccurrences(of: "--seqra-route=", with: "")
+            if let debugRoute = SeqraRoute(rawValue: rawRoute) {
+                route = debugRoute
+            }
+        }
+        #endif
+    }
+
     func selectTask(_ task: PlannerTask) {
         selectedTask = task
     }
