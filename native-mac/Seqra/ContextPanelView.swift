@@ -22,16 +22,20 @@ struct ContextPanelView: View {
     @State private var draggingStepID: UUID?
     @State private var stepDropTarget: StepDropTarget?
     @State private var isCreatingSpace = false
+    @State private var hoveredActionTaskID: UUID?
 
     var body: some View {
         ScrollView {
-            if let selectedTask {
-                taskDetail(selectedTask)
-            } else if let space = selectedSpace {
-                spaceDetail(space)
-            } else {
-                actionOverview
+            Group {
+                if let selectedTask {
+                    taskDetail(selectedTask)
+                } else if let space = selectedSpace {
+                    spaceDetail(space)
+                } else {
+                    actionOverview
+                }
             }
+            .id(contextStateID)
         }
         .background(theme.palette.panelBackground)
         .seqraPlainScroll()
@@ -72,6 +76,12 @@ struct ContextPanelView: View {
     private var selectedSpace: ProjectRecord? {
         guard appState.route == .space, let sid = appState.selectedSpaceID else { return nil }
         return store.spaces.first(where: { $0.id == sid && $0.deletedAt == nil })
+    }
+
+    private var contextStateID: String {
+        if let selectedTask { return "task-\(selectedTask.id.uuidString)" }
+        if let space = selectedSpace { return "space-\(space.id.uuidString)" }
+        return "overview-\(appState.route.rawValue)"
     }
 
     // MARK: - 未选中任务：行动面板
@@ -190,7 +200,12 @@ struct ContextPanelView: View {
     }
 
     private func actionTaskRow(_ task: PlannerTask, showsUpdate: Bool) -> some View {
-        Button { appState.selectTask(task) } label: {
+        let isHovered = hoveredActionTaskID == task.id
+        return Button {
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
+        } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Circle().fill(task.noteColor.accent).frame(width: 6, height: 6)
@@ -201,9 +216,20 @@ struct ContextPanelView: View {
                     .foregroundStyle(SeqraTheme.textTertiary)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 5)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 6)
+            .hoverableRow(
+                isHovered: isHovered,
+                cornerRadius: SeqraTheme.radiusChip,
+                hoverOpacity: 0.06,
+                hoverOffset: 0.5
+            )
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
+        .onHover { hovering in
+            hoveredActionTaskID = hovering ? task.id : nil
+        }
     }
 
     private func monthDay(_ date: Date) -> String {
@@ -229,7 +255,9 @@ struct ContextPanelView: View {
                 Spacer()
                 TaskFolderButton(taskID: liveTask.id)
                 Button {
-                    store.toggleFocus(taskID: liveTask.id)
+                    withAnimation(SeqraMotion.completion) {
+                        store.toggleFocus(taskID: liveTask.id)
+                    }
                 } label: {
                     Image(systemName: isFocus ? "bolt.fill" : "bolt")
                         .font(.system(size: 13))
@@ -241,11 +269,13 @@ struct ContextPanelView: View {
                         )
                         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help(isFocus ? "取消今日重点" : "设为今日重点")
 
                 Button {
-                    appState.clearTaskSelection()
+                    withAnimation(SeqraMotion.detail) {
+                        appState.clearTaskSelection()
+                    }
                 } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 12, weight: .semibold))
@@ -253,7 +283,7 @@ struct ContextPanelView: View {
                         .frame(width: 26, height: 26)
                         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help("清除选中")
             }
 
@@ -758,7 +788,7 @@ private struct StepReorderDropDelegate: DropDelegate {
     let onReorder: (UUID, UUID, UUID, Bool) -> Void
 
     func validateDrop(info: DropInfo) -> Bool {
-        draggingStepID != nil
+        draggingStepID != nil || !info.itemProviders(for: [.text]).isEmpty
     }
 
     func dropUpdated(info: DropInfo) -> DropProposal? {
@@ -770,11 +800,27 @@ private struct StepReorderDropDelegate: DropDelegate {
     }
 
     func performDrop(info: DropInfo) -> Bool {
-        if let draggingStepID,
-           draggingStepID != targetStepID,
-           let dropTarget,
-           dropTarget.stepID == targetStepID {
-            onReorder(parentID, draggingStepID, targetStepID, dropTarget.placement == .after)
+        let placement = dropTarget?.stepID == targetStepID
+            ? dropTarget?.placement ?? .after
+            : (info.location.y >= 15 ? StepDropTarget.Placement.after : .before)
+
+        if let draggingStepID, draggingStepID != targetStepID {
+            onReorder(parentID, draggingStepID, targetStepID, placement == .after)
+        } else if let provider = info.itemProviders(for: [.text]).first {
+            provider.loadItem(forTypeIdentifier: UTType.text.identifier, options: nil) { item, _ in
+                let raw: String?
+                if let data = item as? Data {
+                    raw = String(data: data, encoding: .utf8)
+                } else if let value = item as? NSString {
+                    raw = value as String
+                } else {
+                    raw = item as? String
+                }
+                guard let raw, let draggedID = UUID(uuidString: raw), draggedID != targetStepID else { return }
+                DispatchQueue.main.async {
+                    onReorder(parentID, draggedID, targetStepID, placement == .after)
+                }
+            }
         }
         draggingStepID = nil
         dropTarget = nil
@@ -905,6 +951,8 @@ struct DangerButtonStyle: ButtonStyle {
                     .strokeBorder(SeqraTheme.danger.opacity(0.65), lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 

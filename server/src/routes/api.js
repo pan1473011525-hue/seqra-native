@@ -33,6 +33,27 @@ function optionalString(value, name) {
   return value.trim();
 }
 
+function repairTaskProjectsFromModules(db, now) {
+  db.prepare(`
+    UPDATE tasks
+    SET project_id = (
+      SELECT project_id
+      FROM space_modules
+      WHERE space_modules.id = tasks.space_module_id
+        AND space_modules.deleted_at IS NULL
+    ),
+    updated_at = ?
+    WHERE space_module_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM space_modules
+        WHERE space_modules.id = tasks.space_module_id
+          AND space_modules.deleted_at IS NULL
+          AND COALESCE(tasks.project_id, '') != space_modules.project_id
+      )
+  `).run(now);
+}
+
 // ── GET /api/v1/bootstrap ────────────────────────────────
 
 router.get("/api/v1/bootstrap", (_req, res) => {
@@ -133,6 +154,7 @@ router.get("/api/v1/space-modules", (req, res) => {
 
 router.get("/api/v1/tasks", (req, res) => {
   const db = getDatabase();
+  repairTaskProjectsFromModules(db, new Date().toISOString());
 
   const includeDeleted = req.query.includeDeleted === "1";
   const ownerId = optionalString(req.query.ownerId, "ownerId");

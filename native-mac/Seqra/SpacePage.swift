@@ -566,7 +566,11 @@ struct SpacePage: View {
                 canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
             }
             .onChange(of: space.id) {
-                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
+                var transaction = Transaction()
+                transaction.animation = nil
+                withTransaction(transaction) {
+                    canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
+                }
             }
             .onChange(of: canvasCenterRequest) {
                 canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
@@ -876,7 +880,9 @@ struct SpacePage: View {
         let isDone = task.status == .done
         let isSelected = appState.selectedTask?.id == task.id
         return Button {
-            appState.selectTask(task)
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
         } label: {
             VStack(alignment: .leading, spacing: canvasValue(6)) {
                 HStack(alignment: .top, spacing: canvasValue(6)) {
@@ -916,8 +922,10 @@ struct SpacePage: View {
                     .strokeBorder(isSelected ? SeqraTheme.accent.opacity(0.4) : SeqraTheme.cardBorder, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: canvasValue(10)))
+            .animation(SeqraMotion.selection, value: isSelected)
+            .animation(SeqraMotion.completion, value: task.status)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.992, pressedOpacity: 0.96))
         .draggable(task.id.uuidString)
         .contextMenu { taskContextMenu(task) }
     }
@@ -949,13 +957,17 @@ struct SpacePage: View {
     @ViewBuilder
     private func taskContextMenu(_ task: PlannerTask) -> some View {
         Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
-            store.toggleFocus(taskID: task.id)
+            withAnimation(SeqraMotion.completion) {
+                store.toggleFocus(taskID: task.id)
+            }
         }
         Divider()
         Button("移到回收站", role: .destructive) {
-            store.moveToTrash(task)
-            if appState.selectedTask?.id == task.id {
-                appState.clearTaskSelection()
+            withAnimation(SeqraMotion.listChange) {
+                store.moveToTrash(task)
+                if appState.selectedTask?.id == task.id {
+                    appState.clearTaskSelection()
+                }
             }
         }
     }
@@ -963,9 +975,11 @@ struct SpacePage: View {
     private func toggleTaskDone(_ task: PlannerTask) {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
-        store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
-        if appState.selectedTask?.id == task.id {
-            appState.selectTask(updated)
+        withAnimation(SeqraMotion.completion) {
+            store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+            if appState.selectedTask?.id == task.id {
+                appState.selectTask(updated)
+            }
         }
     }
 
@@ -1162,7 +1176,11 @@ struct SpacePage: View {
             dateText: taskDateText(task),
             isSelected: appState.selectedTask?.id == task.id,
             onToggle: { toggleTaskDone(task) },
-            onSelect: { appState.selectTask(task) },
+            onSelect: {
+                withAnimation(SeqraMotion.detail) {
+                    appState.selectTask(task)
+                }
+            },
             contextMenu: { taskContextMenu(task) }
         )
     }
@@ -1226,7 +1244,9 @@ struct BranchCreateSheet: View {
         }
         .frame(width: 460)
         .background(SeqraTheme.panelBackground)
-        .onAppear { isNameFocused = true }
+        .onAppear {
+            isNameFocused = true
+        }
     }
 }
 
@@ -1311,7 +1331,7 @@ struct SpaceEditSheet: View {
                                     .frame(width: 34, height: 34)
                                     .contentShape(Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle(pressedScale: 0.92, pressedOpacity: 0.88))
                         }
                     }
                 }
@@ -1447,7 +1467,9 @@ struct BranchAddTaskSheet: View {
     private func modeCapsule(title: String, tag: Int) -> some View {
         let isActive = mode == tag
         return Button {
-            mode = tag
+            withAnimation(SeqraMotion.selection) {
+                mode = tag
+            }
         } label: {
             Text(title)
                 .font(.system(size: 12, weight: isActive ? .semibold : .medium))
@@ -1464,7 +1486,7 @@ struct BranchAddTaskSheet: View {
                 )
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.97, pressedOpacity: 0.90))
     }
 
     // MARK: - 选择未分类任务
@@ -1498,10 +1520,12 @@ struct BranchAddTaskSheet: View {
     private func pickRow(_ task: PlannerTask) -> some View {
         let isSelected = selectedIDs.contains(task.id)
         return Button {
-            if isSelected {
-                selectedIDs.remove(task.id)
-            } else {
-                selectedIDs.insert(task.id)
+            withAnimation(SeqraMotion.selection) {
+                if isSelected {
+                    selectedIDs.remove(task.id)
+                } else {
+                    selectedIDs.insert(task.id)
+                }
             }
         } label: {
             HStack(spacing: 10) {
@@ -1531,8 +1555,9 @@ struct BranchAddTaskSheet: View {
                     .stroke(isSelected ? SeqraTheme.accent.opacity(0.35) : SeqraTheme.fieldStroke, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .animation(SeqraMotion.selection, value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
     }
 
     // MARK: - 新建任务

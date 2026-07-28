@@ -337,7 +337,11 @@ struct CyclePage: View {
                 let horizontalInset: CGFloat = 4
                 let width = max(dayWidth * CGFloat(endIndex - startIndex + 1) - horizontalInset * 2, 6)
 
-                Button { appState.selectTask(task) } label: {
+                Button {
+                    withAnimation(SeqraMotion.detail) {
+                        appState.selectTask(task)
+                    }
+                } label: {
                     HStack(spacing: 4) {
                         if startsVisibleSegment {
                             Circle()
@@ -359,7 +363,7 @@ struct CyclePage: View {
                     }
                     .shadow(color: selected ? task.noteColor.accent.opacity(0.32) : .clear, radius: 3, y: 1)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
                 .help(taskDateRangeText(task))
                 .offset(
                     x: dayWidth * CGFloat(startIndex) + horizontalInset,
@@ -535,7 +539,9 @@ struct CyclePage: View {
         let isSelected = appState.selectedTask?.id == task.id
 
         return Button {
-            appState.selectTask(task)
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
         } label: {
             HStack(spacing: 6) {
                 Text(task.title)
@@ -554,8 +560,9 @@ struct CyclePage: View {
             .frame(width: Self.taskColumnWidth, height: Self.rowHeight, alignment: .leading)
             .background(isSelected ? SeqraTheme.accentSoft : Color.clear)
             .contentShape(Rectangle())
+            .animation(SeqraMotion.selection, value: isSelected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
         .contextMenu { taskContextMenu(task) }
     }
 
@@ -635,7 +642,9 @@ struct CyclePage: View {
         .background(isSelected ? SeqraTheme.accentSoft : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            appState.selectTask(task)
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
         }
         .contextMenu { taskContextMenu(task) }
     }
@@ -645,7 +654,9 @@ struct CyclePage: View {
         let selected = appState.selectedTask?.id == task.id
 
         return Button {
-            appState.selectTask(task)
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
         } label: {
             RoundedRectangle(cornerRadius: 4)
                 .fill(task.noteColor.accent.opacity(selected ? 1 : 0.86))
@@ -656,15 +667,18 @@ struct CyclePage: View {
             }
             .shadow(color: selected ? task.noteColor.accent.opacity(0.30) : .clear, radius: 3, y: 1)
             .contentShape(RoundedRectangle(cornerRadius: 4))
+            .animation(SeqraMotion.selection, value: selected)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
     }
 
     /// 右键菜单：设为/取消今日重点 + 移到回收站（弹确认）。
     @ViewBuilder
     private func taskContextMenu(_ task: PlannerTask) -> some View {
         Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
-            store.toggleFocus(taskID: task.id, date: Date())
+            withAnimation(SeqraMotion.completion) {
+                store.toggleFocus(taskID: task.id, date: Date())
+            }
         }
         Divider()
         Button("移到回收站", role: .destructive) {

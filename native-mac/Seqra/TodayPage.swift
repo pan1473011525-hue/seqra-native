@@ -42,7 +42,9 @@ struct TodayPage: View {
             presenting: taskPendingTrash
         ) { task in
             Button("移到回收站", role: .destructive) {
-                store.moveToTrash(task)
+                withAnimation(SeqraMotion.listChange) {
+                    store.moveToTrash(task)
+                }
             }
             Button("取消", role: .cancel) {}
         } message: { task in
@@ -166,7 +168,11 @@ struct TodayPage: View {
         )
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .clipped()
-        .onTapGesture { appState.selectTask(task) }
+        .onTapGesture {
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
+        }
         .contextMenu { focusContextMenu(task) }
     }
 
@@ -234,11 +240,15 @@ struct TodayPage: View {
     @ViewBuilder
     private func focusContextMenu(_ task: PlannerTask) -> some View {
         Button("取消今日重点") {
-            store.toggleFocus(taskID: task.id, date: appState.todayDate)
+            withAnimation(SeqraMotion.completion) {
+                store.toggleFocus(taskID: task.id, date: appState.todayDate)
+            }
         }
         Button("编辑") {
             // 编辑由 Context Panel 承担：选中即可。
-            appState.selectTask(task)
+            withAnimation(SeqraMotion.detail) {
+                appState.selectTask(task)
+            }
         }
         Divider()
         Button("移到回收站", role: .destructive) {
@@ -267,11 +277,12 @@ struct TodayPage: View {
             } else {
                 ForEach(activeTodayTasks) { task in
                     todayTaskRow(task)
+                        .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
                 }
 
                 if !completedTodayTasks.isEmpty {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { showsCompleted.toggle() }
+                        withAnimation(SeqraMotion.listChange) { showsCompleted.toggle() }
                     } label: {
                         HStack(spacing: 4) {
                             Text("已完成 \(completedTodayTasks.count)")
@@ -287,11 +298,14 @@ struct TodayPage: View {
                     if showsCompleted {
                         ForEach(completedTodayTasks) { task in
                             todayTaskRow(task)
+                                .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
                         }
                     }
                 }
             }
         }
+        .animation(SeqraMotion.listChange, value: activeTodayTasks.map(\.id))
+        .animation(SeqraMotion.listChange, value: completedTodayTasks.map(\.id))
     }
 
     /// 今日任务 = 起止日期覆盖查看日（appState.todayDate）的执行任务（未删除），
@@ -324,7 +338,11 @@ struct TodayPage: View {
             chipKey: spaceName(for: task) ?? "default",
             isSelected: appState.selectedTask?.id == task.id,
             onToggle: { toggleCompletion(task) },
-            onSelect: { appState.selectTask(task) },
+            onSelect: {
+                withAnimation(SeqraMotion.detail) {
+                    appState.selectTask(task)
+                }
+            },
             contextMenu: { todayTaskContextMenu(task) }
         )
     }
@@ -554,7 +572,9 @@ struct TodayPage: View {
     private func toggleCompletion(_ task: PlannerTask) {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
-        store.updateTask(updated)
+        withAnimation(SeqraMotion.completion) {
+            store.updateTask(updated)
+        }
     }
 
     private func priorityRank(_ priority: TaskPriority) -> Int {

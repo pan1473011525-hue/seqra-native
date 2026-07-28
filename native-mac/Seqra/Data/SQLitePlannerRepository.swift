@@ -27,7 +27,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     func loadTasks() throws -> [PlannerTask] {
         let sql = """
         SELECT id, title, description, status, priority, note_color,
-               owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
+               owner_id, owner_name, project_id, COALESCE(NULLIF(space_id, ''), NULLIF(project_id, '')), space_module_id, cycle_id,
                start_date, due_date, created_at, updated_at,
                deleted_at, version, last_modified_by, sync_status,
                sort_order, parent_task_id, step_order

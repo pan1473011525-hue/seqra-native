@@ -13,7 +13,7 @@ const DATA_DIR = (() => {
 const DB_PATH = path.join(DATA_DIR, "seqra.sqlite");
 
 const SERVICE_NAME = "seqra-lan-server";
-const VERSION = "2.2.0-dev";
+const VERSION = "2.2.1-dev";
 const API_VERSION = "v1";
 const SYNC_GUARD_VERSION = "seqra-v2-space-step-2026-07-16";
 const MIN_SYNC_PROTOCOL_VERSION = 2;
