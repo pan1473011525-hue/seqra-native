@@ -253,7 +253,7 @@ struct TaskCheckbox: View {
             .frame(width: size, height: size)
             .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.88, pressedOpacity: 0.88))
         .disabled(onToggle == nil)
         .accessibilityLabel(isDone ? "标记为未完成" : "标记为完成")
     }
@@ -281,6 +281,8 @@ struct TaskRow<ContextMenuContent: View>: View {
     var onToggle: (() -> Void)? = nil
     var onSelect: () -> Void
     @ViewBuilder var contextMenu: () -> ContextMenuContent
+
+    @State private var isHovered = false
 
     init(
         task: PlannerTask,
@@ -316,22 +318,23 @@ struct TaskRow<ContextMenuContent: View>: View {
     }
 
     private var rowButton: some View {
-        Button(action: onSelect) {
-            HStack(spacing: 10) {
-                TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, priority: checkboxPriority ?? task.priority)
+        HStack(spacing: 10) {
+            TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, priority: checkboxPriority ?? task.priority)
+                .animation(SeqraMotion.completion, value: task.status)
 
-                Text(task.title)
-                    .font(.system(size: 12))
-                    .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                    .strikethrough(task.status == .done)
-                    .lineLimit(1)
+            Text(task.title)
+                .font(.system(size: 12))
+                .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                .strikethrough(task.status == .done)
+                .lineLimit(1)
 
-                if let chipText {
-                    TagChip(chipText, key: chipKey)
-                }
+            if let chipText {
+                TagChip(chipText, key: chipKey)
+            }
 
-                Spacer(minLength: 8)
+            Spacer(minLength: 8)
 
+            HStack(spacing: 8) {
                 Text(dateText ?? Self.monthDay(task.end))
                     .font(.system(size: 11))
                     .foregroundStyle(SeqraTheme.textTertiary)
@@ -343,16 +346,37 @@ struct TaskRow<ContextMenuContent: View>: View {
                         .frame(width: 6, height: 6)
                 }
             }
-            .padding(.horizontal, 12)
-            .frame(minHeight: 38)
-            .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusControl, isSelected: isSelected)
-            .overlay(
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                    .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .opacity(isHovered || isSelected ? 1 : 0.82)
+            .offset(x: isHovered || isSelected ? 0 : 2)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 12)
+        .frame(minHeight: 38)
+        .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusControl, isSelected: isSelected, isHovered: isHovered)
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .strokeBorder(rowStrokeColor, lineWidth: isSelected ? 1.15 : 1)
+        )
+        .shadow(color: rowShadowColor, radius: isHovered || isSelected ? 5 : 0, y: isHovered ? 2 : 0)
+        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .onTapGesture(perform: onSelect)
+        .onHover { hovering in
+            isHovered = hovering
+        }
+        .animation(SeqraMotion.hover, value: isHovered)
+        .animation(SeqraMotion.selection, value: isSelected)
+        .animation(SeqraMotion.completion, value: task.status)
+    }
+
+    private var rowStrokeColor: Color {
+        if isSelected { return SeqraTheme.accent }
+        if isHovered { return task.noteColor.accent.opacity(0.28) }
+        return SeqraTheme.cardBorder
+    }
+
+    private var rowShadowColor: Color {
+        if isSelected { return SeqraTheme.accent.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.09) }
+        if isHovered { return task.noteColor.accent.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.08) }
+        return .clear
     }
 
     /// "M/d" 短日期。
@@ -368,6 +392,7 @@ private struct TaskCardColorSurface: ViewModifier {
     let task: PlannerTask
     let cornerRadius: CGFloat
     let isSelected: Bool
+    let isHovered: Bool
 
     func body(content: Content) -> some View {
         content.background {
@@ -375,7 +400,7 @@ private struct TaskCardColorSurface: ViewModifier {
             shape
                 .fill(SeqraTheme.cardBackground)
                 .overlay {
-                    shape.fill(task.noteColor.accent.opacity(isSelected ? 0.23 : 0.20))
+                    shape.fill(task.noteColor.accent.opacity(isSelected ? 0.23 : (isHovered ? 0.22 : 0.20)))
                 }
                 .overlay {
                     // 浅色主题中，选中态向白提亮而非向主题色压暗；暗色主题保持原有的克制感。
@@ -392,8 +417,8 @@ private struct TaskCardColorSurface: ViewModifier {
 
 extension View {
     /// 在主题任务卡片之上增加任务色的低不透明度表层，内容始终位于最上方。
-    func taskCardColorSurface(_ task: PlannerTask, cornerRadius: CGFloat, isSelected: Bool = false) -> some View {
-        modifier(TaskCardColorSurface(task: task, cornerRadius: cornerRadius, isSelected: isSelected))
+    func taskCardColorSurface(_ task: PlannerTask, cornerRadius: CGFloat, isSelected: Bool = false, isHovered: Bool = false) -> some View {
+        modifier(TaskCardColorSurface(task: task, cornerRadius: cornerRadius, isSelected: isSelected, isHovered: isHovered))
     }
 }
 
@@ -425,6 +450,86 @@ extension TaskRow where ContextMenuContent == EmptyView {
     }
 }
 
+// MARK: - Interaction Styles
+
+/// 统一按钮压感：轻微缩放 + 内容不透明度变化，保持 macOS 工具型应用的克制手感。
+struct PressableButtonStyle: ButtonStyle {
+    var pressedScale: CGFloat = 0.985
+    var pressedOpacity: Double = 0.92
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? pressedScale : 1)
+            .opacity(configuration.isPressed ? pressedOpacity : 1)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
+    }
+}
+
+/// 行 hover 背景与轻位移，供任务行、右侧列表、侧栏等高频扫描控件复用。
+struct HoverableRowModifier: ViewModifier {
+    let isHovered: Bool
+    var isSelected: Bool = false
+    var cornerRadius: CGFloat = SeqraTheme.radiusControl
+    var hoverOpacity: Double = 0.07
+    var selectedOpacity: Double = 0.12
+    var hoverOffset: CGFloat = 1
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                rowFill,
+                in: RoundedRectangle(cornerRadius: cornerRadius)
+            )
+            .offset(y: isHovered && !isSelected ? -hoverOffset : 0)
+            .animation(SeqraMotion.hover, value: isHovered)
+            .animation(SeqraMotion.selection, value: isSelected)
+    }
+
+    private var rowFill: Color {
+        if isSelected { return SeqraTheme.accent.opacity(selectedOpacity) }
+        if isHovered { return SeqraTheme.textSecondary.opacity(hoverOpacity) }
+        return .clear
+    }
+}
+
+/// 共享选中底，用于 matchedGeometryEffect 的调用点保持同一种选中视觉。
+struct SelectionBackground: View {
+    var cornerRadius: CGFloat = SeqraTheme.radiusPill
+    var fill: Color = SeqraTheme.accentSoft
+    var stroke: Color = SeqraTheme.accent.opacity(0.16)
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(fill)
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .strokeBorder(stroke, lineWidth: 0.75)
+            )
+    }
+}
+
+extension View {
+    func hoverableRow(
+        isHovered: Bool,
+        isSelected: Bool = false,
+        cornerRadius: CGFloat = SeqraTheme.radiusControl,
+        hoverOpacity: Double = 0.07,
+        selectedOpacity: Double = 0.12,
+        hoverOffset: CGFloat = 1
+    ) -> some View {
+        modifier(
+            HoverableRowModifier(
+                isHovered: isHovered,
+                isSelected: isSelected,
+                cornerRadius: cornerRadius,
+                hoverOpacity: hoverOpacity,
+                selectedOpacity: selectedOpacity,
+                hoverOffset: hoverOffset
+            )
+        )
+    }
+}
+
 // MARK: - Button Styles
 
 /// 主按钮：accent 实底白字，radius 8，高 28（spec §1.4，如 "＋ 新建任务"）。
@@ -447,6 +552,8 @@ struct PrimaryButtonStyle: ButtonStyle {
             )
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 
@@ -472,6 +579,8 @@ struct SecondaryButtonStyle: ButtonStyle {
             )
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
     }
 }
 

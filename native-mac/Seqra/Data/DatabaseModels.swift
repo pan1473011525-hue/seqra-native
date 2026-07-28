@@ -241,7 +241,11 @@ struct ServerTaskDTO: Codable {
     var owner_id: String
     var owner_name: String
     var project_id: String?
+    var projectId: String?
+    var space_id: String?
+    var spaceId: String?
     var space_module_id: String?
+    var spaceModuleId: String?
     var cycle_id: String?
     var parent_task_id: String?
     var step_order: Double?
@@ -417,6 +421,8 @@ extension ServerTaskDTO {
 
     func toPlannerTask() -> PlannerTask {
         let timestampFormatter = Self.makeTimestampFormatter()
+        let resolvedSpaceID = project_id ?? projectId ?? space_id ?? spaceId
+        let resolvedModuleID = space_module_id ?? spaceModuleId
         return PlannerTask(
             id: UUID(uuidString: id) ?? UUID(),
             title: title,
@@ -434,8 +440,8 @@ extension ServerTaskDTO {
             version: version,
             syncStatus: SyncStatus(rawValue: sync_status) ?? .synced,
             lastModifiedBy: last_modified_by ?? "local_user",
-            spaceID: project_id.flatMap(UUID.init(uuidString:)),
-            spaceModuleID: space_module_id.flatMap(UUID.init(uuidString:)),
+            spaceID: resolvedSpaceID.flatMap(UUID.init(uuidString:)),
+            spaceModuleID: resolvedModuleID.flatMap(UUID.init(uuidString:)),
             cycleID: cycle_id.flatMap(UUID.init(uuidString:)),
             parentTaskID: parent_task_id.flatMap(UUID.init(uuidString:)),
             stepOrder: step_order ?? 0
@@ -454,7 +460,11 @@ extension ServerTaskDTO {
             owner_id: "local_user",
             owner_name: task.owner,
             project_id: task.spaceID?.uuidString,
+            projectId: task.spaceID?.uuidString,
+            space_id: task.spaceID?.uuidString,
+            spaceId: task.spaceID?.uuidString,
             space_module_id: task.spaceModuleID?.uuidString,
+            spaceModuleId: task.spaceModuleID?.uuidString,
             cycle_id: task.cycleID?.uuidString,
             parent_task_id: task.parentTaskID?.uuidString,
             step_order: task.stepOrder,

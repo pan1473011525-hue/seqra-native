@@ -98,6 +98,7 @@ final class PlannerStore: ObservableObject {
         } else if stamped.stepOrder == 0, let parentID = stamped.parentTaskID {
             stamped.stepOrder = (tasks.filter { $0.parentTaskID == parentID }.map(\.stepOrder).max() ?? 0) + 10
         }
+        stamped = normalizedTaskRelations(for: stamped)
 
         // A child task must never renumber unrelated root tasks. Persist first so
         // a failed write cannot leave a phantom item in the in-memory list.
@@ -112,6 +113,7 @@ final class PlannerStore: ObservableObject {
         var stamped = task
         stamp(&stamped)
         normalizeDates(&stamped)
+        stamped = normalizedTaskRelations(for: stamped)
         guard persistTasks({ repository in
             try repository.saveTaskRevision(previous, reason: actionName)
             try repository.saveTask(stamped)
@@ -145,14 +147,16 @@ final class PlannerStore: ObservableObject {
         try folderRepository.removeTaskFolderURL(for: taskID)
     }
 
-    /// Changes a task's branch within its current Space. A nil module represents
-    /// the visible "未分配分支" column; cross-Space drops are intentionally rejected.
+    /// Changes a task's Space / branch. A nil module represents the visible
+    /// "未分配分支" column. Drops into a Space also classify previously
+    /// unclassified tasks into that Space.
     func moveTask(_ taskID: UUID, within spaceID: UUID, toModuleID moduleID: UUID?) {
-        guard let task = tasks.first(where: { $0.id == taskID && !$0.isDeleted && $0.spaceID == spaceID }) else { return }
-        guard task.spaceModuleID != moduleID else { return }
+        guard let task = tasks.first(where: { $0.id == taskID && !$0.isDeleted && $0.parentTaskID == nil }) else { return }
+        guard task.spaceID != spaceID || task.spaceModuleID != moduleID else { return }
         guard moduleID == nil || spaceModules.contains(where: { $0.id == moduleID && $0.spaceID == spaceID && $0.deletedAt == nil }) else { return }
         let destination = moduleID.flatMap { id in spaceModules.first(where: { $0.id == id })?.name } ?? "未分配分支"
         var updated = task
+        updated.spaceID = spaceID
         updated.spaceModuleID = moduleID
         updateTask(updated, actionName: "移动任务至「\(destination)」")
     }
@@ -219,6 +223,7 @@ final class PlannerStore: ObservableObject {
             var updated = original
             updated.stepOrder = Double((index + 1) * 10)
             stamp(&updated)
+            updated = normalizedTaskRelations(for: updated)
             updatedSteps.append(updated)
         }
 
@@ -628,19 +633,44 @@ final class PlannerStore: ObservableObject {
         }
     }
 
+    private func normalizedTaskRelations(
+        for task: PlannerTask,
+        parentLookup: (UUID) -> PlannerTask? = { _ in nil }
+    ) -> PlannerTask {
+        var normalized = task
+
+        if let moduleID = normalized.spaceModuleID,
+           let module = spaceModules.first(where: { $0.id == moduleID && $0.deletedAt == nil }) {
+            normalized.spaceID = module.spaceID
+        } else if normalized.spaceModuleID != nil {
+            normalized.spaceModuleID = nil
+        }
+
+        if let parentID = normalized.parentTaskID,
+           let parent = parentLookup(parentID) ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted }) {
+            normalized.spaceID = parent.spaceID
+            normalized.spaceModuleID = parent.spaceModuleID
+        }
+
+        return normalized
+    }
+
     /// Applies a server-authoritative task snapshot without touching the
     /// device-local folder-link table. Pending local edits are deliberately
     /// retained so the server can reject them through optimistic locking rather
     /// than a pull silently overwriting work made on this Mac.
     func mergeRemoteTasks(_ remoteTasks: [PlannerTask]) {
         var changed: [PlannerTask] = []
-        let localByID = Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+        let localByID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let remoteByID = Dictionary(remoteTasks.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
 
         for remote in remoteTasks {
             if let local = localByID[remote.id], local.syncStatus != .synced {
                 continue
             }
-            changed.append(remote)
+            changed.append(normalizedTaskRelations(for: remote, parentLookup: { parentID in
+                remoteByID[parentID] ?? localByID[parentID]
+            }))
         }
 
         guard !changed.isEmpty, persistTasks({ try $0.saveTasks(changed) }) else { return }
@@ -658,10 +688,18 @@ final class PlannerStore: ObservableObject {
     /// last server-issued optimistic-lock token rather than a local counter.
     func applySyncPushResult(_ result: SyncPushResultDTO) {
         var changed: [PlannerTask] = []
+        let acceptedByID = Dictionary(result.accepted.compactMap { item -> (UUID, PlannerTask)? in
+            guard let task = item.task?.toPlannerTask() else { return nil }
+            return (task.id, task)
+        }, uniquingKeysWith: { _, latest in latest })
+
         for item in result.accepted {
             guard let remote = item.task?.toPlannerTask(), let index = tasks.firstIndex(where: { $0.id == remote.id }) else { continue }
-            tasks[index] = remote
-            changed.append(remote)
+            let normalized = normalizedTaskRelations(for: remote, parentLookup: { parentID in
+                acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })
+            })
+            tasks[index] = normalized
+            changed.append(normalized)
         }
         for item in result.rejected where item.reason == "version_conflict" {
             guard let id = UUID(uuidString: item.id), let index = tasks.firstIndex(where: { $0.id == id }) else { continue }

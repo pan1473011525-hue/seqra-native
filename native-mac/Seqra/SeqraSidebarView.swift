@@ -14,11 +14,13 @@ struct SeqraSidebarView: View {
 
     @State private var isAddingSpace = false
     @State private var hoveredRoute: SeqraRoute?
+    @State private var isMySpacesHovered = false
     @State private var hoveredSpaceID: UUID?
     @State private var hoveredBottom: SeqraRoute?
+    @Namespace private var selectionNamespace
 
-    /// 侧栏一级导航固定 5 项（spec §0-1）；设置 / 回收站在底部。
-    private let primaryRoutes: [SeqraRoute] = [.today, .cycle, .task, .space, .data]
+    /// 侧栏一级导航；空间总览入口下沉到“我的空间”区标题，设置 / 回收站在底部。
+    private let primaryRoutes: [SeqraRoute] = [.today, .cycle, .task, .data]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -84,7 +86,9 @@ struct SeqraSidebarView: View {
         let isActive = appState.route == route
         let isHovered = hoveredRoute == route
         return Button {
-            onNavigate(route)
+            withAnimation(SeqraMotion.selection) {
+                onNavigate(route)
+            }
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: route.systemImage)
@@ -97,31 +101,51 @@ struct SeqraSidebarView: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-            .background(
-                isActive
-                    ? SeqraTheme.accentSoft
-                    : (isHovered ? SeqraTheme.textSecondary.opacity(0.08) : Color.clear),
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
-            )
+            .background { sidebarRowBackground(isActive: isActive, isHovered: isHovered) }
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusPill))
+            .animation(SeqraMotion.hover, value: isHovered)
+            .animation(SeqraMotion.selection, value: isActive)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.96))
         .onHover { hoveredRoute = $0 ? route : nil }
     }
 
     // MARK: - 我的空间
 
     private var mySpacesSection: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        let isOverviewActive = appState.route == .space && appState.selectedSpaceID == nil
+        return VStack(alignment: .leading, spacing: 4) {
             HStack {
-                // 区标题加大半号（11 → 12，v2-7）。
-                Text("我的空间")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .padding(.horizontal, 8)
+                Button {
+                    withAnimation(SeqraMotion.selection) {
+                        appState.selectSpace(nil)
+                        onNavigate(.space)
+                    }
+                } label: {
+                    // 区标题加大半号（11 → 12，v2-7）。这里同时作为空间总览入口。
+                    Text("我的空间")
+                        .font(.system(size: 12, weight: isOverviewActive ? .bold : .semibold))
+                        .foregroundStyle(isOverviewActive ? SeqraTheme.accentDeep : SeqraTheme.textTertiary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .contentShape(Rectangle())
+                        .background {
+                            if isMySpacesHovered && !isOverviewActive {
+                                RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
+                                    .fill(SeqraTheme.textSecondary.opacity(0.08))
+                            }
+                        }
+                        .animation(SeqraMotion.hover, value: isMySpacesHovered)
+                        .animation(SeqraMotion.selection, value: isOverviewActive)
+                }
+                .buttonStyle(.plain)
+                .help("查看空间总览")
+                .onHover { isMySpacesHovered = $0 }
                 Spacer()
                 Button {
-                    isAddingSpace = true
+                    withAnimation(SeqraMotion.sheet) {
+                        isAddingSpace = true
+                    }
                 } label: {
                     Image(systemName: "plus")
                         .font(.system(size: 11, weight: .semibold))
@@ -130,7 +154,7 @@ struct SeqraSidebarView: View {
                         .frame(width: 32, height: 32)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help("新建空间")
             }
             .frame(maxWidth: .infinity)
@@ -171,15 +195,12 @@ struct SeqraSidebarView: View {
             // 显式撑满侧栏内容宽度并保证至少 32pt 行高，避免只有文字部分可点。
             .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-            .background(
-                isActive
-                    ? SeqraTheme.accentSoft
-                    : (isHovered ? SeqraTheme.textSecondary.opacity(0.08) : Color.clear),
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
-            )
+            .background { sidebarRowBackground(isActive: isActive, isHovered: isHovered) }
             .contentShape(Rectangle())
+            .animation(SeqraMotion.hover, value: isHovered)
+            .animation(SeqraMotion.selection, value: isActive)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.96))
         .onHover { hoveredSpaceID = $0 ? space.id : nil }
     }
 
@@ -198,7 +219,9 @@ struct SeqraSidebarView: View {
         let isActive = appState.route == route
         let isHovered = hoveredBottom == route
         return Button {
-            onNavigate(route)
+            withAnimation(SeqraMotion.selection) {
+                onNavigate(route)
+            }
         } label: {
             HStack(spacing: 6) {
                 Image(systemName: systemImage)
@@ -211,16 +234,24 @@ struct SeqraSidebarView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 7)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-            .background(
-                isActive
-                    ? SeqraTheme.accentSoft
-                    : (isHovered ? SeqraTheme.textSecondary.opacity(0.08) : Color.clear),
-                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
-            )
+            .background { sidebarRowBackground(isActive: isActive, isHovered: isHovered) }
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusPill))
+            .animation(SeqraMotion.hover, value: isHovered)
+            .animation(SeqraMotion.selection, value: isActive)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.96))
         .onHover { hoveredBottom = $0 ? route : nil }
+    }
+
+    @ViewBuilder
+    private func sidebarRowBackground(isActive: Bool, isHovered: Bool) -> some View {
+        if isActive {
+            SelectionBackground(cornerRadius: SeqraTheme.radiusPill)
+                .matchedGeometryEffect(id: "sidebar-selection", in: selectionNamespace)
+        } else if isHovered {
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
+                .fill(SeqraTheme.textSecondary.opacity(0.08))
+        }
     }
 }
 
@@ -315,7 +346,7 @@ struct SpaceCreateSheet: View {
                                     .frame(width: 34, height: 34)
                                     .contentShape(Circle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressableButtonStyle(pressedScale: 0.92, pressedOpacity: 0.88))
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

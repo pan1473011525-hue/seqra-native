@@ -72,8 +72,8 @@ function upsertSpace(db, space, { userId, deviceId, now }) {
 }
 
 function upsertSpaceModule(db, module, { userId, deviceId, now }) {
-  if (!module?.id || !(module.project_id || module.spaceID || module.space_id)) return { rejected: { id: module?.id || null, reason: "space module requires id and project" } };
-  const projectId = module.project_id || module.space_id || module.spaceID;
+  if (!module?.id || !(module.project_id || module.projectId || module.spaceID || module.space_id || module.spaceId)) return { rejected: { id: module?.id || null, reason: "space module requires id and project" } };
+  const projectId = module.project_id || module.projectId || module.space_id || module.spaceID || module.spaceId;
   const space = db.prepare("SELECT id FROM projects WHERE id = ? AND deleted_at IS NULL").get(projectId);
   if (!space) return { rejected: { id: module.id, reason: "SPACE_NOT_FOUND" } };
   const existing = db.prepare("SELECT * FROM space_modules WHERE id = ?").get(module.id);
@@ -90,6 +90,27 @@ function upsertSpaceModule(db, module, { userId, deviceId, now }) {
   const row = db.prepare("SELECT * FROM space_modules WHERE id = ?").get(module.id);
   recordSyncEvent(db, "space_module", row.id, row.deleted_at ? "delete" : (existing ? "update" : "create"), userId, deviceId, row);
   return { accepted: toEntityAccepted("space_module", row, row.deleted_at ? "deleted" : (existing ? "updated" : "created")) };
+}
+
+function repairTaskProjectsFromModules(db, now) {
+  db.prepare(`
+    UPDATE tasks
+    SET project_id = (
+      SELECT project_id
+      FROM space_modules
+      WHERE space_modules.id = tasks.space_module_id
+        AND space_modules.deleted_at IS NULL
+    ),
+    updated_at = ?
+    WHERE space_module_id IS NOT NULL
+      AND EXISTS (
+        SELECT 1
+        FROM space_modules
+        WHERE space_modules.id = tasks.space_module_id
+          AND space_modules.deleted_at IS NULL
+          AND COALESCE(tasks.project_id, '') != space_modules.project_id
+      )
+  `).run(now);
 }
 
 function normalizeDay(value, fallback) {
@@ -155,8 +176,11 @@ router.post("/api/v1/sync/push", (req, res) => {
   const db = getDatabase();
   const now = new Date().toISOString();
   const tasks = Array.isArray(req.body.tasks) ? req.body.tasks : [];
-  const spaces = Array.isArray(req.body.spaces) ? req.body.spaces : [];
-  const spaceModules = Array.isArray(req.body.spaceModules) ? req.body.spaceModules : [];
+  const spaces = Array.isArray(req.body.spaces) ? req.body.spaces
+    : (Array.isArray(req.body.projects) ? req.body.projects : []);
+  const spaceModules = Array.isArray(req.body.spaceModules) ? req.body.spaceModules
+    : (Array.isArray(req.body.space_modules) ? req.body.space_modules
+      : (Array.isArray(req.body.modules) ? req.body.modules : []));
   const deviceId = (req.body.deviceId || "").trim() || null;
   const userId = (req.body.userId || "").trim() || "local_user";
   const platform = (req.body.platform || "").trim().toLowerCase();
@@ -177,6 +201,7 @@ router.post("/api/v1/sync/push", (req, res) => {
     const result = upsertSpaceModule(db, module, { userId, deviceId, now });
     if (result.accepted) moduleAccepted.push(result.accepted); else moduleRejected.push(result.rejected);
   }
+  repairTaskProjectsFromModules(db, now);
 
   // A device may create a parent Task and one or more Task Steps while offline.
   // Accept that single batch even if the local queue happens to emit a Step before
@@ -208,8 +233,12 @@ router.post("/api/v1/sync/push", (req, res) => {
         const noteColor = task.note_color || task.noteColor || "paper";
         const ownerId = task.owner_id || "local_user";
         const ownerName = task.owner_name || task.owner || "我";
-        const projectId = task.project_id || task.projectId || null;
+        let projectId = task.project_id || task.projectId || task.space_id || task.spaceId || null;
         const spaceModuleId = task.space_module_id || task.spaceModuleId || null;
+        if (!projectId && spaceModuleId) {
+          const module = db.prepare("SELECT project_id FROM space_modules WHERE id = ? AND deleted_at IS NULL").get(spaceModuleId);
+          projectId = module?.project_id || null;
+        }
         const cycleId = task.cycle_id || task.cycleId || null;
         const parentTaskId = task.parent_task_id || task.parentTaskId || null;
         const stepOrder = typeof task.step_order === "number" ? task.step_order
@@ -265,10 +294,16 @@ router.post("/api/v1/sync/push", (req, res) => {
         const ownerId = task.owner_id !== undefined ? task.owner_id : existing.owner_id;
         const ownerName = task.owner_name !== undefined ? task.owner_name
           : (task.owner !== undefined ? task.owner : existing.owner_name);
-        const projectId = task.project_id !== undefined ? task.project_id
-          : (task.projectId !== undefined ? task.projectId : existing.project_id);
+        let projectId = task.project_id !== undefined ? task.project_id
+          : (task.projectId !== undefined ? task.projectId
+            : (task.space_id !== undefined ? task.space_id
+              : (task.spaceId !== undefined ? task.spaceId : existing.project_id)));
         const spaceModuleId = task.space_module_id !== undefined ? task.space_module_id
           : (task.spaceModuleId !== undefined ? task.spaceModuleId : existing.space_module_id);
+        if (!projectId && spaceModuleId) {
+          const module = db.prepare("SELECT project_id FROM space_modules WHERE id = ? AND deleted_at IS NULL").get(spaceModuleId);
+          projectId = module?.project_id || null;
+        }
         const cycleId = task.cycle_id !== undefined ? task.cycle_id
           : (task.cycleId !== undefined ? task.cycleId : existing.cycle_id);
         const parentTaskId = task.parent_task_id !== undefined ? task.parent_task_id
@@ -326,6 +361,8 @@ router.get("/api/v1/sync/changes", (req, res) => {
   if (!since || isNaN(Date.parse(since))) {
     fail("INVALID_QUERY_PARAM", "since 必须是有效的 ISO 日期", 400);
   }
+
+  repairTaskProjectsFromModules(db, new Date().toISOString());
 
   const rows = db.prepare(`
     SELECT * FROM tasks WHERE updated_at >= ?

@@ -76,6 +76,7 @@ final class SQLiteDatabase {
         let previousUserVersion = userVersion
         try execute(Self.schemaSQL)
         try migrateColumnsIfNeeded()
+        try repairTaskSpaceColumns()
         try execute(Self.schemaIndexesSQL)
         try execute(Self.schemaV4SQL.joined(separator: "\n"))
         try setSchemaVersion(Self.currentSchemaVersion)
@@ -110,6 +111,38 @@ final class SQLiteDatabase {
                 NSLog("[SQLiteMigration] 补齐缺列 \(table).\(column.name)")
             }
         }
+    }
+
+    private func repairTaskSpaceColumns() throws {
+        try execute("""
+        UPDATE tasks
+        SET project_id = (
+                SELECT project_id
+                FROM space_modules
+                WHERE space_modules.id = tasks.space_module_id
+                  AND space_modules.deleted_at IS NULL
+            )
+        WHERE space_module_id IS NOT NULL
+          AND EXISTS (
+              SELECT 1
+              FROM space_modules
+              WHERE space_modules.id = tasks.space_module_id
+                AND space_modules.deleted_at IS NULL
+                AND COALESCE(tasks.project_id, '') != space_modules.project_id
+          );
+
+        UPDATE tasks
+        SET space_id = project_id
+        WHERE (space_id IS NULL OR space_id = '')
+          AND project_id IS NOT NULL
+          AND project_id != '';
+
+        UPDATE tasks
+        SET project_id = space_id
+        WHERE (project_id IS NULL OR project_id = '')
+          AND space_id IS NOT NULL
+          AND space_id != '';
+        """)
     }
 
     private func columnNames(in table: String) throws -> Set<String> {

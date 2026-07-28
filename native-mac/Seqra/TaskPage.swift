@@ -47,7 +47,9 @@ struct TaskPage: View {
             presenting: taskPendingTrash
         ) { task in
             Button("移到回收站", role: .destructive) {
-                store.moveToTrash(task)
+                withAnimation(SeqraMotion.listChange) {
+                    store.moveToTrash(task)
+                }
             }
             Button("取消", role: .cancel) {}
         } message: { task in
@@ -70,9 +72,11 @@ struct TaskPage: View {
             } else {
                 ForEach(tasks) { task in
                     taskRow(task)
+                        .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
                 }
             }
         }
+        .animation(SeqraMotion.listChange, value: tasks.map(\.id))
     }
 
     /// 已完成组：默认折叠，标题 "已完成 n ▾"。
@@ -106,10 +110,13 @@ struct TaskPage: View {
                 } else {
                     ForEach(tasks) { task in
                         taskRow(task)
+                            .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
                     }
                 }
             }
         }
+        .animation(SeqraMotion.listChange, value: showCompleted)
+        .animation(SeqraMotion.listChange, value: tasks.map(\.id))
     }
 
     private func groupHeader(title: String, count: Int) -> some View {
@@ -133,7 +140,11 @@ struct TaskPage: View {
             chipKey: spaceName(for: task) ?? "default",
             isSelected: appState.selectedTask?.id == task.id,
             onToggle: { toggleCompletion(task) },
-            onSelect: { appState.selectTask(task) },
+            onSelect: {
+                withAnimation(SeqraMotion.detail) {
+                    appState.selectTask(task)
+                }
+            },
             contextMenu: { taskContextMenu(task) }
         )
     }
@@ -195,6 +206,8 @@ struct TaskPage: View {
     private func toggleCompletion(_ task: PlannerTask) {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
-        store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+        withAnimation(SeqraMotion.completion) {
+            store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+        }
     }
 }
