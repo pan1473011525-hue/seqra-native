@@ -83,12 +83,48 @@ async function run() {
     assert.equal(push.data.moduleAccepted.length, 1);
     assert.match(db.prepare("SELECT cycle_id FROM tasks WHERE id = ?").pluck().get(ids.task), /^[0-9a-f-]{36}$/i);
 
+    // An iOS full push must preserve explicit card colours, including the
+    // default `paper` colour when a user deliberately selects it.
+    const coloredTaskID = crypto.randomUUID();
+    const coloredTask = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 3,
+        platform: "ios",
+        deviceId: "verification-ios",
+        tasks: [{
+          id: coloredTaskID,
+          title: "Colour round trip",
+          note_color: "lavender",
+          start_date: "2026-07-16",
+          due_date: "2026-07-16",
+          version: 1,
+        }],
+      }),
+    });
+    assert.equal(coloredTask.status, 200);
+    assert.equal(db.prepare("SELECT note_color FROM tasks WHERE id = ?").pluck().get(coloredTaskID), "lavender");
+
+    const resetColour = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 3,
+        platform: "ios",
+        deviceId: "verification-ios",
+        tasks: [{ id: coloredTaskID, note_color: "paper", version: 1 }],
+      }),
+    });
+    assert.equal(resetColour.status, 200);
+    assert.equal(db.prepare("SELECT note_color FROM tasks WHERE id = ?").pluck().get(coloredTaskID), "paper");
+
     // This is the iOS pairing pull path: it must read the same v3 task shape
     // without taking a checkpoint/locking the database after the query.
     const taskPull = await fetch(`${baseURL}/api/v1/tasks?includeDeleted=1`);
     assert.equal(taskPull.status, 200);
     const taskPullPayload = await taskPull.json();
-    assert.equal(taskPullPayload.data.length, 2);
+    assert.equal(taskPullPayload.data.length, 3);
     assert.match(taskPullPayload.data.find((task) => task.id === ids.task).cycle_id, /^[0-9a-f-]{36}$/i);
 
     // A completed Step is independent progress information. It must never
@@ -214,7 +250,7 @@ async function run() {
     const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=3`);
     assert.equal(changes.status, 200);
     const payload = await changes.json();
-    assert.equal(payload.data.tasks.length, 2);
+    assert.equal(payload.data.tasks.length, 3);
     assert.equal(payload.data.spaces.length, 1);
     assert.equal(payload.data.spaceModules.length, 1);
 

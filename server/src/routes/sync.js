@@ -288,7 +288,10 @@ router.post("/api/v1/sync/push", (req, res) => {
         const status = task.status !== undefined ? task.status : existing.status;
         const priority = task.priority !== undefined ? task.priority : existing.priority;
         const incomingNoteColor = task.note_color !== undefined ? task.note_color : task.noteColor;
-        const noteColor = incomingNoteColor !== undefined && !(isIOSPush && incomingNoteColor === "paper")
+        // Older iOS clients omitted this field entirely, so retain the server
+        // value only when it is absent. Current clients always send it, and
+        // `paper` is a valid user-selected colour rather than a sentinel.
+        const noteColor = incomingNoteColor !== undefined
           ? incomingNoteColor
           : existing.note_color;
         const ownerId = task.owner_id !== undefined ? task.owner_id : existing.owner_id;
