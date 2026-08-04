@@ -90,6 +90,18 @@ enum TaskStatus: String, CaseIterable, Codable, Identifiable {
     var id: String { rawValue }
 }
 
+/// 任务页和数据页使用的展示状态。逾期是由截止日期派生出来的状态，
+/// 不写入 TaskStatus，也不提供给用户手动选择。
+enum TaskDisplayStatus: String, CaseIterable, Identifiable, Hashable {
+    case overdue = "已逾期"
+    case planning = "规划中"
+    case active = "推进中"
+    case todo = "待开始"
+    case done = "已完成"
+
+    var id: String { rawValue }
+}
+
 enum NoteColor: String, CaseIterable, Codable, Identifiable {
     case sage
     case sky
@@ -172,8 +184,32 @@ struct PlannerTask: Codable, Identifiable, Equatable {
     var parentTaskID: UUID?
     /// Stable sibling order for Task Steps.
     var stepOrder: Double
+    /// 子任务开始推进的时间点。仅由子任务状态进入推进中或首次完成时自动记录。
+    var startedAt: Date?
+    /// 子任务完成的时间点。仅由子任务进入已完成时自动记录。
+    var completedAt: Date?
 
     var isDeleted: Bool { deletedAt != nil }
+
+    /// 已逾期是展示层派生状态，已完成任务永远不算逾期。
+    var isOverdue: Bool { status != .done && end.startOfDay < Date().startOfDay }
+
+    var displayStatus: TaskDisplayStatus {
+        if isOverdue { return .overdue }
+        switch status {
+        case .todo: return .todo
+        case .planning: return .planning
+        case .active: return .active
+        case .done: return .done
+        }
+    }
+
+    /// 根据开始/完成节点计算实际耗时。未完成但已开始的子任务显示当前累计时长。
+    var actualDurationMinutes: Int? {
+        guard let startedAt else { return nil }
+        let end = completedAt ?? Date()
+        return max(0, Int((end.timeIntervalSince(startedAt) / 60).rounded()))
+    }
 
     init(
         id: UUID,
@@ -196,7 +232,9 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         spaceModuleID: UUID? = nil,
         cycleID: UUID? = nil,
         parentTaskID: UUID? = nil,
-        stepOrder: Double = 0
+        stepOrder: Double = 0,
+        startedAt: Date? = nil,
+        completedAt: Date? = nil
     ) {
         self.id = id
         self.title = title
@@ -219,6 +257,8 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         self.cycleID = cycleID
         self.parentTaskID = parentTaskID
         self.stepOrder = stepOrder
+        self.startedAt = startedAt
+        self.completedAt = completedAt
     }
 
     enum CodingKeys: String, CodingKey {
@@ -243,6 +283,8 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         case cycleID
         case parentTaskID
         case stepOrder
+        case startedAt
+        case completedAt
     }
 
     init(from decoder: Decoder) throws {
@@ -268,6 +310,8 @@ struct PlannerTask: Codable, Identifiable, Equatable {
         cycleID = try container.decodeIfPresent(UUID.self, forKey: .cycleID)
         parentTaskID = try container.decodeIfPresent(UUID.self, forKey: .parentTaskID)
         stepOrder = try container.decodeIfPresent(Double.self, forKey: .stepOrder) ?? 0
+        startedAt = try container.decodeIfPresent(Date.self, forKey: .startedAt)
+        completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
     }
 }
 
@@ -348,6 +392,14 @@ extension DateFormatter {
         formatter.calendar = .planner
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "yy-M-d"
+        return formatter
+    }()
+
+    static let plannerShortDateTime: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.calendar = .planner
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "M/d HH:mm"
         return formatter
     }()
 }

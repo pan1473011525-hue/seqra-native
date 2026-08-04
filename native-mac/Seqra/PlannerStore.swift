@@ -111,6 +111,7 @@ final class PlannerStore: ObservableObject {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
         let previous = tasks[index]
         var stamped = task
+        applyStepTimingTransition(from: previous, to: &stamped)
         stamp(&stamped)
         normalizeDates(&stamped)
         stamped = normalizedTaskRelations(for: stamped)
@@ -120,6 +121,28 @@ final class PlannerStore: ObservableObject {
         }) else { return }
         tasks[index] = stamped
         registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
+    }
+
+    func startStep(_ step: PlannerTask) {
+        guard step.parentTaskID != nil, step.status != .done else { return }
+        var updated = step
+        updated.status = .active
+        if updated.startedAt == nil { updated.startedAt = Date() }
+        updateTask(updated, actionName: "开始子任务")
+    }
+
+    func completeStep(_ step: PlannerTask) {
+        guard step.parentTaskID != nil else { return }
+        var updated = step
+        updated.status = .done
+        updateTask(updated, actionName: "完成子任务")
+    }
+
+    func reopenStep(_ step: PlannerTask) {
+        guard step.parentTaskID != nil, step.status == .done else { return }
+        var updated = step
+        updated.status = .todo
+        updateTask(updated, actionName: "重新打开子任务")
     }
 
     // MARK: - Device-local task folders
@@ -668,7 +691,8 @@ final class PlannerStore: ObservableObject {
             if let local = localByID[remote.id], local.syncStatus != .synced {
                 continue
             }
-            changed.append(normalizedTaskRelations(for: remote, parentLookup: { parentID in
+            let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: localByID[remote.id])
+            changed.append(normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 remoteByID[parentID] ?? localByID[parentID]
             }))
         }
@@ -695,7 +719,8 @@ final class PlannerStore: ObservableObject {
 
         for item in result.accepted {
             guard let remote = item.task?.toPlannerTask(), let index = tasks.firstIndex(where: { $0.id == remote.id }) else { continue }
-            let normalized = normalizedTaskRelations(for: remote, parentLookup: { parentID in
+            let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: tasks[index])
+            let normalized = normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })
             })
             tasks[index] = normalized
@@ -760,6 +785,38 @@ final class PlannerStore: ObservableObject {
             NSLog("Failed to toggle today focus: \(error.localizedDescription)")
         }
         loadTodayFocus(date: date)
+    }
+
+    /// 对当前日期的今日重点重新排序。排序只改变 daily_task_placements 的
+    /// sort_order，不改变任务本身的 order，因此不会影响任务页和空间页的顺序。
+    func reorderTodayFocus(
+        date: Date = Date(),
+        dragging draggedTaskID: UUID,
+        target targetTaskID: UUID,
+        placingAfterTarget: Bool
+    ) {
+        guard let dailyBoardRepository, draggedTaskID != targetTaskID else { return }
+
+        var orderedIDs = todayFocusTaskIDs
+        guard let fromIndex = orderedIDs.firstIndex(of: draggedTaskID) else { return }
+        let movedID = orderedIDs.remove(at: fromIndex)
+        guard let targetIndex = orderedIDs.firstIndex(of: targetTaskID) else { return }
+
+        let insertionIndex = targetIndex + (placingAfterTarget ? 1 : 0)
+        orderedIDs.insert(movedID, at: min(insertionIndex, orderedIDs.count))
+        guard orderedIDs != todayFocusTaskIDs else { return }
+
+        do {
+            try dailyBoardRepository.updateDailyOrder(
+                date: date,
+                orderedTaskIds: orderedIDs.map(\.uuidString)
+            )
+            todayFocusTaskIDs = orderedIDs
+        } catch {
+            NSLog("Failed to reorder today focus: \(error.localizedDescription)")
+            // 失败时以数据库为准，避免 UI 留下未持久化的顺序。
+            loadTodayFocus(date: date)
+        }
     }
 
     // MARK: - Cycle Queries
@@ -1122,6 +1179,34 @@ final class PlannerStore: ObservableObject {
         if task.syncStatus != .pendingCreate && task.syncStatus != .pendingDelete {
             task.syncStatus = .pendingUpdate
         }
+    }
+
+    private func applyStepTimingTransition(from previous: PlannerTask, to task: inout PlannerTask) {
+        guard task.parentTaskID != nil else { return }
+        let now = Date()
+
+        if task.status == .active && previous.status != .active && task.startedAt == nil {
+            task.startedAt = now
+        }
+
+        if task.status == .done && previous.status != .done {
+            if task.startedAt == nil { task.startedAt = now }
+            task.completedAt = now
+        }
+
+        if task.status != .done && previous.status == .done {
+            task.completedAt = nil
+        }
+    }
+
+    /// 时间节点属于当前 Mac 的本地扩展字段；旧服务端返回的任务没有这些字段时，
+    /// 保留本机已有记录，避免同步确认/拉取把本地汇报数据清空。
+    private func preservingLocalStepTiming(_ remote: PlannerTask, local: PlannerTask?) -> PlannerTask {
+        guard remote.parentTaskID != nil, let local else { return remote }
+        var preserved = remote
+        if preserved.startedAt == nil { preserved.startedAt = local.startedAt }
+        if preserved.completedAt == nil { preserved.completedAt = local.completedAt }
+        return preserved
     }
 
     func save() {

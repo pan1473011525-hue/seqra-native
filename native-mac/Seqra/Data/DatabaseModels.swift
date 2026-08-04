@@ -165,6 +165,8 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
     var spaceModuleID: UUID?
     var parentTaskID: UUID?
     var stepOrder: Double
+    var startedAt: Date?
+    var completedAt: Date?
 
     init(task: PlannerTask, createdAt: Date = Date(), updatedAt: Date = Date()) {
         id = task.id
@@ -189,6 +191,8 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
         spaceModuleID = task.spaceModuleID
         parentTaskID = task.parentTaskID
         stepOrder = task.stepOrder
+        startedAt = task.startedAt
+        completedAt = task.completedAt
     }
 
     var plannerTask: PlannerTask {
@@ -212,7 +216,9 @@ struct ScheduleItemRecord: Codable, Identifiable, Equatable {
             spaceID: projectID,
             spaceModuleID: spaceModuleID,
             parentTaskID: parentTaskID,
-            stepOrder: stepOrder
+            stepOrder: stepOrder,
+            startedAt: startedAt,
+            completedAt: completedAt
         )
     }
 }
@@ -249,6 +255,8 @@ struct ServerTaskDTO: Codable {
     var cycle_id: String?
     var parent_task_id: String?
     var step_order: Double?
+    var started_at: String?
+    var completed_at: String?
     var start_date: String
     var due_date: String
     var created_at: String?
@@ -444,7 +452,9 @@ extension ServerTaskDTO {
             spaceModuleID: resolvedModuleID.flatMap(UUID.init(uuidString:)),
             cycleID: cycle_id.flatMap(UUID.init(uuidString:)),
             parentTaskID: parent_task_id.flatMap(UUID.init(uuidString:)),
-            stepOrder: step_order ?? 0
+            stepOrder: step_order ?? 0,
+            startedAt: started_at.flatMap { timestampFormatter.date(from: $0) },
+            completedAt: completed_at.flatMap { timestampFormatter.date(from: $0) }
         )
     }
 
@@ -468,6 +478,8 @@ extension ServerTaskDTO {
             cycle_id: task.cycleID?.uuidString,
             parent_task_id: task.parentTaskID?.uuidString,
             step_order: task.stepOrder,
+            started_at: task.startedAt.map { timestampFormatter.string(from: $0) },
+            completed_at: task.completedAt.map { timestampFormatter.string(from: $0) },
             start_date: dayString(from: task.start),
             due_date: dayString(from: task.end),
             created_at: timestampFormatter.string(from: task.createdAt),

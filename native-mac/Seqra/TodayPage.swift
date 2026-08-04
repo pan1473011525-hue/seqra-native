@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
 ///
@@ -17,6 +18,10 @@ struct TodayPage: View {
     @State private var taskPendingTrash: PlannerTask?
     /// 保留给历史统计明细的状态承载；今日页不再渲染本周推进模块。
     @State private var selectedWeeklyMetric: TodayWeeklyMetric?
+    /// 今日重点拖动中的任务与当前插入位置。
+    @State private var draggingFocusTaskID: UUID?
+    @State private var focusDropTarget: FocusDropTarget?
+    @Namespace private var focusDropIndicatorNamespace
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
@@ -114,6 +119,7 @@ struct TodayPage: View {
                 }
             }
         }
+        .animation(SeqraMotion.listChange, value: store.todayFocusTaskIDs)
     }
 
     /// 今日重点：按 todayFocusTaskIDs 顺序引用原任务（不复制，已随 todayDate 自动刷新）。
@@ -127,6 +133,10 @@ struct TodayPage: View {
         let steps = store.steps(for: task)
         let isDone = task.status == .done
         let isSelected = appState.selectedTask?.id == task.id
+        let isDragging = draggingFocusTaskID == task.id
+        let isLifted = isDragging
+        let isDropBefore = focusDropTarget == FocusDropTarget(taskID: task.id, placement: .before)
+        let isDropAfter = focusDropTarget == FocusDropTarget(taskID: task.id, placement: .after)
         let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return HStack(alignment: .top, spacing: SeqraTheme.spacing16) {
@@ -166,8 +176,52 @@ struct TodayPage: View {
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
                 .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)
         )
+        // 卡片本体与系统拖拽预览共用圆角裁剪，避免拖动时退化为直角矩形。
+        .clipShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        // 放置标记位于卡片右侧，尖角对准卡片上/下边界，避免与半透明拖动卡片重叠。
+        .overlay(alignment: .topTrailing) {
+            if isDropBefore || isDropAfter {
+                focusDropTriangle(isBefore: isDropBefore)
+                    .offset(x: 14, y: isDropBefore ? -9 : 99)
+                    .allowsHitTesting(false)
+                    .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
+            }
+        }
+        .scaleEffect(isLifted ? 1.012 : 1)
+        .opacity(isLifted ? 0.72 : 1)
+        .shadow(
+            color: isLifted ? SeqraTheme.accent.opacity(0.22) : .clear,
+            radius: isLifted ? 5 : 0,
+            y: isLifted ? 2 : 0
+        )
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .clipped()
+        .animation(SeqraMotion.listChange, value: isLifted)
+        .animation(SeqraMotion.hover, value: focusDropTarget)
+        .onDrag {
+            draggingFocusTaskID = task.id
+            focusDropTarget = nil
+            return NSItemProvider(object: task.id.uuidString as NSString)
+        } preview: {
+            focusDragPreview(task)
+        }
+        .onDrop(
+            of: [.text],
+            delegate: FocusReorderDropDelegate(
+                targetTaskID: task.id,
+                draggingTaskID: $draggingFocusTaskID,
+                dropTarget: $focusDropTarget,
+                onReorder: { draggedTaskID, targetTaskID, placingAfterTarget in
+                    withAnimation(SeqraMotion.listChange) {
+                        store.reorderTodayFocus(
+                            date: appState.todayDate,
+                            dragging: draggedTaskID,
+                            target: targetTaskID,
+                            placingAfterTarget: placingAfterTarget
+                        )
+                    }
+                }
+            )
+        )
         .onTapGesture {
             withAnimation(SeqraMotion.detail) {
                 appState.selectTask(task)
@@ -577,6 +631,45 @@ struct TodayPage: View {
         }
     }
 
+    /// 右侧主题色放置标记：左尖角就是最终插入位置。
+    private func focusDropTriangle(isBefore: Bool) -> some View {
+        LeftPointingTriangle()
+            .fill(SeqraTheme.accent)
+            .frame(width: 14, height: 18)
+            .shadow(color: SeqraTheme.accent.opacity(0.35), radius: 2, x: 1)
+            .matchedGeometryEffect(
+                id: "today-focus-drop-indicator",
+                in: focusDropIndicatorNamespace,
+                properties: .frame,
+                anchor: .leading
+            )
+    }
+
+    /// 系统拖拽预览使用与卡片相同的圆角表面，避免 macOS 默认按矩形快照展示。
+    private func focusDragPreview(_ task: PlannerTask) -> some View {
+        HStack(spacing: 10) {
+            TaskCheckbox(isDone: task.status == .done, onToggle: {}, size: 22, priority: task.priority)
+            Text(task.title)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            TagChip(
+                task.status.rawValue,
+                background: SeqraTheme.statusColor(task.status).opacity(0.14),
+                textColor: SeqraTheme.statusColor(task.status)
+            )
+        }
+        .padding(SeqraTheme.spacing16)
+        .frame(width: 620, height: 108, alignment: .leading)
+        .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusCard)
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
+                .strokeBorder(SeqraTheme.accent.opacity(0.62), lineWidth: 1.5)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+    }
+
     private func priorityRank(_ priority: TaskPriority) -> Int {
         switch priority {
         case .high: return 0
@@ -617,6 +710,80 @@ struct TodayPage: View {
               (1...12).contains(month), (1...30).contains(day) else { return "" }
         let leap = components.isLeapMonth == true ? "闰" : ""
         return "\(leap)\(Self.lunarMonthNames[month - 1])\(Self.lunarDayNames[day - 1])"
+    }
+}
+
+private struct FocusDropTarget: Equatable {
+    enum Placement: Equatable { case before, after }
+
+    let taskID: UUID
+    let placement: Placement
+}
+
+private struct LeftPointingTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.minY))
+        path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// 今日重点卡片之间的局部拖拽代理。上半区插入前、下半区插入后，
+/// 让用户可以稳定地把任务放到任意相邻位置。
+private struct FocusReorderDropDelegate: DropDelegate {
+    let targetTaskID: UUID
+    @Binding var draggingTaskID: UUID?
+    @Binding var dropTarget: FocusDropTarget?
+    let onReorder: (UUID, UUID, Bool) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool {
+        draggingTaskID != nil || !info.itemProviders(for: [.text]).isEmpty
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        guard let draggingTaskID, draggingTaskID != targetTaskID else { return nil }
+        // 今日重点卡固定为 108pt 高；上半区 = 插入前，下半区 = 插入后。
+        let placement: FocusDropTarget.Placement = info.location.y >= 54 ? .after : .before
+        dropTarget = FocusDropTarget(taskID: targetTaskID, placement: placement)
+        return DropProposal(operation: .move)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        let placement = dropTarget?.taskID == targetTaskID
+            ? dropTarget?.placement ?? .after
+            : (info.location.y >= 54 ? .after : .before)
+
+        if let draggingTaskID, draggingTaskID != targetTaskID {
+            onReorder(draggingTaskID, targetTaskID, placement == .after)
+        } else if let provider = info.itemProviders(for: [.text]).first {
+            provider.loadItem(forTypeIdentifier: UTType.text.identifier, options: nil) { item, _ in
+                let raw: String?
+                if let data = item as? Data {
+                    raw = String(data: data, encoding: .utf8)
+                } else if let value = item as? NSString {
+                    raw = value as String
+                } else {
+                    raw = item as? String
+                }
+                guard let raw, let draggedID = UUID(uuidString: raw), draggedID != targetTaskID else { return }
+                DispatchQueue.main.async {
+                    onReorder(draggedID, targetTaskID, placement == .after)
+                }
+            }
+        }
+
+        draggingTaskID = nil
+        dropTarget = nil
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        if dropTarget?.taskID == targetTaskID {
+            dropTarget = nil
+        }
     }
 }
 

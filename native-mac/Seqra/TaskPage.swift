@@ -2,42 +2,48 @@ import SwiftUI
 
 /// Seqra 2.0 Task 页（spec §2.6）。
 ///
-/// 分组顺序固定：规划中 → 推进中 → 未开始 → 已完成（默认折叠 "已完成 n ▾"）。
+/// 分组顺序固定：已逾期 → 规划中 → 推进中 → 未开始 → 已完成（默认折叠 "已完成 n ▾"）。
 /// 组标题 = 状态名 + 计数；组内优先级 高→中→低，同级按截止日期。
 /// 任务行 = 共享 TaskRow（chip=Space 名、日期、优先级点）；
-/// 右键菜单 = 设为/取消今日重点、编辑（选中后由 ContextPanel 编辑）、移到回收站（确认）。
+/// 右键菜单 = 设为/取消今日重点、编辑、移到回收站（确认）。
 struct TaskPage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
     @State private var showCompleted = false
     @State private var taskPendingTrash: PlannerTask?
 
-    /// 分组顺序（spec §2.6）：规划中 → 推进中 → 未开始 → 已完成。
-    private static let groupOrder: [TaskStatus] = [.planning, .active, .todo, .done]
+    /// 逾期置顶，方便先处理已经错过截止日期的任务；已逾期本身是派生展示状态。
+    private static let groupOrder: [TaskDisplayStatus] = [.overdue, .planning, .active, .todo, .done]
 
     var body: some View {
-        ScrollView {
-            if visibleTasks.isEmpty {
-                EmptyStateView(
-                    icon: "checklist",
-                    text: "还没有任务",
-                    detail: "点击右上角「＋ 新建任务」开始规划"
-                )
-            } else {
-                VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-                    ForEach(Self.groupOrder.dropLast(), id: \.self) { status in
-                        statusGroup(status)
+        ScrollViewReader { proxy in
+            ScrollView {
+                if visibleTasks.isEmpty {
+                    EmptyStateView(
+                        icon: "checklist",
+                        text: "还没有任务",
+                        detail: "点击右上角「＋ 新建任务」开始规划"
+                    )
+                } else {
+                    VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                        ForEach(Self.groupOrder.dropLast(), id: \.self) { status in
+                            statusGroup(status)
+                                .id(status.id)
+                        }
+                        completedGroup
+                            .id(TaskDisplayStatus.done.id)
                     }
-                    completedGroup
+                    .frame(maxWidth: 860, alignment: .leading)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, SeqraTheme.spacing24)
+                    .padding(.vertical, SeqraTheme.spacing20)
                 }
-                .frame(maxWidth: 860, alignment: .leading)
-                .frame(maxWidth: .infinity)
-                .padding(.horizontal, SeqraTheme.spacing24)
-                .padding(.vertical, SeqraTheme.spacing20)
             }
+            .background(SeqraTheme.appBackground)
+            .seqraPlainScroll()
+            .onAppear { focusRequestedGroup(using: proxy) }
+            .onChange(of: appState.taskPageFocus) { _, _ in focusRequestedGroup(using: proxy) }
         }
-        .background(SeqraTheme.appBackground)
-        .seqraPlainScroll()
         .alert(
             "移到回收站？",
             isPresented: Binding(
@@ -59,7 +65,7 @@ struct TaskPage: View {
 
     // MARK: - 分组
 
-    private func statusGroup(_ status: TaskStatus) -> some View {
+    private func statusGroup(_ status: TaskDisplayStatus) -> some View {
         let tasks = tasksWith(status)
         return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
             groupHeader(title: status.rawValue, count: tasks.count)
@@ -121,9 +127,14 @@ struct TaskPage: View {
 
     private func groupHeader(title: String, count: Int) -> some View {
         HStack(spacing: 6) {
+            if title == TaskDisplayStatus.overdue.rawValue {
+                Circle()
+                    .fill(SeqraTheme.danger)
+                    .frame(width: 6, height: 6)
+            }
             Text(title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textPrimary)
+                .foregroundStyle(title == TaskDisplayStatus.overdue.rawValue ? SeqraTheme.danger : SeqraTheme.textPrimary)
             Text("\(count)")
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(SeqraTheme.textTertiary)
@@ -161,7 +172,7 @@ struct TaskPage: View {
             }
         }
         Button("编辑") {
-            appState.selectTask(task)
+            appState.requestEditTask(task)
         }
         Divider()
         Button("移到回收站", role: .destructive) {
@@ -177,9 +188,9 @@ struct TaskPage: View {
     }
 
     /// 组内排序：优先级 高→中→低，同级按截止日期（再按标题稳定排序）。
-    private func tasksWith(_ status: TaskStatus) -> [PlannerTask] {
+    private func tasksWith(_ status: TaskDisplayStatus) -> [PlannerTask] {
         visibleTasks
-            .filter { $0.status == status }
+            .filter { $0.displayStatus == status }
             .sorted { lhs, rhs in
                 let lp = priorityRank(lhs.priority)
                 let rp = priorityRank(rhs.priority)
@@ -208,6 +219,16 @@ struct TaskPage: View {
         updated.status = task.status == .done ? .todo : .done
         withAnimation(SeqraMotion.completion) {
             store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+        }
+    }
+
+    private func focusRequestedGroup(using proxy: ScrollViewProxy) {
+        guard let target = appState.taskPageFocus else { return }
+        appState.taskPageFocus = nil
+        DispatchQueue.main.async {
+            withAnimation(SeqraMotion.selection) {
+                proxy.scrollTo(target.id, anchor: .top)
+            }
         }
     }
 }

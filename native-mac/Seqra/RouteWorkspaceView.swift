@@ -43,6 +43,11 @@ struct RouteWorkspaceView: View {
                 ContextPanelView(selectedTask: selectedTaskForContext)
             }
         )
+        .sheet(item: $appState.editingTask) { task in
+            TaskEditSheet(task: task)
+                .environmentObject(store)
+                .environmentObject(appState)
+        }
         // 建立主题依赖；AppShell 会按区域重建静态 token 的使用者。
         .tint(theme.palette.accent)
     }

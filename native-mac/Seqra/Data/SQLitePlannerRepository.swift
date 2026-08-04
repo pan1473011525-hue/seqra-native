@@ -30,7 +30,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                owner_id, owner_name, project_id, COALESCE(NULLIF(space_id, ''), NULLIF(project_id, '')), space_module_id, cycle_id,
                start_date, due_date, created_at, updated_at,
                deleted_at, version, last_modified_by, sync_status,
-               sort_order, parent_task_id, step_order
+               sort_order, parent_task_id, step_order, started_at, completed_at
         FROM tasks
         ORDER BY CASE WHEN parent_task_id IS NULL THEN 0 ELSE 1 END,
                  start_date ASC, sort_order ASC, step_order ASC, title ASC, id ASC;
@@ -61,7 +61,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 spaceModuleID: optionalText(statement, 10).flatMap(UUID.init(uuidString:)),
                 cycleID: optionalText(statement, 11).flatMap(UUID.init(uuidString:)),
                 parentTaskID: optionalText(statement, 21).flatMap(UUID.init(uuidString:)),
-                stepOrder: sqlite3_column_double(statement, 22)
+                stepOrder: sqlite3_column_double(statement, 22),
+                startedAt: optionalText(statement, 23).map(decodeDate),
+                completedAt: optionalText(statement, 24).map(decodeDate)
             )
             tasks.append(task)
         }
@@ -475,9 +477,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
             start_date, due_date, created_at, updated_at,
             deleted_at, version, last_modified_by, sync_status,
-            sort_order, parent_task_id, step_order
+            sort_order, parent_task_id, step_order, started_at, completed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             title = excluded.title,
             description = excluded.description,
@@ -499,7 +501,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             sync_status = excluded.sync_status,
             sort_order = excluded.sort_order,
             parent_task_id = excluded.parent_task_id,
-            step_order = excluded.step_order;
+            step_order = excluded.step_order,
+            started_at = excluded.started_at,
+            completed_at = excluded.completed_at;
         """
         let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: task.updatedAt)
         let statement = try prepare(sql)
@@ -528,7 +532,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try bind(record.syncStatus.rawValue, to: statement, at: idx); idx += 1
         try bind(record.sortOrder, to: statement, at: idx); idx += 1
         try bind(record.parentTaskID?.uuidString, to: statement, at: idx); idx += 1
-        try bind(record.stepOrder, to: statement, at: idx)
+        try bind(record.stepOrder, to: statement, at: idx); idx += 1
+        try bind(date: record.startedAt, to: statement, at: idx); idx += 1
+        try bind(date: record.completedAt, to: statement, at: idx)
         try stepDone(statement)
     }
 
@@ -539,9 +545,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             owner_id, owner_name, project_id, space_id, space_module_id, cycle_id,
             start_date, due_date, created_at, updated_at,
             deleted_at, version, last_modified_by, sync_status,
-            sort_order, parent_task_id, step_order
+            sort_order, parent_task_id, step_order, started_at, completed_at
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """
         let record = ScheduleItemRecord(task: task, createdAt: task.createdAt, updatedAt: task.updatedAt)
         let statement = try prepare(sql)
@@ -570,7 +576,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try bind(record.syncStatus.rawValue, to: statement, at: idx); idx += 1
         try bind(record.sortOrder, to: statement, at: idx); idx += 1
         try bind(record.parentTaskID?.uuidString, to: statement, at: idx); idx += 1
-        try bind(record.stepOrder, to: statement, at: idx)
+        try bind(record.stepOrder, to: statement, at: idx); idx += 1
+        try bind(date: record.startedAt, to: statement, at: idx); idx += 1
+        try bind(date: record.completedAt, to: statement, at: idx)
         try stepDone(statement)
     }
 

@@ -187,10 +187,10 @@ struct DataPage: View {
     private var statusBuckets: [StatusBucket] {
         let tasks = rangeTasks
         let done = tasks.filter { $0.status == .done }.count
-        let overdue = tasks.filter { $0.status != .done && $0.end.startOfDay < today }.count
-        let active = tasks.filter { $0.status == .active && $0.end.startOfDay >= today }.count
+        let overdue = tasks.filter { $0.displayStatus == .overdue }.count
+        let active = tasks.filter { $0.displayStatus == .active }.count
         let planning = tasks.filter {
-            ($0.status == .planning || $0.status == .todo) && $0.end.startOfDay >= today
+            $0.displayStatus == .planning || $0.displayStatus == .todo
         }.count
         return [
             StatusBucket(id: "done", label: "已完成", count: done, color: SeqraTheme.success),
@@ -411,7 +411,7 @@ struct DataPage: View {
                 let finishedSteps = completedStepsUpdatedThisCycle(for: task)
                 let detail = finishedSteps.isEmpty
                     ? "本周期完成该任务"
-                    : "完成步骤：\(finishedSteps.map(\.title).joined(separator: "、"))"
+                    : "完成步骤：\(finishedSteps.map(stepReportText).joined(separator: "、"))"
                 lines.append("- \(task.title)：\(detail)")
             }
         }
@@ -452,14 +452,42 @@ struct DataPage: View {
     /// 正文准入：父任务本周期有更新且不是“只领取未启动”，或至少有一个子任务在本期变更。
     private func hasSubstantiveActivity(_ task: PlannerTask) -> Bool {
         let steps = store.steps(for: task)
-        let hasStepActivity = steps.contains { updatedInCurrentCycle($0) || createdInCurrentCycle($0) }
+        let hasStepActivity = steps.contains { step in
+            updatedInCurrentCycle(step) || createdInCurrentCycle(step)
+                || (step.startedAt.map(isInCurrentCycle) ?? false)
+                || (step.completedAt.map(isInCurrentCycle) ?? false)
+        }
         let parentUpdatedAfterCreation = updatedInCurrentCycle(task) && task.updatedAt > task.createdAt
         let startedThisCycle = updatedInCurrentCycle(task) && task.status != .todo
         return hasStepActivity || parentUpdatedAfterCreation || startedThisCycle
     }
 
     private func completedStepsUpdatedThisCycle(for task: PlannerTask) -> [PlannerTask] {
-        store.steps(for: task).filter { $0.status == .done && updatedInCurrentCycle($0) }
+        store.steps(for: task).filter { step in
+            guard step.status == .done else { return false }
+            return isInCurrentCycle(step.completedAt ?? step.updatedAt)
+        }
+    }
+
+    private func stepReportText(_ step: PlannerTask) -> String {
+        var details: [String] = []
+        if let startedAt = step.startedAt {
+            details.append("开始 \(DateFormatter.plannerShortDateTime.string(from: startedAt))")
+        }
+        if let completedAt = step.completedAt {
+            details.append("完成 \(DateFormatter.plannerShortDateTime.string(from: completedAt))")
+        }
+        if let minutes = step.actualDurationMinutes {
+            details.append("耗时 \(reportDurationText(minutes))")
+        }
+        return details.isEmpty ? step.title : "\(step.title)（\(details.joined(separator: "，"))）"
+    }
+
+    private func reportDurationText(_ minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes) 分钟" }
+        let hours = minutes / 60
+        let remainder = minutes % 60
+        return remainder == 0 ? "\(hours) 小时" : "\(hours) 小时 \(remainder) 分钟"
     }
 
     private func progressNarrative(for task: PlannerTask) -> String {
@@ -472,10 +500,10 @@ struct DataPage: View {
             fragments.append("本周期启动")
         }
         if !completedSteps.isEmpty {
-            fragments.append("完成步骤：\(completedSteps.map(\.title).joined(separator: "、"))")
+            fragments.append("完成步骤：\(completedSteps.map(stepReportText).joined(separator: "、"))")
         }
         if !changedOpenSteps.isEmpty {
-            fragments.append("正在推进：\(changedOpenSteps.map(\.title).joined(separator: "、"))")
+            fragments.append("正在推进：\(changedOpenSteps.map(stepReportText).joined(separator: "、"))")
         }
         if fragments.isEmpty {
             fragments.append("已更新，当前状态为\(task.status.rawValue)")
@@ -529,7 +557,7 @@ enum TaskMetricFilter: Hashable {
             switch self {
             case .total, .progress: return true
             case .done: return task.status == .done
-            case .overdue: return task.status != .done && task.end.startOfDay < today.startOfDay
+            case .overdue: return task.displayStatus == .overdue
             }
         }
         .sorted { $0.end < $1.end }
@@ -539,6 +567,8 @@ enum TaskMetricFilter: Hashable {
 /// 统计卡的轻量明细层：只解释数字来源，不改变页面路由或当前筛选。
 @MainActor
 struct TaskMetricPopover: View {
+    @EnvironmentObject private var appState: AppState
+
     let title: String
     let color: Color
     let tasks: [PlannerTask]
@@ -585,23 +615,41 @@ struct TaskMetricPopover: View {
     }
 
     private func taskRow(_ task: PlannerTask) -> some View {
-        HStack(spacing: 10) {
-            Circle().fill(SeqraTheme.statusColor(task.status)).frame(width: 7, height: 7)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                    .lineLimit(1)
-                Text("\(spaceName(for: task)) · 截止 \(dateText(task.end)) · \(task.status.rawValue)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .lineLimit(1)
+        Button {
+            appState.selectTask(task)
+        } label: {
+            HStack(spacing: 10) {
+                Circle()
+                    .fill(task.displayStatus == .overdue ? SeqraTheme.danger : SeqraTheme.statusColor(task.status))
+                    .frame(width: 7, height: 7)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(task.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(SeqraTheme.textPrimary)
+                        .lineLimit(1)
+                    Text("\(spaceName(for: task)) · 截止 \(dateText(task.end)) · \(task.displayStatus.rawValue)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(task.displayStatus == .overdue ? SeqraTheme.danger : SeqraTheme.textTertiary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .taskCardColorSurface(task, cornerRadius: 0)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .taskCardColorSurface(task, cornerRadius: 0)
+        .buttonStyle(.plain)
+        .onTapGesture(count: 2) {
+            appState.openTaskPage(focusing: task.displayStatus, selecting: task)
+        }
+        .contextMenu {
+            Button("打开任务页") {
+                appState.openTaskPage(focusing: task.displayStatus, selecting: task)
+            }
+            Button("编辑任务") {
+                appState.requestEditTask(task)
+            }
+        }
     }
 
     private func spaceName(for task: PlannerTask) -> String {

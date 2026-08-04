@@ -221,6 +221,8 @@ final class SQLiteDatabase {
         sort_order REAL NOT NULL DEFAULT 0,
         parent_task_id TEXT,
         step_order REAL NOT NULL DEFAULT 0,
+        started_at TEXT,
+        completed_at TEXT,
         FOREIGN KEY(owner_id) REFERENCES users(id),
         FOREIGN KEY(project_id) REFERENCES projects(id),
         FOREIGN KEY(space_id) REFERENCES projects(id)
@@ -410,7 +412,9 @@ final class SQLiteDatabase {
             ("sync_status", "TEXT NOT NULL DEFAULT 'synced'"),
             ("sort_order", "REAL NOT NULL DEFAULT 0"),
             ("parent_task_id", "TEXT"),
-            ("step_order", "REAL NOT NULL DEFAULT 0")
+            ("step_order", "REAL NOT NULL DEFAULT 0"),
+            ("started_at", "TEXT"),
+            ("completed_at", "TEXT")
         ],
         "space_modules": [
             ("id", "TEXT"),

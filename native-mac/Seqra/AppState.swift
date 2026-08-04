@@ -41,6 +41,10 @@ enum SeqraRoute: String, CaseIterable, Identifiable {
 final class AppState: ObservableObject {
     @Published var route: SeqraRoute = .today
     @Published var selectedTask: PlannerTask?
+    /// 全局任务编辑请求，由工作区外壳统一呈现编辑弹窗，避免页面各自持有 sheet 状态。
+    @Published var editingTask: PlannerTask?
+    /// 数据页双击任务后，任务页需要定位到的展示分组。
+    @Published var taskPageFocus: TaskDisplayStatus?
 
     // MARK: - Seqra 2.0 Context
 
@@ -116,6 +120,17 @@ final class AppState: ObservableObject {
         selectedTask = task
     }
 
+    func requestEditTask(_ task: PlannerTask) {
+        selectedTask = task
+        editingTask = task
+    }
+
+    func openTaskPage(focusing status: TaskDisplayStatus, selecting task: PlannerTask? = nil) {
+        route = .task
+        taskPageFocus = status
+        selectedTask = task
+    }
+
     func clearTaskSelection() {
         selectedTask = nil
     }
@@ -148,5 +163,6 @@ final class AppState: ObservableObject {
     func navigate(to route: SeqraRoute) {
         self.route = route
         clearTaskSelection()
+        if route != .task { taskPageFocus = nil }
     }
 }
