@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// v3：替代系统 Form/Picker/DatePicker 堆砌——
 /// - 选择器统一为自绘菜单字段 `SeqraMenuField`（与输入框同底同描边同圆角，
-///   语义着色：状态=statusColor、优先级=priorityColor、Space=Space 色圆点、分支=⑂）；
+///   语义着色：状态=statusColor、优先级=priorityColor、Space=Space 色圆点、分支=git-branch）；
 /// - 日期用自绘 `SeqraDateField` + `SeqraCalendarPopover`（288 宽日历弹层）；
 /// - Space｜分支、状态｜优先级、开始｜截止 三行均为两列等宽网格，杜绝宽窄不一。
 ///
@@ -150,7 +150,7 @@ struct TaskEditSheet: View {
             SeqraSheetField("分支") {
                 SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
                     if let module = selectedModule {
-                        SeqraDotLabel(text: "⑂ \(module.name)")
+                        SeqraDotLabel(text: module.name, icon: "arrow.triangle.branch")
                     } else {
                         SeqraDotLabel(text: "暂不分配", placeholder: true)
                     }
@@ -244,7 +244,7 @@ struct TaskEditSheet: View {
     private var moduleMenuItems: [SeqraMenuItem] {
         [SeqraMenuItem(text: "暂不分配", isSelected: selectedModuleID == nil) { selectedModuleID = nil }]
         + modulesForSelectedSpace.map { module in
-            SeqraMenuItem(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id) {
+            SeqraMenuItem(text: module.name, icon: "arrow.triangle.branch", isSelected: selectedModuleID == module.id) {
                 selectedModuleID = module.id
             }
         }
@@ -341,11 +341,12 @@ extension View {
     }
 }
 
-/// 菜单字段当前值：语义小圆点（可空）+ 文字（12）。
+/// 菜单字段当前值：可选语义圆点或图标 + 文字（12）。
 /// `placeholder` = true 用于"暂不关联 / 暂不分配"等占位项（textSecondary）。
 struct SeqraDotLabel: View {
     var color: Color? = nil
     let text: String
+    var icon: String? = nil
     var placeholder: Bool = false
 
     var body: some View {
@@ -354,6 +355,10 @@ struct SeqraDotLabel: View {
                 Circle()
                     .fill(color)
                     .frame(width: 8, height: 8)
+            } else if let icon {
+                LucideIcon(symbol: icon, size: 13)
+                    .foregroundStyle(placeholder ? SeqraTheme.textSecondary : SeqraTheme.textPrimary)
+                    .frame(width: 14, height: 14)
             }
             Text(text)
                 .font(.system(size: 12))
@@ -363,13 +368,14 @@ struct SeqraDotLabel: View {
     }
 }
 
-/// 菜单项：文字 + 可选语义圆点 + 选中态 + 点击动作（v4 起替代 SeqraMenuItemLabel）。
+/// 菜单项：文字 + 可选语义圆点或图标 + 选中态 + 点击动作（v4 起替代 SeqraMenuItemLabel）。
 /// `isFooterAction` = 低频操作行（如"新建空间…"）：渲染在选项列表底部，
 /// 上方带分隔线、＋ 图标、次要色——不与常规选项争抢视觉权重。
 struct SeqraMenuItem: Identifiable {
     let id = UUID()
     let text: String
     var dotColor: Color? = nil
+    var icon: String? = nil
     var isSelected: Bool = false
     var isFooterAction: Bool = false
     let action: () -> Void
@@ -479,6 +485,10 @@ private struct SeqraMenuFieldPanel: View {
                                 Circle()
                                     .fill(dotColor)
                                     .frame(width: 8, height: 8)
+                            } else if let icon = item.icon {
+                                LucideIcon(symbol: icon, size: 13)
+                                    .foregroundStyle(SeqraTheme.textPrimary)
+                                    .frame(width: 14, height: 14)
                             }
                             Text(item.text)
                                 .font(.system(size: 12))

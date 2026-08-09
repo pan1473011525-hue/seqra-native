@@ -3,7 +3,7 @@ import SwiftUI
 /// Seqra 2.0 新建任务弹窗（v3 实测反馈重设计，与 TaskEditSheet 同一套设计语言）。
 ///
 /// v3：替代系统 Form/Picker/DatePicker——选择器统一为 `SeqraMenuField`（Space=Space 色圆点、
-/// 分支=⑂、状态=statusColor、优先级=priorityColor 语义着色），日期用自绘 `SeqraDateField`；
+/// 分支=git-branch、状态=statusColor、优先级=priorityColor 语义着色），日期用自绘 `SeqraDateField`；
 /// Space｜分支、状态｜优先级、开始｜截止 三行两列等宽网格。
 /// 私有组件（SeqraSheetField / seqraInputChrome / SeqraDotLabel / SeqraMenuField /
 /// SeqraDateField）定义在 TaskEditSheet.swift，本文件直接复用。
@@ -161,7 +161,7 @@ struct TaskCreationSheet: View {
                 } else {
                     SeqraMenuField(isDisabled: selectedSpaceID == nil, items: moduleMenuItems) {
                         if let module = selectedModule {
-                            SeqraDotLabel(text: "⑂ \(module.name)")
+                            SeqraDotLabel(text: module.name, icon: "arrow.triangle.branch")
                         } else {
                             SeqraDotLabel(text: "暂不分配", placeholder: true)
                         }
@@ -300,7 +300,7 @@ struct TaskCreationSheet: View {
     private var moduleMenuItems: [SeqraMenuItem] {
         [SeqraMenuItem(text: "暂不分配", isSelected: selectedModuleID == nil) { selectedModuleID = nil }]
         + modulesForSelectedSpace.map { module in
-            SeqraMenuItem(text: "⑂ \(module.name)", isSelected: selectedModuleID == module.id) {
+            SeqraMenuItem(text: module.name, icon: "arrow.triangle.branch", isSelected: selectedModuleID == module.id) {
                 selectedModuleID = module.id
             }
         }
