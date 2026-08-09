@@ -98,8 +98,7 @@ struct TaskPage: View {
                     Text("已完成 \(tasks.count)")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textPrimary)
-                    Image(systemName: showCompleted ? "chevron.down" : "chevron.right")
-                        .font(.system(size: 10, weight: .bold))
+                    LucideIcon(symbol: showCompleted ? "chevron.down" : "chevron.right", size: 10)
                         .foregroundStyle(SeqraTheme.textTertiary)
                     Spacer()
                 }

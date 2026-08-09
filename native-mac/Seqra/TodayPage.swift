@@ -342,8 +342,7 @@ struct TodayPage: View {
                             Text("已完成 \(completedTodayTasks.count)")
                                 .font(.system(size: 12))
                                 .foregroundStyle(SeqraTheme.textSecondary)
-                            Image(systemName: showsCompleted ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 10))
+                            LucideIcon(symbol: showsCompleted ? "chevron.up" : "chevron.down", size: 10)
                                 .foregroundStyle(SeqraTheme.textTertiary)
                         }
                     }

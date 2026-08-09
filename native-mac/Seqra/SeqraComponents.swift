@@ -242,8 +242,7 @@ struct TaskCheckbox: View {
                 if isDone {
                     Circle()
                         .fill(SeqraTheme.accent)
-                    Image(systemName: "checkmark")
-                        .font(.system(size: size * 0.56, weight: .bold))
+                    LucideIcon(symbol: "checkmark", size: size * 0.56)
                         .foregroundStyle(.white)
                 } else {
                     Circle()
@@ -667,8 +666,7 @@ struct EmptyStateView: View {
 
     var body: some View {
         VStack(spacing: SeqraTheme.spacing8) {
-            Image(systemName: icon)
-                .font(.system(size: 28, weight: .light))
+            LucideIcon(symbol: icon, size: 28)
                 .foregroundStyle(SeqraTheme.textTertiary)
             Text(text)
                 .font(.system(size: 11))
@@ -743,8 +741,7 @@ struct CycleNavigationButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 11, weight: .semibold))
+            LucideIcon(symbol: systemName, size: 11)
                 .foregroundStyle(SeqraTheme.textSecondary)
                 .frame(width: 26, height: 26)
                 .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
@@ -771,8 +768,7 @@ struct PeriodNavigationControl: View {
         ZStack {
             Button(action: returnToCurrent) {
                 HStack(spacing: 6) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 13, weight: .medium))
+                    LucideIcon(symbol: "calendar", size: 13)
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
                         .lineLimit(1)

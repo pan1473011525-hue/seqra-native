@@ -408,8 +408,7 @@ struct SeqraMenuField<Label: View>: View {
             HStack(spacing: 8) {
                 label()
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.system(size: 12))
+                LucideIcon(symbol: "chevron.up.chevron.down", size: 12)
                     .foregroundStyle(SeqraTheme.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -473,8 +472,7 @@ private struct SeqraMenuFieldPanel: View {
                     } label: {
                         HStack(spacing: 8) {
                             if item.isFooterAction {
-                                Image(systemName: "plus")
-                                    .font(.system(size: 10, weight: .semibold))
+                                LucideIcon(symbol: "plus", size: 10)
                                     .foregroundStyle(SeqraTheme.textSecondary)
                                     .frame(width: 8, height: 8)
                             } else if let dotColor = item.dotColor {
@@ -488,8 +486,7 @@ private struct SeqraMenuFieldPanel: View {
                                 .lineLimit(1)
                             Spacer(minLength: 4)
                             if item.isSelected {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 11, weight: .semibold))
+                                LucideIcon(symbol: "checkmark", size: 11)
                                     .foregroundStyle(SeqraTheme.accent)
                             }
                         }
@@ -541,16 +538,14 @@ struct SeqraDateField: View {
             isCalendarPresented = true
         } label: {
             HStack(spacing: 8) {
-                Image(systemName: "calendar")
-                    .font(.system(size: 12))
+                LucideIcon(symbol: "calendar", size: 12)
                     .foregroundStyle(SeqraTheme.textSecondary)
                 Text(Self.displayFormatter.string(from: date))
                     .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 12))
+                LucideIcon(symbol: "chevron.down", size: 12)
                     .foregroundStyle(SeqraTheme.textTertiary)
             }
             .padding(.horizontal, 10)
@@ -641,8 +636,7 @@ struct SeqraCalendarPopover: View {
     /// 月导航按钮：24×24 圆描边。
     private func monthNavButton(systemName: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 10, weight: .semibold))
+            LucideIcon(symbol: systemName, size: 10)
                 .foregroundStyle(SeqraTheme.textSecondary)
                 .frame(width: 24, height: 24)
                 .overlay(Circle().stroke(SeqraTheme.fieldStroke, lineWidth: 1))

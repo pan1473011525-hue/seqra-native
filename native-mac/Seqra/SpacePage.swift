@@ -383,8 +383,7 @@ struct SpacePage: View {
             }
             .buttonStyle(.plain)
 
-            Image(systemName: "chevron.right")
-                .font(.system(size: 10, weight: .semibold))
+            LucideIcon(symbol: "chevron.right", size: 10)
                 .foregroundStyle(SeqraTheme.textTertiary)
 
             Text(space.name)
@@ -393,8 +392,7 @@ struct SpacePage: View {
                 .lineLimit(1)
 
             // 纯视觉（spec §2.5-4：☆ 不做功能）。
-            Image(systemName: "star")
-                .font(.system(size: 13))
+            LucideIcon(symbol: "star", size: 13)
                 .foregroundStyle(SeqraTheme.textTertiary)
 
             Spacer()
@@ -414,15 +412,13 @@ struct SpacePage: View {
             Button {
                 canvasCenterRequest += 1
             } label: {
-                Image(systemName: "viewfinder")
-                    .font(.system(size: 11, weight: .semibold))
+                LucideIcon(symbol: "viewfinder", size: 11)
             }
             .buttonStyle(.plain)
             .foregroundStyle(SeqraTheme.textSecondary)
             .help("回中画布（保持当前缩放）")
 
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 10, weight: .semibold))
+            LucideIcon(symbol: "magnifyingglass", size: 10)
                 .foregroundStyle(SeqraTheme.textTertiary)
 
             Slider(value: $canvasScale, in: 0.5...1.6)
@@ -692,8 +688,7 @@ struct SpacePage: View {
                 Divider()
                 Button("删除空间", role: .destructive) { deletingSpace = space }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: canvasValue(12), weight: .semibold))
+                LucideIcon(symbol: "ellipsis", size: canvasValue(12))
                     .foregroundStyle(SeqraTheme.textSecondary)
                     .frame(width: canvasValue(24), height: canvasValue(24))
                     .contentShape(Rectangle())
@@ -812,8 +807,7 @@ struct SpacePage: View {
                     Menu {
                         menuContent()
                     } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: canvasValue(11), weight: .semibold))
+                        LucideIcon(symbol: "ellipsis", size: canvasValue(11))
                             .foregroundStyle(SeqraTheme.textSecondary)
                             .frame(width: canvasValue(20), height: canvasValue(20))
                             .contentShape(Rectangle())
@@ -856,8 +850,7 @@ struct SpacePage: View {
             addingBranchSpaceID = space.id
         } label: {
             VStack(spacing: canvasValue(6)) {
-                Image(systemName: "plus")
-                    .font(.system(size: canvasValue(14), weight: .medium))
+                LucideIcon(symbol: "plus", size: canvasValue(14))
                 Text("添加分支")
                     .font(.system(size: canvasValue(12), weight: .medium))
             }
@@ -998,8 +991,7 @@ struct SpacePage: View {
             .fill(spaceColor(space, index: index))
             .frame(width: size, height: size)
             .overlay {
-                Image(systemName: space.icon)
-                    .font(.system(size: size * 0.44, weight: .semibold))
+                LucideIcon(symbol: space.icon, size: size * 0.44)
                     .foregroundStyle(.white)
             }
     }
@@ -1065,8 +1057,7 @@ struct SpacePage: View {
                 Divider()
                 Button("删除空间", role: .destructive) { deletingSpace = space }
             } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
+                LucideIcon(symbol: "ellipsis", size: 12)
                     .foregroundStyle(SeqraTheme.textSecondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
@@ -1103,8 +1094,7 @@ struct SpacePage: View {
                     Divider()
                     Button("删除分支", role: .destructive) { deletingModule = module }
                 } label: {
-                    Image(systemName: "ellipsis")
-                        .font(.system(size: 11, weight: .semibold))
+                    LucideIcon(symbol: "ellipsis", size: 11)
                         .foregroundStyle(SeqraTheme.textSecondary)
                         .frame(width: 20, height: 20)
                         .contentShape(Rectangle())
@@ -1317,8 +1307,7 @@ struct SpaceEditSheet: View {
                                     .frame(width: 28, height: 28)
                                     .overlay {
                                         if isSelected {
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 11, weight: .bold))
+                                            LucideIcon(symbol: "checkmark", size: 11)
                                                 .foregroundStyle(.white)
                                         }
                                     }
@@ -1495,8 +1484,7 @@ struct BranchAddTaskSheet: View {
         ScrollView {
             if unclassifiedTasks.isEmpty {
                 VStack(spacing: 8) {
-                    Image(systemName: "tray")
-                        .font(.system(size: 22))
+                    LucideIcon(symbol: "tray", size: 22)
                         .foregroundStyle(SeqraTheme.textTertiary)
                     Text("没有可关联的未分类任务")
                         .font(.system(size: 11))
@@ -1529,8 +1517,7 @@ struct BranchAddTaskSheet: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 15))
+                LucideIcon(symbol: isSelected ? "checkmark.circle.fill" : "circle", size: 15)
                     .foregroundStyle(isSelected ? SeqraTheme.accent : SeqraTheme.textTertiary)
                 Text(task.title)
                     .font(.system(size: 12))

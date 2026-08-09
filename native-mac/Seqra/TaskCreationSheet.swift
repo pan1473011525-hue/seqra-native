@@ -188,8 +188,7 @@ struct TaskCreationSheet: View {
                 .onSubmit(onCommit)
                 .onExitCommand(perform: onCancel)
             Button(action: onCancel) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .semibold))
+                LucideIcon(symbol: "xmark", size: 10)
                     .foregroundStyle(SeqraTheme.textTertiary)
                     .frame(width: 20, height: 20)
                     .contentShape(Rectangle())

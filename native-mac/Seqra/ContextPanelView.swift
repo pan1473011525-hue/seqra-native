@@ -151,8 +151,7 @@ struct ContextPanelView: View {
                 ForEach(Array(activeSpaces.prefix(3).enumerated()), id: \.element.id) { index, space in
                     let stats = store.spaceStats(for: space)
                     HStack(spacing: 7) {
-                        Image(systemName: space.icon)
-                            .font(.system(size: 11, weight: .medium))
+                        LucideIcon(symbol: space.icon, size: 11)
                             .foregroundStyle(space.color.flatMap { Color(hexString: $0) } ?? SeqraTheme.branchHeaderColor(at: index))
                             .frame(width: 16)
                         Text(space.name)
@@ -176,8 +175,7 @@ struct ContextPanelView: View {
 
     private var firstRunGuide: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 20, weight: .medium))
+            LucideIcon(symbol: "sparkles", size: 20)
                 .foregroundStyle(SeqraTheme.accent)
             Text("开始安排你的第一件事")
                 .font(.system(size: 15, weight: .semibold))
@@ -186,9 +184,9 @@ struct ContextPanelView: View {
                 .foregroundStyle(SeqraTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 8) {
-                Label("建立空间，按项目或主题归类", systemImage: "1.circle")
-                Label("创建任务，设定周期与负责人", systemImage: "2.circle")
-                Label("添加子任务，记录实际推进", systemImage: "3.circle")
+                LucideLabel("建立空间，按项目或主题归类", symbol: "1.circle", iconSize: 11)
+                LucideLabel("创建任务，设定周期与负责人", symbol: "2.circle", iconSize: 11)
+                LucideLabel("添加子任务，记录实际推进", symbol: "3.circle", iconSize: 11)
             }
             .font(.system(size: 11))
             .foregroundStyle(SeqraTheme.textSecondary)
@@ -259,8 +257,7 @@ struct ContextPanelView: View {
                         store.toggleFocus(taskID: liveTask.id)
                     }
                 } label: {
-                    Image(systemName: isFocus ? "bolt.fill" : "bolt")
-                        .font(.system(size: 13))
+                    LucideIcon(symbol: isFocus ? "bolt.fill" : "bolt", size: 13)
                         .foregroundStyle(isFocus ? SeqraTheme.accent : SeqraTheme.textSecondary)
                         .frame(width: 26, height: 26)
                         .background(
@@ -277,8 +274,7 @@ struct ContextPanelView: View {
                         appState.clearTaskSelection()
                     }
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 12, weight: .semibold))
+                    LucideIcon(symbol: "xmark", size: 12)
                         .foregroundStyle(SeqraTheme.textSecondary)
                         .frame(width: 26, height: 26)
                         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
@@ -343,7 +339,7 @@ struct ContextPanelView: View {
                     showTrashConfirm = true
                 } label: {
                     HStack(spacing: 5) {
-                        Image(systemName: "trash")
+                        LucideIcon(symbol: "trash", size: 13)
                         Text("移到回收站")
                     }
                     .frame(maxWidth: .infinity)
@@ -385,8 +381,7 @@ struct ContextPanelView: View {
     private func metaRow(icon: String, label: String, value: String, valueColor: Color, emphasized: Bool = false) -> some View {
         HStack(alignment: .top, spacing: 8) {
             HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 11))
+                LucideIcon(symbol: icon, size: 11)
                     .frame(width: 13, alignment: .leading)
                 Text(label)
                     .font(.system(size: 10.5, weight: .medium))
@@ -542,8 +537,7 @@ struct ContextPanelView: View {
 
             // + 添加子任务
             HStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 11, weight: .semibold))
+                LucideIcon(symbol: "plus", size: 11)
                     .foregroundStyle(SeqraTheme.textTertiary)
                 TextField("添加子任务", text: $newStepTitle)
                     .textFieldStyle(.plain)
@@ -619,8 +613,7 @@ struct ContextPanelView: View {
                     .fill(spaceColor)
                     .frame(width: 36, height: 36)
                     .overlay {
-                        Image(systemName: "square.grid.2x2.fill")
-                            .font(.system(size: 16))
+                        LucideIcon(symbol: "square.grid.2x2.fill", size: 16)
                             .foregroundStyle(.white)
                     }
                 VStack(alignment: .leading, spacing: 4) {
@@ -641,8 +634,8 @@ struct ContextPanelView: View {
 
             // 创建 / 更新时间
             VStack(alignment: .leading, spacing: 6) {
-                Label("创建于 \(fullDateLabel(space.createdAt))", systemImage: "calendar.badge.plus")
-                Label("更新于 \(fullDateLabel(space.updatedAt))", systemImage: "clock")
+                LucideLabel("创建于 \(fullDateLabel(space.createdAt))", symbol: "calendar.badge.plus", iconSize: 11)
+                LucideLabel("更新于 \(fullDateLabel(space.updatedAt))", symbol: "clock", iconSize: 11)
             }
             .font(.system(size: 11))
             .foregroundStyle(SeqraTheme.textSecondary)
@@ -897,15 +890,15 @@ private struct TaskStepEditSheet: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 if let startedAt = step.startedAt {
-                    Label("开始 \(DateFormatter.plannerShortDateTime.string(from: startedAt))", systemImage: "play.circle")
+                    LucideLabel("开始 \(DateFormatter.plannerShortDateTime.string(from: startedAt))", symbol: "play.circle", iconSize: 11)
                 } else {
-                    Label("尚未开始", systemImage: "play.circle")
+                    LucideLabel("尚未开始", symbol: "play.circle", iconSize: 11)
                 }
                 if let completedAt = step.completedAt {
-                    Label("完成 \(DateFormatter.plannerShortDateTime.string(from: completedAt))", systemImage: "checkmark.circle")
+                    LucideLabel("完成 \(DateFormatter.plannerShortDateTime.string(from: completedAt))", symbol: "checkmark.circle", iconSize: 11)
                 }
                 if let minutes = step.actualDurationMinutes {
-                    Label("实际耗时 \(plannerDurationText(minutes))", systemImage: "clock")
+                    LucideLabel("实际耗时 \(plannerDurationText(minutes))", symbol: "clock", iconSize: 11)
                 }
             }
             .font(.system(size: 11))
@@ -1043,8 +1036,7 @@ private struct TaskFolderButton: View {
                 chooseFolder()
             }
         } label: {
-            Image(systemName: folderURL == nil ? "folder.badge.plus" : "folder")
-                .font(.system(size: 13, weight: .medium))
+            LucideIcon(symbol: folderURL == nil ? "folder.badge.plus" : "folder", size: 13)
                 .foregroundStyle(folderURL == nil ? SeqraTheme.textSecondary : SeqraTheme.accent)
                 .frame(width: 26, height: 26)
                 .background(
@@ -1060,13 +1052,13 @@ private struct TaskFolderButton: View {
                 Button {
                     chooseFolder()
                 } label: {
-                    Label("重新链接文件夹", systemImage: "arrow.triangle.2.circlepath")
+                    LucideLabel("重新链接文件夹", symbol: "arrow.triangle.2.circlepath")
                 }
                 Divider()
                 Button(role: .destructive) {
                     removeFolder()
                 } label: {
-                    Label("移除链接", systemImage: "link.badge.minus")
+                    LucideLabel("移除链接", symbol: "link.badge.minus")
                 }
             }
         }

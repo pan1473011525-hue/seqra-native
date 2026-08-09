@@ -60,8 +60,7 @@ struct WorkspaceHeaderView: View {
     /// 不再用 cardBackground/cardBorder——暗色主题下白底药丸残留），宽 200（spec §2.10）。
     private var searchField: some View {
         HStack(spacing: 6) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 12))
+            LucideIcon(symbol: "magnifyingglass", size: 12)
                 .foregroundStyle(SeqraTheme.textSecondary)
             TextField("搜索任务...", text: $query)
                 .textFieldStyle(.plain)

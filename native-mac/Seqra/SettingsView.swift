@@ -142,21 +142,21 @@ struct SettingsView: View {
                         Button {
                             openURL(AppBrand.supportDirectoryURL)
                         } label: {
-                            Label("数据目录", systemImage: "folder")
+                            LucideLabel("数据目录", symbol: "folder")
                         }
                         .buttonStyle(SettingsActionButtonStyle())
 
                         Button {
                             openURL(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL)
                         } label: {
-                            Label("备份目录", systemImage: "archivebox")
+                            LucideLabel("备份目录", symbol: "archivebox")
                         }
                         .buttonStyle(SettingsActionButtonStyle())
 
                         Button {
                             createManualBackup()
                         } label: {
-                            Label("立即备份", systemImage: "plus.square.on.square")
+                            LucideLabel("立即备份", symbol: "plus.square.on.square")
                         }
                         .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
                     }
@@ -223,8 +223,7 @@ struct SettingsView: View {
                     ProgressView().scaleEffect(0.6)
                 } else {
                     HStack(spacing: 6) {
-                        Image(systemName: localLanAddress == nil ? "wifi.slash" : "wifi")
-                            .font(.caption)
+                        LucideIcon(symbol: localLanAddress == nil ? "wifi.slash" : "wifi", size: 12)
                             .foregroundStyle(localLanAddress == nil ? SeqraTheme.danger : SeqraTheme.success)
                         Text(displayLanAddress)
                             .font(.caption.monospaced())
@@ -246,21 +245,21 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 Button { startServer() } label: {
-                    Label("启动服务", systemImage: "play.fill")
+                    LucideLabel("启动服务", symbol: "play.fill")
                 }
                 .buttonStyle(SettingsActionButtonStyle())
                 .disabled(isServerRunning || isStartingServer || isStoppingServer)
                 .fixedSize()
 
                 Button { stopServer() } label: {
-                    Label("停止服务", systemImage: "stop.fill")
+                    LucideLabel("停止服务", symbol: "stop.fill")
                 }
                 .buttonStyle(SettingsActionButtonStyle())
                 .disabled(isStartingServer || isStoppingServer)
                 .fixedSize()
 
                 Button { refreshServer() } label: {
-                    Label("刷新服务", systemImage: "arrow.clockwise")
+                    LucideLabel("刷新服务", symbol: "arrow.clockwise")
                 }
                 .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
                 .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
@@ -274,7 +273,7 @@ struct SettingsView: View {
 
             settingRow(title: "配对码", detail: pairingDetail) {
                 Button { ensureServerThenPair() } label: {
-                    Label("生成配对码", systemImage: "qrcode")
+                    LucideLabel("生成配对码", symbol: "qrcode")
                         .font(.caption)
                 }
                 .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
@@ -286,8 +285,7 @@ struct SettingsView: View {
                 title: "同步安全",
                 detail: "公网明文 HTTP 已阻断；移动端同步需设备签名。本机数据库 SQLCipher 加密待接入。"
             ) {
-                Image(systemName: "checkmark.shield")
-                    .font(.caption)
+                LucideIcon(symbol: "checkmark.shield", size: 12)
                     .foregroundStyle(.green)
             }
 
@@ -296,11 +294,11 @@ struct SettingsView: View {
                     Menu {
                         ForEach(pairedDevices, id: \.id) { device in
                             Button(role: .destructive) { removeDevice(device.id) } label: {
-                                Label("移除 \(device.device_name)", systemImage: "xmark.circle")
+                                LucideLabel("移除 \(device.device_name)", symbol: "xmark.circle")
                             }
                         }
                     } label: {
-                        Label("管理", systemImage: "ellipsis.circle")
+                        LucideLabel("管理", symbol: "ellipsis.circle")
                             .font(.caption)
                     }
                     .buttonStyle(SettingsActionButtonStyle())
@@ -309,8 +307,7 @@ struct SettingsView: View {
 
                 ForEach(pairedDevices, id: \.id) { device in
                     HStack(spacing: 6) {
-                        Image(systemName: device.platform == "ios" ? "iphone" : "desktopcomputer")
-                            .font(.caption)
+                        LucideIcon(symbol: device.platform == "ios" ? "iphone" : "desktopcomputer", size: 12)
                             .foregroundStyle(SeqraTheme.accent)
                         Text(device.device_name)
                             .font(.caption)
@@ -323,7 +320,7 @@ struct SettingsView: View {
 
             HStack(spacing: 10) {
                 Button { ensureServerThenSync() } label: {
-                    Label("立即同步", systemImage: "arrow.triangle.2.circlepath")
+                    LucideLabel("立即同步", symbol: "arrow.triangle.2.circlepath")
                 }
                 .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
                 .disabled(isSyncing || isStartingServer || localLanAddress == nil)
@@ -521,7 +518,7 @@ struct SettingsView: View {
                         NSPasteboard.general.clearContents()
                         NSPasteboard.general.setString(qrPayload, forType: .string)
                     } label: {
-                        Label("复制二维码内容", systemImage: "doc.on.doc")
+                        LucideLabel("复制二维码内容", symbol: "doc.on.doc")
                             .font(.caption)
                     }
                     .buttonStyle(SettingsActionButtonStyle())

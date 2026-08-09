@@ -91,8 +91,7 @@ struct SeqraSidebarView: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: route.systemImage)
-                    .font(.system(size: 17))
+                LucideIcon(symbol: route.systemImage, size: 17)
                     .frame(width: 22, alignment: .leading)
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
@@ -147,8 +146,7 @@ struct SeqraSidebarView: View {
                         isAddingSpace = true
                     }
                 } label: {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
+                    LucideIcon(symbol: "plus", size: 11)
                         .foregroundStyle(SeqraTheme.textTertiary)
                         // 保持仅显示 “+”，但提供符合 macOS 鼠标操作的稳定热区。
                         .frame(width: 32, height: 32)
@@ -182,8 +180,7 @@ struct SeqraSidebarView: View {
             onNavigate(.space)
         } label: {
             HStack(spacing: 9) {
-                Image(systemName: space.icon)
-                    .font(.system(size: 12, weight: .medium))
+                LucideIcon(symbol: space.icon, size: 12)
                     .foregroundStyle(dotColor)
                     .frame(width: 16, height: 16)
                 Text(space.name)
@@ -224,8 +221,7 @@ struct SeqraSidebarView: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 12))
+                LucideIcon(symbol: systemImage, size: 12)
                     .frame(width: 14)
                 Text(title)
                     .font(.system(size: 12, weight: isActive ? .semibold : .regular))
@@ -332,8 +328,7 @@ struct SpaceCreateSheet: View {
                                     .frame(width: 28, height: 28)
                                     .overlay {
                                         if isSelected {
-                                            Image(systemName: "checkmark")
-                                                .font(.system(size: 11, weight: .bold))
+                                            LucideIcon(symbol: "checkmark", size: 11)
                                                 .foregroundStyle(.white)
                                         }
                                     }
@@ -413,8 +408,7 @@ struct SpaceIconPicker: View {
                     Button {
                         selection = icon
                     } label: {
-                        Image(systemName: icon)
-                            .font(.system(size: 14, weight: .medium))
+                        LucideIcon(symbol: icon, size: 14)
                             .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
                             .frame(width: 34, height: 30)
                             .background(isSelected ? SeqraTheme.accentSoft : SeqraTheme.controlFill,

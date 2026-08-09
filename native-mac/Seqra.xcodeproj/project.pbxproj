@@ -58,7 +58,9 @@
 			B1000000000000000000009A /* DataPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009B /* DataPage.swift */; };
 
 			B1000000000000000000009C /* WorkspaceHeaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009D /* WorkspaceHeaderView.swift */; };
-			B1000000000000000000009E /* TaskCreationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009F /* TaskCreationSheet.swift */; };
+		B1000000000000000000009E /* TaskCreationSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1000000000000000000009F /* TaskCreationSheet.swift */; };
+		B100000000000000000000A1 /* LucideIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A2 /* LucideIcon.swift */; };
+		B100000000000000000000A3 /* LucideIcons in Resources */ = {isa = PBXBuildFile; fileRef = B100000000000000000000A4 /* LucideIcons */; };
 
 /* End PBXBuildFile section */
 
@@ -116,6 +118,8 @@
 
 		B1000000000000000000009D /* WorkspaceHeaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceHeaderView.swift; sourceTree = "<group>"; };
 		B1000000000000000000009F /* TaskCreationSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskCreationSheet.swift; sourceTree = "<group>"; };
+		B100000000000000000000A2 /* LucideIcon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LucideIcon.swift; sourceTree = "<group>"; };
+		B100000000000000000000A4 /* LucideIcons */ = {isa = PBXFileReference; lastKnownFileType = folder; path = LucideIcons; sourceTree = "<group>"; };
 
 /* End PBXFileReference section */
 
@@ -142,6 +146,7 @@
 				B10000000000000000000053 /* RouteWorkspaceView.swift */,
 				B1000000000000000000009D /* WorkspaceHeaderView.swift */,
 				B1000000000000000000009F /* TaskCreationSheet.swift */,
+				B100000000000000000000A2 /* LucideIcon.swift */,
 				B10000000000000000000093 /* TodayPage.swift */,
 				B10000000000000000000095 /* CyclePage.swift */,
 				B10000000000000000000097 /* TaskPage.swift */,
@@ -163,6 +168,7 @@
 				B1000000000000000000004E /* AppState.swift */,
 				B10000000000000000000033 /* Data */,
 				B10000000000000000000017 /* Assets.xcassets */,
+				B100000000000000000000A4 /* LucideIcons */,
 			);
 			path = Seqra;
 			sourceTree = "<group>";
@@ -223,6 +229,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B10000000000000000000007 /* Assets.xcassets in Resources */,
+				B100000000000000000000A3 /* LucideIcons in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -270,7 +277,8 @@
 				B10000000000000000000004 /* ContentView.swift in Sources */,
 				B10000000000000000000052 /* RouteWorkspaceView.swift in Sources */,
 			B1000000000000000000009C /* WorkspaceHeaderView.swift in Sources */,
-			B1000000000000000000009E /* TaskCreationSheet.swift in Sources */,
+				B1000000000000000000009E /* TaskCreationSheet.swift in Sources */,
+				B100000000000000000000A1 /* LucideIcon.swift in Sources */,
 			B10000000000000000000092 /* TodayPage.swift in Sources */,
 			B10000000000000000000094 /* CyclePage.swift in Sources */,
 			B10000000000000000000096 /* TaskPage.swift in Sources */,

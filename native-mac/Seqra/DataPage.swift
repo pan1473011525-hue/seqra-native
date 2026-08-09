@@ -337,14 +337,14 @@ struct DataPage: View {
                     Button {
                         copyReport()
                     } label: {
-                        Label("复制", systemImage: "doc.on.doc")
+                        LucideLabel("复制", symbol: "doc.on.doc")
                     }
                     .buttonStyle(SecondaryButtonStyle())
                 }
                 Button {
                     generateReport()
                 } label: {
-                    Label("生成\(appState.cycleMode.currentPeriodTitle)汇报", systemImage: "doc.plaintext")
+                    LucideLabel("生成\(appState.cycleMode.currentPeriodTitle)汇报", symbol: "doc.plaintext")
                 }
                 .buttonStyle(PrimaryButtonStyle())
             }
