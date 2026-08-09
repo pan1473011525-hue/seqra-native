@@ -888,6 +888,36 @@ impl Database {
 
     // ── Backup ──────────────────────────────────────────────
 
+    /// VACUUM INTO a consistent snapshot at an explicit path (used by the
+    /// automatic daily backup and by callers that need a custom filename).
+    pub fn backup_to_path(&self, backup_path: &std::path::Path) -> Result<BackupInfo, String> {
+        if let Some(parent) = backup_path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| format!("Failed to create backup dir: {}", e))?;
+        }
+        let conn = self.conn.lock().map_err(|e| format!("Lock error: {}", e))?;
+        conn.execute_batch(&format!("VACUUM INTO '{}'", backup_path.to_string_lossy()))
+            .map_err(|e| format!("Backup failed: {}", e))?;
+        drop(conn);
+
+        validate_backup_extended_tables(backup_path)?;
+
+        let file_size = std::fs::metadata(backup_path)
+            .map(|m| m.len())
+            .unwrap_or(0);
+        let file_name = backup_path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        Ok(BackupInfo {
+            file_name,
+            path: backup_path.to_string_lossy().to_string(),
+            file_size,
+            created_at: chrono::Local::now().format("%Y%m%d-%H%M%S").to_string(),
+        })
+    }
+
     pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
         let path = db_path()?;
         let backup_dir = path.parent().unwrap().join("backups");

@@ -3,15 +3,17 @@ import { invoke } from "@tauri-apps/api/core";
 import type { NoteColor, TaskPriority, TaskStatus, TaskSyncStatus } from "../types";
 
 export interface SyncMetadata { version: number; syncStatus: TaskSyncStatus; lastModifiedBy: string; }
-export interface SpaceV2 extends SyncMetadata { id: string; name: string; description: string; createdAt: string; updatedAt: string; deletedAt?: string | null; }
+export interface SpaceV2 extends SyncMetadata { id: string; name: string; description: string; color?: string | null; icon: string; createdAt: string; updatedAt: string; deletedAt?: string | null; }
 export interface SpaceModuleV2 extends SyncMetadata { id: string; spaceId: string; name: string; sortOrder: number; createdAt: string; updatedAt: string; deletedAt?: string | null; }
+export interface CycleV2 { id: string; spaceId: string; type: string; startDate: string; endDate: string; createdAt: string; updatedAt: string; }
 export interface TaskV2 {
   id: string; title: string; note: string; status: TaskStatus; priority: TaskPriority; noteColor: NoteColor; owner: string;
+  ownerId?: string | null;
   start: string; end: string; order: number; spaceId?: string | null; spaceModuleId?: string | null; cycleId?: string | null;
   parentTaskId?: string | null; stepOrder: number; createdAt: string; updatedAt: string; deletedAt?: string | null; purgedAt?: string | null;
   version: number; syncStatus: TaskSyncStatus; lastModifiedBy: string;
 }
-export interface PlannerV2Data { tasks: TaskV2[]; spaces: SpaceV2[]; spaceModules: SpaceModuleV2[]; }
+export interface PlannerV2Data { tasks: TaskV2[]; spaces: SpaceV2[]; spaceModules: SpaceModuleV2[]; cycles: CycleV2[]; }
 
 export function validatePlannerV2(data: PlannerV2Data): void {
   const taskById = new Map(data.tasks.map(task => [task.id, task]));

@@ -114,6 +114,8 @@ export interface BackupInfo {
 export interface LanSyncConfig {
   host: string;
   port: string;
+  /** Device id assigned by the paired remote server (set after pairing). */
+  deviceId?: string;
 }
 
 export interface LocalNetworkInfo {

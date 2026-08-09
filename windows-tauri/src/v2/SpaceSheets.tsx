@@ -2,15 +2,51 @@ import { useMemo, useState } from "react";
 import { Circle, CheckCircle2 } from "lucide-react";
 import { useApp } from "./store";
 import { addDays, todayStr } from "./dates";
-import { priorityColor } from "./theme";
+import { priorityColor, spacePalette } from "./theme";
+import { spaceIcons } from "./spaceIcons";
 import { PrimaryButton, SecondaryButton, Sheet } from "./ui";
+
+function ColorPicker(props: { value?: string | null; onChange: (color: string | null) => void }) {
+  return (
+    <div className="v2-space-color-row">
+      <button type="button" title="不设置"
+        className={`v2-space-color-swatch${!props.value ? " selected" : ""}`}
+        style={{ background: "transparent", borderColor: "var(--divider)" }}
+        onClick={() => props.onChange(null)}>
+        <span className="v2-space-color-swatch-none">—</span>
+      </button>
+      {spacePalette.map(color => (
+        <button key={color} type="button" title={color}
+          className={`v2-space-color-swatch${props.value === color ? " selected" : ""}`}
+          style={{ background: color }}
+          onClick={() => props.onChange(color)} />
+      ))}
+    </div>
+  );
+}
+
+function IconPicker(props: { value: string; onChange: (icon: string) => void }) {
+  return (
+    <div className="v2-space-icon-grid">
+      {spaceIcons.map(entry => (
+        <button key={entry.id} type="button" title={entry.label}
+          className={`v2-space-icon-option${props.value === entry.id ? " selected" : ""}`}
+          onClick={() => props.onChange(entry.id)}>
+          <entry.icon size={15} />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export function SpaceCreateSheet(props: { onClose: () => void; onCreated?: (spaceId: string) => void }) {
   const app = useApp();
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [color, setColor] = useState<string | null>(null);
+  const [icon, setIcon] = useState("folder");
   const submit = async () => {
-    const space = await app.createSpace(name, description.trim());
+    const space = await app.createSpace(name, description.trim(), color ?? undefined, icon);
     if (space) { props.onCreated?.(space.id); props.onClose(); }
   };
   return (
@@ -24,6 +60,10 @@ export function SpaceCreateSheet(props: { onClose: () => void; onCreated?: (spac
           <input className="v2-input" autoFocus value={name} placeholder="空间名称" onChange={event => setName(event.target.value)} /></label>
         <label className="v2-sheet-field"><span className="v2-sheet-field-label">描述</span>
           <textarea className="v2-input v2-textarea" value={description} placeholder="空间描述（可选）" onChange={event => setDescription(event.target.value)} /></label>
+        <label className="v2-sheet-field"><span className="v2-sheet-field-label">颜色</span>
+          <ColorPicker value={color} onChange={setColor} /></label>
+        <label className="v2-sheet-field"><span className="v2-sheet-field-label">图标</span>
+          <IconPicker value={icon} onChange={setIcon} /></label>
       </div>
     </Sheet>
   );
@@ -34,12 +74,15 @@ export function SpaceEditSheet(props: { spaceId: string; onClose: () => void }) 
   const space = app.spaceById(props.spaceId);
   const [name, setName] = useState(space?.name ?? "");
   const [description, setDescription] = useState(space?.description ?? "");
+  const [color, setColor] = useState<string | null>(space?.color ?? null);
+  const [icon, setIcon] = useState(space?.icon ?? "folder");
   if (!space) return null;
   const submit = async () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     await app.renameSpace(space, trimmed);
     if (description !== (space.description ?? "")) await app.updateSpaceDescription(space.id, description);
+    if (color !== space.color || icon !== space.icon) await app.updateSpaceAppearance(space.id, { color, icon });
     props.onClose();
   };
   return (
@@ -53,6 +96,10 @@ export function SpaceEditSheet(props: { spaceId: string; onClose: () => void }) 
           <input className="v2-input" autoFocus value={name} onChange={event => setName(event.target.value)} /></label>
         <label className="v2-sheet-field"><span className="v2-sheet-field-label">描述</span>
           <textarea className="v2-input v2-textarea" value={description} placeholder="暂无描述" onChange={event => setDescription(event.target.value)} /></label>
+        <label className="v2-sheet-field"><span className="v2-sheet-field-label">颜色</span>
+          <ColorPicker value={color} onChange={setColor} /></label>
+        <label className="v2-sheet-field"><span className="v2-sheet-field-label">图标</span>
+          <IconPicker value={icon} onChange={setIcon} /></label>
       </div>
     </Sheet>
   );

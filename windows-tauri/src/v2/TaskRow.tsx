@@ -1,5 +1,5 @@
 import type { TaskV2 } from "../domain/plannerV2";
-import { priorityColor } from "./theme";
+import { noteColors, priorityColor } from "./theme";
 import { monthDaySlash } from "./dates";
 import { TagChip } from "./ui";
 
@@ -31,12 +31,20 @@ export function TaskRow(props: {
 }) {
   const done = props.task.status === "已完成";
   const dateText = props.dateText ?? monthDaySlash(props.task.end);
+  // macOS SeqraComponents.swift TaskCardColorSurface：任务行背景叠加 noteColor soft 约 20% 色层，
+  // 左侧用 strong 色做边缘强调条；选中态仍走 v2.css 的 .selected 样式。
+  const note = noteColors[props.task.noteColor] ?? { soft: "#EDF5FA", strong: "#8FA1B5" };
   return (
     <div
       className={`v2-task-row${props.selected ? " selected" : ""}`}
+      style={{
+        position: "relative",
+        background: props.selected ? undefined : `color-mix(in srgb, ${note.soft} 20%, transparent)`,
+      }}
       onClick={props.onClick}
       onContextMenu={event => { if (props.onContextMenu) { event.preventDefault(); event.stopPropagation(); props.onContextMenu(event.clientX, event.clientY); } }}
     >
+      <span style={{ position: "absolute", left: 3, top: 7, bottom: 7, width: 3, borderRadius: 2, background: note.strong, pointerEvents: "none" }} />
       <TaskCheckbox task={props.task} onToggle={props.onToggle} />
       <span className={`v2-task-row-title${done ? " done" : ""}`}>{props.task.title}</span>
       {props.chipLabel ? <TagChip label={props.chipLabel} color={props.chipColor} /> : null}

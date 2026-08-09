@@ -248,17 +248,19 @@ router.post("/api/v1/sync/push", (req, res) => {
         const sortOrder = typeof task.sort_order === "number" ? task.sort_order
           : (typeof task.order === "number" ? task.order : 0);
         const deletedAt = task.deleted_at || task.deletedAt || null;
+        const startedAt = task.started_at !== undefined ? task.started_at : (task.startedAt ?? null);
+        const completedAt = task.completed_at !== undefined ? task.completed_at : (task.completedAt ?? null);
 
         validateTaskRelations(db, { projectId, spaceModuleId, parentTaskId, taskId: id });
 
         db.prepare(`
           INSERT INTO tasks (id, title, description, status, priority, note_color,
             owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
-            created_at, updated_at, version, last_modified_by, sync_status, sort_order, deleted_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?)
+            created_at, updated_at, version, last_modified_by, sync_status, sort_order, deleted_at, started_at, completed_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?, ?, ?, ?)
         `).run(id, title, description, status, priority, noteColor,
           ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
-          now, now, typeof task.version === "number" ? task.version : 1, userId, sortOrder, deletedAt);
+          now, now, typeof task.version === "number" ? task.version : 1, userId, sortOrder, deletedAt, startedAt, completedAt);
 
         const inserted = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
         const operation = deletedAt ? "delete" : (task._operation || "create");
@@ -326,6 +328,12 @@ router.post("/api/v1/sync/push", (req, res) => {
           ? incomingSortOrder
           : existing.sort_order;
         const deletedAt = hasDeletedAt ? incomingDeletedAt : existing.deleted_at;
+        const startedAt = task.started_at !== undefined
+          ? task.started_at
+          : (task.startedAt !== undefined ? task.startedAt : existing.started_at);
+        const completedAt = task.completed_at !== undefined
+          ? task.completed_at
+          : (task.completedAt !== undefined ? task.completedAt : existing.completed_at);
 
         const newVersion = existing.version + 1;
         validateTaskRelations(db, { projectId, spaceModuleId, parentTaskId, taskId: id });
@@ -334,11 +342,11 @@ router.post("/api/v1/sync/push", (req, res) => {
           UPDATE tasks SET
             title = ?, description = ?, status = ?, priority = ?, note_color = ?,
             owner_id = ?, owner_name = ?, project_id = ?, space_module_id = ?, cycle_id = ?, parent_task_id = ?, step_order = ?, start_date = ?, due_date = ?,
-            updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?, sync_status = 'synced'
+            updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?, started_at = ?, completed_at = ?, sync_status = 'synced'
           WHERE id = ?
         `).run(title, description, status, priority, noteColor,
           ownerId, ownerName, projectId, spaceModuleId, cycleId, parentTaskId, stepOrder, startDate, dueDate,
-          now, newVersion, userId, deletedAt, sortOrder, id);
+          now, newVersion, userId, deletedAt, sortOrder, startedAt, completedAt, id);
 
         const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
         const operation = deletedAt ? "delete" : (task._operation || "update");

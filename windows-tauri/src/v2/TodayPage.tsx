@@ -4,7 +4,7 @@ import type { TaskV2 } from "../domain/plannerV2";
 import { useApp } from "./store";
 import { addDays, isOverdue, lunarText, monthDay, overdueDays, parseDay, todayStr, weekdayNames } from "./dates";
 import { priorityColor, spaceColor, statusColor } from "./theme";
-import { ConfirmDialog, ContextMenu, EmptyState, ProgressBar, StatCard, TagChip, type MenuItem } from "./ui";
+import { ConfirmDialog, ContextMenu, EmptyState, ProgressBar, TagChip, type MenuItem } from "./ui";
 import { TaskCheckbox, TaskRow } from "./TaskRow";
 
 export function TodayPage() {
@@ -29,7 +29,6 @@ export function TodayPage() {
   const done = dayTasks.filter(t => t.status === "已完成");
   const activeFocus = focusTasks.filter(t => t.status !== "已完成");
 
-  const stats = useMemo(() => weekStats(app.executionTasks), [app.executionTasks]);
   const dateObj = parseDay(viewing);
 
   const openMenu = (task: TaskV2) => (x: number, y: number) => setMenu({ task, x, y });
@@ -89,23 +88,12 @@ export function TodayPage() {
             ) : null}
           </div>
         )}
-
-        <div className="v2-section-head"><h2>本周推进</h2></div>
-        <div className="v2-stat-grid">
-          <StatCard label="本周完成率" value={`${stats.rate}%`} trend={stats.rateTrend} trendKind={stats.rateTrendKind} bars={stats.donePerDay} barColor="var(--accent)" />
-          <StatCard label="完成任务" value={`${stats.weekDone}/${stats.weekTotal}`} unit={` · 剩${stats.weekTotal - stats.weekDone}`} bars={stats.donePerDay} barColor="var(--warning)" />
-          <StatCard label="今日完成" value={`${stats.todayDone}`} bars={stats.donePerDay} barColor="var(--success)" />
-          {stats.streak > 0
-            ? <StatCard label="连续专注" value={`${stats.streak}`} unit=" 天" trend="继续保持" trendKind="up" bars={stats.donePerDay} barColor="var(--accent)" />
-            : <StatCard label="本周逾期" value={`${stats.weekOverdue}`} trend={stats.weekOverdue > 0 ? "需要尽快处理" : undefined} trendKind={stats.weekOverdue > 0 ? "warn" : "plain"} bars={stats.donePerDay} barColor="var(--danger)" />}
-        </div>
       </div>
       {menu ? <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.task)} onClose={() => setMenu(null)} /> : null}
       {pendingDelete ? <ConfirmDialog title="移到回收站" message={`「${pendingDelete.title}」将保留 15 天，随后自动彻底删除。`} confirmLabel="移入回收站" danger onConfirm={() => { void app.softDeleteTask(pendingDelete); setPendingDelete(null); }} onCancel={() => setPendingDelete(null)} /> : null}
     </div>
   );
 }
-
 function priorityWeight(task: TaskV2): number { return task.priority === "高" ? 0 : task.priority === "中" ? 1 : 2; }
 
 function FocusCard(props: { task: TaskV2; onMenu: (x: number, y: number) => void }) {
@@ -142,36 +130,4 @@ function FocusCard(props: { task: TaskV2; onMenu: (x: number, y: number) => void
       </div>
     </div>
   );
-}
-
-function weekStats(tasks: TaskV2[]) {
-  const today = todayStr();
-  const weekStart = addDays(today, -((parseDay(today).getDay() + 6) % 7));
-  const weekEnd = addDays(weekStart, 6);
-  const prevStart = addDays(weekStart, -7); const prevEnd = addDays(weekStart, -1);
-  const inWeek = tasks.filter(t => t.start <= weekEnd && t.end >= weekStart);
-  const inPrev = tasks.filter(t => t.start <= prevEnd && t.end >= prevStart);
-  const weekDone = inWeek.filter(t => t.status === "已完成").length;
-  const prevRate = inPrev.length ? inPrev.filter(t => t.status === "已完成").length / inPrev.length : 0;
-  const rate = inWeek.length ? weekDone / inWeek.length : 0;
-  const diff = Math.round((rate - prevRate) * 100);
-  const donePerDay = Array.from({ length: 7 }, (_, i) => {
-    const day = addDays(weekStart, i);
-    return tasks.filter(t => t.status === "已完成" && (t.updatedAt ?? "").slice(0, 10) === day).length;
-  });
-  let streak = 0;
-  for (let i = 0; i < 60; i++) {
-    const day = addDays(today, -i);
-    if (tasks.some(t => t.status === "已完成" && (t.updatedAt ?? "").slice(0, 10) === day)) streak++;
-    else if (i > 0) break;
-    else continue;
-  }
-  const todayDone = tasks.filter(t => t.status === "已完成" && (t.updatedAt ?? "").slice(0, 10) === today).length;
-  const weekOverdue = inWeek.filter(t => isOverdue(t.end, t.status)).length;
-  return {
-    rate: Math.round(rate * 100),
-    rateTrend: `${diff >= 0 ? "较上周 +" : "较上周 "}${diff}%`,
-    rateTrendKind: (diff >= 0 ? "up" : "down") as "up" | "down",
-    weekDone, weekTotal: inWeek.length, todayDone, streak, weekOverdue, donePerDay,
-  };
 }

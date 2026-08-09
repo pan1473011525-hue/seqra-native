@@ -4,7 +4,7 @@ import type { TaskV2 } from "../domain/plannerV2";
 import { useApp } from "./store";
 import { addDays, cycleRange, endOfMonth, isCurrentCycle, isOverdue, monthDaySlash, parseDay, shiftCycle, startOfMonth, startOfWeek, todayStr, weekdayShort, type CycleMode } from "./dates";
 import { statusColor } from "./theme";
-import { ConfirmDialog, ContextMenu, Segmented, StatCard, type MenuItem } from "./ui";
+import { ConfirmDialog, ContextMenu, Segmented, type MenuItem } from "./ui";
 
 const modeLabels: { value: CycleMode; label: string }[] = [
   { value: "week", label: "周视图" },
@@ -34,18 +34,6 @@ export function CyclePage() {
   }, [app.executionTasks, range.start, range.end, filter]);
 
   const allInRange = useMemo(() => app.executionTasks.filter(t => t.start <= range.end && t.end >= range.start), [app.executionTasks, range.start, range.end]);
-  const stats = useMemo(() => {
-    const done = allInRange.filter(t => t.status === "已完成").length;
-    const overdue = allInRange.filter(t => isOverdue(t.end, t.status)).length;
-    const prevAnchor = shiftCycle(mode, anchor, -1);
-    const prev = cycleRange(mode, prevAnchor);
-    const prevTasks = app.executionTasks.filter(t => t.start <= prev.end && t.end >= prev.start);
-    const prevRate = prevTasks.length ? prevTasks.filter(t => t.status === "已完成").length / prevTasks.length : 0;
-    const rate = allInRange.length ? done / allInRange.length : 0;
-    const diff = Math.round((rate - prevRate) * 100);
-    const bars = distribution(app.executionTasks, range.start, range.end, mode);
-    return { done, total: allInRange.length, overdue, rate: Math.round(rate * 100), diff, bars };
-  }, [allInRange, app.executionTasks, mode, anchor, range.start, range.end]);
 
   const columns = useMemo(() => buildColumns(mode, anchor), [mode, anchor]);
 
@@ -67,12 +55,6 @@ export function CyclePage() {
           <CalendarDays size={14} className="v2-day-nav-icon" />
           <span className="v2-cycle-range">{range.label}</span>
           {!current ? <button type="button" className="v2-back-today" onClick={() => app.setCycleAnchor(todayStr())}>{backLabels[mode]}</button> : null}
-        </div>
-        <div className="v2-stat-grid">
-          <StatCard label="本期目标进度" value={`${stats.rate}`} unit="%" trend={`较上期 ${stats.diff >= 0 ? "+" : ""}${stats.diff}%`} trendKind={stats.diff >= 0 ? "up" : "down"} bars={stats.bars} barColor="var(--accent)" />
-          <StatCard label="完成任务" value={`${stats.done}/${stats.total}`} unit={` · 剩${stats.total - stats.done}`} bars={stats.bars} barColor="var(--warning)" />
-          <StatCard label="本期任务总数" value={`${stats.total}`} bars={stats.bars} barColor="var(--info)" />
-          <StatCard label="逾期" value={`${stats.overdue}`} trend={stats.overdue > 0 ? "需要尽快处理" : undefined} trendKind={stats.overdue > 0 ? "warn" : "plain"} bars={stats.bars} barColor="var(--danger)" />
         </div>
       </div>
 
@@ -171,16 +153,6 @@ function buildColumns(mode: CycleMode, anchor: string): GanttColumn[] {
     cursor = addDays(cursor, 7);
   }
   return columns;
-}
-
-function distribution(tasks: TaskV2[], start: string, end: string, mode: CycleMode): number[] {
-  const buckets = mode === "week" ? 7 : mode === "month" ? 5 : 6;
-  const total = Math.round((parseDay(end).getTime() - parseDay(start).getTime()) / 86400000) + 1;
-  return Array.from({ length: buckets }, (_, i) => {
-    const bucketStart = addDays(start, Math.floor((i * total) / buckets));
-    const bucketEnd = addDays(start, Math.floor(((i + 1) * total) / buckets) - 1);
-    return tasks.filter(t => t.status === "已完成" && (t.updatedAt ?? "").slice(0, 10) >= bucketStart && (t.updatedAt ?? "").slice(0, 10) <= bucketEnd).length;
-  });
 }
 
 function priorityWeight(task: TaskV2): number { return task.priority === "高" ? 0 : task.priority === "中" ? 1 : 2; }

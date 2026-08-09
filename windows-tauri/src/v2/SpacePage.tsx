@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import type * as React from "react";
 import { GitBranch, LayoutGrid, MoreHorizontal, Plus, Star } from "lucide-react";
 import type { SpaceModuleV2, SpaceV2, TaskV2 } from "../domain/plannerV2";
 import { useApp } from "./store";
@@ -135,23 +136,60 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
   const columnRefs = useRef<(HTMLDivElement | null)[]>([]);
   const [paths, setPaths] = useState<string[]>([]);
 
+  // ── 画布相机：缩放 / 平移 / 全览（仅视觉层，不改动任务数据）──
+  const viewportRef = useRef<HTMLDivElement>(null);
+  const worldRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [pan, setPan] = useState({ x: 0, y: 0 });
+  const scaleRef = useRef(1);
+  const panRef = useRef({ x: 0, y: 0 });
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  const [worldMetrics, setWorldMetrics] = useState<WorldMetrics | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; panX: number; panY: number } | null>(null);
+  const spaceHeldRef = useRef(false);
+
+  const setScaleBoth = (next: number) => { scaleRef.current = next; setScale(next); };
+  const setPanBoth = (next: { x: number; y: number }) => { panRef.current = next; setPan(next); };
+
+  // 以光标为锚点缩放：光标下方的世界点保持不动。
+  const zoomAt = (clientX: number, clientY: number, nextScale: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const s = clampScale(nextScale);
+    const current = scaleRef.current;
+    if (s === current) return;
+    const rect = viewport.getBoundingClientRect();
+    const mx = clientX - rect.left;
+    const my = clientY - rect.top;
+    const wx = (mx - panRef.current.x) / current;
+    const wy = (my - panRef.current.y) / current;
+    setScaleBoth(s);
+    setPanBoth({ x: mx - wx * s, y: my - wy * s });
+  };
+
+  const zoomAroundCenter = (delta: number) => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const rect = viewport.getBoundingClientRect();
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, scaleRef.current + delta);
+  };
+
   const columnCount = branches.length + (unassigned.length > 0 ? 1 : 0);
 
+  // 连接曲线使用布局坐标（offset*），不受 CSS transform 缩放影响。
   useLayoutEffect(() => {
     const compute = () => {
       const root = rootRef.current;
-      const connectors = connectorsRef.current;
-      if (!root || !connectors) return;
-      const connRect = connectors.getBoundingClientRect();
-      const rootRect = root.getBoundingClientRect();
-      const startX = rootRect.left - connRect.left + rootRect.width / 2;
+      if (!root) return;
+      const startX = root.offsetWidth / 2;
       const next: string[] = [];
       for (let i = 0; i < columnCount; i++) {
         const col = columnRefs.current[i];
         if (!col) continue;
-        const rect = col.getBoundingClientRect();
-        const endX = rect.left - connRect.left + rect.width / 2;
-        const endY = rect.top - connRect.top;
+        const endX = col.offsetLeft - root.offsetLeft + col.offsetWidth / 2;
+        const endY = col.offsetTop - root.offsetTop - root.offsetHeight;
         const midY = endY / 2;
         next.push(`M ${startX} 0 C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`);
       }
@@ -162,14 +200,176 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
     return () => window.removeEventListener("resize", compute);
   }, [columnCount, branches.length, tasks.length, unassigned.length]);
 
+  // 测量世界与视口尺寸（逻辑坐标，除以缩放还原），供全览图使用。
+  useLayoutEffect(() => {
+    const world = worldRef.current;
+    const viewport = viewportRef.current;
+    if (!world || !viewport) return;
+    const measure = () => {
+      const vw = viewport.clientWidth;
+      const vh = viewport.clientHeight;
+      const worldRect = world.getBoundingClientRect();
+      const s = scaleRef.current;
+      const rel = (el: HTMLElement | null): Rect | null => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { x: (r.left - worldRect.left) / s, y: (r.top - worldRect.top) / s, w: r.width / s, h: r.height / s };
+      };
+      setWorldMetrics({
+        width: world.offsetWidth,
+        height: world.offsetHeight,
+        viewportWidth: vw,
+        viewportHeight: vh,
+        root: rel(rootRef.current),
+        columns: columnRefs.current.map(el => rel(el)).filter((r): r is Rect => r !== null),
+      });
+    };
+    measure();
+    const ro = new ResizeObserver(() => measure());
+    ro.observe(world);
+    ro.observe(viewport);
+    return () => ro.disconnect();
+  }, []);
+
+  // 切换空间 / 首次挂载时把世界居中到视口。
+  useLayoutEffect(() => {
+    const world = worldRef.current;
+    const viewport = viewportRef.current;
+    if (!world || !viewport) return;
+    const vw = viewport.clientWidth;
+    const vh = viewport.clientHeight;
+    const s = scaleRef.current;
+    setPanBoth({
+      x: (vw - world.offsetWidth * s) / 2,
+      y: (vh - world.offsetHeight * s) / 2,
+    });
+  }, [space.id]);
+
+  // 滚轮：Ctrl / 触控板捏合 = 缩放；普通滚动（含双指滚动）= 平移。
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      if (e.ctrlKey) {
+        const factor = e.deltaY < 0 ? 1.06 : 1 / 1.06;
+        zoomAt(e.clientX, e.clientY, scaleRef.current * factor);
+      } else {
+        setPanBoth({ x: panRef.current.x - e.deltaX, y: panRef.current.y - e.deltaY });
+      }
+    };
+    viewport.addEventListener("wheel", onWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", onWheel);
+  }, []);
+
+  // 键盘：Ctrl/Cmd + / − / 0 缩放；Space 按住 + 拖拽 = 平移。
+  useEffect(() => {
+    const isEditable = (el: EventTarget | null) => {      if (!(el instanceof HTMLElement)) return false;
+      return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditable(e.target)) return;
+      if (e.ctrlKey || e.metaKey) {
+        if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomAroundCenter(0.1); }
+        else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomAroundCenter(-0.1); }
+        else if (e.key === "0") { e.preventDefault(); setScaleBoth(1); }
+        return;
+      }
+      if (e.code === "Space") {
+        const t = e.target instanceof HTMLElement ? e.target : null;
+        const interactive = t && (t.tagName === "BUTTON" || t.tagName === "A" || t.tagName === "LABEL"
+          || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+        if (interactive || t?.isContentEditable) return;
+        e.preventDefault();
+        spaceHeldRef.current = true;
+        setSpaceDown(true);
+      }
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space") { spaceHeldRef.current = false; setSpaceDown(false); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    return () => { window.removeEventListener("keydown", onKeyDown); window.removeEventListener("keyup", onKeyUp); };
+  }, []);
+
+  // 拖拽结束（含取消）时清理列高亮。
+  useEffect(() => {
+    const clear = () => setDropKey(null);
+    window.addEventListener("dragend", clear);
+    window.addEventListener("drop", clear);
+    return () => { window.removeEventListener("dragend", clear); window.removeEventListener("drop", clear); };
+  }, []);
+
+  // 指针平移：中键 或 Space+左键 拖动。
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const isMiddle = e.button === 1;
+    const isSpaceDrag = e.button === 0 && spaceHeldRef.current;
+    if (!isMiddle && !isSpaceDrag) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, panX: panRef.current.x, panY: panRef.current.y };
+    setDragging(true);
+  };
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    e.preventDefault();
+    setPanBoth({ x: drag.panX + (e.clientX - drag.startX), y: drag.panY + (e.clientY - drag.startY) });
+  };
+  const endPointerDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current || dragRef.current.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    setDragging(false);
+  };
+
+  // 拖拽任务到分支列 / 未分配列。
+  const handleDropTask = (taskId: string, branchId: string | null) => {
+    const task = tasks.find(t => t.id === taskId);
+    if (!task) return;
+    if ((task.spaceModuleId ?? null) === branchId) return;
+    if (branchId) void app.assignTasksToBranch([taskId], space.id, branchId);
+    else void app.updateTask({ ...task, spaceModuleId: null });
+  };
+  const handleMinimapNavigate = (wx: number, wy: number) => {
+    const m = worldMetrics;
+    if (!m) return;
+    const s = scaleRef.current;
+    setPanBoth({ x: m.viewportWidth / 2 - wx * s, y: m.viewportHeight / 2 - wy * s });
+  };
+
   const columns: ({ branch: SpaceModuleV2 | null; tasks: TaskV2[] })[] = [
     ...branches.map(branch => ({ branch, tasks: tasks.filter(t => t.spaceModuleId === branch.id) })),
     ...(unassigned.length > 0 ? [{ branch: null, tasks: unassigned }] : []),
   ];
 
   return (
-    <div className="v2-canvas-scroll">
-      <div className="v2-canvas">
+    <div
+      ref={viewportRef}
+      className="v2-canvas-scroll"
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        touchAction: "none",
+        userSelect: "none",
+        cursor: dragging ? "grabbing" : spaceDown ? "grab" : "default",
+      }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={endPointerDrag}
+      onPointerCancel={endPointerDrag}
+      onMouseDown={event => { if (event.button === 1) event.preventDefault(); }}
+      onAuxClick={event => event.preventDefault()}
+    >
+      <div
+        ref={worldRef}
+        className="v2-canvas"
+        style={{
+          position: "relative",
+          transformOrigin: "0 0",
+          transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})`,
+        }}
+      >
         <div className="v2-canvas-root-wrap">
           <div ref={rootRef} className="v2-canvas-root" onClick={() => app.selectTask(null)}>
             <div className="v2-canvas-root-top">
@@ -189,23 +389,39 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
             {paths.map((d, i) => <path key={i} d={d} fill="none" stroke={connectorColor} strokeWidth={1.5} />)}
             {paths.map((_, i) => {
               const col = columnRefs.current[i];
-              if (!col || !connectorsRef.current) return null;
-              const rect = col.getBoundingClientRect();
-              const connRect = connectorsRef.current.getBoundingClientRect();
-              return <circle key={`dot-${i}`} cx={rect.left - connRect.left + rect.width / 2} cy={rect.top - connRect.top} r={3} fill={connectorColor} />;
+              const root = rootRef.current;
+              if (!col || !root) return null;
+              return <circle key={`dot-${i}`} cx={col.offsetLeft - root.offsetLeft + col.offsetWidth / 2} cy={col.offsetTop - root.offsetTop - root.offsetHeight} r={3} fill={connectorColor} />;
             })}
           </svg>
         </div>
         <div className="v2-canvas-columns">
           {columns.map((column, index) => (
             <BranchColumn key={column.branch?.id ?? "__unassigned"} refEl={el => { columnRefs.current[index] = el; }}
-              column={column} index={index} space={space} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask} />
+              column={column} index={index} space={space} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask}
+              dropActive={dropKey === (column.branch?.id ?? "__unassigned")} onDropKey={setDropKey} onDropTask={handleDropTask} />
           ))}
           <button type="button" className="v2-add-branch" onClick={() => props.onDialog({ kind: "newBranch", spaceId: space.id })}>
             <Plus size={15} /> 添加分支
           </button>
         </div>
       </div>
+      <div style={{
+        position: "absolute", top: 12, left: 12, zIndex: 20,
+        display: "flex", alignItems: "center", gap: 2, padding: 3,
+        background: "var(--card-background)", border: "1px solid var(--card-border)", borderRadius: 9,
+        boxShadow: "0 2px 10px rgba(0,0,0,0.08)",
+      }}>
+        <button type="button" title="缩小（Ctrl+-）" onClick={() => zoomAroundCenter(-0.1)}
+          style={{ width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 6, color: "var(--text-secondary)", fontSize: 16, lineHeight: 1 }}>−</button>
+        <button type="button" title="放大（Ctrl++）" onClick={() => zoomAroundCenter(0.1)}
+          style={{ width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", borderRadius: 6, color: "var(--text-secondary)", fontSize: 16, lineHeight: 1 }}>+</button>
+        <button type="button" title="重置为 100%（Ctrl+0）" onClick={() => setScaleBoth(1)}
+          style={{ height: 24, minWidth: 44, padding: "0 6px", borderRadius: 6, color: "var(--text-secondary)", fontSize: 11, fontVariantNumeric: "tabular-nums" }}>{Math.round(scale * 100)}%</button>
+      </div>
+      {worldMetrics ? (
+        <CanvasMinimap metrics={worldMetrics} scale={scale} pan={pan} onNavigate={handleMinimapNavigate} />
+      ) : null}
     </div>
   );
 }
@@ -217,6 +433,9 @@ function BranchColumn(props: {
   onDialog: (d: Dialog) => void;
   onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void;
   onNewTask: (spaceId?: string | null, branchId?: string | null) => void;
+  dropActive: boolean;
+  onDropKey: (key: string | null) => void;
+  onDropTask: (taskId: string, branchId: string | null) => void;
 }) {
   const app = useApp();
   const { column, index, space } = props;
@@ -227,9 +446,36 @@ function BranchColumn(props: {
     { label: "删除分支", danger: true, onSelect: () => props.onDialog({ kind: "deleteBranch", branch: column.branch! }) },
   ] : [];
 
+  const dropKey = column.branch?.id ?? "__unassigned";
+  const handleDragOver = (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    props.onDropKey(dropKey);
+  };
+  const handleDragLeave = (e: React.DragEvent<HTMLElement>) => {
+    if (!e.currentTarget.contains(e.relatedTarget as Node)) props.onDropKey(null);
+  };
+  const handleDrop = (e: React.DragEvent<HTMLElement>) => {
+    e.preventDefault();
+    props.onDropKey(null);
+    const taskId = e.dataTransfer.getData("text/plain");
+    if (taskId) props.onDropTask(taskId, column.branch?.id ?? null);
+  };
+
   return (
-    <div className="v2-branch-column" style={{ background: `color-mix(in srgb, ${color} 6%, transparent)` }}>
-      <div ref={props.refEl} className="v2-branch-head">
+    <div
+      className="v2-branch-column"
+      style={{
+        background: `color-mix(in srgb, ${color} ${props.dropActive ? 14 : 6}%, transparent)`,
+        outline: props.dropActive ? `1.5px solid ${color}` : "1.5px solid transparent",
+        outlineOffset: -1,
+        transition: "background 0.15s ease-out, outline-color 0.15s ease-out",
+      }}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      <div ref={props.refEl} className="v2-branch-head" onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>
         <div className="v2-branch-head-bar" style={{ background: color }} />
         <div className="v2-branch-head-row">
           <span className="v2-branch-index" style={{ color }}>{column.branch ? String(index + 1).padStart(2, "0") : "未"}</span>
@@ -241,16 +487,27 @@ function BranchColumn(props: {
         <div className="v2-branch-count">{doneCount}/{column.tasks.length} 完成</div>
       </div>
       <div className="v2-branch-tasks">
-        {column.tasks.map(task => <MiniTaskCard key={task.id} task={task} />)}
+        {column.tasks.map(task => (
+          <MiniTaskCard key={task.id} task={task}
+            onDragStart={e => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; }}
+            onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} />
+        ))}
       </div>
       {column.branch ? (
-        <button type="button" className="v2-add-task" onClick={() => props.onDialog({ kind: "branchAddTask", spaceId: space.id, branchId: column.branch!.id })}>＋ 添加任务</button>
+        <button type="button" className="v2-add-task" onClick={() => props.onDialog({ kind: "branchAddTask", spaceId: space.id, branchId: column.branch!.id })}
+          onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop}>＋ 添加任务</button>
       ) : null}
     </div>
   );
 }
 
-function MiniTaskCard(props: { task: TaskV2 }) {
+function MiniTaskCard(props: {
+  task: TaskV2;
+  onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
+  onDrop?: (e: React.DragEvent<HTMLDivElement>) => void;
+}) {
   const app = useApp();
   const task = props.task;
   const done = task.status === "已完成";
@@ -260,6 +517,11 @@ function MiniTaskCard(props: { task: TaskV2 }) {
       className={`v2-mini-card${app.selectedTaskId === task.id ? " selected" : ""}`}
       onClick={() => app.selectTask(task.id)}
       onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}
+      draggable
+      onDragStart={props.onDragStart}
+      onDragOver={props.onDragOver}
+      onDragLeave={props.onDragLeave}
+      onDrop={props.onDrop}
     >
       <div className="v2-mini-card-top">
         <span className={`v2-mini-card-title${done ? " done" : ""}`}>{task.title}</span>
@@ -350,6 +612,86 @@ function ListView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d: 
           </div>
         </section>
       ) : null}
+    </div>
+  );
+}
+
+// ── 画布全览（minimap）──
+
+interface Rect { x: number; y: number; w: number; h: number; }
+interface WorldMetrics {
+  width: number; height: number;
+  viewportWidth: number; viewportHeight: number;
+  root: Rect | null; columns: Rect[];
+}
+
+function clampScale(value: number): number { return Math.min(1.6, Math.max(0.5, value)); }
+
+/** 右下角小地图：以逻辑坐标绘制根卡与分支列的缩略轮廓，并标出当前视口。 */
+function CanvasMinimap(props: {
+  metrics: WorldMetrics;
+  scale: number;
+  pan: { x: number; y: number };
+  onNavigate: (x: number, y: number) => void;
+}) {
+  const elRef = useRef<HTMLDivElement>(null);
+  const dragRef = useRef<{ pointerId: number } | null>(null);
+  const { metrics, scale, pan } = props;
+  const drawW = 130;
+  const drawH = 76;
+  const pad = Math.max(30, Math.min(metrics.width, metrics.height) * 0.12);
+  const worldRect = { x: -pad, y: -pad, w: metrics.width + pad * 2, h: metrics.height + pad * 2 };
+  const mapScale = Math.min(drawW / worldRect.w, drawH / worldRect.h);
+  const mapRect = (r: Rect): Rect => ({ x: (r.x - worldRect.x) * mapScale, y: (r.y - worldRect.y) * mapScale, w: r.w * mapScale, h: r.h * mapScale });
+  const vp = mapRect({ x: -pan.x / scale, y: -pan.y / scale, w: metrics.viewportWidth / scale, h: metrics.viewportHeight / scale });
+  const root = metrics.root ? mapRect(metrics.root) : null;
+  const cols = metrics.columns.map(mapRect);
+
+  const navigate = (clientX: number, clientY: number) => {
+    const el = elRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const mx = clientX - rect.left - 10;
+    const my = clientY - rect.top - 10;
+    props.onNavigate(worldRect.x + mx / mapScale, worldRect.y + my / mapScale);
+  };
+
+  return (
+    <div
+      ref={elRef}
+      title="画布全览：点击或拖动可定位视口"
+      style={{
+        position: "absolute", right: 16, bottom: 16, zIndex: 20,
+        width: 150, height: 96, padding: 10,
+        background: "var(--card-background)", border: "1px solid var(--card-border)",
+        borderRadius: 10, boxShadow: "0 4px 14px rgba(0,0,0,0.12)",
+        cursor: "crosshair", touchAction: "none",
+      }}
+      onPointerDown={e => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragRef.current = { pointerId: e.pointerId };
+        navigate(e.clientX, e.clientY);
+      }}
+      onPointerMove={e => { if (dragRef.current?.pointerId === e.pointerId) navigate(e.clientX, e.clientY); }}
+      onPointerUp={e => { if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null; }}
+      onPointerCancel={e => { if (dragRef.current?.pointerId === e.pointerId) dragRef.current = null; }}
+    >
+      <div style={{ position: "relative", width: drawW, height: drawH, overflow: "hidden" }}>
+        {root ? <div style={{ position: "absolute", left: root.x, top: root.y, width: root.w, height: root.h, borderRadius: 2, background: "var(--accent)", opacity: 0.42 }} /> : null}
+        {cols.map((c, i) => (
+          <div key={i} style={{
+            position: "absolute", left: c.x, top: c.y, width: c.w, height: c.h, borderRadius: 2,
+            background: i === cols.length - 1 ? "var(--text-tertiary)" : "var(--accent)",
+            opacity: i === cols.length - 1 ? 0.28 : 0.3,
+          }} />
+        ))}
+        <div style={{
+          position: "absolute", left: vp.x, top: vp.y, width: vp.w, height: vp.h, borderRadius: 3,
+          border: "1.5px solid var(--accent)", background: "color-mix(in srgb, var(--accent) 10%, transparent)",
+        }} />
+      </div>
     </div>
   );
 }

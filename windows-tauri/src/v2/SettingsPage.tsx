@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { invoke } from "@tauri-apps/api/core";
 import { useApp } from "./store";
-import { themePresets, type ThemeSetting } from "./theme";
+import { themePresets } from "./theme";
 import { lanSyncService } from "../services/lanSyncService";
 import { localLanServerService, localNetworkService } from "../services/localNetworkService";
+import { getDeviceIdentity } from "../services/seqraRequest";
 import type { LocalLanServerStatus } from "../types";
 import { PrimaryButton, SecondaryButton } from "./ui";
+
+const autoBackupKey = "seqra.v2.autoBackup";
+const backupRetentionKey = "seqra.v2.backupRetention";
 
 export function SettingsPage() {
   const app = useApp();
@@ -13,10 +18,11 @@ export function SettingsPage() {
     <div className="v2-page"><div className="v2-page-inner v2-settings">
       <AppearanceSection />
       <TaskSection />
+      <BackupSection />
       <SyncSection />
       <section className="v2-panel-card v2-settings-section">
         <h3 className="v2-context-heading">关于</h3>
-        <div className="v2-settings-row"><span className="v2-settings-label">序格 Seqra</span><span className="v2-settings-detail">Windows 2.0 · 与 macOS 2.0 同一产品标准</span></div>
+        <div className="v2-settings-row"><span className="v2-settings-label">序格 Seqra</span><span className="v2-settings-detail">Windows 2.2.1 · 与 macOS 2.2.1 同一产品标准</span></div>
       </section>
     </div></div>
   );
@@ -24,36 +30,20 @@ export function SettingsPage() {
 
 function AppearanceSection() {
   const app = useApp();
-  const [draft, setDraft] = useState<ThemeSetting>(app.theme);
-  useEffect(() => setDraft(app.theme), [app.theme]);
-
-  const update = (patch: Partial<ThemeSetting>) => {
-    const next = { ...draft, ...patch, presetId: patch.presetId ?? "custom" };
-    setDraft(next);
-    app.setTheme(next);
+  const [reduceMotion, setReduceMotion] = useState(() => window.localStorage.getItem("seqra.v2.reduceMotion") === "true");
+  const toggleReduceMotion = (enabled: boolean) => {
+    setReduceMotion(enabled);
+    window.localStorage.setItem("seqra.v2.reduceMotion", String(enabled));
+    document.documentElement.dataset.reduceMotion = enabled ? "true" : "false";
   };
-  const hexField = (key: "accent" | "background" | "foreground", label: string) => (
-    <div className="v2-color-slot">
-      <span className="v2-color-dot" style={{ background: draft[key] }} />
-      <span className="v2-color-name">{label}</span>
-      <input className="v2-input v2-hex-input" value={draft[key]}
-        onChange={event => {
-          const value = event.target.value;
-          setDraft(current => ({ ...current, [key]: value }));
-          if (/^#[0-9a-fA-F]{6}$/.test(value)) app.setTheme({ ...draft, [key]: value, presetId: "custom" });
-        }} />
-      <input type="color" className="v2-color-picker" value={draft[key]} onChange={event => update({ [key]: event.target.value })} />
-    </div>
-  );
-
   return (
     <section className="v2-panel-card v2-settings-section">
       <h3 className="v2-context-heading">外观</h3>
       <div className="v2-preset-grid">
         {themePresets.map(preset => (
           <button key={preset.id} type="button"
-            className={`v2-preset-card${draft.presetId === preset.id ? " selected" : ""}`}
-            onClick={() => update({ accent: preset.accent, background: preset.background, foreground: preset.foreground, presetId: preset.id })}>
+            className={`v2-preset-card${app.theme.presetId === preset.id ? " selected" : ""}`}
+            onClick={() => app.setTheme({ presetId: preset.id, accent: preset.accent, background: preset.background, foreground: preset.foreground })}>
             <span className="v2-preset-swatches">
               <span style={{ background: preset.accent }} /><span style={{ background: preset.background }} /><span style={{ background: preset.foreground }} />
             </span>
@@ -61,9 +51,13 @@ function AppearanceSection() {
           </button>
         ))}
       </div>
-      {hexField("accent", "主题色")}
-      {hexField("background", "背景色")}
-      {hexField("foreground", "前景色")}
+      <div className="v2-settings-row">
+        <span className="v2-settings-label">减弱动效</span>
+        <label className="v2-toggle">
+          <input type="checkbox" checked={reduceMotion} onChange={event => toggleReduceMotion(event.target.checked)} />
+          <span className="v2-toggle-track" />
+        </label>
+      </div>
     </section>
   );
 }
@@ -81,39 +75,147 @@ function TaskSection() {
   );
 }
 
+interface BackupInfo { fileName: string; path: string; fileSize: number; createdAt: string; }
+
+/** 数据与备份 — mirrors the macOS SettingsView backup section. */
+function BackupSection() {
+  const app = useApp();
+  const [autoBackup, setAutoBackup] = useState(() => window.localStorage.getItem(autoBackupKey) !== "false");
+  const [retention, setRetention] = useState(() => {
+    const parsed = Number(window.localStorage.getItem(backupRetentionKey));
+    return Number.isFinite(parsed) && parsed >= 1 && parsed <= 60 ? parsed : 14;
+  });
+  const [backups, setBackups] = useState<BackupInfo[]>([]);
+  const [running, setRunning] = useState(false);
+  const [restoring, setRestoring] = useState<string | null>(null);
+
+  const refresh = () => { invoke<BackupInfo[]>("list_backups").then(setBackups).catch(() => undefined); };
+  useEffect(() => { refresh(); }, []);
+
+  const toggleAuto = (enabled: boolean) => {
+    setAutoBackup(enabled);
+    window.localStorage.setItem(autoBackupKey, String(enabled));
+    if (enabled) invoke("run_daily_backup_if_needed").then(refresh).catch(() => undefined);
+  };
+  const changeRetention = (value: number) => {
+    const clamped = Math.min(60, Math.max(1, value || 14));
+    setRetention(clamped);
+    window.localStorage.setItem(backupRetentionKey, String(clamped));
+  };
+  const createBackup = async () => {
+    setRunning(true);
+    try {
+      await invoke<BackupInfo>("create_manual_backup");
+      app.showToast("已创建备份");
+      refresh();
+    } catch (err) {
+      app.showToast(`备份失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    } finally { setRunning(false); }
+  };
+  const restore = async (backup: BackupInfo) => {
+    if (!window.confirm(`确认用备份「${backup.fileName}」恢复数据？恢复前会先自动备份当前数据。`)) return;
+    setRestoring(backup.path);
+    try {
+      if (backup.fileName.startsWith("seqra-v2-")) {
+        await invoke("restore_v2_backup", { backupPath: backup.path });
+        app.showToast("已恢复 2.0 数据，请重启应用查看", "error");
+      } else {
+        await invoke("restore_sqlite_backup", { backupPath: backup.path });
+        app.showToast("已恢复数据，请重启应用查看", "error");
+      }
+      refresh();
+    } catch (err) {
+      app.showToast(`恢复失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    } finally { setRestoring(null); }
+  };
+
+  return (
+    <section className="v2-panel-card v2-settings-section">
+      <h3 className="v2-context-heading">数据与备份</h3>
+      <div className="v2-settings-row">
+        <span className="v2-settings-label">自动每日备份</span>
+        <label className="v2-toggle">
+          <input type="checkbox" checked={autoBackup} onChange={event => toggleAuto(event.target.checked)} />
+          <span className="v2-toggle-track" />
+        </label>
+      </div>
+      <div className="v2-settings-row">
+        <span className="v2-settings-label">保留备份数量</span>
+        <input className="v2-input v2-settings-port" type="number" min={1} max={60} value={retention}
+          onChange={event => changeRetention(Number(event.target.value))} />
+        <span className="v2-settings-detail">1–60 份</span>
+      </div>
+      <div className="v2-settings-row v2-settings-actions">
+        <PrimaryButton onClick={() => void createBackup()} disabled={running}>{running ? "备份中…" : "立即备份"}</PrimaryButton>
+      </div>
+      {backups.length > 0 ? (
+        <div className="v2-backup-list">
+          {backups.slice(0, 10).map(backup => (
+            <div key={backup.path} className="v2-backup-row">
+              <span className="v2-backup-name">{backup.fileName}</span>
+              <span className="v2-backup-meta">{new Date(backup.createdAt).toLocaleString("zh-CN")} · {(backup.fileSize / 1024).toFixed(0)} KB</span>
+              <SecondaryButton height={24} onClick={() => void restore(backup)} disabled={restoring === backup.path}>恢复</SecondaryButton>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function SyncSection() {
   const app = useApp();
   const [host, setHost] = useState(app.lanConfig.host);
   const [port, setPort] = useState(app.lanConfig.port);
+  const [pairCode, setPairCode] = useState("");
+  const [pairing, setPairing] = useState(false);
   const [serverStatus, setServerStatus] = useState<LocalLanServerStatus | null>(null);
   const [networkUrl, setNetworkUrl] = useState<string | null>(null);
+  const [qrPayload, setQrPayload] = useState<string | null>(null);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
   const [testing, setTesting] = useState(false);
 
   useEffect(() => { localLanServerService.status().then(setServerStatus).catch(() => undefined); }, []);
 
-  const save = () => { app.saveLanConfig({ host, port }); app.showToast("已保存 LAN 服务器地址"); };
+  const save = () => { app.saveLanConfig({ host, port, deviceId: app.lanConfig.deviceId }); app.showToast("已保存 LAN 服务器地址"); };
   const test = async () => {
     setTesting(true);
     try {
-      const config = app.lanConfig;
       await lanSyncService.checkHealth({ host, port });
-      app.saveLanConfig({ host, port });
+      app.saveLanConfig({ host, port, deviceId: app.lanConfig.deviceId });
       app.showToast("LAN 服务器连接成功");
-      void config;
     } catch (err) {
       app.showToast(`连接失败: ${err instanceof Error ? err.message : String(err)}`, "error");
     } finally { setTesting(false); }
+  };
+  const pairRemote = async () => {
+    if (!pairCode.trim()) { app.showToast("请输入配对码", "error"); return; }
+    setPairing(true);
+    try {
+      const identity = await getDeviceIdentity();
+      const result = await lanSyncService.pairWithCode({ host, port }, pairCode, identity.publicKeyRawBase64);
+      app.saveLanConfig({ host, port, deviceId: result.deviceId });
+      setPairCode("");
+      app.showToast("配对成功，后续同步将使用设备签名");
+    } catch (err) {
+      app.showToast(`配对失败: ${err instanceof Error ? err.message : String(err)}`, "error");
+    } finally { setPairing(false); }
   };
   const toggleServer = async () => {
     try {
       if (serverStatus?.running) {
         setServerStatus(await localLanServerService.stop());
         setNetworkUrl(null);
+        setQrPayload(null);
+        setPairingCode(null);
       } else {
         const status = await localLanServerService.start();
         setServerStatus(status);
         const info = await localNetworkService.discover(3100);
         setNetworkUrl(info.resolvedServerUrl);
+        const pairing = await lanSyncService.generatePairing(`http://127.0.0.1:3100`, info.resolvedServerUrl);
+        setQrPayload(pairing.qrPayload);
+        setPairingCode(pairing.pairingCode);
       }
     } catch (err) {
       app.showToast(`LAN 服务操作失败: ${err instanceof Error ? err.message : String(err)}`, "error");
@@ -135,14 +237,22 @@ function SyncSection() {
         <PrimaryButton onClick={() => void app.syncPush()} disabled={app.syncing}>推送</PrimaryButton>
       </div>
       <div className="v2-settings-row">
+        <span className="v2-settings-label">配对码</span>
+        <input className="v2-input v2-settings-input v2-pair-code-input" placeholder="6 位配对码（由 Mac 端生成）" value={pairCode} onChange={event => setPairCode(event.target.value)} />
+        <SecondaryButton onClick={() => void pairRemote()} disabled={pairing}>{pairing ? "配对中…" : "配对 Mac 端"}</SecondaryButton>
+      </div>
+      {app.lanConfig.deviceId ? (
+        <div className="v2-settings-row"><span className="v2-settings-label">已配对</span><span className="v2-settings-detail">本机已注册为可信设备，同步请求使用设备签名</span></div>
+      ) : null}
+      <div className="v2-settings-row">
         <span className="v2-settings-label">本机 LAN 服务</span>
         <span className="v2-settings-detail">{serverStatus?.running ? `运行中 · 端口 ${serverStatus.port}` : "未运行"}</span>
         <SecondaryButton onClick={() => void toggleServer()}>{serverStatus?.running ? "停止服务" : "启动服务"}</SecondaryButton>
       </div>
-      {serverStatus?.running && networkUrl ? (
+      {serverStatus?.running && qrPayload ? (
         <div className="v2-settings-row v2-qr-row">
-          <QRCodeSVG value={networkUrl} size={96} />
-          <span className="v2-settings-detail">手机端 Seqra 扫码或输入地址连接：{networkUrl}</span>
+          <QRCodeSVG value={qrPayload} size={96} />
+          <span className="v2-settings-detail">手机端 Seqra 扫码配对{pairingCode ? ` · 配对码 ${pairingCode}` : ""}（2 分钟内有效）</span>
         </div>
       ) : null}
       {app.lastSyncAt ? <div className="v2-settings-row"><span className="v2-settings-label">上次同步</span><span className="v2-settings-detail">{new Date(app.lastSyncAt).toLocaleString("zh-CN")}</span></div> : null}

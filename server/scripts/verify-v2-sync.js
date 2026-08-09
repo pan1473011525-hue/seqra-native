@@ -55,6 +55,7 @@ async function run() {
             space_module_id: ids.module,
             parent_task_id: ids.task,
             step_order: 10,
+            started_at: "2026-07-16T08:00:00.000Z",
             start_date: "2026-07-16",
             due_date: "2026-07-16",
             version: 1,
@@ -135,13 +136,15 @@ async function run() {
       body: JSON.stringify({
         syncProtocolVersion: 3,
         deviceId: "verification-device",
-        tasks: [{ id: ids.step, status: "已完成", version: 1 }],
+        tasks: [{ id: ids.step, status: "已完成", completed_at: "2026-07-16T09:30:00.000Z", version: 1 }],
       }),
     });
     assert.equal(completeStep.status, 200);
     const completeStepPayload = await completeStep.json();
     assert.equal(completeStepPayload.data.accepted.length, 1);
     assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.step).status, "已完成");
+    assert.equal(db.prepare("SELECT started_at FROM tasks WHERE id = ?").pluck().get(ids.step), "2026-07-16T08:00:00.000Z");
+    assert.equal(db.prepare("SELECT completed_at FROM tasks WHERE id = ?").pluck().get(ids.step), "2026-07-16T09:30:00.000Z");
     assert.equal(db.prepare("SELECT status FROM tasks WHERE id = ?").get(ids.task).status, "推进中");
 
     // A phone must send the last server version, not an incremented local

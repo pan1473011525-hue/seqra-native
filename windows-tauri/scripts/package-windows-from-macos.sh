@@ -1,4 +1,13 @@
 #!/usr/bin/env bash
+# Cross-package the Windows Seqra client (portable exe + NSIS installer) from macOS.
+#
+# Known macOS quirk: NSIS (makensis) crashes with `std::bad_alloc` when the
+# generated installer.nsi embeds non-ASCII (e.g. Chinese) absolute paths — which
+# happens whenever this repo lives under a path like /Users/x/工作快速排期.
+# Workaround: build inside an ASCII mirror directory (~/seqra-build) so Tauri
+# emits pure-ASCII paths, then copy the artifacts back. makensis itself must be
+# NSIS 3.11 invoked through the python launcher at ~/.homebrew/bin/makensis
+# (3.12 and plain exec crash on this host; the wrapper is installed separately).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -44,6 +53,8 @@ Install route on macOS:
   2. Install LLVM with llvm-rc and lld, for example the official macOS Apple Silicon LLVM archive.
   3. rustup target add x86_64-pc-windows-msvc
   4. cargo install --locked cargo-xwin
+  5. NSIS 3.11 + python launcher wrapper at ~/.homebrew/bin/makensis (see
+     docs/Seqra-Windows-vs-Mac-Audit-Report.md §8, "NSIS 交叉打包修复")
 
 Then rerun:
   npm run dist:win:mac-cross
@@ -51,9 +62,36 @@ EOF
   exit 1
 fi
 
-cd "$APP"
+# ── ASCII mirror (NSIS crashes on non-ASCII paths in installer.nsi) ──────
+needs_ascii_mirror() {
+  printf '%s' "$1" | LC_ALL=C grep -q '[^ -~]'
+}
+BUILD_APP="$APP"
+if needs_ascii_mirror "$ROOT"; then
+  ASCII_ROOT="${ASCII_ROOT:-$HOME/seqra-build}"
+  MIRROR="$ASCII_ROOT/windows-tauri"
+  echo "[pack] project path contains non-ASCII chars -> building in ASCII mirror: $MIRROR"
+  mkdir -p "$ASCII_ROOT"
+  if [[ ! -d "$MIRROR" ]]; then
+    # APFS clone (copy-on-write, fast); fall back to plain copy elsewhere.
+    cp -cR "$APP" "$MIRROR" 2>/dev/null || cp -R "$APP" "$MIRROR"
+  else
+    rsync -a --delete --exclude '.git' "$APP/" "$MIRROR/"
+  fi
+  # prepare-lan-server-runtime.sh (run inside the mirror) syncs $ROOT/server
+  # into the embedded LAN server copy, so the shared server sources must be
+  # mirrored too.
+  if [[ -d "$ROOT/server" ]]; then
+    rsync -a --delete \
+      --exclude '.git' --exclude node_modules --exclude data --exclude '.DS_Store' \
+      "$ROOT/server/" "$ASCII_ROOT/server/"
+  fi
+  BUILD_APP="$MIRROR"
+fi
+
+cd "$BUILD_APP"
 npm install
-"$APP/scripts/prepare-lan-server-runtime.sh"
+"$BUILD_APP/scripts/prepare-lan-server-runtime.sh"
 rustup target add "$TARGET"
 
 # Tauri production build: the configured NSIS target creates the installer;
@@ -67,7 +105,7 @@ TAURI_BUILD_STATUS=$?
 set -e
 
 # Tauri places the production exe at the target root
-TAURI_EXE="$APP/src-tauri/target/$TARGET/release/seqra-windows-tauri.exe"
+TAURI_EXE="$BUILD_APP/src-tauri/target/$TARGET/release/seqra-windows-tauri.exe"
 
 if [[ ! -f "$TAURI_EXE" ]]; then
   echo "No Tauri production exe found: $TAURI_EXE" >&2
@@ -79,7 +117,7 @@ PORTABLE="$PACKAGE_DIR/Seqra-$VERSION-windows-portable.exe"
 cp -f "$TAURI_EXE" "$PORTABLE"
 echo "Copied portable: $PORTABLE"
 
-NSIS_DIR="$APP/src-tauri/target/$TARGET/release/bundle/nsis"
+NSIS_DIR="$BUILD_APP/src-tauri/target/$TARGET/release/bundle/nsis"
 NSIS_ARTIFACT="$NSIS_DIR/Seqra_${VERSION}_x64-setup.exe"
 if [[ ! -f "$NSIS_ARTIFACT" ]]; then
   echo "Tauri build completed, but no $VERSION NSIS installer was found under $NSIS_DIR" >&2

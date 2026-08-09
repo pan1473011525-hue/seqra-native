@@ -1,4 +1,5 @@
 import type { DailyTaskPlacement, LanPairingInfo, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, SyncRejectedTask, TaskPriority, TaskStatus } from "../types";
+import { getDeviceIdentity, seqraFetch } from "./seqraRequest";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -94,6 +95,7 @@ export const lanSyncService = {
       return {
         host: typeof parsed.host === "string" ? parsed.host : "",
         port: typeof parsed.port === "string" ? parsed.port : "3100",
+        deviceId: typeof parsed.deviceId === "string" && parsed.deviceId ? parsed.deviceId : undefined,
       };
     } catch {
       return { host: "", port: "3100" };
@@ -102,13 +104,14 @@ export const lanSyncService = {
 
   saveConfig(config: LanSyncConfig): LanSyncConfig {
     const normalized = normalizeConfig(config);
-    window.localStorage.setItem(configStorageKey, JSON.stringify(normalized));
-    return normalized;
+    const stored: LanSyncConfig = { ...normalized, deviceId: config.deviceId };
+    window.localStorage.setItem(configStorageKey, JSON.stringify(stored));
+    return stored;
   },
 
   async checkHealth(config: LanSyncConfig): Promise<LanSyncHealth> {
     const baseUrl = buildBaseUrl(config);
-    const health = await requestJson<LanSyncHealth>(`${baseUrl}/health`);
+    const health = await requestJson<LanSyncHealth>(`${baseUrl}/health`, undefined, config.deviceId);
     if (!health.ok) throw new Error("健康检查响应 ok 不为 true");
     if (health.service && health.service !== expectedService) {
       throw new Error(`服务不匹配: ${health.service}`);
@@ -118,7 +121,7 @@ export const lanSyncService = {
 
   async pullPlannerData(config: LanSyncConfig): Promise<LanSyncPullResult> {
     const baseUrl = buildBaseUrl(config);
-    const response = await requestJson<ApiResponse<ServerTaskDTO[]>>(`${baseUrl}/api/v1/tasks?includeDeleted=1`);
+    const response = await requestJson<ApiResponse<ServerTaskDTO[]>>(`${baseUrl}/api/v1/tasks?includeDeleted=1`, undefined, config.deviceId);
     if (!response.ok || !Array.isArray(response.data)) {
       throw new Error(response.error?.message ?? "任务响应结构不匹配");
     }
@@ -144,18 +147,19 @@ export const lanSyncService = {
 
   async pushPlannerData(config: LanSyncConfig, data: PlannerData): Promise<LanSyncPushResult> {
     const baseUrl = buildBaseUrl(config);
+    const deviceId = config.deviceId ?? (await getDeviceIdentity()).deviceId;
     const response = await requestJson<ApiResponse<SyncPushResponse>>(`${baseUrl}/api/v1/sync/push`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         platform: "windows",
-        deviceId: "windows-tauri",
+        deviceId,
         userId: "local_user",
         // Only locally pending work is eligible for this client push. Sending already
         // synced tasks would make the server advance versions without a user change.
         tasks: data.tasks.filter((task) => task.syncStatus === "syncing").map(toServerTask),
       }),
-    });
+    }, config.deviceId);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "推送响应结构不匹配");
     }
@@ -179,7 +183,7 @@ export const lanSyncService = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date, task_id: taskId }),
-    });
+    }, config.deviceId);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "今日任务同步响应结构不匹配");
     }
@@ -190,7 +194,7 @@ export const lanSyncService = {
     const baseUrl = buildBaseUrl(config);
     const response = await requestJson<ApiResponse<ServerDailyPlacementDTO>>(`${baseUrl}/api/v1/daily-task-placements/${encodeURIComponent(placementId)}`, {
       method: "DELETE",
-    });
+    }, config.deviceId);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "今日任务移除同步响应结构不匹配");
     }
@@ -214,6 +218,33 @@ export const lanSyncService = {
       qrPayload: data.qrPayload,
       expiresAt: data.expiresAt,
     };
+  },
+
+  /**
+   * Pairs this desktop with a *remote* Seqra server (e.g. the macOS host):
+   * submits the pairing code the remote showed plus this machine's P-256
+   * public key, and returns the device id the remote assigned for signing.
+   */
+  async pairWithCode(config: LanSyncConfig, pairingCode: string, publicKey: string): Promise<{ deviceId: string }> {
+    const baseUrl = buildBaseUrl(config);
+    const response = await requestJson<ApiResponse<{ deviceId: string; serverURL?: string; pairedAt?: string }>>(
+      `${baseUrl}/api/v1/pairing/verify`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          pairingCode: pairingCode.trim(),
+          deviceName: "Windows 电脑",
+          platform: "windows",
+          publicKey,
+          publicKeyFormat: "p256-raw",
+        }),
+      },
+    );
+    if (!response.ok || !response.data?.deviceId) {
+      throw new Error(response.error?.message ?? "配对失败");
+    }
+    return { deviceId: response.data.deviceId };
   },
 };
 
@@ -248,11 +279,11 @@ function normalizeServerUrl(value: string): string {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+async function requestJson<T>(url: string, init?: RequestInit, deviceId?: string): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 7000);
   try {
-    const response = await fetch(url, { ...init, signal: controller.signal });
+    const response = await seqraFetch(url, { ...init, signal: controller.signal, deviceId });
     const text = await response.text();
     const body = text ? JSON.parse(text) as T : ({} as T);
     if (!response.ok) {

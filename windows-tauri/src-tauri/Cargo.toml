@@ -1,6 +1,6 @@
 [package]
 name = "seqra-windows-tauri"
-version = "2.0.1"
+version = "2.2.1"
 description = "序格 Seqra Windows Tauri client"
 authors = ["Seqra"]
 edition = "2021"
@@ -21,6 +21,13 @@ tauri-plugin-dialog = "2"
 rusqlite = { version = "0.32", features = ["bundled"] }
 uuid = { version = "1", features = ["v4"] }
 chrono = "0.4"
+
+# Seqra device identity + P-256 ECDSA request signing (server/src/security.js)
+base64 = "0.22"
+p256 = { version = "0.13", features = ["ecdsa"] }
+ecdsa = { version = "0.16", features = ["der"] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = "0.10"
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]

@@ -44,9 +44,11 @@ export function Segmented<T extends string>(props: { options: { value: T; label:
   );
 }
 
-export function StatCard(props: { label: string; value: string; unit?: string; trend?: string; trendKind?: "up" | "down" | "plain" | "warn"; bars?: number[]; barColor?: string }) {
+export function StatCard(props: { label: string; value: string; unit?: string; trend?: string; trendKind?: "up" | "down" | "plain" | "warn"; bars?: number[]; barColor?: string; onClick?: () => void }) {
   return (
-    <div className="v2-stat-card">
+    <div className={`v2-stat-card${props.onClick ? " clickable" : ""}`} role={props.onClick ? "button" : undefined} tabIndex={props.onClick ? 0 : undefined}
+      onClick={props.onClick}
+      onKeyDown={props.onClick ? event => { if (event.key === "Enter") props.onClick?.(); } : undefined}>
       <div className="v2-stat-label">{props.label}</div>
       <div className="v2-stat-value">{props.value}{props.unit ? <span className="v2-stat-unit">{props.unit}</span> : null}</div>
       <div className="v2-stat-foot">

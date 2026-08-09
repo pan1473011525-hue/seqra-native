@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, ClipboardCopy } from "lucide-react";
 import { useApp } from "./store";
 import { cycleRange, isCurrentCycle, isOverdue, shiftCycle, todayStr, type CycleMode } from "./dates";
-import { semanticColors, spaceColor } from "./theme";
+import { priorityColor, semanticColors, spaceColor } from "./theme";
 import { PrimaryButton, ProgressBar, SecondaryButton, Segmented, StatCard } from "./ui";
 
 const modeLabels: { value: CycleMode; label: string }[] = [
@@ -19,6 +19,7 @@ export function DataPage() {
   const range = cycleRange(mode, anchor);
   const current = isCurrentCycle(mode, anchor);
   const [report, setReport] = useState<string | null>(null);
+  const [popoverKind, setPopoverKind] = useState<null | "total" | "done" | "overdue">(null);
 
   const tasks = useMemo(() => app.executionTasks.filter(t => t.start <= range.end && t.end >= range.start), [app.executionTasks, range.start, range.end]);
   const done = tasks.filter(t => t.status === "已完成");
@@ -62,10 +63,10 @@ export function DataPage() {
       </div>
 
       <div className="v2-stat-grid">
-        <StatCard label="任务总数" value={`${tasks.length}`} />
-        <StatCard label="已完成" value={`${done.length}`} />
-        <StatCard label="完成率" value={`${Math.round(rate * 100)}`} unit="%" trend={rate >= 0.6 ? "进展良好" : "继续加油"} trendKind={rate >= 0.6 ? "up" : "warn"} />
-        <StatCard label="逾期" value={`${overdue.length}`} trendKind={overdue.length > 0 ? "warn" : "plain"} />
+        <StatCard label="任务总数" value={`${tasks.length}`} onClick={() => setPopoverKind("total")} />
+        <StatCard label="已完成" value={`${done.length}`} onClick={() => setPopoverKind("done")} />
+        <StatCard label="完成率" value={`${Math.round(rate * 100)}`} unit="%" trend={rate >= 0.6 ? "进展良好" : "继续加油"} trendKind={rate >= 0.6 ? "up" : "warn"} onClick={() => setPopoverKind("done")} />
+        <StatCard label="逾期" value={`${overdue.length}`} trendKind={overdue.length > 0 ? "warn" : "plain"} onClick={() => setPopoverKind("overdue")} />
       </div>
 
       <div className="v2-panel-card v2-data-card">
@@ -115,6 +116,26 @@ export function DataPage() {
         </div>
         {report ? <pre className="v2-report-text">{report}</pre> : <div className="v2-panel-empty">点击「生成汇报」产出本期纯文本总结。</div>}
       </div>
+
+      {popoverKind ? (
+        <div className="v2-stat-popover-backdrop" onMouseDown={() => setPopoverKind(null)}>
+          <div className="v2-stat-popover" onMouseDown={event => event.stopPropagation()}>
+            <div className="v2-stat-popover-head">{popoverKind === "total" ? "全部任务" : popoverKind === "done" ? "已完成任务" : "逾期任务"}</div>
+            <div className="v2-stat-popover-list">
+              {(popoverKind === "total" ? tasks : popoverKind === "done" ? done : overdue).length === 0 ? (
+                <div className="v2-panel-empty">无任务</div>
+              ) : (popoverKind === "total" ? tasks : popoverKind === "done" ? done : overdue).map(task => (
+                <button key={task.id} type="button" className="v2-stat-popover-row"
+                  onClick={() => { app.navigate("task"); app.selectTask(task.id); setPopoverKind(null); }}>
+                  <span className="v2-dot" style={{ background: priorityColor(task.priority) }} />
+                  <span className="v2-stat-popover-title">{task.title}</span>
+                  <span className="v2-stat-popover-meta">{task.status} · {task.end}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div></div>
   );
 }

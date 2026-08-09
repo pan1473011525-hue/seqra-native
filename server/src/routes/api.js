@@ -196,7 +196,7 @@ router.get("/api/v1/tasks", (req, res) => {
       SELECT id, title, description, status, priority, note_color,
              owner_id, owner_name, project_id, space_module_id, cycle_id, parent_task_id, step_order, start_date, due_date,
              created_at, updated_at, deleted_at, version, last_modified_by,
-             sync_status, sort_order
+             sync_status, sort_order, started_at, completed_at
       FROM tasks
       ${where}
       ORDER BY updated_at DESC, sort_order ASC
@@ -415,6 +415,8 @@ router.post("/api/v1/tasks", (req, res) => {
   const description = (req.body.description || "").trim();
   const projectId = (req.body.project_id || "").trim() || null;
   const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : 0;
+  const startedAt = req.body.started_at !== undefined ? req.body.started_at : (req.body.startedAt ?? null);
+  const completedAt = req.body.completed_at !== undefined ? req.body.completed_at : (req.body.completedAt ?? null);
   const userId = (req.body.last_modified_by || "").trim() || null;
   const deviceId = (req.body.device_id || "").trim() || null;
 
@@ -426,11 +428,11 @@ router.post("/api/v1/tasks", (req, res) => {
   db.prepare(`
     INSERT INTO tasks (id, title, description, status, priority, note_color,
       owner_id, owner_name, project_id, start_date, due_date,
-      created_at, updated_at, version, last_modified_by, sync_status, sort_order)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'synced', ?)
+      created_at, updated_at, version, last_modified_by, sync_status, sort_order, started_at, completed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 'synced', ?, ?, ?)
   `).run(id, title, description, status, priority, noteColor,
     ownerId, ownerName, projectId, startDate, dueDate,
-    now, now, userId, sortOrder);
+    now, now, userId, sortOrder, startedAt, completedAt);
 
   const task = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
   recordSyncEvent(db, "task", id, "create", userId, deviceId, task);
@@ -468,6 +470,12 @@ router.put("/api/v1/tasks/:id", (req, res) => {
   const startDate = normalizeDay(optionalString(req.body.start_date, "start_date"), existing.start_date);
   const dueDate = normalizeDay(optionalString(req.body.due_date, "due_date"), existing.due_date);
   const sortOrder = typeof req.body.sort_order === "number" ? req.body.sort_order : existing.sort_order;
+  const startedAt = req.body.started_at !== undefined
+    ? req.body.started_at
+    : (req.body.startedAt !== undefined ? req.body.startedAt : existing.started_at);
+  const completedAt = req.body.completed_at !== undefined
+    ? req.body.completed_at
+    : (req.body.completedAt !== undefined ? req.body.completedAt : existing.completed_at);
   const deletedAt = req.body.deleted_at !== undefined
     ? (req.body.deleted_at ? String(req.body.deleted_at).trim() : null)
     : existing.deleted_at;
@@ -480,11 +488,11 @@ router.put("/api/v1/tasks/:id", (req, res) => {
     UPDATE tasks SET
       title = ?, description = ?, status = ?, priority = ?, note_color = ?,
       owner_id = ?, owner_name = ?, project_id = ?, start_date = ?, due_date = ?,
-      updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?
+      updated_at = ?, version = ?, last_modified_by = ?, deleted_at = ?, sort_order = ?, started_at = ?, completed_at = ?
     WHERE id = ?
   `).run(title, description, status, priority, noteColor,
     ownerId, ownerName, projectId, startDate, dueDate,
-    now, newVersion, userId, deletedAt, sortOrder, id);
+    now, newVersion, userId, deletedAt, sortOrder, startedAt, completedAt, id);
 
   const updated = db.prepare("SELECT * FROM tasks WHERE id = ?").get(id);
   recordSyncEvent(db, "task", id, "update", userId, deviceId, updated);

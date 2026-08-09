@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { TaskV2 } from "../domain/plannerV2";
-import type { TaskPriority, TaskStatus } from "../types";
+import type { NoteColor, TaskPriority, TaskStatus } from "../types";
 import { useApp, type TaskDraft } from "./store";
-import { priorityColor, spaceColor, statusColor } from "./theme";
+import { noteColors, priorityColor, spaceColor, statusColor } from "./theme";
 import { addDays, todayStr } from "./dates";
 import { MenuField, DateField, SheetField } from "./fields";
 import { PrimaryButton, SecondaryButton, Sheet } from "./ui";
@@ -20,6 +20,7 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
   const [status, setStatus] = useState<TaskStatus>(editing?.status ?? "待开始");
   const [priority, setPriority] = useState<TaskPriority>(editing?.priority ?? "中");
   const [owner, setOwner] = useState(editing?.owner ?? app.defaultOwner);
+  const [noteColor, setNoteColor] = useState<NoteColor>(editing?.noteColor ?? "paper");
   const [start, setStart] = useState(editing?.start ?? props.defaultStart ?? todayStr());
   const [end, setEnd] = useState(editing?.end ?? addDays(props.defaultStart ?? todayStr(), 3));
 
@@ -42,10 +43,10 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
     if (!trimmed) return;
     const clampedEnd = end < start ? start : end;
     if (editing) {
-      await app.updateTask({ ...editing, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd });
+      await app.updateTask({ ...editing, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor });
       app.showToast("任务已保存");
     } else {
-      const draft: TaskDraft = { title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd };
+      const draft: TaskDraft = { title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor };
       await app.createTask(draft);
     }
     props.onClose();
@@ -95,6 +96,18 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
         </div>
         <SheetField label="负责人">
           <input className="v2-input" value={owner} placeholder="我" onChange={event => setOwner(event.target.value)} />
+        </SheetField>
+        <SheetField label="卡片颜色">
+          <div className="v2-note-color-row">
+            {Object.entries(noteColors).map(([key, color]) => (
+              <button key={key} type="button" title={color.label}
+                className={`v2-note-color-swatch${noteColor === key ? " selected" : ""}`}
+                style={{ background: color.soft, borderColor: noteColor === key ? color.strong : "var(--divider)" }}
+                onClick={() => setNoteColor(key as NoteColor)}>
+                <span className="v2-note-color-dot" style={{ background: color.strong }} />
+              </button>
+            ))}
+          </div>
         </SheetField>
         <div className="v2-form-row">
           <SheetField label="开始日期">

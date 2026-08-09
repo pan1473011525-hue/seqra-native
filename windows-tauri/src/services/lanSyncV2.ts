@@ -1,10 +1,12 @@
 import type { PlannerV2Data, SpaceModuleV2, SpaceV2, TaskV2 } from "../domain/plannerV2";
 import type { LanSyncConfig } from "../types";
+import { getDeviceIdentity, seqraFetch } from "./seqraRequest";
 
 const protocolVersion = 3;
 type Api<T> = { ok: boolean; data?: T; error?: { message?: string } };
 
 export type SyncEntity = "task" | "space" | "spaceModule";
+export interface DailyPlacementV2 { id: string; date: string; taskId: string; sortOrder: number; createdAt: string; updatedAt: string; deletedAt?: string | null; }
 export interface LanSyncConflict {
   entity: SyncEntity;
   id: string | null;
@@ -14,18 +16,23 @@ export interface LanSyncConflict {
   remote?: TaskV2 | SpaceV2 | SpaceModuleV2;
 }
 export interface LanPushResult { data: PlannerV2Data; conflicts: LanSyncConflict[]; }
-export interface LanPullResult { data: PlannerV2Data; conflicts: LanSyncConflict[]; }
+export interface LanPullResult { data: PlannerV2Data; placements: DailyPlacementV2[]; conflicts: LanSyncConflict[]; }
 
 /** 2.0-only LAN adapter. It deliberately has no module DTO or fallback value. */
 export const lanSyncV2 = {
-  async pull(config: LanSyncConfig): Promise<PlannerV2Data> {
+  async pull(config: LanSyncConfig): Promise<LanPullResult> {
     const base = origin(config);
-    const [tasks, spaces, spaceModules] = await Promise.all([
-      get<TaskV2[]>(`${base}/api/v1/tasks?includeDeleted=1`),
-      get<SpaceV2[]>(`${base}/api/v1/spaces`),
-      get<SpaceModuleV2[]>(`${base}/api/v1/space-modules`),
+    const [tasks, spaces, spaceModules, placements] = await Promise.all([
+      get<TaskV2[]>(`${base}/api/v1/tasks?includeDeleted=1`, config.deviceId),
+      get<SpaceV2[]>(`${base}/api/v1/spaces`, config.deviceId),
+      get<SpaceModuleV2[]>(`${base}/api/v1/space-modules`, config.deviceId),
+      get<DailyPlacementV2[]>(`${base}/api/v1/daily-task-placements`, config.deviceId),
     ]);
-    return { tasks: tasks.map(fromServerTask), spaces: spaces.map(fromServerSpace), spaceModules: spaceModules.map(fromServerModule) };
+    return {
+      data: { tasks: tasks.map(fromServerTask), spaces: spaces.map(fromServerSpace), spaceModules: spaceModules.map(fromServerModule), cycles: [] },
+      placements: placements.map(fromServerPlacement),
+      conflicts: [],
+    };
   },
 
   /**
@@ -34,16 +41,18 @@ export const lanSyncV2 = {
    * `synced` status, rejected rows stay dirty and are reported as conflicts so
    * the caller can surface them instead of silently drifting.
    */
-  async push(config: LanSyncConfig, data: PlannerV2Data): Promise<LanPushResult> {
-    const response = await fetch(`${origin(config)}/api/v1/sync/push`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ platform: "windows", deviceId: "windows-tauri-v2", userId: "local_user", syncProtocolVersion: protocolVersion,
+  async push(config: LanSyncConfig, data: PlannerV2Data, focusByDate: Record<string, string[]> = {}): Promise<LanPushResult> {
+    const deviceId = config.deviceId ?? (await getDeviceIdentity()).deviceId;
+    const response = await seqraFetch(`${origin(config)}/api/v1/sync/push`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, deviceId,
+      body: JSON.stringify({ platform: "windows", deviceId, userId: "local_user", syncProtocolVersion: protocolVersion,
         tasks: data.tasks.filter(t => t.syncStatus !== "synced").map(toServerTask),
         spaces: data.spaces.filter(s => s.syncStatus !== "synced").map(toServerSpace),
         spaceModules: data.spaceModules.filter(m => m.syncStatus !== "synced").map(toServerModule) }),
     });
     const body = await response.json() as Api<PushResponse>;
     if (!response.ok || !body.ok || !body.data) throw new Error(body.error?.message ?? `同步失败 (${response.status})`);
+    await syncDailyPlacements(config, deviceId, focusByDate);
     return reconcile(data, body.data);
   },
 
@@ -57,8 +66,9 @@ export const lanSyncV2 = {
     const spaces = mergeById("space", local.spaces, remote.spaces);
     const spaceModules = mergeById("spaceModule", local.spaceModules, remote.spaceModules);
     return {
-      data: { tasks: tasks.data, spaces: spaces.data, spaceModules: spaceModules.data },
+      data: { tasks: tasks.data, spaces: spaces.data, spaceModules: spaceModules.data, cycles: local.cycles },
       conflicts: [...tasks.conflicts, ...spaces.conflicts, ...spaceModules.conflicts],
+      placements: [],
     };
   },
 };
@@ -138,11 +148,52 @@ function mergeById<T extends Syncable>(entity: SyncEntity, local: T[], remote: T
   return { data: merged, conflicts };
 }
 
-function fromServerTask(value: any): TaskV2 { return { id:value.id,title:value.title ?? "",note:value.description ?? "",status:value.status ?? "待开始",priority:value.priority ?? "中",noteColor:value.note_color ?? "paper",owner:value.owner_name ?? "我",start:value.start_date,end:value.due_date,order:value.sort_order ?? 0,spaceId:value.project_id ?? null,spaceModuleId:value.space_module_id ?? null,cycleId:value.cycle_id ?? null,parentTaskId:value.parent_task_id ?? null,stepOrder:value.step_order ?? 0,createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null,purgedAt:null,version:value.version ?? 1,syncStatus:"synced",lastModifiedBy:value.last_modified_by ?? "desktop" }; }
-function fromServerSpace(value: any): SpaceV2 { return { id:value.id,name:value.name,description:value.description ?? "",createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null,version:value.version ?? 1,syncStatus:"synced",lastModifiedBy:value.last_modified_by ?? "desktop" }; }
+function fromServerTask(value: any): TaskV2 { return { id:value.id,title:value.title ?? "",note:value.description ?? "",status:value.status ?? "待开始",priority:value.priority ?? "中",noteColor:value.note_color ?? "paper",owner:value.owner_name ?? "我",ownerId:value.owner_id ?? null,start:value.start_date,end:value.due_date,order:value.sort_order ?? 0,spaceId:value.project_id ?? null,spaceModuleId:value.space_module_id ?? null,cycleId:value.cycle_id ?? null,parentTaskId:value.parent_task_id ?? null,stepOrder:value.step_order ?? 0,createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null,purgedAt:null,version:value.version ?? 1,syncStatus:"synced",lastModifiedBy:value.last_modified_by ?? "desktop" }; }
+function fromServerSpace(value: any): SpaceV2 { return { id:value.id,name:value.name,description:value.description ?? "",color:value.color ?? null,icon:value.icon ?? "folder",createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null,version:value.version ?? 1,syncStatus:"synced",lastModifiedBy:value.last_modified_by ?? "desktop" }; }
 function fromServerModule(value: any): SpaceModuleV2 { return { id:value.id,spaceId:value.project_id,name:value.name,sortOrder:value.sort_order ?? 0,createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null,version:value.version ?? 1,syncStatus:"synced",lastModifiedBy:value.last_modified_by ?? "desktop" }; }
-function toServerTask(task: TaskV2) { return { id:task.id,title:task.title,description:task.note,status:task.status,priority:task.priority,note_color:task.noteColor,owner_name:task.owner,project_id:task.spaceId ?? null,space_module_id:task.spaceModuleId ?? null,cycle_id:task.cycleId ?? null,parent_task_id:task.parentTaskId ?? null,step_order:task.stepOrder,start_date:task.start,due_date:task.end,created_at:task.createdAt,updated_at:task.updatedAt,deleted_at:task.deletedAt ?? null,version:task.version,last_modified_by:task.lastModifiedBy,sync_status:task.syncStatus,sort_order:task.order }; }
-function toServerSpace(space: SpaceV2) { return { id:space.id,name:space.name,description:space.description,created_at:space.createdAt,updated_at:space.updatedAt,deleted_at:space.deletedAt ?? null,version:space.version,last_modified_by:space.lastModifiedBy,sync_status:space.syncStatus }; }
+function toServerTask(task: TaskV2) { return { id:task.id,title:task.title,description:task.note,status:task.status,priority:task.priority,note_color:task.noteColor,owner_id:task.ownerId ?? "local_user",owner_name:task.owner,project_id:task.spaceId ?? null,space_module_id:task.spaceModuleId ?? null,cycle_id:task.cycleId ?? null,parent_task_id:task.parentTaskId ?? null,step_order:task.stepOrder,start_date:task.start,due_date:task.end,created_at:task.createdAt,updated_at:task.updatedAt,deleted_at:task.deletedAt ?? null,version:task.version,last_modified_by:task.lastModifiedBy,sync_status:task.syncStatus,sort_order:task.order }; }
+function toServerSpace(space: SpaceV2) { return { id:space.id,name:space.name,description:space.description,color:space.color ?? null,icon:space.icon ?? "folder",created_at:space.createdAt,updated_at:space.updatedAt,deleted_at:space.deletedAt ?? null,version:space.version,last_modified_by:space.lastModifiedBy,sync_status:space.syncStatus }; }
 function toServerModule(branch: SpaceModuleV2) { return { id:branch.id,project_id:branch.spaceId,name:branch.name,sort_order:branch.sortOrder,created_at:branch.createdAt,updated_at:branch.updatedAt,deleted_at:branch.deletedAt ?? null,version:branch.version,last_modified_by:branch.lastModifiedBy,sync_status:branch.syncStatus }; }
 function origin(config: LanSyncConfig) { const host=config.host.trim(); if(!host) throw new Error("请先输入服务器地址"); const url=new URL(/^https?:\/\//.test(host)?host:`http://${host}`); if(!url.port)url.port=config.port || "3100"; return url.origin; }
-async function get<T>(url:string):Promise<T>{const r=await fetch(url);const b=await r.json() as Api<T>;if(!r.ok||!b.ok||!b.data)throw new Error(b.error?.message ?? `请求失败 (${r.status})`);return b.data;}
+async function get<T>(url: string, deviceId?: string): Promise<T> {
+  const r = await seqraFetch(url, { deviceId });
+  const b = await r.json() as Api<T>;
+  if (!r.ok || !b.ok || !b.data) throw new Error(b.error?.message ?? `请求失败 (${r.status})`);
+  return b.data;
+}
+
+function fromServerPlacement(value: any): DailyPlacementV2 { return { id:value.id,date:value.date,taskId:value.task_id,sortOrder:value.sort_order ?? 0,createdAt:value.created_at,updatedAt:value.updated_at,deletedAt:value.deleted_at ?? null }; }
+
+/**
+ * Keeps the daily focus (今日重点) in sync with the shared server using the
+ * same soft-delete contract as the macOS client: upsert local placements
+ * (server is idempotent per date+task), tombstone server placements this
+ * machine removed for a date it already tracks locally.
+ */
+async function syncDailyPlacements(config: LanSyncConfig, deviceId: string, focusByDate: Record<string, string[]>): Promise<void> {
+  const base = origin(config);
+  const remote = await get<DailyPlacementV2[]>(`${base}/api/v1/daily-task-placements`, deviceId);
+  const active = remote.filter(p => !p.deletedAt);
+  const remoteByKey = new Map(active.map(p => [`${p.date}:${p.taskId}`, p]));
+
+  for (const [date, taskIds] of Object.entries(focusByDate)) {
+    for (const taskId of taskIds) {
+      if (remoteByKey.has(`${date}:${taskId}`)) continue;
+      const r = await seqraFetch(`${base}/api/v1/daily-task-placements`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, deviceId,
+        body: JSON.stringify({ date, task_id: taskId }),
+      });
+      if (!r.ok) throw new Error(`今日重点同步失败 (${r.status})`);
+    }
+  }
+
+  const localByDate = new Map<string, Set<string>>();
+  for (const [date, taskIds] of Object.entries(focusByDate)) localByDate.set(date, new Set(taskIds));
+  for (const placement of active) {
+    const localSet = localByDate.get(placement.date);
+    if (localSet && !localSet.has(placement.taskId)) {
+      const r = await seqraFetch(`${base}/api/v1/daily-task-placements/${encodeURIComponent(placement.id)}`, { method: "DELETE", deviceId });
+      if (!r.ok) throw new Error(`今日重点移除同步失败 (${r.status})`);
+    }
+  }
+}

@@ -8,11 +8,13 @@ use std::time::Duration;
 use tauri::Manager;
 
 mod db;
+mod identity;
 mod local_network;
 mod schema;
 mod v2_store;
 
 use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, ModuleRow, TaskRow};
+use identity::DeviceIdentity;
 use v2_store::{PlannerV2Data, V2Database};
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -297,6 +299,33 @@ fn save_daily_focus_v2(state: tauri::State<'_, Mutex<V2State>>, date: String, ta
     state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.save_daily_focus(&date, &task_ids)
 }
 
+#[tauri::command]
+fn load_daily_focus_all_v2(state: tauri::State<'_, Mutex<V2State>>) -> Result<Vec<v2_store::DailyPlacementRowV2>, String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.load_daily_focus_all()
+}
+
+#[tauri::command]
+fn replace_daily_focus_from_sync(state: tauri::State<'_, Mutex<V2State>>, rows: Vec<v2_store::DailyPlacementRowV2>) -> Result<(), String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.replace_daily_focus_from_sync(&rows)
+}
+
+// ── Task work-folder links (local only, mirrors macOS task_folder_links) ──
+
+#[tauri::command]
+fn get_task_folder_link(state: tauri::State<'_, Mutex<V2State>>, task_id: String) -> Result<Option<String>, String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.get_folder_link(&task_id)
+}
+
+#[tauri::command]
+fn set_task_folder_link(state: tauri::State<'_, Mutex<V2State>>, task_id: String, folder_path: String) -> Result<(), String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.set_folder_link(&task_id, &folder_path)
+}
+
+#[tauri::command]
+fn remove_task_folder_link(state: tauri::State<'_, Mutex<V2State>>, task_id: String) -> Result<(), String> {
+    state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.remove_folder_link(&task_id)
+}
+
 struct LanServerState {
     child: Mutex<Option<Child>>,
 }
@@ -374,9 +403,72 @@ fn import_planner_json(
 }
 
 #[tauri::command]
-fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>) -> Result<BackupInfo, String> {
-    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
-    state.db.create_manual_backup()
+fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>) -> Result<BackupInfo, String> {
+    // Backup both databases: the legacy planner db and the Seqra 2.0 v2 db.
+    let legacy = state.lock().map_err(|e| format!("State lock: {}", e))?.db.create_manual_backup()?;
+    let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let v2_path = backups_dir()?.join(format!("seqra-v2-manual-{}.sqlite", timestamp));
+    v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
+    prune_backup_dir("seqra-v2-manual-", 14)?;
+    Ok(legacy)
+}
+
+/// Startup / manual trigger: one automatic backup per calendar day for both
+/// databases, pruned by retention. Mirrors macOS createDailyBackupIfNeeded.
+fn run_daily_backup_internal(app_state: &Mutex<AppState>, v2_state: &Mutex<V2State>) -> Result<BackupInfo, String> {
+    let dir = backups_dir()?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create backup dir: {}", e))?;
+    let today = chrono::Local::now().format("%Y%m%d").to_string();
+    let has_auto = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read backup dir: {}", e))?
+        .flatten()
+        .any(|entry| entry.file_name().to_string_lossy().starts_with(&format!("seqra-auto-{}", today)));
+    if has_auto {
+        return Err("今日已自动备份".into());
+    }
+    let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let legacy_path = dir.join(format!("seqra-auto-{}.sqlite", timestamp));
+    let legacy = app_state.lock().map_err(|e| format!("State lock: {}", e))?.db.backup_to_path(&legacy_path)?;
+    let v2_path = dir.join(format!("seqra-v2-auto-{}.sqlite", timestamp));
+    v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
+    prune_backup_dir("seqra-auto-", 14)?;
+    prune_backup_dir("seqra-v2-auto-", 14)?;
+    Ok(legacy)
+}
+
+#[tauri::command]
+fn run_daily_backup_if_needed(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>) -> Result<BackupInfo, String> {
+    run_daily_backup_internal(&state, &v2_state)
+}
+
+#[tauri::command]
+fn restore_v2_backup(v2_state: tauri::State<'_, Mutex<V2State>>, backup_path: String) -> Result<(), String> {
+    let v2_state = v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?;
+    v2_state.db.restore_from(std::path::Path::new(&backup_path))
+}
+
+fn backups_dir() -> Result<std::path::PathBuf, String> {
+    let base = std::env::var("APPDATA").map(std::path::PathBuf::from).map_err(|_| "APPDATA not set".to_string())?;
+    Ok(base.join("Seqra").join("backups"))
+}
+
+fn prune_backup_dir(prefix: &str, keep: usize) -> Result<(), String> {
+    let dir = backups_dir()?;
+    if !dir.exists() {
+        return Ok(());
+    }
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read backup dir: {}", e))?
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.extension().map_or(false, |ext| ext == "sqlite")
+                && path.file_name().and_then(|name| name.to_str()).map_or(false, |name| name.starts_with(prefix))
+        })
+        .collect();
+    files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
+    for file in files.iter().skip(keep) {
+        let _ = std::fs::remove_file(file);
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -694,9 +786,32 @@ fn lan_server_status(state: tauri::State<'_, LanServerState>) -> Result<LanServe
     server_status(&state)
 }
 
+// ── Device identity + request signing (server/src/security.js contract) ──
+
+#[tauri::command]
+fn get_or_create_device_identity() -> Result<DeviceIdentity, String> {
+    identity::get_or_create_identity()
+}
+
+#[tauri::command]
+fn sign_seqra_request(method: String, path: String, body: String) -> Result<identity::SeqraSignature, String> {
+    identity::sign_request(&method, &path, &body)
+}
+
 pub fn run() {
     let db = Database::open().expect("Failed to initialize SQLite database");
     let v2_db = V2Database::open().expect("Failed to initialize Seqra 2.0 SQLite database");
+
+    // One-shot legacy (1.x) → 2.0 migration when the v2 database is empty,
+    // mirroring the macOS PlannerMigration startup behavior.
+    let legacy_path = std::env::var("APPDATA")
+        .map(std::path::PathBuf::from)
+        .map(|p| p.join("Seqra").join("seqra.sqlite"))
+        .unwrap_or_default();
+    match v2_db.migrate_from_legacy(&legacy_path) {
+        Ok(count) => eprintln!("[Migration] legacy → v2: {} tasks migrated", count),
+        Err(message) => eprintln!("[Migration] legacy → v2 skipped: {}", message),
+    }
 
     let app_state = Mutex::new(AppState { db });
     let v2_state = Mutex::new(V2State { db: v2_db });
@@ -714,11 +829,18 @@ pub fn run() {
             save_planner_v2_data,
             load_daily_focus_v2,
             save_daily_focus_v2,
+            load_daily_focus_all_v2,
+            replace_daily_focus_from_sync,
+            get_task_folder_link,
+            set_task_folder_link,
+            remove_task_folder_link,
             export_planner_json,
             import_planner_json,
             create_manual_backup,
             list_backups,
             restore_sqlite_backup,
+            restore_v2_backup,
+            run_daily_backup_if_needed,
             load_daily_placements,
             add_daily_placement,
             remove_daily_placement,
@@ -735,6 +857,8 @@ pub fn run() {
             start_lan_server,
             stop_lan_server,
             lan_server_status,
+            get_or_create_device_identity,
+            sign_seqra_request,
             export_planner_json_to_file,
             import_planner_json_from_file
         ])

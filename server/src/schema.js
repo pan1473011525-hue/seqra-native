@@ -1,6 +1,6 @@
 const crypto = require("node:crypto");
 
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 const MIN_SYNC_PROTOCOL_VERSION = 2;
 
 /**
@@ -80,7 +80,9 @@ function createTables(db) {
       version          INTEGER NOT NULL DEFAULT 1,
       last_modified_by TEXT,
       sync_status      TEXT NOT NULL DEFAULT 'synced',
-      sort_order       REAL NOT NULL DEFAULT 0
+      sort_order       REAL NOT NULL DEFAULT 0,
+      started_at       TEXT,
+      completed_at     TEXT
     );
 
     CREATE TABLE IF NOT EXISTS space_modules (
@@ -239,6 +241,8 @@ function runMigrations(db) {
     "ALTER TABLE tasks ADD COLUMN cycle_id TEXT",
     "ALTER TABLE tasks ADD COLUMN parent_task_id TEXT",
     "ALTER TABLE tasks ADD COLUMN step_order REAL NOT NULL DEFAULT 0",
+    "ALTER TABLE tasks ADD COLUMN started_at TEXT",
+    "ALTER TABLE tasks ADD COLUMN completed_at TEXT",
     "ALTER TABLE projects ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
     "ALTER TABLE projects ADD COLUMN last_modified_by TEXT",
     "ALTER TABLE projects ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'synced'",

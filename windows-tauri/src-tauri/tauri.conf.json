@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Seqra",
-  "version": "2.0.1",
+  "version": "2.2.1",
   "identifier": "com.seqra.planner.windows",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -18,7 +18,8 @@
         "height": 920,
         "minWidth": 1120,
         "minHeight": 760,
-        "resizable": true
+        "resizable": true,
+        "titleBarStyle": "Overlay"
       }
     ],
     "security": {
