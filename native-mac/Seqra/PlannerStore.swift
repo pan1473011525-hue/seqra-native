@@ -10,6 +10,13 @@ enum TaskFolderLinkError: LocalizedError {
     }
 }
 
+enum DailyFocusInheritanceResult: Equatable {
+    case inherited(count: Int)
+    case nothingToInherit
+    case alreadyInherited
+    case failed(message: String)
+}
+
 @MainActor
 final class PlannerStore: ObservableObject {
     @Published var tasks: [PlannerTask] = [] {
@@ -816,6 +823,53 @@ final class PlannerStore: ObservableObject {
             NSLog("Failed to reorder today focus: \(error.localizedDescription)")
             // 失败时以数据库为准，避免 UI 留下未持久化的顺序。
             loadTodayFocus(date: date)
+        }
+    }
+
+    /// Adds the previous calendar day's unfinished Focus tasks to the target
+    /// date. Current selections are preserved, duplicates are skipped, and the
+    /// inherited tasks retain their previous-day order.
+    func inheritPreviousDayFocus(to targetDate: Date) -> DailyFocusInheritanceResult {
+        guard let dailyBoardRepository else {
+            return .failed(message: "重点任务存储暂不可用")
+        }
+        guard let sourceDate = Calendar.planner.date(
+            byAdding: .day,
+            value: -1,
+            to: targetDate.startOfDay
+        ) else {
+            return .failed(message: "无法读取前一天的日期")
+        }
+
+        do {
+            let sourcePlacements = try dailyBoardRepository.fetchDailyPlacements(date: sourceDate)
+            let taskByID = Dictionary(uniqueKeysWithValues: executionTasks().map { ($0.id, $0) })
+            let eligibleSourceIDs = sourcePlacements.compactMap { placement -> UUID? in
+                guard let taskID = UUID(uuidString: placement.taskId),
+                      let task = taskByID[taskID],
+                      task.status != .done
+                else { return nil }
+                return taskID
+            }
+            guard !eligibleSourceIDs.isEmpty else { return .nothingToInherit }
+
+            let currentIDs = Set(
+                try dailyBoardRepository.fetchDailyPlacements(date: targetDate)
+                    .compactMap { UUID(uuidString: $0.taskId) }
+            )
+            let inheritedIDs = eligibleSourceIDs.filter { !currentIDs.contains($0) }
+            guard !inheritedIDs.isEmpty else { return .alreadyInherited }
+
+            try dailyBoardRepository.addTasksToDailyBoard(
+                taskIds: inheritedIDs.map(\.uuidString),
+                date: targetDate
+            )
+            loadTodayFocus(date: targetDate)
+            return .inherited(count: inheritedIDs.count)
+        } catch {
+            NSLog("Failed to inherit previous daily focus: \(error.localizedDescription)")
+            loadTodayFocus(date: targetDate)
+            return .failed(message: "继承失败，请稍后重试")
         }
     }
 

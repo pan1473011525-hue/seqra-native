@@ -5,6 +5,7 @@ protocol DailyBoardRepository {
     func mergeRemoteDailyPlacements(_ placements: [DailyTaskPlacement]) throws
     func fetchDailyTaskItems(date: Date) throws -> [DailyTaskItem]
     func addTaskToDailyBoard(taskId: String, date: Date) throws
+    func addTasksToDailyBoard(taskIds: [String], date: Date) throws
     func removeTaskFromDailyBoard(taskId: String, date: Date) throws
     func updateDailyOrder(date: Date, orderedTaskIds: [String]) throws
 }
@@ -25,6 +26,10 @@ struct DisabledDailyBoardRepository: DailyBoardRepository {
     }
 
     func addTaskToDailyBoard(taskId: String, date: Date) throws {
+        throw error
+    }
+
+    func addTasksToDailyBoard(taskIds: [String], date: Date) throws {
         throw error
     }
 

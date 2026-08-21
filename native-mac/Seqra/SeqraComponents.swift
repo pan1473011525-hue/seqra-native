@@ -583,6 +583,40 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// 轻量辅助按钮：默认只保留次级文字，悬停/按下时才使用主题强调色和浅底。
+/// 适用于“继承重点”这类低频便捷操作，不与全局主操作争夺注意力。
+struct QuietActionButtonStyle: ButtonStyle {
+    var height: CGFloat = 28
+
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var isHovered = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(isHovered ? SeqraTheme.accent : SeqraTheme.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(height: height)
+            .background(
+                quietBackground(isPressed: configuration.isPressed),
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .opacity(isEnabled ? 1 : 0.45)
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .animation(SeqraMotion.press, value: configuration.isPressed)
+            .animation(SeqraMotion.selection, value: isHovered)
+            .onHover { isHovered = $0 }
+    }
+
+    private func quietBackground(isPressed: Bool) -> Color {
+        guard isEnabled else { return .clear }
+        if isPressed { return SeqraTheme.accentSoft }
+        if isHovered { return SeqraTheme.accentSoft.opacity(0.72) }
+        return .clear
+    }
+}
+
 // MARK: - DonutChart
 
 /// Donut 分段。
@@ -795,7 +829,7 @@ struct PeriodNavigationControl: View {
 // MARK: - 滚动条弱化（v2-10）
 
 extension View {
-    /// 统一使用自动隐藏的 overlay 滚动条；滚动时保留低透明度、small 尺寸的短滑块。
+    /// 默认隐藏 overlay 滚动条；真实滚动时显示，停止操作两秒后由活动控制器淡出。
     func seqraPlainScroll() -> some View {
         scrollIndicators(.automatic)
             .background(SeqraScrollAppearanceConfigurator())
@@ -831,6 +865,8 @@ enum SeqraScrollAppearance {
     /// SwiftUI 会在导航、缩放和内容刷新后延迟重建内部的 NSScrollView。
     /// 每个窗口保持一个监听器，确保这类后来加入的系统滑块也会立即被替换。
     private static var monitors: [ObjectIdentifier: SeqraScrollAppearanceMonitor] = [:]
+    /// 每个实际滚动容器持有一个活动控制器，统一处理“滚动显示、停顿隐藏”。
+    private static var activityControllers: [ObjectIdentifier: SeqraScrollActivityController] = [:]
 
     static func apply(from view: NSView) {
         DispatchQueue.main.async {
@@ -867,12 +903,9 @@ enum SeqraScrollAppearance {
     }
 
     private static func configure(_ scrollView: NSScrollView) {
-        // 让自定义绘制稳定接管两种方向，不再由系统深灰粗滑块兜底。
-        if scrollView.scrollerStyle != .legacy {
-            scrollView.scrollerStyle = .legacy
-        }
-        if !scrollView.autohidesScrollers {
-            scrollView.autohidesScrollers = true
+        // overlay 不占据内容宽度，避免滚动条出现时改变页面右侧对齐线。
+        if scrollView.scrollerStyle != .overlay {
+            scrollView.scrollerStyle = .overlay
         }
         if !(scrollView.verticalScroller is SeqraLightScroller) {
             scrollView.verticalScroller = SeqraLightScroller()
@@ -880,6 +913,21 @@ enum SeqraScrollAppearance {
         if !(scrollView.horizontalScroller is SeqraLightScroller) {
             scrollView.horizontalScroller = SeqraLightScroller()
         }
+        // 可见性完全交给活动控制器；关闭 AppKit 自己的持久/渐隐状态，避免两套逻辑竞争。
+        if scrollView.autohidesScrollers {
+            scrollView.autohidesScrollers = false
+        }
+
+        activityControllers = activityControllers.filter { $0.value.scrollView != nil }
+        let identifier = ObjectIdentifier(scrollView)
+        let controller: SeqraScrollActivityController
+        if let existing = activityControllers[identifier] {
+            controller = existing
+        } else {
+            controller = SeqraScrollActivityController(scrollView: scrollView)
+            activityControllers[identifier] = controller
+        }
+        controller.syncScrollerVisibility()
     }
 }
 
@@ -912,9 +960,141 @@ private final class SeqraScrollAppearanceMonitor {
     }
 }
 
+/// 监听实际内容位移与 live scroll 通知；每次活动都会重置两秒隐藏计时。
+@MainActor
+private final class SeqraScrollActivityController {
+    weak var scrollView: NSScrollView?
+
+    private var isScrollerVisible = false
+    private var lastContentOrigin: NSPoint
+    private var hideTask: Task<Void, Never>?
+    nonisolated(unsafe) private var observers: [NSObjectProtocol] = []
+
+    init(scrollView: NSScrollView) {
+        self.scrollView = scrollView
+        lastContentOrigin = scrollView.contentView.bounds.origin
+
+        let center = NotificationCenter.default
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        observers = [
+            center.addObserver(
+                forName: NSScrollView.willStartLiveScrollNotification,
+                object: scrollView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.revealAndScheduleHide() }
+            },
+            center.addObserver(
+                forName: NSScrollView.didLiveScrollNotification,
+                object: scrollView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.revealAndScheduleHide() }
+            },
+            center.addObserver(
+                forName: NSScrollView.didEndLiveScrollNotification,
+                object: scrollView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.scheduleHide() }
+            },
+            center.addObserver(
+                forName: NSView.boundsDidChangeNotification,
+                object: scrollView.contentView,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.contentBoundsDidChange() }
+            }
+        ]
+
+        syncScrollerVisibility()
+    }
+
+    func syncScrollerVisibility() {
+        guard let scrollView else { return }
+        [scrollView.verticalScroller, scrollView.horizontalScroller]
+            .compactMap { $0 as? SeqraLightScroller }
+            .forEach { scroller in
+                guard scroller.isActivityVisible != isScrollerVisible else { return }
+                scroller.setActivityVisible(isScrollerVisible, animated: false)
+            }
+    }
+
+    private func contentBoundsDidChange() {
+        guard let scrollView else { return }
+        let newOrigin = scrollView.contentView.bounds.origin
+        guard newOrigin != lastContentOrigin else { return }
+        lastContentOrigin = newOrigin
+        // 窗口缩放导致的内容钳位不是滚动操作，不应闪出滚动条。
+        guard scrollView.window?.inLiveResize != true else { return }
+        revealAndScheduleHide()
+    }
+
+    private func revealAndScheduleHide() {
+        hideTask?.cancel()
+        setScrollerVisible(true, animated: true)
+        scheduleHide()
+    }
+
+    private func scheduleHide() {
+        hideTask?.cancel()
+        hideTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled else { return }
+            self?.setScrollerVisible(false, animated: true)
+        }
+    }
+
+    private func setScrollerVisible(_ visible: Bool, animated: Bool) {
+        guard isScrollerVisible != visible else { return }
+        isScrollerVisible = visible
+        guard let scrollView else { return }
+        [scrollView.verticalScroller, scrollView.horizontalScroller]
+            .compactMap { $0 as? SeqraLightScroller }
+            .forEach { $0.setActivityVisible(visible, animated: animated) }
+    }
+
+    deinit {
+        hideTask?.cancel()
+        observers.forEach(NotificationCenter.default.removeObserver)
+    }
+}
+
 /// 无轨道、细圆角的原生滚动滑块，纵向与横向共用同一绘制逻辑。
 private final class SeqraLightScroller: NSScroller {
     override var isOpaque: Bool { false }
+    private(set) var isActivityVisible = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        alphaValue = 0
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+        alphaValue = 0
+    }
+
+    func setActivityVisible(_ visible: Bool, animated: Bool) {
+        guard isActivityVisible != visible else { return }
+        isActivityVisible = visible
+        let targetAlpha: CGFloat = visible ? 1 : 0
+        let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+
+        guard shouldAnimate else {
+            alphaValue = targetAlpha
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = 0.18
+            animator().alphaValue = targetAlpha
+        }
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard isActivityVisible else { return nil }
+        return super.hitTest(point)
+    }
 
     override func draw(_ dirtyRect: NSRect) {
         let knob = rect(for: .knob)

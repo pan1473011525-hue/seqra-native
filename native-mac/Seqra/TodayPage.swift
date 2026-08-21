@@ -21,22 +21,27 @@ struct TodayPage: View {
     /// 今日重点拖动中的任务与当前插入位置。
     @State private var draggingFocusTaskID: UUID?
     @State private var focusDropTarget: FocusDropTarget?
+    @State private var focusInheritanceNotice: FocusInheritanceNotice?
     @Namespace private var focusDropIndicatorNamespace
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
                 titleRow
-                dayNavigationRow
-                focusSection
-                todayTasksSection
+                dailyContent
             }
-            .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, SeqraTheme.spacing24)
+            // 与共享顶栏使用同一 20pt 右边距，使“继承重点”和“新建任务”共用右侧对齐线。
+            .padding(.horizontal, SeqraTheme.spacing20)
             .padding(.vertical, SeqraTheme.spacing20)
         }
         .seqraPlainScroll()
         .background(SeqraTheme.appBackground)
+        .overlay(alignment: .bottom) {
+            if let notice = focusInheritanceNotice {
+                focusInheritanceToast(notice)
+            }
+        }
+        .animation(SeqraMotion.selection, value: focusInheritanceNotice)
         .onAppear { store.loadTodayFocus(date: appState.todayDate) }
         .alert(
             "移到回收站？",
@@ -61,21 +66,42 @@ struct TodayPage: View {
 
     /// 页面顶部主标题行只保留今日重点状态；日期信息由下方统一周期导航独占承载。
     private var titleRow: some View {
-        return HStack(alignment: .firstTextBaseline, spacing: SeqraTheme.spacing12) {
-            Text("今日重点 🔥")
-                .font(.system(size: 20, weight: .bold))
-                .foregroundStyle(SeqraTheme.textPrimary)
+        ZStack(alignment: .trailing) {
+            HStack(alignment: .center, spacing: SeqraTheme.spacing12) {
+                Text("今日重点 🔥")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
 
-            if focusTasks.contains(where: { $0.status == .active }) {
-                Text("进行中")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(SeqraTheme.success, in: Capsule())
+                if focusTasks.contains(where: { $0.status == .active }) {
+                    Text("进行中")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(SeqraTheme.success, in: Capsule())
+                }
             }
+            .frame(maxWidth: 860, alignment: .leading)
+            .frame(maxWidth: .infinity)
 
+            Button(action: inheritPreviousDayFocus) {
+                LucideLabel("继承重点", symbol: "copy", iconSize: 12)
+            }
+            .buttonStyle(QuietActionButtonStyle())
+            .help("将前一天未完成的重点任务追加到当前日期")
+            .accessibilityLabel("继承前一天的重点任务")
         }
+    }
+
+    /// 日期、重点卡片和今日任务继续使用居中的 860pt 内容网格；仅标题行操作延伸到页面右缘。
+    private var dailyContent: some View {
+        VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+            dayNavigationRow
+            focusSection
+            todayTasksSection
+        }
+        .frame(maxWidth: 860, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     // MARK: - 2. 按天日期导航行
@@ -110,7 +136,7 @@ struct TodayPage: View {
                 EmptyStateView(
                     icon: "flame",
                     text: "这一天还没有重点任务",
-                    detail: "在任务上右键 → 设为今日重点"
+                    detail: "可继承前一天，或在任务上右键设为今日重点"
                 )
             } else {
                 // v5：取消头卡特权，所有重点任务同一规格大卡，纵向排列（卡间距 12）。
@@ -120,6 +146,58 @@ struct TodayPage: View {
             }
         }
         .animation(SeqraMotion.listChange, value: store.todayFocusTaskIDs)
+    }
+
+    private func inheritPreviousDayFocus() {
+        let notice: FocusInheritanceNotice
+        switch store.inheritPreviousDayFocus(to: appState.todayDate) {
+        case let .inherited(count):
+            notice = FocusInheritanceNotice(
+                message: "已继承前一天的 \(count) 项重点任务",
+                kind: .success
+            )
+        case .nothingToInherit:
+            notice = FocusInheritanceNotice(
+                message: "前一天没有未完成的重点任务",
+                kind: .info
+            )
+        case .alreadyInherited:
+            notice = FocusInheritanceNotice(
+                message: "前一天的重点任务已全部继承",
+                kind: .info
+            )
+        case let .failed(message):
+            notice = FocusInheritanceNotice(message: message, kind: .error)
+        }
+        presentFocusInheritanceNotice(notice)
+    }
+
+    private func presentFocusInheritanceNotice(_ notice: FocusInheritanceNotice) {
+        withAnimation(SeqraMotion.selection) {
+            focusInheritanceNotice = notice
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.4))
+            guard focusInheritanceNotice?.id == notice.id else { return }
+            withAnimation(SeqraMotion.selection) {
+                focusInheritanceNotice = nil
+            }
+        }
+    }
+
+    private func focusInheritanceToast(_ notice: FocusInheritanceNotice) -> some View {
+        HStack(spacing: 6) {
+            LucideIcon(symbol: notice.icon, size: 13)
+            Text(notice.message)
+        }
+        .font(.system(size: 12, weight: .medium))
+        .foregroundStyle(.white)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(notice.backgroundColor, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .padding(.bottom, SeqraTheme.spacing24)
+        .accessibilityElement(children: .combine)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
     }
 
     /// 今日重点：按 todayFocusTaskIDs 顺序引用原任务（不复制，已随 todayDate 自动刷新）。
@@ -783,6 +861,31 @@ private struct FocusReorderDropDelegate: DropDelegate {
         if dropTarget?.taskID == targetTaskID {
             dropTarget = nil
         }
+    }
+}
+
+@MainActor
+private struct FocusInheritanceNotice: Identifiable, Equatable {
+    enum Kind: Equatable {
+        case success
+        case info
+        case error
+    }
+
+    let id = UUID()
+    let message: String
+    let kind: Kind
+
+    var icon: String {
+        switch kind {
+        case .success: return "circle-check"
+        case .info: return "calendar"
+        case .error: return "circle-x"
+        }
+    }
+
+    var backgroundColor: Color {
+        kind == .error ? SeqraTheme.danger : SeqraTheme.accent
     }
 }
 
