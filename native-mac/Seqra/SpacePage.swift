@@ -29,6 +29,13 @@ struct SpacePage: View {
         SpacePageViewMode(rawValue: viewModeRaw) ?? .canvas
     }
 
+    private var viewModeBinding: Binding<SpacePageViewMode> {
+        Binding(
+            get: { viewMode },
+            set: { viewModeRaw = $0.rawValue }
+        )
+    }
+
     // MARK: - 弹窗 / 编辑态
 
     @State private var isCreatingSpace = false
@@ -76,6 +83,20 @@ struct SpacePage: View {
             }
         }
         .background(SeqraTheme.appBackground)
+        .onAppear {
+            #if DEBUG
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("--seqra-space-list") {
+                viewModeRaw = SpacePageViewMode.list.rawValue
+            } else if arguments.contains("--seqra-space-canvas") {
+                viewModeRaw = SpacePageViewMode.canvas.rawValue
+            }
+            if let zoomArgument = arguments.first(where: { $0.hasPrefix("--seqra-space-zoom=") }),
+               let percent = Double(zoomArgument.replacingOccurrences(of: "--seqra-space-zoom=", with: "")) {
+                canvasScale = min(1.6, max(0.5, percent / 100))
+            }
+            #endif
+        }
         .onChange(of: store.spaces) {
             // 选中的 Space 被删除（如从其他入口）时清理选中态。
             if let id = appState.selectedSpaceID,
@@ -443,29 +464,10 @@ struct SpacePage: View {
     }
 
     private var viewModeToggle: some View {
-        HStack(spacing: 2) {
-            ForEach(SpacePageViewMode.allCases) { mode in
-                Button {
-                    viewModeRaw = mode.rawValue
-                } label: {
-                    Text(mode.rawValue)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(viewMode == mode ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            viewMode == mode ? SeqraTheme.accentSoft : Color.clear,
-                            in: Capsule()
-                        )
-                }
-                .buttonStyle(.plain)
-            }
-        }
-        .padding(2)
-        .background(SeqraTheme.cardBackground, in: Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
+        SeqraSegmentedControl(
+            Array(SpacePageViewMode.allCases),
+            selection: viewModeBinding,
+            title: \.rawValue
         )
     }
 
@@ -670,7 +672,7 @@ struct SpacePage: View {
             }
             .padding(canvasValue(14))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
             .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
             .overlay(
                 RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
@@ -824,7 +826,7 @@ struct SpacePage: View {
         }
         .padding(.horizontal, canvasValue(12))
         .padding(.vertical, canvasValue(10))
-        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
+        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
@@ -1020,12 +1022,6 @@ struct SpacePage: View {
                         unassignedListSection(tasks: unassigned)
                     }
                 }
-                .padding(16)
-                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-                .overlay(
-                    RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                        .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                )
 
                 unclassifiedListSection
             }

@@ -97,54 +97,23 @@ struct CyclePage: View {
     /// 左侧为周期尺度，右侧为任务状态筛选；两组操作各自成组，避免与导航混杂。
     private var modeSwitcher: some View {
         HStack {
-            HStack(spacing: 2) {
-                ForEach(CycleMode.allCases) { mode in
-                    let selected = appState.cycleMode == mode
-                    Button {
-                        selectCycleMode(mode)
-                    } label: {
-                        Text(mode.title)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(selected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(
-                                selected ? SeqraTheme.accentSoft : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(2)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            SeqraSegmentedControl(
+                Array(CycleMode.allCases),
+                selection: Binding(
+                    get: { appState.cycleMode },
+                    set: { selectCycleMode($0) }
+                ),
+                title: \.title
+            )
 
             Spacer()
 
             // 状态筛选：全部 / 未完成 / 已完成（同一 segmented 语言）。
-            HStack(spacing: 2) {
-                ForEach(GanttStatusFilter.allCases) { filter in
-                    let selected = statusFilter == filter
-                    Button {
-                        statusFilter = filter
-                    } label: {
-                        Text(filter.title)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(selected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(
-                                selected ? SeqraTheme.accentSoft : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(2)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+            SeqraSegmentedControl(
+                Array(GanttStatusFilter.allCases),
+                selection: $statusFilter,
+                title: \.title
+            )
         }
     }
 

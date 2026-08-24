@@ -117,13 +117,16 @@ struct StatCard: View {
                     .font(.system(size: 11))
             }
         }
-        .padding(14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        )
+        .background(SeqraTheme.controlFill.opacity(0.42), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(SeqraTheme.accent.opacity(0.48))
+                .frame(width: 2)
+                .padding(.vertical, 11)
+        }
     }
 
     /// 迷你柱图：柱宽 8，radius 2，pastel 色（spec §1.4）。
@@ -351,11 +354,20 @@ struct TaskRow<ContextMenuContent: View>: View {
         .padding(.horizontal, 12)
         .frame(minHeight: 38)
         .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusControl, isSelected: isSelected, isHovered: isHovered)
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                .strokeBorder(rowStrokeColor, lineWidth: isSelected ? 1.15 : 1)
-        )
-        .shadow(color: rowShadowColor, radius: isHovered || isSelected ? 5 : 0, y: isHovered ? 2 : 0)
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .strokeBorder(SeqraTheme.accent.opacity(0.58), lineWidth: 1)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if !isSelected {
+                Rectangle()
+                    .fill(SeqraTheme.divider.opacity(0.62))
+                    .frame(height: 0.75)
+                    .padding(.horizontal, 8)
+            }
+        }
         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         .onTapGesture(perform: onSelect)
         .onHover { hovering in
@@ -364,18 +376,6 @@ struct TaskRow<ContextMenuContent: View>: View {
         .animation(SeqraMotion.hover, value: isHovered)
         .animation(SeqraMotion.selection, value: isSelected)
         .animation(SeqraMotion.completion, value: task.status)
-    }
-
-    private var rowStrokeColor: Color {
-        if isSelected { return SeqraTheme.accent }
-        if isHovered { return task.noteColor.accent.opacity(0.28) }
-        return SeqraTheme.cardBorder
-    }
-
-    private var rowShadowColor: Color {
-        if isSelected { return SeqraTheme.accent.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.09) }
-        if isHovered { return task.noteColor.accent.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.08) }
-        return .clear
     }
 
     /// "M/d" 短日期。
@@ -399,7 +399,7 @@ private struct TaskCardColorSurface: ViewModifier {
             shape
                 .fill(SeqraTheme.cardBackground)
                 .overlay {
-                    shape.fill(task.noteColor.accent.opacity(isSelected ? 0.23 : (isHovered ? 0.22 : 0.20)))
+                    shape.fill(task.noteColor.accent.opacity(isSelected ? 0.13 : (isHovered ? 0.08 : 0.035)))
                 }
                 .overlay {
                     // 浅色主题中，选中态向白提亮而非向主题色压暗；暗色主题保持原有的克制感。
@@ -408,7 +408,7 @@ private struct TaskCardColorSurface: ViewModifier {
                     }
                 }
                 .overlay {
-                    shape.stroke(task.noteColor.accent.opacity(0.12), lineWidth: 0.75)
+                    shape.stroke(task.noteColor.accent.opacity(isSelected ? 0.10 : 0), lineWidth: 0.75)
                 }
         }
     }
@@ -617,6 +617,57 @@ struct QuietActionButtonStyle: ButtonStyle {
     }
 }
 
+// MARK: - Segmented control
+
+/// 轻量分段切换：周期、数据与空间视图共用同一套几何和选中态。
+/// 外层只承担分组，选中项以浅强调底表达，避免系统 segmented 的高光和厚描边。
+struct SeqraSegmentedControl<Option: Identifiable & Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    let title: (Option) -> String
+
+    init(
+        _ options: [Option],
+        selection: Binding<Option>,
+        title: @escaping (Option) -> String
+    ) {
+        self.options = options
+        _selection = selection
+        self.title = title
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let isSelected = selection == option
+                Button {
+                    withAnimation(SeqraMotion.selection) {
+                        selection = option
+                    }
+                } label: {
+                    Text(title(option))
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5)
+                        .background(
+                            isSelected ? SeqraTheme.accentSoft : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(
+            SeqraTheme.controlFill,
+            in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+        )
+    }
+}
+
 // MARK: - DonutChart
 
 /// Donut 分段。
@@ -804,7 +855,7 @@ struct PeriodNavigationControl: View {
                 HStack(spacing: 6) {
                     LucideIcon(symbol: "calendar", size: 13)
                     Text(title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(SeqraTheme.editorialFont(size: 14, weight: .semibold))
                         .lineLimit(1)
                 }
                 .foregroundStyle(isCurrent ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)

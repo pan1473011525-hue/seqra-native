@@ -1,11 +1,5 @@
 import Foundation
 
-extension Date {
-    var startOfDay: Date {
-        Calendar(identifier: .gregorian).startOfDay(for: self)
-    }
-}
-
 @main
 struct CycleCalculatorBoundaryValidation {
     private static var calendar: Calendar {
@@ -15,23 +9,19 @@ struct CycleCalculatorBoundaryValidation {
     }
 
     static func main() {
-        let cases: [(CycleType, Date, DateComponents, DateComponents)] = [
+        let cases: [(CycleMode, Date, DateComponents, DateComponents)] = [
             (.week, date(2026, 7, 13), components(2026, 7, 13), components(2026, 7, 19)),
             (.week, date(2026, 7, 19), components(2026, 7, 13), components(2026, 7, 19)),
             (.month, date(2026, 6, 30), components(2026, 6, 1), components(2026, 6, 30)),
             (.month, date(2026, 12, 31), components(2026, 12, 1), components(2026, 12, 31)),
             (.quarter, date(2026, 6, 30), components(2026, 4, 1), components(2026, 6, 30)),
-            (.quarter, date(2026, 7, 1), components(2026, 7, 1), components(2026, 9, 30)),
-            (.halfYear, date(2026, 6, 30), components(2026, 1, 1), components(2026, 6, 30)),
-            (.halfYear, date(2026, 7, 1), components(2026, 7, 1), components(2026, 12, 31)),
-            (.year, date(2026, 12, 31), components(2026, 1, 1), components(2026, 12, 31)),
-            (.year, date(2026, 1, 1), components(2026, 1, 1), components(2026, 12, 31))
+            (.quarter, date(2026, 7, 1), components(2026, 7, 1), components(2026, 9, 30))
         ]
 
         for (type, referenceDate, expectedStart, expectedEnd) in cases {
-            let range = CycleCalculator.range(for: type, referenceDate: referenceDate)
-            let actualStart = calendar.dateComponents([.year, .month, .day], from: range.lowerBound)
-            let actualEnd = calendar.dateComponents([.year, .month, .day], from: range.upperBound)
+            let derived = CycleDerivation.derive(mode: type, anchor: referenceDate)
+            let actualStart = calendar.dateComponents([.year, .month, .day], from: derived.interval.start)
+            let actualEnd = calendar.dateComponents([.year, .month, .day], from: derived.interval.end)
             precondition(actualStart == expectedStart, "\(type.title) start boundary mismatch")
             precondition(actualEnd == expectedEnd, "\(type.title) end boundary mismatch")
         }

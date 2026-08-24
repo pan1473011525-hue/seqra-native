@@ -248,7 +248,7 @@ struct ContextPanelView: View {
             // 让三者使用 12pt 的一致呼吸距离。
             HStack(spacing: 12) {
                 Text("任务详情")
-                    .font(.system(size: 13, weight: .bold))
+                    .font(SeqraTheme.editorialFont(size: 15, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
                 TaskFolderButton(taskID: liveTask.id)
@@ -268,6 +268,7 @@ struct ContextPanelView: View {
                 }
                 .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help(isFocus ? "取消今日重点" : "设为今日重点")
+                .accessibilityLabel(isFocus ? "取消今日重点" : "设为今日重点")
 
                 Button {
                     withAnimation(SeqraMotion.detail) {
@@ -280,7 +281,9 @@ struct ContextPanelView: View {
                         .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
                 }
                 .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
-                .help("清除选中")
+                .help("关闭任务详情")
+                .accessibilityLabel("关闭任务详情")
+                .keyboardShortcut(.escape, modifiers: [])
             }
 
             // 标题区（v4 重排，全部左对齐）：Space chip 行 → 标题(17 semibold，最多 2 行) → 进度行；
@@ -1047,6 +1050,7 @@ private struct TaskFolderButton: View {
         }
         .buttonStyle(.plain)
         .help(folderURL.map { "打开工作文件夹：\($0.lastPathComponent)" } ?? "关联工作文件夹")
+        .accessibilityLabel(folderURL == nil ? "关联工作文件夹" : "打开已关联的工作文件夹")
         .contextMenu {
             if folderURL != nil {
                 Button {
@@ -1146,13 +1150,14 @@ struct DangerButtonStyle: ButtonStyle {
 private struct PanelCardModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .padding(12)
+            .padding(.horizontal, 2)
+            .padding(.vertical, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-            .overlay(
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-            )
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(SeqraTheme.divider.opacity(0.68))
+                    .frame(height: 0.75)
+            }
     }
 }
 

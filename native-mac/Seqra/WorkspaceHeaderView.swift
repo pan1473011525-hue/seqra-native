@@ -19,7 +19,7 @@ struct WorkspaceHeaderView: View {
         HStack(spacing: 12) {
             // 左：当前页标题(17 semibold)
             Text(appState.route.title)
-                .font(.system(size: 17, weight: .semibold))
+                .font(SeqraTheme.editorialFont(size: 18, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
                 .lineLimit(1)
 
@@ -78,6 +78,8 @@ struct WorkspaceHeaderView: View {
         .popover(isPresented: searchResultsPresented, arrowEdge: .bottom) {
             searchResultsPopover
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("搜索任务")
     }
 
     /// 输入非空且搜索框聚焦时展示结果下拉；外部点击 / Esc 关闭时清空查询。

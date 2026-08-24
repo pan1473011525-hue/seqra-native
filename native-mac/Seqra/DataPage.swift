@@ -24,21 +24,27 @@ struct DataPage: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-                controlArea
-                statCards
-                statusDistribution
-                spaceProgress
-                reportSection
+        GeometryReader { viewport in
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                    controlArea
+                    statCards
+                    statusDistribution
+                    spaceProgress
+                    reportSection
+                }
+                // Bind the reading column to the workspace viewport, not to the
+                // NSScrollView's transient content proposal. When a generated
+                // report makes vertical scrolling necessary, the indicator may
+                // appear without narrowing or recentering the page.
+                .frame(width: stableContentWidth(in: viewport.size.width), alignment: .leading)
+                .padding(.horizontal, SeqraTheme.spacing24)
+                .padding(.vertical, SeqraTheme.spacing20)
+                .frame(width: viewport.size.width, alignment: .top)
             }
-            .frame(maxWidth: 860, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, SeqraTheme.spacing24)
-            .padding(.vertical, SeqraTheme.spacing20)
+            .seqraPlainScroll()
         }
         .background(SeqraTheme.appBackground)
-        .seqraPlainScroll()
         .overlay(alignment: .bottom) {
             if showCopiedToast {
                 Text("已复制到剪贴板")
@@ -52,6 +58,17 @@ struct DataPage: View {
             }
         }
         .animation(SeqraMotion.selection, value: showCopiedToast)
+        #if DEBUG
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("--seqra-report-generated"), reportText == nil {
+                generateReport()
+            }
+        }
+        #endif
+    }
+
+    private func stableContentWidth(in viewportWidth: CGFloat) -> CGFloat {
+        min(860, max(0, viewportWidth - SeqraTheme.spacing24 * 2))
     }
 
     // MARK: - 顶部控制区（segmented + 范围导航）

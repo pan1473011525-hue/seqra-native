@@ -2,7 +2,8 @@ import SwiftUI
 
 /// Seqra 2.0 Sidebar（spec §2.2 + v2 第 6/7/8 条）— 品牌区 / 一级导航 / 我的空间 / 底部系统区。
 ///
-/// 自上而下：品牌区（SidebarIcon + 序格）→ 5 项导航（行高 ~34）→ "我的空间"（+ 新建）→
+/// 自上而下：品牌区（SidebarIcon + 序格）→ 4 项主导航（带业务计数）→
+/// "我的空间"总览入口（+ 新建）→ 空间项目（带任务计数）→
 /// 弹性留白 → 设置｜回收站 半宽双按钮（贴底）。
 /// v2-6：用户行与"本地模式已连接"状态行已删除。
 struct SeqraSidebarView: View {
@@ -96,6 +97,7 @@ struct SeqraSidebarView: View {
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                 Spacer(minLength: 4)
+                sidebarCount(navCount(for: route), emphasized: isActive)
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -107,6 +109,7 @@ struct SeqraSidebarView: View {
         }
         .buttonStyle(PressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.96))
         .onHover { hoveredRoute = $0 ? route : nil }
+        .accessibilityLabel("\(route.title)，\(navCount(for: route)) 项")
     }
 
     // MARK: - 我的空间
@@ -122,23 +125,27 @@ struct SeqraSidebarView: View {
                     }
                 } label: {
                     // 区标题加大半号（11 → 12，v2-7）。这里同时作为空间总览入口。
-                    Text("我的空间")
-                        .font(.system(size: 12, weight: isOverviewActive ? .bold : .semibold))
-                        .foregroundStyle(isOverviewActive ? SeqraTheme.accentDeep : SeqraTheme.textTertiary)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 5)
-                        .contentShape(Rectangle())
-                        .background {
-                            if isMySpacesHovered && !isOverviewActive {
-                                RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
-                                    .fill(SeqraTheme.textSecondary.opacity(0.08))
+                    HStack(spacing: 7) {
+                        Text("我的空间")
+                            .font(.system(size: 12, weight: isOverviewActive ? .bold : .semibold))
+                        sidebarCount(activeSpaces.count, emphasized: isOverviewActive)
+                    }
+                    .foregroundStyle(isOverviewActive ? SeqraTheme.accentDeep : SeqraTheme.textTertiary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .contentShape(Rectangle())
+                    .background {
+                        if isMySpacesHovered && !isOverviewActive {
+                            RoundedRectangle(cornerRadius: SeqraTheme.radiusPill)
+                                .fill(SeqraTheme.textSecondary.opacity(0.08))
                             }
-                        }
-                        .animation(SeqraMotion.hover, value: isMySpacesHovered)
-                        .animation(SeqraMotion.selection, value: isOverviewActive)
+                    }
+                    .animation(SeqraMotion.hover, value: isMySpacesHovered)
+                    .animation(SeqraMotion.selection, value: isOverviewActive)
                 }
                 .buttonStyle(.plain)
                 .help("查看空间总览")
+                .accessibilityLabel("我的空间，\(activeSpaces.count) 个空间")
                 .onHover { isMySpacesHovered = $0 }
                 Spacer()
                 Button {
@@ -187,6 +194,7 @@ struct SeqraSidebarView: View {
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                     .lineLimit(1)
                 Spacer(minLength: 4)
+                sidebarCount(store.executionTasks(inSpace: space.id).count, emphasized: isActive)
             }
             .padding(.horizontal, 12)
             // 显式撑满侧栏内容宽度并保证至少 32pt 行高，避免只有文字部分可点。
@@ -199,6 +207,7 @@ struct SeqraSidebarView: View {
         }
         .buttonStyle(PressableButtonStyle(pressedScale: 0.99, pressedOpacity: 0.96))
         .onHover { hoveredSpaceID = $0 ? space.id : nil }
+        .accessibilityLabel("\(space.name)，\(store.executionTasks(inSpace: space.id).count) 项任务")
     }
 
     // MARK: - Bottom Actions（设置｜回收站 半宽双按钮，贴底）
@@ -249,6 +258,35 @@ struct SeqraSidebarView: View {
                 .fill(SeqraTheme.textSecondary.opacity(0.08))
         }
     }
+
+    private func navCount(for route: SeqraRoute) -> Int {
+        switch route {
+        case .today:
+            let day = appState.todayDate
+            let unfinished = store.executionTasks().filter { task in
+                !task.isDeleted && task.status != .done
+            }
+            let scheduled = unfinished.filter {
+                $0.start.startOfDay <= day && $0.end.startOfDay >= day
+            }.map(\.id)
+            let focus = unfinished.filter { store.todayFocusTaskIDs.contains($0.id) }.map(\.id)
+            return Set(scheduled + focus).count
+        case .cycle, .data:
+            return store.tasks(in: appState.currentDerivedCycle.interval).count
+        case .task:
+            return store.executionTasks().filter { !$0.isDeleted }.count
+        default:
+            return 0
+        }
+    }
+
+    private func sidebarCount(_ count: Int, emphasized: Bool) -> some View {
+        Text("\(count)")
+            .font(.system(size: 10.5, weight: emphasized ? .semibold : .regular))
+            .foregroundStyle(emphasized ? SeqraTheme.accentDeep : SeqraTheme.textTertiary)
+            .monospacedDigit()
+            .frame(minWidth: 20, alignment: .trailing)
+    }
 }
 
 // MARK: - 新建 Space 弹窗
@@ -271,7 +309,7 @@ struct SpaceCreateSheet: View {
         "#F2635B", "#E15A9B", "#1FA9A0", "#6B7288"
     ]
 
-    /// 空间图标仅使用系统 SF Symbols，避免引入图片资产，并能在所有主题下保持一致。
+    /// 空间图标使用 LucideIcon 的本地锁定 SVG 别名，不引入第二套图标。
     static let presetIcons: [String] = [
         "folder", "briefcase", "building.2", "person.2", "megaphone",
         "camera", "video", "photo", "pencil.and.scribble", "paintpalette",

@@ -90,46 +90,45 @@ enum ThemeOption: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .seqraPurple: return "序格紫"
-        case .nightBlue: return "暗夜蓝"
+        case .seqraPurple: return "矿蓝米纸"
+        case .nightBlue: return "夜青"
         case .ricePaper: return "米纸"
-        case .inkGreen: return "墨绿"
-        case .sakuraPink: return "樱粉"
-        case .graphite: return "石墨"
+        case .inkGreen: return "松烟"
+        case .sakuraPink: return "熟紫"
+        case .graphite: return "深赭"
         }
     }
 
     var accentHex: String {
         switch self {
-        case .seqraPurple: return "#7C6CF0"
-        case .nightBlue: return "#339CFF"
-        case .ricePaper: return "#C96F2B"
-        case .inkGreen: return "#2FA46F"
-        case .sakuraPink: return "#E15A9B"
-        case .graphite: return "#8E96A8"
+        case .seqraPurple: return "#315E73"
+        case .nightBlue: return "#739AAA"
+        case .ricePaper: return "#A44F3B"
+        case .inkGreen: return "#3D7467"
+        case .sakuraPink: return "#725D78"
+        case .graphite: return "#786247"
         }
     }
 
     var backgroundHex: String {
         switch self {
-        case .seqraPurple: return "#F6F7FB"
-        case .nightBlue: return "#181A1F"
-        case .ricePaper: return "#F5F1E8"
-        // 绿色只用于强调；工作区底色收敛为近中性炭黑，避免整屏泛绿。
-        case .inkGreen: return "#171A1A"
-        case .sakuraPink: return "#FBF3F6"
-        case .graphite: return "#F2F3F5"
+        case .seqraPurple: return "#F1F1EC"
+        case .nightBlue: return "#171D1F"
+        case .ricePaper: return "#F0E9DC"
+        case .inkGreen: return "#18201E"
+        case .sakuraPink: return "#F1EDEF"
+        case .graphite: return "#ECEAE4"
         }
     }
 
     var foregroundHex: String {
         switch self {
-        case .seqraPurple: return "#FFFFFF"
-        case .nightBlue: return "#23262D"
-        case .ricePaper: return "#FFFDF8"
-        case .inkGreen: return "#242827"
-        case .sakuraPink: return "#FFFFFF"
-        case .graphite: return "#FFFFFF"
+        case .seqraPurple: return "#F8F7F2"
+        case .nightBlue: return "#20282A"
+        case .ricePaper: return "#FAF6ED"
+        case .inkGreen: return "#222B28"
+        case .sakuraPink: return "#F8F5F6"
+        case .graphite: return "#F6F3EC"
         }
     }
 
@@ -203,10 +202,9 @@ struct ThemePalette {
         accentSoft = accentRGB.color.opacity(0.12)
 
         appBackground = backgroundRGB.color
-        // v4：侧栏向"墨色方向"实心混合 6%——亮背景压暗、暗背景提亮，
-        // 与 appBackground 的感知亮度差 ≥ 4%（浅预设下三栏不再融为一体）。
+        // 现代东方工作台使用同色族的微差区域，不以硬分栏割裂画面。
         let backgroundInk = backgroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
-        sidebarBackground = backgroundRGB.blended(toward: backgroundInk, by: 0.06).color
+        sidebarBackground = backgroundRGB.blended(toward: backgroundInk, by: 0.035).color
         cardBackground = foregroundRGB.color
         // v4：右栏默认 = 前景色；自定义前景≈背景（亮度差 < 3%）时向墨色偏移 2.5%，
         // 保证右栏与工作区始终可辨识。
@@ -220,9 +218,8 @@ struct ThemePalette {
         textSecondary = ink.color.opacity(0.62)
         textTertiary = ink.color.opacity(0.38)
 
-        // v4：分栏线混合比例 8% → 13%，浅/暗主题下均"清晰但不刺眼"。
-        divider = foregroundRGB.blended(toward: ink, by: 0.13).color
-        cardBorder = foregroundRGB.blended(toward: ink, by: 0.09).color
+        divider = foregroundRGB.blended(toward: ink, by: 0.075).color
+        cardBorder = foregroundRGB.blended(toward: ink, by: 0.065).color
         progressTrack = foregroundRGB.blended(toward: ink, by: 0.06).color
 
         fieldBackground = foregroundRGB.blended(toward: ink, by: 0.045).color
@@ -265,14 +262,26 @@ final class ThemeManager: ObservableObject {
 
     private init() {
         let fallback = ThemeOption.seqraPurple
-        let selected = defaults.string(forKey: Keys.presetID)
+        #if DEBUG
+        let debugSelected = ProcessInfo.processInfo.arguments
+            .first(where: { $0.hasPrefix("--seqra-theme=") })
+            .map { String($0.dropFirst("--seqra-theme=".count)) }
+            .flatMap(ThemeOption.init(rawValue:))
+        #else
+        let debugSelected: ThemeOption? = nil
+        #endif
+        let selected = debugSelected ?? defaults.string(forKey: Keys.presetID)
             .flatMap(ThemeOption.init(rawValue:)) ?? fallback
         palette = selected.palette
         presetID = selected.id
-        defaults.set(selected.id, forKey: Keys.presetID)
-        defaults.removeObject(forKey: Keys.legacyAccent)
-        defaults.removeObject(forKey: Keys.legacyBackground)
-        defaults.removeObject(forKey: Keys.legacyForeground)
+        // Screenshot/theme regression overrides are transient and must never
+        // replace the user's persisted theme selection.
+        if debugSelected == nil {
+            defaults.set(selected.id, forKey: Keys.presetID)
+            defaults.removeObject(forKey: Keys.legacyAccent)
+            defaults.removeObject(forKey: Keys.legacyBackground)
+            defaults.removeObject(forKey: Keys.legacyForeground)
+        }
     }
 
     // MARK: - 公开 API（G4 设置页用）

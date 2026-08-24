@@ -25,14 +25,14 @@ struct TodayPage: View {
     @Namespace private var focusDropIndicatorNamespace
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+            VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
                 titleRow
                 dailyContent
             }
             .frame(maxWidth: .infinity)
             // 与共享顶栏使用同一 20pt 右边距，使“继承重点”和“新建任务”共用右侧对齐线。
             .padding(.horizontal, SeqraTheme.spacing20)
-            .padding(.vertical, SeqraTheme.spacing20)
+            .padding(.vertical, SeqraTheme.spacing12)
         }
         .seqraPlainScroll()
         .background(SeqraTheme.appBackground)
@@ -69,7 +69,7 @@ struct TodayPage: View {
         ZStack(alignment: .trailing) {
             HStack(alignment: .center, spacing: SeqraTheme.spacing12) {
                 Text("今日重点 🔥")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(SeqraTheme.editorialFont(size: 21, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
 
                 if focusTasks.contains(where: { $0.status == .active }) {
@@ -85,7 +85,7 @@ struct TodayPage: View {
             .frame(maxWidth: .infinity)
 
             Button(action: inheritPreviousDayFocus) {
-                LucideLabel("继承重点", symbol: "copy", iconSize: 12)
+                LucideLabel("继承重点", symbol: "calendar-sync", iconSize: 12)
             }
             .buttonStyle(QuietActionButtonStyle())
             .help("将前一天未完成的重点任务追加到当前日期")
@@ -95,7 +95,7 @@ struct TodayPage: View {
 
     /// 日期、重点卡片和今日任务继续使用居中的 860pt 内容网格；仅标题行操作延伸到页面右缘。
     private var dailyContent: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+        VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
             dayNavigationRow
             focusSection
             todayTasksSection
@@ -247,7 +247,8 @@ struct TodayPage: View {
             focusMetaColumn(task, steps: steps)
                 .frame(width: 150, alignment: .trailing)
         }
-        .padding(SeqraTheme.spacing16)
+        .padding(.horizontal, SeqraTheme.spacing16)
+        .padding(.vertical, 10)
         .frame(height: 108, alignment: .top)
         .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusCard, isSelected: isSelected)
         .overlay(
@@ -311,7 +312,7 @@ struct TodayPage: View {
     /// 右栏元信息竖排：状态 chip（statusColor 14% 底胶囊）→ 优先级（色点+文字）→ 起止日期
     /// → 子任务 "n/m" + 80×4 短进度条 → 逾期红字；元素按有无数据动态增减，全部右对齐、行距 6。
     private func focusMetaColumn(_ task: PlannerTask, steps: [PlannerTask]) -> some View {
-        VStack(alignment: .trailing, spacing: 6) {
+        VStack(alignment: .trailing, spacing: 4) {
             TagChip(
                 task.status.rawValue,
                 background: SeqraTheme.statusColor(task.status).opacity(0.14),

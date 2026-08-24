@@ -44,14 +44,14 @@ enum SeqraTheme {
 
     // MARK: - 语义色（固定，不随主题变化）
 
-    /// 完成/进行中绿 #34C08B
-    static let success = Color.hex(0x34C08B)
-    /// 中优先级/预警 #F5A623
-    static let warning = Color.hex(0xF5A623)
-    /// 高优先级/逾期/删除 #F2635B
-    static let danger = Color.hex(0xF2635B)
-    /// 蓝标签 #4C8DFF
-    static let info = Color.hex(0x4C8DFF)
+    /// 松石绿：完成/正向状态。
+    static let success = Color.hex(0x3E7669)
+    /// 深赭：中优先级/预警。
+    static let warning = Color.hex(0xA8772F)
+    /// 朱砂：高优先级/逾期/删除。
+    static let danger = Color.hex(0xA94F3C)
+    /// 矿物蓝：信息与规划状态。
+    static let info = Color.hex(0x3E6F85)
 
     /// 进度条/进度环轨道（文字色低不透明度派生）
     static var progressTrack: Color { palette.progressTrack }
@@ -133,8 +133,15 @@ enum SeqraTheme {
     // MARK: - 分支列头循环色（黄/紫/蓝/绿）
 
     static let branchHeaderColors: [Color] = [
-        .hex(0xF7B733), .hex(0x8A63F6), .hex(0x4C8DFF), .hex(0x34C08B)
+        .hex(0xA87A35), .hex(0x725D78), .hex(0x3E6F85), .hex(0x3E7669)
     ]
+
+    // MARK: - 字体
+
+    /// 日期、页标题与编辑性大标题使用现代宋体骨架。
+    static func editorialFont(size: CGFloat, weight: Font.Weight = .semibold) -> Font {
+        .system(size: size, weight: weight, design: .serif)
+    }
 
     static func branchHeaderColor(at index: Int) -> Color {
         branchHeaderColors[abs(index) % branchHeaderColors.count]

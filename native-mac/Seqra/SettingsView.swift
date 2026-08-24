@@ -72,38 +72,44 @@ struct SettingsView: View {
                         title: "开机自启动",
                         detail: launchAtLoginMessage
                     ) {
-                        Toggle("", isOn: launchAtLoginBinding)
+                        Toggle("开机自启动", isOn: launchAtLoginBinding)
                             .labelsHidden()
-                            .toggleStyle(.switch)
+                            .toggleStyle(SeqraSettingsToggleStyle())
+                            .accessibilityLabel("开机自启动")
                     }
 
                     settingRow(
                         title: "启动时恢复窗口位置",
                         detail: "记住主窗口上次的位置和尺寸。"
                     ) {
-                        Toggle("", isOn: $restoreWindowState)
+                        Toggle("启动时恢复窗口位置", isOn: $restoreWindowState)
                             .labelsHidden()
-                            .toggleStyle(.switch)
+                            .toggleStyle(SeqraSettingsToggleStyle())
+                            .accessibilityLabel("启动时恢复窗口位置")
                     }
 
                     settingRow(
                         title: "减弱动效",
                         detail: "降低选择、悬停和展开动画幅度。"
                     ) {
-                        Toggle("", isOn: $reduceMotion)
+                        Toggle("减弱动效", isOn: $reduceMotion)
                             .labelsHidden()
-                            .toggleStyle(.switch)
+                            .toggleStyle(SeqraSettingsToggleStyle())
+                            .accessibilityLabel("减弱动效")
                     }
                 }
 
                 settingsSection("窗口") {
-                    pickerRow(
+                    settingRow(
                         title: "点击 X 的操作",
-                        detail: closeActionDetail,
-                        selection: $closeAction,
-                        values: SeqraCloseAction.allCases,
-                        titleProvider: \.title
-                    )
+                        detail: closeActionDetail
+                    ) {
+                        SeqraSegmentedControl(
+                            Array(SeqraCloseAction.allCases),
+                            selection: closeActionBinding,
+                            title: \.title
+                        )
+                    }
                 }
 
                 settingsSection("任务") {
@@ -125,42 +131,46 @@ struct SettingsView: View {
                         title: "自动每日备份",
                         detail: "启动时为 SQLite 数据库创建每日快照。"
                     ) {
-                        Toggle("", isOn: $automaticDailyBackup)
+                        Toggle("自动每日备份", isOn: $automaticDailyBackup)
                             .labelsHidden()
-                            .toggleStyle(.switch)
+                            .toggleStyle(SeqraSettingsToggleStyle())
+                            .accessibilityLabel("自动每日备份")
                     }
 
                     settingRow(
                         title: "保留备份数量",
                         detail: "自动和手动备份共用保留上限。"
                     ) {
-                        Stepper("\(backupRetentionCount)", value: $backupRetentionCount, in: 1...60)
-                            .frame(width: 92)
+                        HStack(spacing: 8) {
+                            SettingsStepper(
+                                value: $backupRetentionCount,
+                                range: 1...60,
+                                accessibilityLabel: "保留备份数量"
+                            )
+
+                            Button {
+                                openURL(AppBrand.supportDirectoryURL)
+                            } label: {
+                                LucideLabel("数据目录", symbol: "folder")
+                            }
+                            .buttonStyle(SettingsActionButtonStyle())
+
+                            Button {
+                                openURL(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL)
+                            } label: {
+                                LucideLabel("备份目录", symbol: "archivebox")
+                            }
+                            .buttonStyle(SettingsActionButtonStyle())
+
+                            Button {
+                                createManualBackup()
+                            } label: {
+                                LucideLabel("立即备份", symbol: "plus.square.on.square")
+                            }
+                            .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                        }
+                        .fixedSize()
                     }
-
-                    HStack(spacing: 8) {
-                        Button {
-                            openURL(AppBrand.supportDirectoryURL)
-                        } label: {
-                            LucideLabel("数据目录", symbol: "folder")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle())
-
-                        Button {
-                            openURL(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL)
-                        } label: {
-                            LucideLabel("备份目录", symbol: "archivebox")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle())
-
-                        Button {
-                            createManualBackup()
-                        } label: {
-                            LucideLabel("立即备份", symbol: "plus.square.on.square")
-                        }
-                        .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                    }
-                    .padding(.vertical, 8)
 
                     if !backupMessage.isEmpty {
                         Text(backupMessage)
@@ -197,7 +207,6 @@ struct SettingsView: View {
             .padding(.vertical, SeqraTheme.spacing20)
         }
         .seqraPlainScroll()
-        .seqraPlainScroll()
         // v3：删除固定 .frame(width: 620)——内容列与其他页一致（max 860 居中 + 24/20 padding），
         // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
         .background(SeqraTheme.appBackground)
@@ -233,43 +242,40 @@ struct SettingsView: View {
             }
 
             settingRow(title: "服务器连接", detail: syncServerDetail) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Circle()
                         .fill(serverStatusDotColor)
                         .frame(width: 6, height: 6)
-                    if isStartingServer || isCheckingSyncServer {
-                        ProgressView().scaleEffect(0.6)
+                        .accessibilityHidden(true)
+                    if isStartingServer || isCheckingSyncServer || isStoppingServer {
+                        ProgressView()
+                            .scaleEffect(0.6)
+                            .accessibilityLabel("正在更新服务器状态")
                     }
+
+                    Button { startServer() } label: {
+                        LucideLabel("启动服务", symbol: "play.fill")
+                    }
+                    .buttonStyle(SettingsActionButtonStyle())
+                    .disabled(isServerRunning || isStartingServer || isStoppingServer)
+                    .fixedSize()
+
+                    Button { stopServer() } label: {
+                        LucideLabel("停止服务", symbol: "stop.fill")
+                    }
+                    .buttonStyle(SettingsActionButtonStyle())
+                    .disabled(isStartingServer || isStoppingServer)
+                    .fixedSize()
+
+                    Button { refreshServer() } label: {
+                        LucideLabel("刷新服务", symbol: "arrow.clockwise")
+                    }
+                    .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                    .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
+                    .fixedSize()
                 }
+                .fixedSize()
             }
-
-            HStack(spacing: 10) {
-                Button { startServer() } label: {
-                    LucideLabel("启动服务", symbol: "play.fill")
-                }
-                .buttonStyle(SettingsActionButtonStyle())
-                .disabled(isServerRunning || isStartingServer || isStoppingServer)
-                .fixedSize()
-
-                Button { stopServer() } label: {
-                    LucideLabel("停止服务", symbol: "stop.fill")
-                }
-                .buttonStyle(SettingsActionButtonStyle())
-                .disabled(isStartingServer || isStoppingServer)
-                .fixedSize()
-
-                Button { refreshServer() } label: {
-                    LucideLabel("刷新服务", symbol: "arrow.clockwise")
-                }
-                .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                .disabled(isStartingServer || isStoppingServer || localLanAddress == nil)
-                .fixedSize()
-
-                if isStoppingServer {
-                    ProgressView().scaleEffect(0.7)
-                }
-            }
-            .padding(.vertical, 8)
 
             settingRow(title: "配对码", detail: pairingDetail) {
                 Button { ensureServerThenPair() } label: {
@@ -285,8 +291,25 @@ struct SettingsView: View {
                 title: "同步安全",
                 detail: "公网明文 HTTP 已阻断；移动端同步需设备签名。本机数据库 SQLCipher 加密待接入。"
             ) {
-                LucideIcon(symbol: "checkmark.shield", size: 12)
-                    .foregroundStyle(.green)
+                HStack(spacing: 8) {
+                    LucideIcon(symbol: "checkmark.shield", size: 12)
+                        .foregroundStyle(SeqraTheme.success)
+                        .accessibilityHidden(true)
+
+                    if isSyncing || isStartingServer {
+                        ProgressView()
+                            .scaleEffect(0.6)
+                            .accessibilityLabel("正在同步")
+                    }
+
+                    Button { ensureServerThenSync() } label: {
+                        LucideLabel("立即同步", symbol: "arrow.triangle.2.circlepath")
+                    }
+                    .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
+                    .disabled(isSyncing || isStartingServer || localLanAddress == nil)
+                    .fixedSize()
+                }
+                .fixedSize()
             }
 
             if !pairedDevices.isEmpty {
@@ -318,31 +341,26 @@ struct SettingsView: View {
                 }
             }
 
-            HStack(spacing: 10) {
-                Button { ensureServerThenSync() } label: {
-                    LucideLabel("立即同步", symbol: "arrow.triangle.2.circlepath")
-                }
-                .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                .disabled(isSyncing || isStartingServer || localLanAddress == nil)
-                .fixedSize()
-
-                if isSyncing || isStartingServer {
-                    ProgressView().scaleEffect(0.7)
-                }
-
-                if !syncMessage.isEmpty {
-                    Text(syncMessage)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(syncMessage.contains("失败") || syncMessage.contains("无法") ? SeqraTheme.danger : SeqraTheme.textSecondary)
-                        .lineLimit(2)
-                }
+            if !syncMessage.isEmpty {
+                Text(syncMessage)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(syncMessage.contains("失败") || syncMessage.contains("无法") ? SeqraTheme.danger : SeqraTheme.textSecondary)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 8)
             }
-            .padding(.vertical, 8)
         }
     }
 
     private var closeActionDetail: String {
         (SeqraCloseAction(rawValue: closeAction) ?? .hide).detail
+    }
+
+    private var closeActionBinding: Binding<SeqraCloseAction> {
+        Binding(
+            get: { SeqraCloseAction(rawValue: closeAction) ?? .hide },
+            set: { closeAction = $0.rawValue }
+        )
     }
 
     private var launchAtLoginBinding: Binding<Bool> {
@@ -579,25 +597,6 @@ struct SettingsView: View {
             accessory()
         }
         .padding(.vertical, 10)
-    }
-
-    private func pickerRow<Value: RawRepresentable & Identifiable>(
-        title: String,
-        detail: String,
-        selection: Binding<String>,
-        values: [Value],
-        titleProvider: KeyPath<Value, String>
-    ) -> some View where Value.RawValue == String {
-        settingRow(title: title, detail: detail) {
-            Picker(title, selection: selection) {
-                ForEach(values) { value in
-                    Text(value[keyPath: titleProvider]).tag(value.rawValue)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(width: 150)
-        }
     }
 
     private func openURL(_ url: URL) {
@@ -1141,8 +1140,97 @@ private extension View {
     func settingsFieldChrome() -> some View {
         padding(.horizontal, 10)
             .frame(height: 30)
-            .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(SeqraTheme.fieldStroke, lineWidth: 1))
+            .background(
+                SeqraTheme.controlFill,
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .stroke(SeqraTheme.controlStroke, lineWidth: 1)
+            )
+    }
+
+}
+
+/// 设置页开关：与按钮、输入框共用控制底、描边、圆角和主题强调色。
+private struct SeqraSettingsToggleStyle: ToggleStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            withAnimation(SeqraMotion.selection) {
+                configuration.isOn.toggle()
+            }
+        } label: {
+            ZStack(alignment: configuration.isOn ? .trailing : .leading) {
+                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                    .fill(configuration.isOn ? SeqraTheme.accent : SeqraTheme.controlFill)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                            .stroke(
+                                configuration.isOn ? SeqraTheme.accentDeep.opacity(0.22) : SeqraTheme.controlStroke,
+                                lineWidth: 1
+                            )
+                    )
+
+                Circle()
+                    .fill(SeqraTheme.cardBackground)
+                    .overlay(Circle().stroke(SeqraTheme.controlStroke.opacity(0.7), lineWidth: 0.5))
+                    .padding(3)
+            }
+            .frame(width: 40, height: 22)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : 0.45)
+        .accessibilityValue(configuration.isOn ? "已开启" : "已关闭")
+    }
+}
+
+/// 设置页数字步进器：消除系统 Stepper 与其余控件在尺寸、边框和图标上的差异。
+private struct SettingsStepper: View {
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    let accessibilityLabel: String
+
+    var body: some View {
+        HStack(spacing: 0) {
+            stepButton(symbol: "minus", delta: -1, isEnabled: value > range.lowerBound)
+
+            Text("\(value)")
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                .foregroundStyle(SeqraTheme.textPrimary)
+                .frame(minWidth: 30)
+                .accessibilityHidden(true)
+
+            stepButton(symbol: "plus", delta: 1, isEnabled: value < range.upperBound)
+        }
+        .frame(height: 30)
+        .background(
+            SeqraTheme.controlFill,
+            in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                .stroke(SeqraTheme.controlStroke, lineWidth: 1)
+        )
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue("\(value)")
+    }
+
+    private func stepButton(symbol: String, delta: Int, isEnabled: Bool) -> some View {
+        Button {
+            value = min(range.upperBound, max(range.lowerBound, value + delta))
+        } label: {
+            LucideIcon(symbol: symbol, size: 11)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(SeqraTheme.textSecondary)
+        .disabled(!isEnabled)
+        .accessibilityLabel(delta < 0 ? "减少" : "增加")
     }
 }
 
@@ -1153,18 +1241,19 @@ struct SettingsActionButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 11, weight: .semibold))
+            .font(.system(size: 12, weight: .medium))
             .foregroundStyle(isPrimary ? .white : SeqraTheme.textPrimary)
             .padding(.horizontal, 10)
             .frame(height: 30)
             .background(
                 // v3：主操作 = accent 实底（与 PrimaryButtonStyle 一致），不再叠 controlStroke 描边。
                 isPrimary ? SeqraTheme.accent : SeqraTheme.controlFill,
-                in: RoundedRectangle(cornerRadius: 8)
+                in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
             )
             .overlay {
                 if !isPrimary {
-                    RoundedRectangle(cornerRadius: 8).stroke(SeqraTheme.controlStroke, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
+                        .stroke(SeqraTheme.controlStroke, lineWidth: 1)
                 }
             }
             .opacity(isEnabled ? 1 : 0.45)

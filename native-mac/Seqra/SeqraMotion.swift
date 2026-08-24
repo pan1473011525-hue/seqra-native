@@ -1,7 +1,10 @@
+import AppKit
 import SwiftUI
 
 enum SeqraMotion {
-    private static var reduce: Bool { AppSettings.reduceMotion }
+    private static var reduce: Bool {
+        AppSettings.reduceMotion || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
 
     static var instant: Animation? {
         reduce ? .easeOut(duration: 0.04) : .easeOut(duration: 0.08)

@@ -176,11 +176,27 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
             SeqraWindowRegistry.registerMainWindow(window)
             window.delegate = MainWindowCloseDelegate.shared
             window.isReleasedWhenClosed = false
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--seqra-screenshot") {
+                let isMinimum = ProcessInfo.processInfo.arguments.contains("--seqra-minimum-window")
+                let targetSize = isMinimum
+                    ? NSSize(width: 1120, height: 720)
+                    : NSSize(width: 1531, height: 893)
+                window.setFrameAutosaveName("")
+                window.setFrame(NSRect(origin: window.frame.origin, size: targetSize), display: true)
+                window.center()
+            } else if AppSettings.restoreWindowState {
+                window.setFrameAutosaveName(AppSettings.mainWindowAutosaveName)
+            } else {
+                window.setFrameAutosaveName("")
+            }
+            #else
             if AppSettings.restoreWindowState {
                 window.setFrameAutosaveName(AppSettings.mainWindowAutosaveName)
             } else {
                 window.setFrameAutosaveName("")
             }
+            #endif
         }
     }
 }

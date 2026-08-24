@@ -80,6 +80,10 @@ struct RouteWorkspaceView: View {
                 appState.selectTask(task)
             }
         case .space:
+            if ProcessInfo.processInfo.arguments.contains("--seqra-space-overview") {
+                appState.selectSpace(nil)
+                break
+            }
             if appState.selectedSpaceID == nil,
                let space = store.spaces.first(where: { $0.deletedAt == nil }) {
                 appState.selectSpace(space.id)

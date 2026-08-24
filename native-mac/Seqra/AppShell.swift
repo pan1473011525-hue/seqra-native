@@ -43,9 +43,7 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .background(palette.sidebarBackground)
                 .zIndex(2)
 
-            if !palette.isDark {
-                Rectangle().fill(palette.divider).frame(width: 1)
-            }
+            Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
 
             workspace
                 .id(theme.presetID)
@@ -55,9 +53,7 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .background(palette.appBackground)
                 .zIndex(0)
 
-            if !palette.isDark {
-                Rectangle().fill(palette.divider).frame(width: 1)
-            }
+            Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
 
             contextPanel
                 .id(theme.presetID)
