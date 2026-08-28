@@ -97,11 +97,13 @@ enum AppSettings {
 final class SeqraAppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag {
-            Task { @MainActor in
-                SeqraWindowRegistry.showMainWindow()
-            }
+            // The main window is intentionally retained when the user clicks
+            // the close button in “hide” mode. Restore that same instance and
+            // suppress WindowGroup's default reopen behavior; otherwise SwiftUI
+            // creates another scene while the hidden window is also restored.
+            SeqraWindowRegistry.showMainWindow()
         }
-        return true
+        return false
     }
 }
 
@@ -109,7 +111,12 @@ enum SeqraWindowRegistry {
     nonisolated(unsafe) private static weak var mainWindow: NSWindow?
 
     @MainActor static func registerMainWindow(_ window: NSWindow) {
-        mainWindow = window
+        // A duplicate WindowGroup scene must never replace the retained main
+        // window. Keeping the original reference ensures future Dock clicks
+        // continue to restore one, stable window.
+        if mainWindow == nil || mainWindow === window {
+            mainWindow = window
+        }
     }
 
     @MainActor static func showMainWindow() {
