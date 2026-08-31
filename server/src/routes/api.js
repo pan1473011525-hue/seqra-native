@@ -1,6 +1,13 @@
 const { Router } = require("express");
 const { getDatabase } = require("../db");
-const { SERVICE_NAME, VERSION, API_VERSION } = require("../config");
+const {
+  SERVICE_NAME,
+  VERSION,
+  API_VERSION,
+  MIN_SYNC_PROTOCOL_VERSION,
+  MAX_SYNC_PROTOCOL_VERSION,
+  SYNC_CAPABILITIES,
+} = require("../config");
 
 const router = Router();
 
@@ -82,6 +89,9 @@ router.get("/api/v1/bootstrap", (_req, res) => {
       apiVersion: API_VERSION,
       serverId: meta.server_id || null,
       schemaVersion: meta.schema_version || null,
+      minimumSyncProtocolVersion: MIN_SYNC_PROTOCOL_VERSION,
+      maximumSyncProtocolVersion: MAX_SYNC_PROTOCOL_VERSION,
+      capabilities: SYNC_CAPABILITIES,
       time: new Date().toISOString(),
     },
     defaults: {

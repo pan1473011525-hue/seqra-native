@@ -6,11 +6,13 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 ## 最新版本
 
-当前版本：`2.1.5`
+当前版本：`2.4.0`
 
-`2.1.5` 重点状态：
+`2.4.0` 重点状态：
 
-- macOS 原生应用已进入 `2.2.0` 构建，当前安装包为 `序格-2.2.0-arm64.dmg`。
+- macOS 与 iOS 已统一到 2.4.0，macOS 安装包为 `序格-2.4.0-arm64.dmg`，iOS 归档包为 `Seqra-iOS-2.4.0.ipa`；无 Apple 开发者身份的构建环境会产出未签名 IPA，安装前需使用对应团队凭据重签。
+- iOS 普通同步采用保留本地修改的增量合并；全量覆盖只保留在高级同步并先创建安全快照。
+- 局域网移动端连接使用 HTTPS、证书固定、P-256 请求签名和 nonce 防重放；配对码只能由 Mac 本机授权生成。
 - 2.0 工作区模型已落地：空间（Space）、分支（Space Module）、自然周期、任务和今日重点共用本地 SQLite 数据源。
 - 主界面采用三栏工作区：左侧导航与空间列表，中间工作区页面，右侧上下文面板。
 - 今日页支持按日期管理今日重点，展示任务便签、空间标签和完成概览。
@@ -21,7 +23,7 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 - 设置页包含外观、动效、默认字段、本地备份、数据目录、LAN 同步服务等本地配置。
 - Debug 构建使用独立数据目录 `~/Library/Application Support/Seqra-Debug`；Release 使用 `~/Library/Application Support/Seqra`。
 
-完整记录见 [CHANGELOG.md](./CHANGELOG.md) 和 [docs/](./docs/)。
+完整记录见 [CHANGELOG.md](./CHANGELOG.md)、[升级步骤](./docs/Seqra-2.4.0-Upgrade-Optimization-Plan.md) 和 [实现报告](./docs/Seqra-2.4.0-Implementation-Report.md)。
 
 ## macOS 实机截图
 
@@ -50,7 +52,7 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 - 上下文面板：选中任务或空间后在右侧查看详情，减少频繁弹窗打断。
 - 本地 SQLite：任务、空间、分支、周期、今日重点和同步状态保存在本机。
 - 本地备份：支持自动每日备份和手动备份，便于回滚与迁移。
-- 局域网同步：LAN server 可随 macOS app 打包，用于同网段移动端配对、拉取和推送。
+- 局域网同步：LAN server 随 macOS app 打包，用于同网段移动端安全配对、合并同步和冲突处理。
 - 原生体验：SwiftUI + AppKit bridge，保留 macOS 窗口、菜单、快捷键和低干扰交互。
 - 外观与动效：浅色/深色/跟随系统，Flat Glass 风格，轻量 hover 与选择动效。
 

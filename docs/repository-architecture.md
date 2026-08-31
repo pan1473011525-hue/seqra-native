@@ -1,6 +1,6 @@
 # Seqra Repository Architecture
 
-> 最后更新：2025-07-17
+> 最后更新：2026-08-31
 > 基于 iOS Git 边界迁移后的最终架构
 
 ---
@@ -19,15 +19,15 @@
 | `native-mac/` | macOS App（Swift + SwiftUI） | Root |
 | `windows-tauri/` | Windows App（Tauri + Rust） | Root |
 | `android/` | Android App（Kotlin + Jetpack Compose） | Root |
-| `server/` | LAN Server（Go） | Root |
+| `server/` | LAN Server（Node.js / Express / SQLite） | Root |
 
 **禁止**：
-- 修改 `ios/Seqra-iOS/` 下的任何文件
-- `git add ios/Seqra-iOS/` （.gitignore 已阻止）
+- 修改 `seqra-ios/` 下的任何文件
+- `git add seqra-ios/`（该目录为嵌套独立 Git 仓库）
 
 ### iOS Repository (`seqra-ios`)
 
-**路径**：`ios/Seqra-iOS/`
+**路径**：`seqra-ios/`
 
 **Remote**：`https://github.com/pan1473011525-hue/seqra-ios.git`
 
@@ -39,7 +39,7 @@
 | `Seqra-iOS.xcodeproj/` | Xcode 工程文件 |
 | `Seqra-iOS/Assets.xcassets/` | 资源文件 |
 
-**iOS 代码修改**：必须在 `ios/Seqra-iOS/` 内提交和 push。
+**iOS 代码修改**：必须在 `seqra-ios/` 内提交和 push。
 
 ---
 
@@ -65,7 +65,7 @@ Seqra 采用**每平台一个 Git 仓库**的架构（iOS 独立，其余在 Roo
 
 | 平台 | 进入目录 | Commit 格式 |
 |---|---|---|
-| **iOS** | `ios/Seqra-iOS/`（独立 Git） | `feat(ios):` / `fix(ios):` / `chore(ios):` |
+| **iOS** | `seqra-ios/`（独立 Git） | `feat(ios):` / `fix(ios):` / `chore(ios):` |
 | **macOS** | `native-mac/` | `feat(mac):` / `fix(mac):` |
 | **Windows** | `windows-tauri/` | `feat(windows):` / `fix(windows):` |
 | **Android** | `android/` | `feat(android):` / `fix(android):` |
@@ -74,14 +74,14 @@ Seqra 采用**每平台一个 Git 仓库**的架构（iOS 独立，其余在 Roo
 
 ### Root 禁止
 
-- ❌ 修改 `ios/Seqra-iOS/` 下的 Swift 文件
-- ❌ `git add ios/Seqra-iOS/`（已被 `.gitignore` 阻止）
+- ❌ 从 Root 仓库提交 `seqra-ios/` 下的 Swift 文件
+- ❌ 在 Root 提交中混入 iOS 子仓库源码
 - ❌ 在 Root commit 中包含 iOS 源码变更
 
 ### iOS 修改流程
 
 ```bash
-cd ios/Seqra-iOS
+cd seqra-ios
 # 修改 Swift 代码...
 git add -A
 git commit -m "feat(ios): description"
@@ -110,13 +110,12 @@ seqra-native (Root)
 ├── windows-tauri/                       ← Windows App
 ├── android/                             ← Android App
 ├── server/                              ← LAN Server
-├── .gitignore                           ← 含 ios/Seqra-iOS/ 规则
-└── ios/
-    └── Seqra-iOS/   ← 独立 Git 仓库 (seqra-ios)
-            ├── .git/
-            ├── Seqra-iOS.xcodeproj/
-            ├── Seqra-iOS/Assets.xcassets/
-            └── Seqra-iOS/*.swift
+├── .gitignore                           ← 含 seqra-ios/ 规则
+└── seqra-ios/                           ← 独立 Git 仓库
+    ├── .git/
+    ├── Seqra-iOS.xcodeproj/
+    ├── Seqra-iOS/Assets.xcassets/
+    └── Seqra-iOS/*.swift
 ```
 
 ### Git Remote 对照
@@ -147,17 +146,17 @@ seqra-native (Root)
 
 2. Clone iOS（独立仓库）：
    ```bash
-   cd seqra-native/ios
-   git clone https://github.com/pan1473011525-hue/seqra-ios.git Seqra-iOS
+   cd seqra-native
+   git clone https://github.com/pan1473011525-hue/seqra-ios.git seqra-ios
    ```
 
-3. iOS 代码在 `ios/Seqra-iOS/` 内独立管理
+3. iOS 代码在 `seqra-ios/` 内独立管理
 4. Root `.gitignore` 已阻止 Root 追踪 iOS 文件
 
 ### 常见错误
 
 | 错误 | 正确做法 |
 |---|---|
-| 在 Root 提交 iOS 文件 | 进入 `ios/Seqra-iOS/` 提交 |
-| `cd ios/Seqra-iOS && git push` 推到 Root | iOS remote 是 `seqra-ios`，push 自动走正确 remote |
+| 在 Root 提交 iOS 文件 | 进入 `seqra-ios/` 提交 |
+| `cd seqra-ios && git push` 推到 Root | iOS remote 是 `seqra-ios`，push 自动走正确 remote |
 | Root `git status` 显示 iOS 变化 | .gitignore 已阻止，如仍出现请检查 |

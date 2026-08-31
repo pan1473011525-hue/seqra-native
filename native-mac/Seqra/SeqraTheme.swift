@@ -45,13 +45,13 @@ enum SeqraTheme {
     // MARK: - 语义色（固定，不随主题变化）
 
     /// 松石绿：完成/正向状态。
-    static let success = Color.hex(0x3E7669)
+    static var success: Color { isDarkTheme ? Color.hex(0x67C9A8) : Color.hex(0x2F6659) }
     /// 深赭：中优先级/预警。
-    static let warning = Color.hex(0xA8772F)
+    static var warning: Color { isDarkTheme ? Color.hex(0xE7BF79) : Color.hex(0x80540F) }
     /// 朱砂：高优先级/逾期/删除。
-    static let danger = Color.hex(0xA94F3C)
+    static var danger: Color { isDarkTheme ? Color.hex(0xED9280) : Color.hex(0x923E30) }
     /// 矿物蓝：信息与规划状态。
-    static let info = Color.hex(0x3E6F85)
+    static var info: Color { isDarkTheme ? Color.hex(0x82B7CC) : Color.hex(0x315E73) }
 
     /// 进度条/进度环轨道（文字色低不透明度派生）
     static var progressTrack: Color { palette.progressTrack }

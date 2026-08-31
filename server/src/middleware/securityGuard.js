@@ -1,16 +1,20 @@
 const { getDatabase } = require("../db");
-const { isLocalRequest, isPublicNetworkRequest, verifyDeviceSignature } = require("../security");
+const {
+  consumeDeviceNonce,
+  isLocalRequest,
+  isPublicNetworkRequest,
+  verifyDeviceSignature,
+} = require("../security");
+const { desktopTokenMatches } = require("../securityMaterial");
 
-const PUBLIC_PATHS = [
+const PUBLIC_LAN_PATHS = [
   { method: "GET", prefix: "/health" },
-  { method: "GET", prefix: "/api/v1/bootstrap" },
-  { method: "POST", prefix: "/api/v1/pairing/generate" },
   { method: "POST", prefix: "/api/v1/pairing/verify" },
 ];
 
-function isPublicPath(req) {
+function isPublicLANPath(req) {
   const path = req.path || req.url || "/";
-  return PUBLIC_PATHS.some((entry) => req.method === entry.method && path.startsWith(entry.prefix));
+  return PUBLIC_LAN_PATHS.some((entry) => req.method === entry.method && path.startsWith(entry.prefix));
 }
 
 function fail(code, message, status = 401) {
@@ -26,7 +30,24 @@ function securityGuard(req, _res, next) {
       fail("SEQRA_PUBLIC_HTTP_BLOCKED", "Seqra LAN server 不接受公网明文 HTTP 请求", 403);
     }
 
-    if (isPublicPath(req) || isLocalRequest(req)) {
+    const local = isLocalRequest(req);
+    if (local && req.method === "GET" && req.path === "/health") {
+      next();
+      return;
+    }
+
+    if (local) {
+      if (!desktopTokenMatches(req.get("x-seqra-desktop-token"))) {
+        fail("SEQRA_DESKTOP_TOKEN_REQUIRED", "本机请求缺少 Seqra 桌面实例授权", 401);
+      }
+      next();
+      return;
+    }
+
+    if (isPublicLANPath(req)) {
+      if (req.method === "POST" && req.path.startsWith("/api/v1/pairing/verify") && !req.secure) {
+        fail("SEQRA_TLS_REQUIRED", "设备配对必须使用 HTTPS", 426);
+      }
       next();
       return;
     }
@@ -46,7 +67,8 @@ function securityGuard(req, _res, next) {
       fail("SEQRA_DEVICE_UNAUTHORIZED", "设备未配对或已被移除", 401);
     }
 
-    verifyDeviceSignature({ req, bodyBuffer: req.rawBody || Buffer.alloc(0), device });
+    const verified = verifyDeviceSignature({ req, bodyBuffer: req.rawBody || Buffer.alloc(0), device });
+    consumeDeviceNonce(db, deviceId, verified.nonce, verified.timestamp);
     db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(new Date().toISOString(), deviceId);
     next();
   } catch (err) {

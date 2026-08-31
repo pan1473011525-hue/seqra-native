@@ -1,0 +1,767 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>序格 Seqra · 今日页三联风格对比</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --song: "Songti SC", "STSong", "Noto Serif CJK SC", serif;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; }
+    body {
+      min-width: 1600px;
+      background: #d9dcda;
+      color: #202321;
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+    button { border: 0; padding: 0; color: inherit; background: transparent; font: inherit; }
+    img { display: block; }
+
+    .stage {
+      width: 1920px;
+      height: 1200px;
+      margin: 0 auto;
+      padding: 28px 30px 30px;
+      overflow: hidden;
+      background: #d9dcda;
+    }
+    .comparison-head {
+      height: 68px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      padding: 2px 4px 0;
+    }
+    .comparison-title {
+      display: flex;
+      align-items: baseline;
+      gap: 15px;
+    }
+    .comparison-title h1 { margin: 0; font-size: 24px; line-height: 1; letter-spacing: -.02em; font-weight: 690; }
+    .comparison-title span { color: #626864; font-size: 12px; }
+    .comparison-note { margin-top: 1px; color: #626864; font-size: 11px; line-height: 1.6; text-align: right; }
+
+    .triptych {
+      height: 1074px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .direction {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: 52px minmax(0, 1fr);
+    }
+    .direction-label {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px;
+    }
+    .direction-letter {
+      width: 26px;
+      height: 26px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: #333936;
+      font-size: 12px;
+      font-weight: 750;
+    }
+    .direction-label h2 { margin: 0; font-size: 15px; font-weight: 680; }
+    .direction-label p { margin: 3px 0 0; color: #666c68; font-size: 10px; }
+    .app-window {
+      min-width: 0;
+      overflow: hidden;
+      border-radius: 17px;
+      box-shadow: 0 13px 30px rgba(40, 46, 42, .14), 0 2px 5px rgba(40, 46, 42, .08);
+    }
+    .traffic { display: flex; align-items: center; gap: 6px; }
+    .traffic i { display: block; width: 9px; height: 9px; border-radius: 50%; }
+    .traffic i:nth-child(1) { background: #e96b62; }
+    .traffic i:nth-child(2) { background: #e9b34a; }
+    .traffic i:nth-child(3) { background: #55a86a; }
+    .brand-icon { width: 29px; height: 29px; border-radius: 8px; }
+    .check-circle, .check-square {
+      flex: 0 0 auto;
+      display: grid;
+      place-items: center;
+      color: transparent;
+    }
+    .check-circle { width: 18px; height: 18px; border-radius: 50%; border: 1.4px solid currentColor; }
+    .check-square { width: 18px; height: 18px; border-radius: 5px; border: 1.4px solid currentColor; }
+
+    /* ───────────────────────── A · 现代东方日课 ───────────────────────── */
+    .direction-a .direction-letter { background: #2f627b; }
+    .window-a {
+      --a-bg: #f3f5f1;
+      --a-sheet: #fbfcf8;
+      --a-ink: #1e2928;
+      --a-muted: #59635f;
+      --a-line: #d7ddd7;
+      --a-blue: #2f627b;
+      --a-blue-soft: #dfe9e9;
+      --a-red: #a84c3c;
+      --a-green: #317466;
+      height: 1022px;
+      display: grid;
+      grid-template-rows: 47px 66px minmax(0, 1fr);
+      background: var(--a-bg);
+      color: var(--a-ink);
+    }
+    .a-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid #d6dbd6;
+      background: #f7f8f5;
+    }
+    .a-titlebar .mini-date { color: #69746f; font-size: 10px; letter-spacing: .03em; }
+    .a-toolbar {
+      display: grid;
+      grid-template-columns: 112px 1fr 112px;
+      align-items: center;
+      padding: 0 18px;
+      background: #fbfcf8;
+      border-bottom: 1px solid var(--a-line);
+    }
+    .a-brand { display: flex; align-items: center; gap: 9px; }
+    .a-brand strong { font-size: 13px; font-weight: 700; }
+    .a-brand span { display: block; margin-top: 2px; color: var(--a-muted); font-size: 9px; letter-spacing: .08em; }
+    .a-nav { display: flex; align-items: center; justify-content: center; gap: 4px; }
+    .a-nav button {
+      min-width: 43px;
+      height: 27px;
+      border-radius: 6px;
+      color: var(--a-muted);
+      font-size: 10px;
+    }
+    .a-nav button.active { color: var(--a-blue); background: var(--a-blue-soft); font-weight: 700; }
+    .a-actions { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+    .a-search { color: var(--a-muted); font-size: 15px; }
+    .a-add {
+      height: 28px;
+      padding: 0 10px;
+      border-radius: 5px;
+      color: #fff;
+      background: var(--a-blue);
+      font-size: 10px;
+      font-weight: 650;
+    }
+    .a-page {
+      min-height: 0;
+      overflow: hidden;
+      padding: 25px 29px 24px;
+      background: var(--a-bg);
+    }
+    .a-date-composition {
+      display: grid;
+      grid-template-columns: 162px 1fr;
+      min-height: 189px;
+      background: var(--a-sheet);
+      border-top: 3px solid var(--a-blue);
+      border-bottom: 1px solid var(--a-line);
+    }
+    .a-date-block {
+      padding: 20px 17px 18px 20px;
+      border-right: 1px solid var(--a-line);
+    }
+    .a-date-block .year { color: var(--a-muted); font-size: 10px; letter-spacing: .13em; }
+    .a-big-date { margin-top: 8px; display: flex; align-items: flex-end; gap: 7px; font-family: var(--song); }
+    .a-big-date strong { color: var(--a-blue); font-size: 74px; line-height: .88; font-weight: 600; letter-spacing: -.035em; }
+    .a-big-date span { padding-bottom: 7px; color: var(--a-red); font-size: 22px; }
+    .a-weekday { margin-top: 12px; display: flex; align-items: center; gap: 8px; color: #364440; font-size: 11px; }
+    .a-weekday i { width: 24px; height: 2px; background: var(--a-red); }
+    .a-day-intro { display: flex; flex-direction: column; padding: 19px 22px 18px; }
+    .a-day-intro-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .a-day-intro h1 { margin: 0; font-family: var(--song); font-size: 40px; line-height: 1; font-weight: 600; letter-spacing: -.02em; }
+    .a-day-intro p { margin: 10px 0 0; max-width: 28em; color: var(--a-muted); font-size: 10px; line-height: 1.7; }
+    .a-completion {
+      flex: 0 0 auto;
+      min-width: 87px;
+      padding: 9px 10px 8px;
+      color: #fff;
+      background: var(--a-red);
+      text-align: center;
+    }
+    .a-completion span { display: block; font-size: 9px; }
+    .a-completion strong { display: block; margin-top: 3px; font-family: var(--song); font-size: 19px; font-weight: 600; }
+    .a-date-nav { margin-top: auto; display: flex; align-items: center; gap: 8px; }
+    .a-date-nav button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid #bac6c1; color: #52615c; font-size: 12px; }
+    .a-date-nav span { margin-left: 4px; color: var(--a-muted); font-size: 9px; }
+
+    .a-section { margin-top: 24px; }
+    .a-section-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+    .a-section-head h2 { margin: 0; font-family: var(--song); font-size: 18px; font-weight: 600; }
+    .a-section-head span { color: var(--a-muted); font-size: 9px; }
+    .a-section-head em { margin-left: auto; color: var(--a-blue); font-style: normal; font-size: 9px; }
+    .a-focus-sheet { border-top: 1px solid #a9b7b0; border-bottom: 1px solid #a9b7b0; }
+    .a-focus-row {
+      min-height: 102px;
+      display: grid;
+      grid-template-columns: 45px 1fr 86px;
+      gap: 12px;
+      align-items: center;
+      padding: 15px 13px 15px 10px;
+      background: var(--a-sheet);
+    }
+    .a-focus-row + .a-focus-row { border-top: 1px solid var(--a-line); }
+    .a-focus-row:first-child { background: #e8efed; }
+    .a-index {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--a-blue);
+      font-family: var(--song);
+      font-size: 15px;
+    }
+    .a-focus-row:nth-child(2) .a-index { background: var(--a-green); }
+    .a-focus-copy h3 { margin: 0; font-size: 14px; line-height: 1.45; font-weight: 650; }
+    .a-focus-copy p { margin: 6px 0 0; color: var(--a-muted); font-size: 9px; line-height: 1.55; }
+    .a-focus-meta { margin-top: 8px; display: flex; align-items: center; gap: 9px; color: #54605c; font-size: 9px; }
+    .a-focus-meta i { width: 5px; height: 5px; border-radius: 50%; background: var(--a-red); }
+    .a-open { text-align: right; color: var(--a-muted); font-size: 9px; line-height: 1.65; }
+    .a-open strong { display: block; color: var(--a-blue); font-size: 9px; font-weight: 650; }
+
+    .a-list { border-top: 1px solid var(--a-line); }
+    .a-task {
+      min-height: 56px;
+      display: grid;
+      grid-template-columns: 26px 1fr 76px;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid var(--a-line);
+    }
+    .a-task .check-circle { color: #72817b; }
+    .a-task h4 { margin: 0; font-size: 12px; line-height: 1.4; font-weight: 590; }
+    .a-task p { margin: 4px 0 0; color: var(--a-muted); font-size: 9px; }
+    .a-task time { color: var(--a-muted); font-size: 9px; text-align: right; }
+    .a-done { height: 37px; display: flex; align-items: center; justify-content: space-between; color: var(--a-muted); font-size: 9px; }
+    .a-done button { color: var(--a-blue); font-size: 9px; }
+
+    /* ─────────────────────── B · 彩色创作工作室 ─────────────────────── */
+    .direction-b .direction-letter { background: #e05b34; }
+    .window-b {
+      --b-bg: #eceff0;
+      --b-sheet: #fafafa;
+      --b-ink: #202426;
+      --b-muted: #596164;
+      --b-blue: #2459b8;
+      --b-yellow: #f1c63d;
+      --b-orange: #c94f2d;
+      --b-green: #277d5d;
+      --b-violet: #7650b7;
+      height: 1022px;
+      display: grid;
+      grid-template-rows: 47px minmax(0, 1fr);
+      background: var(--b-bg);
+      color: var(--b-ink);
+    }
+    .b-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: #f7f7f6;
+      border-bottom: 1px solid #d5d9d9;
+    }
+    .b-titlebar strong { font-size: 11px; }
+    .b-title-actions { display: flex; align-items: center; gap: 9px; color: #60686a; font-size: 10px; }
+    .b-body { min-height: 0; display: grid; grid-template-columns: 94px minmax(0, 1fr); }
+    .b-rail {
+      min-height: 0;
+      padding: 14px 11px 12px;
+      background: #f7f7f6;
+      border-right: 1px solid #d5d9d9;
+      display: flex;
+      flex-direction: column;
+    }
+    .b-brand { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-bottom: 18px; }
+    .b-brand .brand-icon { width: 37px; height: 37px; border-radius: 11px; }
+    .b-brand strong { font-size: 11px; }
+    .b-nav { display: flex; flex-direction: column; gap: 7px; }
+    .b-nav button {
+      height: 55px;
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      color: #5e6667;
+      background: #e9ecec;
+      font-size: 9px;
+    }
+    .b-nav button i { width: 16px; height: 4px; border-radius: 2px; background: #afb5b5; }
+    .b-nav button:nth-child(2) i { background: var(--b-green); }
+    .b-nav button:nth-child(3) i { background: var(--b-violet); }
+    .b-nav button:nth-child(4) i { background: var(--b-orange); }
+    .b-nav button.active { color: #fff; background: var(--b-blue); font-weight: 680; }
+    .b-nav button.active i { background: var(--b-yellow); }
+    .b-rail-spacer { flex: 1; }
+    .b-spaces { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 13px; }
+    .b-spaces i { height: 25px; border-radius: 6px; }
+    .b-spaces i:nth-child(1) { background: #f1c63d; }
+    .b-spaces i:nth-child(2) { background: #e5693f; }
+    .b-spaces i:nth-child(3) { background: #2e9871; }
+    .b-spaces i:nth-child(4) { background: #7650b7; }
+    .b-settings { height: 32px; border-radius: 8px; color: var(--b-muted); background: #e9ecec; font-size: 9px; }
+
+    .b-workspace { min-width: 0; min-height: 0; overflow: hidden; padding: 21px 22px 20px; }
+    .b-hero { position: relative; min-height: 178px; }
+    .b-hero-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .b-date-lockup span { display: block; color: var(--b-blue); font-size: 12px; font-weight: 750; letter-spacing: .08em; }
+    .b-date-lockup h1 { margin: 3px 0 0; font-size: 54px; line-height: .95; letter-spacing: -.04em; font-weight: 780; }
+    .b-date-lockup p { margin: 8px 0 0; color: var(--b-muted); font-size: 10px; }
+    .b-new {
+      height: 33px;
+      padding: 0 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: var(--b-ink);
+      font-size: 10px;
+      font-weight: 650;
+    }
+    .b-progress { position: absolute; left: 0; right: 0; bottom: 9px; display: flex; align-items: center; gap: 9px; }
+    .b-progress strong { font-size: 11px; }
+    .b-progress-cells { flex: 1; display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+    .b-progress-cells i { height: 11px; border-radius: 3px; background: #d5d9da; }
+    .b-progress-cells i:nth-child(1) { background: var(--b-blue); }
+    .b-progress-cells i:nth-child(2) { background: var(--b-orange); }
+    .b-progress-cells i:nth-child(3) { background: var(--b-green); }
+    .b-progress span { color: var(--b-muted); font-size: 9px; }
+
+    .b-section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .b-section-head h2 { margin: 0; font-size: 15px; font-weight: 740; }
+    .b-section-head span { color: var(--b-muted); font-size: 9px; }
+    .b-focus-layout { height: 258px; display: grid; grid-template-columns: 1.13fr .87fr; gap: 10px; }
+    .b-focus-primary {
+      min-width: 0;
+      padding: 19px 18px 16px;
+      border-radius: 12px;
+      background: var(--b-yellow);
+      display: flex;
+      flex-direction: column;
+    }
+    .b-focus-primary .b-focus-no { font-size: 10px; font-weight: 760; }
+    .b-focus-primary h3 { margin: 22px 0 0; max-width: 13em; font-size: 19px; line-height: 1.42; letter-spacing: -.02em; font-weight: 760; }
+    .b-focus-primary p { margin: 9px 0 0; color: #4e482b; font-size: 9px; line-height: 1.55; }
+    .b-focus-footer { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 9px; }
+    .b-focus-footer .check-square { color: #2f332c; background: rgba(255,255,255,.38); }
+    .b-focus-secondary {
+      min-width: 0;
+      padding: 17px 15px 15px;
+      border-radius: 12px;
+      color: #fff;
+      background: var(--b-blue);
+      display: flex;
+      flex-direction: column;
+    }
+    .b-focus-secondary-top { display: flex; align-items: center; justify-content: space-between; color: #dce8ff; font-size: 9px; }
+    .b-focus-secondary .check-circle { color: #fff; }
+    .b-focus-secondary h3 { margin: 32px 0 0; font-size: 17px; line-height: 1.48; font-weight: 720; }
+    .b-focus-secondary p { margin: 10px 0 0; color: #dce8ff; font-size: 9px; line-height: 1.55; }
+    .b-focus-secondary .b-focus-footer { color: #dce8ff; }
+
+    .b-now { margin-top: 22px; }
+    .b-task-stack { display: flex; flex-direction: column; gap: 7px; }
+    .b-task {
+      min-height: 62px;
+      display: grid;
+      grid-template-columns: 46px minmax(0, 1fr) 72px;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 11px 8px 8px;
+      border-radius: 9px;
+      background: #fafafa;
+    }
+    .b-task-code {
+      align-self: stretch;
+      display: grid;
+      place-items: center;
+      border-radius: 7px;
+      color: #fff;
+      background: var(--b-orange);
+      font-size: 10px;
+      font-weight: 760;
+    }
+    .b-task:nth-child(2) .b-task-code { color: #203127; background: #8fd1ae; }
+    .b-task:nth-child(3) .b-task-code { background: var(--b-violet); }
+    .b-task h4 { margin: 0; font-size: 12px; line-height: 1.4; font-weight: 650; }
+    .b-task p { margin: 4px 0 0; color: var(--b-muted); font-size: 9px; }
+    .b-task aside { text-align: right; color: var(--b-muted); font-size: 9px; line-height: 1.7; }
+    .b-task aside strong { display: block; color: var(--b-ink); font-size: 9px; }
+    .b-done {
+      margin-top: 10px;
+      height: 43px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 13px;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--b-green);
+      font-size: 9px;
+    }
+    .b-done strong { font-size: 11px; }
+
+    /* ───────────────────────── C · 温润文具册 ───────────────────────── */
+    .direction-c .direction-letter { background: #405e50; }
+    .window-c {
+      --c-bg: #dfe2de;
+      --c-page: #f6f7f3;
+      --c-ink: #27302c;
+      --c-muted: #5b645f;
+      --c-line: #d4d8d1;
+      --c-green: #405e50;
+      --c-green-soft: #dfe7df;
+      --c-red: #a65e4c;
+      --c-blue: #55758d;
+      height: 1022px;
+      display: grid;
+      grid-template-rows: 47px minmax(0, 1fr);
+      background: var(--c-bg);
+      color: var(--c-ink);
+    }
+    .c-titlebar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      background: #eceeeb;
+      border-bottom: 1px solid #cfd3ce;
+    }
+    .c-titlebar span { color: var(--c-muted); font-size: 9px; }
+    .c-shell { min-height: 0; position: relative; padding: 19px 18px 20px 66px; }
+    .c-tabs { position: absolute; left: 15px; top: 75px; display: flex; flex-direction: column; gap: 8px; }
+    .c-tabs button {
+      width: 54px;
+      height: 44px;
+      border-radius: 8px 0 0 8px;
+      color: #f7f8f5;
+      background: var(--c-blue);
+      font-size: 9px;
+      letter-spacing: .06em;
+      text-align: center;
+    }
+    .c-tabs button:nth-child(2) { background: var(--c-red); }
+    .c-tabs button:nth-child(3) { background: #5f6a56; }
+    .c-tabs button:nth-child(4) { background: #5e6680; }
+    .c-tabs button:nth-child(5) { background: #64675e; }
+    .c-tabs button.active { width: 59px; background: var(--c-green); font-weight: 700; }
+    .c-page {
+      height: 100%;
+      overflow: hidden;
+      background: var(--c-page);
+      border: 1px solid #cdd2ca;
+      border-radius: 3px 11px 11px 3px;
+      box-shadow: 0 4px 8px rgba(46, 54, 49, .08);
+    }
+    .c-page-toolbar {
+      height: 57px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      border-bottom: 1px solid var(--c-line);
+    }
+    .c-brand { display: flex; align-items: center; gap: 9px; }
+    .c-brand strong { font-size: 13px; }
+    .c-brand span { display: block; margin-top: 2px; color: var(--c-muted); font-size: 9px; }
+    .c-toolbar-actions { display: flex; align-items: center; gap: 8px; }
+    .c-search { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #c8cec6; color: var(--c-muted); font-size: 14px; }
+    .c-write { height: 30px; padding: 0 11px; border-radius: 7px; color: #fff; background: var(--c-green); font-size: 9px; font-weight: 650; }
+    .c-page-content { padding: 21px 24px 22px; }
+    .c-date-head {
+      min-height: 144px;
+      display: grid;
+      grid-template-columns: 1fr 122px;
+      gap: 18px;
+      padding-bottom: 19px;
+      border-bottom: 1px solid #bfc6bd;
+    }
+    .c-date-copy p { margin: 0; color: var(--c-muted); font-size: 9px; letter-spacing: .08em; }
+    .c-date-copy h1 { margin: 10px 0 0; font-family: var(--song); font-size: 37px; line-height: 1.13; font-weight: 600; letter-spacing: -.01em; }
+    .c-date-copy h1 em { color: var(--c-red); font-style: normal; }
+    .c-date-copy .c-lunar { margin-top: 9px; color: var(--c-muted); font-size: 9px; letter-spacing: 0; }
+    .c-completion-box {
+      align-self: start;
+      padding: 13px 13px 12px;
+      border: 1px solid #aeb9af;
+      border-radius: 8px;
+      background: #ecefe9;
+    }
+    .c-completion-box span { display: block; color: var(--c-muted); font-size: 9px; }
+    .c-completion-box strong { display: block; margin-top: 5px; font-family: var(--song); color: var(--c-green); font-size: 24px; font-weight: 600; }
+    .c-completion-dots { margin-top: 9px; display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+    .c-completion-dots i { height: 5px; border-radius: 2px; background: #c9cec8; }
+    .c-completion-dots i:nth-child(-n+3) { background: var(--c-green); }
+
+    .c-chapter { margin-top: 21px; }
+    .c-chapter-title { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+    .c-chapter-title i { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; color: #fff; background: var(--c-red); font-family: var(--song); font-size: 10px; font-style: normal; }
+    .c-chapter-title h2 { margin: 0; font-family: var(--song); font-size: 17px; font-weight: 600; }
+    .c-chapter-title span { margin-left: auto; color: var(--c-muted); font-size: 9px; }
+    .c-focus-list { border-top: 1px solid var(--c-line); }
+    .c-focus-row {
+      min-height: 96px;
+      display: grid;
+      grid-template-columns: 29px 1fr 72px;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid var(--c-line);
+    }
+    .c-focus-row .check-square { color: var(--c-green); background: #eef1eb; }
+    .c-focus-row h3 { margin: 0; font-size: 13px; line-height: 1.45; font-weight: 630; }
+    .c-focus-row p { margin: 6px 0 0; max-width: 31em; color: var(--c-muted); font-size: 9px; line-height: 1.55; }
+    .c-focus-row aside { color: var(--c-muted); font-size: 9px; text-align: right; line-height: 1.7; }
+    .c-focus-row aside strong { display: block; color: var(--c-red); font-size: 9px; }
+
+    .c-chapter-title.blue i { background: var(--c-blue); }
+    .c-task-list { border-top: 1px solid var(--c-line); }
+    .c-task {
+      min-height: 55px;
+      display: grid;
+      grid-template-columns: 29px 1fr 74px;
+      gap: 10px;
+      align-items: center;
+      border-bottom: 1px solid var(--c-line);
+    }
+    .c-task .check-square { width: 17px; height: 17px; color: #7b857e; background: #fafaf7; }
+    .c-task h4 { margin: 0; font-size: 11px; line-height: 1.45; font-weight: 580; }
+    .c-task p { margin: 4px 0 0; color: var(--c-muted); font-size: 9px; }
+    .c-task aside { color: var(--c-muted); font-size: 9px; text-align: right; }
+    .c-page-footer {
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: var(--c-muted);
+      font-size: 9px;
+    }
+    .c-done { height: 28px; padding: 0 10px; border-radius: 6px; color: var(--c-green); background: var(--c-green-soft); font-size: 9px; }
+    .c-page-number { font-family: var(--song); font-size: 10px; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+    /* Supersampled render path for a sharper 1920px delivery from browser captures. */
+    @media (min-width: 3000px) {
+      .stage { margin: 0; transform: scale(1.74); transform-origin: 0 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <header class="comparison-head">
+      <div class="comparison-title">
+        <h1>序格 · 今日页三联风格对比</h1>
+        <span>Seqra / 2026.08.24 / Monday</span>
+      </div>
+      <div class="comparison-note">三案使用完全相同的 5 项待办与 3 项已完成数据<br />仅比较导航、信息组织、排版节奏与视觉语言</div>
+    </header>
+
+    <section class="triptych" aria-label="序格今日页三种视觉方向对比">
+      <article class="direction direction-a">
+        <header class="direction-label">
+          <span class="direction-letter">A</span>
+          <div><h2>现代东方日课</h2><p>出版编排 · 日期主角 · 篇章式任务</p></div>
+        </header>
+        <section class="app-window window-a" aria-label="现代东方日课今日页">
+          <div class="a-titlebar">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <span class="mini-date">序格日课 · 本地保存</span>
+            <span class="mini-date">⌘ K</span>
+          </div>
+          <header class="a-toolbar">
+            <div class="a-brand">
+              <img class="brand-icon" src="../windows-tauri/src/assets/seqra-icon.png" alt="序格" />
+              <div><strong>序格</strong><span>SEQRA</span></div>
+            </div>
+            <nav class="a-nav" aria-label="主导航">
+              <button class="active">今日</button><button>周期</button><button>任务</button><button>空间</button><button>数据</button>
+            </nav>
+            <div class="a-actions"><button class="a-search" aria-label="搜索">⌕</button><button class="a-add">＋ 记一项</button></div>
+          </header>
+          <div class="a-page">
+            <section class="a-date-composition">
+              <div class="a-date-block">
+                <div class="year">二〇二六 · 八月</div>
+                <div class="a-big-date"><strong>24</strong><span>日</span></div>
+                <div class="a-weekday"><i></i><span>星期一</span></div>
+              </div>
+              <div class="a-day-intro">
+                <div class="a-day-intro-top">
+                  <div><h1>今日</h1><p>把重要的事写在前面。五件待推进，三件已经收束。</p></div>
+                  <div class="a-completion"><span>今日完成</span><strong>3 / 8</strong></div>
+                </div>
+                <div class="a-date-nav"><button>‹</button><button>›</button><span>第 35 周 · 农历七月十二</span></div>
+              </div>
+            </section>
+
+            <section class="a-section">
+              <div class="a-section-head"><h2>今日重点</h2><span>两则</span><em>按需展开详情</em></div>
+              <div class="a-focus-sheet">
+                <article class="a-focus-row">
+                  <span class="a-index">壹</span>
+                  <div class="a-focus-copy">
+                    <h3>完成「静谧编排台」今日页视觉方案</h3>
+                    <p>确认版面语言，为后续页面建立一致的视觉基准。</p>
+                    <div class="a-focus-meta"><i></i><span>序格 2.0</span><span>今日截止</span></div>
+                  </div>
+                  <div class="a-open"><strong>推进中</strong>高优先级<br />详情 ›</div>
+                </article>
+                <article class="a-focus-row">
+                  <span class="a-index">贰</span>
+                  <div class="a-focus-copy">
+                    <h3>整理本周开发回归结果</h3>
+                    <p>合并各端验证结论，标记仍需跟进的问题。</p>
+                    <div class="a-focus-meta"><i style="background:var(--a-green)"></i><span>版本发布</span><span>8 月 25 日</span></div>
+                  </div>
+                  <div class="a-open"><strong style="color:var(--a-green)">待整理</strong>中优先级<br />详情 ›</div>
+                </article>
+              </div>
+            </section>
+
+            <section class="a-section" style="margin-top:20px">
+              <div class="a-section-head"><h2>次第推进</h2><span>三则</span><em>按日期排列</em></div>
+              <div class="a-list">
+                <article class="a-task"><span class="check-circle"></span><div><h4>检查局域网同步异常日志</h4><p>序格 2.0 · Windows</p></div><time>今日<br />推进中</time></article>
+                <article class="a-task"><span class="check-circle"></span><div><h4>补充 Android 真机测试记录</h4><p>序格 2.0 · Android</p></div><time>8 月 26 日<br />规划中</time></article>
+                <article class="a-task"><span class="check-circle"></span><div><h4>整理下周内容选题</h4><p>内容生产 · 选题库</p></div><time>8 月 27 日<br />规划中</time></article>
+              </div>
+              <div class="a-done"><span>已完成 3 项</span><button>展开今日小结 ↓</button></div>
+            </section>
+          </div>
+        </section>
+      </article>
+
+      <article class="direction direction-b">
+        <header class="direction-label">
+          <span class="direction-letter">B</span>
+          <div><h2>彩色创作工作室</h2><p>多色识别 · 非对称拼版 · 桌面感</p></div>
+        </header>
+        <section class="app-window window-b" aria-label="彩色创作工作室今日页">
+          <div class="b-titlebar">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <strong>我的工作桌</strong>
+            <div class="b-title-actions"><span>本地已保存</span><span>⌕</span><span>•••</span></div>
+          </div>
+          <div class="b-body">
+            <aside class="b-rail">
+              <div class="b-brand"><img class="brand-icon" src="../windows-tauri/src/assets/seqra-icon.png" alt="序格" /><strong>序格</strong></div>
+              <nav class="b-nav" aria-label="主导航">
+                <button class="active"><i></i><span>今日</span></button>
+                <button><i></i><span>周期</span></button>
+                <button><i></i><span>任务</span></button>
+                <button><i></i><span>空间</span></button>
+                <button><i></i><span>数据</span></button>
+              </nav>
+              <div class="b-rail-spacer"></div>
+              <div class="b-spaces" aria-label="空间颜色"><i></i><i></i><i></i><i></i></div>
+              <button class="b-settings">设置</button>
+            </aside>
+            <section class="b-workspace">
+              <header class="b-hero">
+                <div class="b-hero-top">
+                  <div class="b-date-lockup"><span>MONDAY · 今天</span><h1>08.24</h1><p>2026 年 · 第 35 周 · 五项等待推进</p></div>
+                  <button class="b-new">＋ 新建任务</button>
+                </div>
+                <div class="b-progress"><strong>今日完成 3 / 8</strong><div class="b-progress-cells"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><span>还有 5 项</span></div>
+              </header>
+
+              <section>
+                <div class="b-section-head"><h2>今天先做这两件</h2><span>拖动即可换序</span></div>
+                <div class="b-focus-layout">
+                  <article class="b-focus-primary">
+                    <span class="b-focus-no">FOCUS 01 · 序格 2.0</span>
+                    <h3>完成「静谧编排台」今日页视觉方案</h3>
+                    <p>确认版面语言，为后续页面建立一致的视觉基准。</p>
+                    <div class="b-focus-footer"><span class="check-square"></span><span>推进中 · 高优先级</span><span>今日 ›</span></div>
+                  </article>
+                  <article class="b-focus-secondary">
+                    <div class="b-focus-secondary-top"><span>FOCUS 02</span><span class="check-circle"></span></div>
+                    <h3>整理本周开发回归结果</h3>
+                    <p>合并各端验证结论，标记仍需跟进的问题。</p>
+                    <div class="b-focus-footer"><span>版本发布</span><span>8 月 25 日 ›</span></div>
+                  </article>
+                </div>
+              </section>
+
+              <section class="b-now">
+                <div class="b-section-head"><h2>接着做</h2><span>3 项</span></div>
+                <div class="b-task-stack">
+                  <article class="b-task"><span class="b-task-code">SYNC</span><div><h4>检查局域网同步异常日志</h4><p>序格 2.0 · Windows</p></div><aside><strong>推进中</strong>今日截止</aside></article>
+                  <article class="b-task"><span class="b-task-code">TEST</span><div><h4>补充 Android 真机测试记录</h4><p>序格 2.0 · Android</p></div><aside><strong>规划中</strong>8 月 26 日</aside></article>
+                  <article class="b-task"><span class="b-task-code">IDEA</span><div><h4>整理下周内容选题</h4><p>内容生产 · 选题库</p></div><aside><strong>规划中</strong>8 月 27 日</aside></article>
+                </div>
+                <button class="b-done"><strong>✓ 已完成 3 项</strong><span>打开今日完成墙 →</span></button>
+              </section>
+            </section>
+          </div>
+        </section>
+      </article>
+
+      <article class="direction direction-c">
+        <header class="direction-label">
+          <span class="direction-letter">C</span>
+          <div><h2>温润文具册</h2><p>章节页签 · 书页任务行 · 成熟文具色</p></div>
+        </header>
+        <section class="app-window window-c" aria-label="温润文具册今日页">
+          <div class="c-titlebar">
+            <div class="traffic"><i></i><i></i><i></i></div>
+            <span>序格私人排期册 · 本地保存</span>
+            <span>2026</span>
+          </div>
+          <div class="c-shell">
+            <nav class="c-tabs" aria-label="章节导航"><button class="active">今日</button><button>周期</button><button>任务</button><button>空间</button><button>数据</button></nav>
+            <section class="c-page">
+              <header class="c-page-toolbar">
+                <div class="c-brand"><img class="brand-icon" src="../windows-tauri/src/assets/seqra-icon.png" alt="序格" /><div><strong>序格</strong><span>我的日常排期</span></div></div>
+                <div class="c-toolbar-actions"><button class="c-search" aria-label="搜索">⌕</button><button class="c-write">＋ 写一项</button></div>
+              </header>
+              <div class="c-page-content">
+                <section class="c-date-head">
+                  <div class="c-date-copy"><p>二〇二六年 · 第三十五周</p><h1>八月二十<em>四</em>日</h1><div class="c-lunar">星期一 · 农历七月十二</div></div>
+                  <div class="c-completion-box"><span>今日完成</span><strong>3 / 8</strong><div class="c-completion-dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+                </section>
+
+                <section class="c-chapter">
+                  <div class="c-chapter-title"><i>重</i><h2>今日重点</h2><span>2 项 · 详情按需翻开</span></div>
+                  <div class="c-focus-list">
+                    <article class="c-focus-row"><span class="check-square"></span><div><h3>完成「静谧编排台」今日页视觉方案</h3><p>序格 2.0 · 确认版面语言，为后续页面建立一致的视觉基准。</p></div><aside><strong>今日</strong>推进中<br />查看 ›</aside></article>
+                    <article class="c-focus-row"><span class="check-square"></span><div><h3>整理本周开发回归结果</h3><p>版本发布 · 合并各端验证结论，标记仍需跟进的问题。</p></div><aside><strong style="color:var(--c-blue)">8 月 25 日</strong>待整理<br />查看 ›</aside></article>
+                  </div>
+                </section>
+
+                <section class="c-chapter" style="margin-top:19px">
+                  <div class="c-chapter-title blue"><i>续</i><h2>依次推进</h2><span>3 项</span></div>
+                  <div class="c-task-list">
+                    <article class="c-task"><span class="check-square"></span><div><h4>检查局域网同步异常日志</h4><p>序格 2.0 · Windows</p></div><aside>今日<br />推进中</aside></article>
+                    <article class="c-task"><span class="check-square"></span><div><h4>补充 Android 真机测试记录</h4><p>序格 2.0 · Android</p></div><aside>8 月 26 日<br />规划中</aside></article>
+                    <article class="c-task"><span class="check-square"></span><div><h4>整理下周内容选题</h4><p>内容生产 · 选题库</p></div><aside>8 月 27 日<br />规划中</aside></article>
+                  </div>
+                </section>
+
+                <footer class="c-page-footer"><button class="c-done">已完成 3 项 · 轻触展开</button><span class="c-page-number">今日册 · 024</span></footer>
+              </div>
+            </section>
+          </div>
+        </section>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

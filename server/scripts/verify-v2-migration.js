@@ -46,12 +46,13 @@ try {
   assert(taskColumns.has("parent_task_id"));
   assert(taskColumns.has("step_order"));
   assert(taskColumns.has("space_module_id"));
-  assert.equal(migrated.prepare("SELECT value FROM server_meta WHERE key = 'schema_version'").pluck().get(), "7");
+  assert.equal(migrated.prepare("SELECT value FROM server_meta WHERE key = 'schema_version'").pluck().get(), "8");
   assert(taskColumns.has("cycle_id"));
   assert(taskColumns.has("started_at"));
   assert(taskColumns.has("completed_at"));
   assert.equal(migrated.prepare("SELECT title FROM tasks WHERE id = 'legacy-task'").pluck().get(), "Legacy Task");
   assert.equal(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'space_modules'").pluck().get(), 1);
+  assert.equal(migrated.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'request_nonces'").pluck().get(), 1);
 
   assert.equal(migrated.prepare("SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('seqra_tasks_validate_insert', 'seqra_tasks_validate_update')").pluck().get(), 2);
 

@@ -34,7 +34,7 @@ struct SeqraApp: App {
                 .environmentObject(store)
                 .environmentObject(appState)
                 .environmentObject(ThemeManager.shared)
-                .frame(minWidth: 1120, minHeight: 720)
+                .frame(minWidth: 860, minHeight: 620)
                 .background(SeqraWindowConfigurator(role: .main))
         }
         .windowStyle(.hiddenTitleBar)

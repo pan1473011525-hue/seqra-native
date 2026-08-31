@@ -1,0 +1,654 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>序格 · 静谧编排台 · 今日页</title>
+  <style>
+    :root {
+      --stage: #e8ebf0;
+      --canvas: #fafafb;
+      --surface: #ffffff;
+      --surface-soft: #f4f4f6;
+      --sidebar: #202227;
+      --sidebar-raised: #292b31;
+      --sidebar-text: #f5f5f6;
+      --sidebar-muted: #9da1ab;
+      --ink: #202126;
+      --ink-2: #5f626d;
+      --ink-3: #8b8e99;
+      --line: #e5e5e9;
+      --line-strong: #d8d9df;
+      --accent: #6b5ce7;
+      --accent-deep: #5548c8;
+      --accent-soft: #eeecfc;
+      --success: #2e9370;
+      --success-soft: #eaf6f1;
+      --warning: #aa712c;
+      --danger: #bd5454;
+      --blue: #557fc4;
+      --orange: #bd7b42;
+      --green: #4d9274;
+      --purple: #8a73c2;
+      --radius-sm: 7px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; }
+    body {
+      min-width: 1260px;
+      background: var(--stage);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    svg { display: block; }
+
+    .stage {
+      width: 1600px;
+      height: 1000px;
+      padding: 28px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 14% 8%, rgba(107, 92, 231, 0.07), transparent 27%),
+        var(--stage);
+    }
+
+    .window {
+      width: 1544px;
+      height: 944px;
+      overflow: hidden;
+      border-radius: 18px;
+      background: var(--canvas);
+      box-shadow: 0 22px 54px rgba(42, 45, 56, 0.18), 0 2px 8px rgba(42, 45, 56, 0.08);
+      display: grid;
+      grid-template-rows: 43px minmax(0, 1fr);
+    }
+
+    .titlebar {
+      display: grid;
+      grid-template-columns: 232px minmax(620px, 1fr) 342px;
+      border-bottom: 1px solid var(--line);
+      user-select: none;
+    }
+    .traffic {
+      background: var(--sidebar);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-left: 16px;
+    }
+    .traffic i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+    .traffic i:nth-child(1) { background: #ff5f57; }
+    .traffic i:nth-child(2) { background: #febc2e; }
+    .traffic i:nth-child(3) { background: #28c840; }
+    .toolbar {
+      background: rgba(250, 250, 251, 0.98);
+      display: flex;
+      align-items: center;
+      padding: 0 25px;
+      justify-content: space-between;
+    }
+    .toolbar-context { font-size: 12px; color: var(--ink-3); }
+    .toolbar-context strong { color: var(--ink-2); font-weight: 600; }
+    .toolbar-actions { display: flex; align-items: center; gap: 8px; }
+    .search {
+      width: 190px;
+      height: 29px;
+      border: 1px solid var(--line-strong);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--ink-3);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 9px;
+      font-size: 11px;
+    }
+    .kbd {
+      margin-left: auto;
+      font-size: 9px;
+      color: #a6a8b0;
+      border: 1px solid #e1e1e5;
+      border-radius: 4px;
+      padding: 1px 4px;
+      background: #f7f7f8;
+    }
+    .new-task {
+      height: 29px;
+      border: 0;
+      border-radius: 8px;
+      padding: 0 11px;
+      background: var(--accent);
+      color: white;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 2px 5px rgba(85, 72, 200, 0.2);
+    }
+    .inspector-bar {
+      padding: 0 14px 0 18px;
+      background: var(--surface-soft);
+      border-left: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--ink-2);
+    }
+    .window-body {
+      display: grid;
+      grid-template-columns: 232px minmax(620px, 1fr) 342px;
+      min-height: 0;
+    }
+
+    .sidebar {
+      min-height: 0;
+      background: var(--sidebar);
+      color: var(--sidebar-text);
+      display: flex;
+      flex-direction: column;
+      padding: 19px 14px 14px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 0 9px 21px;
+    }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3px;
+      padding: 6px;
+      background: #181a1e;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .brand-mark i { display: block; border-radius: 2px; }
+    .brand-mark i:nth-child(1) { background: #7769ed; }
+    .brand-mark i:nth-child(2) { background: #5c8bd6; }
+    .brand-mark i:nth-child(3) { background: #4da77f; }
+    .brand-mark i:nth-child(4) { background: #d99756; }
+    .brand-copy strong { display: block; font-size: 14px; letter-spacing: .02em; }
+    .brand-copy span { display: block; margin-top: 2px; font-size: 10px; color: var(--sidebar-muted); }
+
+    .nav { display: flex; flex-direction: column; gap: 3px; }
+    .nav-item, .space-item, .bottom-item {
+      border: 0;
+      width: 100%;
+      color: var(--sidebar-muted);
+      background: transparent;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border-radius: 8px;
+    }
+    .nav-item { height: 36px; padding: 0 11px; font-size: 12px; }
+    .nav-item.selected {
+      background: rgba(107, 92, 231, 0.2);
+      color: #f7f6ff;
+    }
+    .nav-item.selected svg { color: #9e94f6; }
+    .nav-item .nav-note { margin-left: auto; color: #757983; font-size: 10px; }
+    .nav-item.selected .nav-note { color: #a9a2ec; }
+    .sidebar-rule { height: 1px; background: rgba(255,255,255,0.07); margin: 17px 9px; }
+    .section-label {
+      padding: 0 10px 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      color: #777b85;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .tiny-plus { color: #858995; font-size: 16px; font-weight: 300; }
+    .space-list { display: flex; flex-direction: column; gap: 2px; }
+    .space-item { height: 31px; padding: 0 11px; font-size: 11px; }
+    .space-item .space-dot { width: 7px; height: 7px; border-radius: 2px; }
+    .space-item .count { margin-left: auto; color: #6e727d; font-variant-numeric: tabular-nums; }
+    .sidebar-spacer { flex: 1; }
+    .quiet-summary {
+      margin: 0 6px 11px;
+      padding: 12px;
+      border-radius: 10px;
+      background: var(--sidebar-raised);
+    }
+    .quiet-summary .line1 { display: flex; align-items: center; justify-content: space-between; font-size: 10px; color: #9b9fab; }
+    .quiet-summary .line1 strong { color: #f1f1f3; font-size: 11px; }
+    .mini-progress { height: 3px; margin-top: 9px; border-radius: 999px; background: #373a42; overflow: hidden; }
+    .mini-progress i { display: block; width: 62%; height: 100%; background: #887cf0; border-radius: inherit; }
+    .bottom-item { height: 32px; padding: 0 11px; font-size: 11px; }
+
+    .main {
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      background: var(--canvas);
+      padding: 31px 38px 24px;
+    }
+    .main-scroll { height: 100%; overflow: hidden; }
+    .day-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 19px;
+    }
+    .day-title h1 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -0.025em; font-weight: 680; }
+    .day-title p { margin: 7px 0 0; color: var(--ink-2); font-size: 12px; }
+    .day-title p span { color: var(--ink-3); }
+    .day-progress { width: 185px; }
+    .day-progress-top { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
+    .day-progress-top span { font-size: 10px; color: var(--ink-3); }
+    .day-progress-top strong { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .day-progress-track { height: 5px; background: #e8e8ec; border-radius: 999px; overflow: hidden; }
+    .day-progress-track i { display: block; width: 58%; height: 100%; background: var(--accent); border-radius: inherit; }
+
+    .week-strip {
+      height: 68px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      align-items: center;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      margin-bottom: 25px;
+      padding: 6px;
+    }
+    .day-cell {
+      height: 54px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--ink-3);
+      position: relative;
+    }
+    .day-cell .wk { font-size: 9px; }
+    .day-cell .date { font-size: 13px; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .day-cell .load { position: absolute; bottom: 6px; width: 16px; height: 2px; border-radius: 2px; background: #dddde3; }
+    .day-cell.active { background: var(--accent); color: rgba(255,255,255,0.75); }
+    .day-cell.active .date { color: white; }
+    .day-cell.active .load { background: rgba(255,255,255,0.65); width: 22px; }
+
+    .section-head {
+      height: 28px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .section-head .section-icon {
+      width: 23px; height: 23px; border-radius: 7px;
+      display: grid; place-items: center;
+      color: var(--accent-deep); background: var(--accent-soft);
+    }
+    .section-head h2 { font-size: 13px; margin: 0; font-weight: 650; }
+    .section-head p { margin: 0; color: var(--ink-3); font-size: 10px; }
+    .section-head .section-action { margin-left: auto; color: var(--ink-3); font-size: 10px; }
+
+    .focus-board {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 23px;
+    }
+    .focus-row {
+      min-height: 90px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 25px minmax(0, 1fr) 152px;
+      gap: 12px;
+      align-items: start;
+      position: relative;
+    }
+    .focus-row + .focus-row { border-top: 1px solid var(--line); }
+    .focus-row.selected { background: #f5f3fe; }
+    .focus-row.selected::after {
+      content: "";
+      position: absolute;
+      left: 0; top: 13px; bottom: 13px;
+      width: 3px; border-radius: 0 3px 3px 0;
+      background: var(--accent);
+    }
+    .check {
+      width: 20px; height: 20px; margin-top: 1px;
+      border: 1.5px solid #b8bac3;
+      border-radius: 50%; background: transparent;
+      display: grid; place-items: center;
+    }
+    .check.done { background: var(--success); border-color: var(--success); color: white; }
+    .focus-copy h3 { margin: 0; font-size: 14px; line-height: 1.35; font-weight: 640; }
+    .focus-copy p { margin: 6px 0 0; font-size: 10px; line-height: 1.45; color: var(--ink-2); }
+    .meta-line { margin-top: 10px; display: flex; align-items: center; gap: 8px; }
+    .space-tag, .status-tag {
+      height: 20px; padding: 0 7px; border-radius: 6px;
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 9px; font-weight: 550;
+    }
+    .space-tag { color: #4a63a1; background: #edf2fa; }
+    .status-tag { color: var(--accent-deep); background: #e9e6fb; }
+    .meta-line .muted-meta { color: var(--ink-3); font-size: 9px; display: inline-flex; align-items: center; gap: 4px; }
+    .focus-side { padding-top: 1px; }
+    .focus-side .side-top { display: flex; justify-content: flex-end; align-items: center; gap: 6px; font-size: 9px; color: var(--ink-2); }
+    .priority-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--danger); }
+    .step-copy { margin-top: 15px; display: flex; justify-content: space-between; color: var(--ink-3); font-size: 9px; }
+    .step-track { height: 4px; margin-top: 6px; border-radius: 99px; background: #dfddea; overflow: hidden; }
+    .step-track i { display: block; width: 60%; height: 100%; background: var(--accent); border-radius: inherit; }
+
+    .schedule { padding-left: 3px; }
+    .schedule-row {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr) 128px;
+      min-height: 55px;
+      position: relative;
+    }
+    .rail { position: relative; display: flex; justify-content: center; }
+    .rail::before { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: #dddde2; }
+    .schedule-row:first-child .rail::before { top: 12px; }
+    .schedule-row:last-child .rail::before { bottom: 29px; }
+    .node {
+      z-index: 1;
+      margin-top: 11px;
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--canvas);
+      border: 2px solid #aeb1ba;
+    }
+    .node.active { border-color: var(--accent); background: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+    .schedule-copy { padding: 7px 12px 10px 3px; border-bottom: 1px solid var(--line); }
+    .schedule-copy h4 { margin: 0; font-size: 12px; font-weight: 600; }
+    .schedule-copy p { margin: 5px 0 0; font-size: 9px; color: var(--ink-3); }
+    .schedule-meta { padding: 9px 0 10px; border-bottom: 1px solid var(--line); text-align: right; }
+    .schedule-meta strong { display: block; font-size: 9px; color: var(--ink-2); font-weight: 550; }
+    .schedule-meta span { display: block; margin-top: 5px; font-size: 9px; color: var(--ink-3); }
+    .done-fold {
+      height: 37px;
+      margin-left: 34px;
+      padding-left: 3px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--ink-3);
+      font-size: 10px;
+    }
+
+    .inspector {
+      min-width: 0;
+      min-height: 0;
+      background: var(--surface-soft);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .inspector-scroll { flex: 1; min-height: 0; overflow: hidden; padding: 20px 20px 12px; }
+    .inspector-actions { display: flex; align-items: center; gap: 5px; }
+    .icon-btn {
+      width: 26px; height: 26px;
+      display: grid; place-items: center;
+      border: 0; border-radius: 7px;
+      background: transparent; color: var(--ink-3);
+    }
+    .task-kicker { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .task-kicker span { font-size: 10px; color: var(--ink-3); }
+    .focus-toggle {
+      height: 24px; border: 0; border-radius: 7px; padding: 0 8px;
+      background: var(--accent-soft); color: var(--accent-deep);
+      font-size: 9px; display: flex; align-items: center; gap: 4px;
+    }
+    .detail-title { margin: 0; font-size: 18px; line-height: 1.38; letter-spacing: -0.015em; font-weight: 660; }
+    .detail-tags { display: flex; gap: 6px; margin: 12px 0 17px; }
+    .detail-progress-head { display: flex; align-items: baseline; justify-content: space-between; }
+    .detail-progress-head strong { font-size: 10px; font-weight: 600; }
+    .detail-progress-head span { font-size: 9px; color: var(--ink-3); }
+    .detail-progress { height: 4px; margin-top: 7px; background: #dedde5; border-radius: 99px; overflow: hidden; }
+    .detail-progress i { display: block; width: 60%; height: 100%; background: var(--accent); border-radius: inherit; }
+    .inspect-section { padding: 16px 0; border-bottom: 1px solid var(--line-strong); }
+    .inspect-section:last-child { border-bottom: 0; }
+    .meta-row { min-height: 27px; display: grid; grid-template-columns: 22px 62px 1fr; align-items: center; font-size: 10px; }
+    .meta-row svg { color: var(--ink-3); }
+    .meta-label { color: var(--ink-3); }
+    .meta-value { color: var(--ink-2); font-weight: 520; }
+    .meta-value.accent { color: var(--accent-deep); }
+    .note-title, .steps-title { font-size: 10px; font-weight: 650; margin: 0 0 8px; }
+    .note-body { margin: 0; font-size: 10px; line-height: 1.6; color: var(--ink-2); }
+    .folder-link { margin-top: 10px; color: var(--accent-deep); font-size: 9px; display: flex; align-items: center; gap: 5px; }
+    .steps-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+    .steps-head .steps-title { margin: 0; }
+    .steps-head span { color: var(--ink-3); font-size: 9px; }
+    .step-row { min-height: 30px; display: grid; grid-template-columns: 19px 1fr auto; align-items: center; font-size: 10px; }
+    .step-check { width: 14px; height: 14px; border: 1.3px solid #b4b6bf; border-radius: 50%; display: grid; place-items: center; }
+    .step-check.done { background: var(--success); border-color: var(--success); color: white; }
+    .step-row .step-name { color: var(--ink-2); }
+    .step-row.done .step-name { color: var(--ink-3); text-decoration: line-through; }
+    .step-date { color: var(--ink-3); font-size: 9px; }
+    .add-step { height: 27px; border: 1px dashed #ccced5; border-radius: 7px; color: var(--ink-3); display: flex; align-items: center; padding: 0 8px; margin-top: 6px; font-size: 9px; }
+    .inspector-footer {
+      flex-shrink: 0;
+      padding: 12px 20px 16px;
+      border-top: 1px solid var(--line);
+      background: rgba(244,244,246,0.96);
+      display: grid;
+      grid-template-columns: 1fr 34px;
+      gap: 8px;
+    }
+    .edit-btn { height: 32px; border: 0; border-radius: 8px; background: var(--ink); color: white; font-size: 10px; font-weight: 600; }
+    .more-btn { height: 32px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); color: var(--ink-2); }
+
+    .icon { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .icon.sm { width: 12px; height: 12px; }
+    .icon.xs { width: 10px; height: 10px; }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-check-square" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 2.5 2.5L16 9"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1A1.7 1.7 0 0 0 2.9 13H3V9h-.1A1.7 1.7 0 0 0 4.6 8a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v-.1A1.7 1.7 0 0 0 15.4 4a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.17.37.47.67.84.84.35.16.73.23 1.11.2H21v4h.1a1.7 1.7 0 0 0-1.7 1Z"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 15H6L5 6M10 11v6M14 11v6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 1.7 5.3L19 9l-5.3 1.7L12 16l-1.7-5.3L5 9l5.3-1.7L12 2Z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3"/><path d="M5 21a7 7 0 0 1 14 0"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9H3v-9Z"/><path d="M9 20v-6h6v6"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 21V4M5 5h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3V6Z"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m6 12 4 4 8-9"/></symbol>
+  </svg>
+
+  <main class="stage">
+    <section class="window" aria-label="序格静谧编排台今日页高保真预览">
+      <header class="titlebar">
+        <div class="traffic"><i></i><i></i><i></i></div>
+        <div class="toolbar">
+          <div class="toolbar-context"><strong>今日</strong>&nbsp;&nbsp;/&nbsp;&nbsp;个人工作台</div>
+          <div class="toolbar-actions">
+            <div class="search"><svg class="icon sm"><use href="#i-search"/></svg><span>搜索任务、空间</span><span class="kbd">⌘ K</span></div>
+            <button class="new-task"><svg class="icon sm"><use href="#i-plus"/></svg>新建任务</button>
+          </div>
+        </div>
+        <div class="inspector-bar"><span>任务详情</span><div class="inspector-actions"><button class="icon-btn"><svg class="icon sm"><use href="#i-more"/></svg></button><button class="icon-btn"><svg class="icon sm"><use href="#i-close"/></svg></button></div></div>
+      </header>
+
+      <div class="window-body">
+        <aside class="sidebar">
+          <div class="brand">
+            <div class="brand-mark"><i></i><i></i><i></i><i></i></div>
+            <div class="brand-copy"><strong>序格</strong><span>个人工作台</span></div>
+          </div>
+          <nav class="nav">
+            <button class="nav-item selected"><svg class="icon"><use href="#i-sun"/></svg><span>今日</span><span class="nav-note">5</span></button>
+            <button class="nav-item"><svg class="icon"><use href="#i-calendar"/></svg><span>周期</span></button>
+            <button class="nav-item"><svg class="icon"><use href="#i-check-square"/></svg><span>任务</span><span class="nav-note">12</span></button>
+            <button class="nav-item"><svg class="icon"><use href="#i-chart"/></svg><span>数据</span></button>
+          </nav>
+          <div class="sidebar-rule"></div>
+          <div class="section-label"><span>我的空间</span><span class="tiny-plus">＋</span></div>
+          <div class="space-list">
+            <button class="space-item"><span class="space-dot" style="background:var(--blue)"></span><span>序格 2.0</span><span class="count">8</span></button>
+            <button class="space-item"><span class="space-dot" style="background:var(--orange)"></span><span>内容生产</span><span class="count">3</span></button>
+            <button class="space-item"><span class="space-dot" style="background:var(--green)"></span><span>个人成长</span><span class="count">4</span></button>
+            <button class="space-item"><span class="space-dot" style="background:var(--purple)"></span><span>产品灵感</span><span class="count">6</span></button>
+          </div>
+          <div class="sidebar-spacer"></div>
+          <div class="quiet-summary">
+            <div class="line1"><span>本周节奏</span><strong>11 / 18</strong></div>
+            <div class="mini-progress"><i></i></div>
+          </div>
+          <button class="bottom-item"><svg class="icon sm"><use href="#i-settings"/></svg><span>设置</span></button>
+          <button class="bottom-item"><svg class="icon sm"><use href="#i-trash"/></svg><span>回收站</span></button>
+        </aside>
+
+        <section class="main">
+          <div class="main-scroll">
+            <div class="day-head">
+              <div class="day-title">
+                <h1>今天，8 月 24 日</h1>
+                <p>星期一 · 第 35 周 <span>· 还有 5 项等待推进</span></p>
+              </div>
+              <div class="day-progress">
+                <div class="day-progress-top"><span>今日完成</span><strong>3 / 8</strong></div>
+                <div class="day-progress-track"><i></i></div>
+              </div>
+            </div>
+
+            <div class="week-strip">
+              <div class="day-cell"><span class="wk">周五</span><span class="date">21</span><i class="load"></i></div>
+              <div class="day-cell"><span class="wk">周六</span><span class="date">22</span><i class="load" style="width:9px"></i></div>
+              <div class="day-cell"><span class="wk">周日</span><span class="date">23</span><i class="load" style="width:12px"></i></div>
+              <div class="day-cell active"><span class="wk">今天</span><span class="date">24</span><i class="load"></i></div>
+              <div class="day-cell"><span class="wk">周二</span><span class="date">25</span><i class="load" style="width:20px"></i></div>
+              <div class="day-cell"><span class="wk">周三</span><span class="date">26</span><i class="load" style="width:11px"></i></div>
+              <div class="day-cell"><span class="wk">周四</span><span class="date">27</span><i class="load" style="width:7px"></i></div>
+            </div>
+
+            <div class="section-head">
+              <span class="section-icon"><svg class="icon sm"><use href="#i-spark"/></svg></span>
+              <h2>今日重点</h2>
+              <p>先完成最重要的 2 件事</p>
+              <span class="section-action">调整顺序</span>
+            </div>
+            <div class="focus-board">
+              <article class="focus-row selected">
+                <span class="check"></span>
+                <div class="focus-copy">
+                  <h3>完成「静谧编排台」今日页视觉方案</h3>
+                  <p>确认主界面的层级、任务编排方式和检查器语言，为其余页面建立统一基准。</p>
+                  <div class="meta-line">
+                    <span class="space-tag"><span class="space-dot" style="width:6px;height:6px;border-radius:2px;background:var(--blue)"></span>序格 2.0</span>
+                    <span class="status-tag">推进中</span>
+                    <span class="muted-meta"><svg class="icon xs"><use href="#i-clock"/></svg>今天截止</span>
+                  </div>
+                </div>
+                <div class="focus-side">
+                  <div class="side-top"><span class="priority-dot"></span><span>高优先级</span></div>
+                  <div class="step-copy"><span>子任务</span><strong>3 / 5</strong></div>
+                  <div class="step-track"><i></i></div>
+                </div>
+              </article>
+              <article class="focus-row">
+                <span class="check"></span>
+                <div class="focus-copy">
+                  <h3>整理本周开发回归结果</h3>
+                  <p>合并 macOS、Windows 与 Android 的验证结论，标记仍需跟进的问题。</p>
+                  <div class="meta-line">
+                    <span class="space-tag" style="color:#86602f;background:#f8f0e7"><span class="space-dot" style="width:6px;height:6px;border-radius:2px;background:var(--orange)"></span>版本发布</span>
+                    <span class="muted-meta"><svg class="icon xs"><use href="#i-clock"/></svg>8 月 25 日</span>
+                  </div>
+                </div>
+                <div class="focus-side">
+                  <div class="side-top"><span class="priority-dot" style="background:var(--warning)"></span><span>中优先级</span></div>
+                  <div class="step-copy"><span>子任务</span><strong>2 / 4</strong></div>
+                  <div class="step-track"><i style="width:50%;background:var(--warning)"></i></div>
+                </div>
+              </article>
+            </div>
+
+            <div class="section-head">
+              <h2>继续推进</h2>
+              <p>按优先级与截止日期排列</p>
+              <span class="section-action">3 项</span>
+            </div>
+            <div class="schedule">
+              <article class="schedule-row">
+                <div class="rail"><i class="node active"></i></div>
+                <div class="schedule-copy"><h4>检查局域网同步异常日志</h4><p>序格 2.0 · Windows</p></div>
+                <div class="schedule-meta"><strong>推进中</strong><span>今天截止</span></div>
+              </article>
+              <article class="schedule-row">
+                <div class="rail"><i class="node"></i></div>
+                <div class="schedule-copy"><h4>补充 Android 真机测试记录</h4><p>序格 2.0 · Android</p></div>
+                <div class="schedule-meta"><strong>规划中</strong><span>8 月 26 日</span></div>
+              </article>
+              <article class="schedule-row">
+                <div class="rail"><i class="node"></i></div>
+                <div class="schedule-copy"><h4>整理下周内容选题</h4><p>内容生产 · 选题库</p></div>
+                <div class="schedule-meta"><strong>规划中</strong><span>8 月 27 日</span></div>
+              </article>
+            </div>
+            <div class="done-fold"><svg class="icon xs"><use href="#i-chevron"/></svg><span>已完成 3 项</span></div>
+          </div>
+        </section>
+
+        <aside class="inspector">
+          <div class="inspector-scroll">
+            <div class="task-kicker"><span>当前任务</span><button class="focus-toggle"><svg class="icon xs"><use href="#i-spark"/></svg>今日重点</button></div>
+            <h2 class="detail-title">完成「静谧编排台」今日页视觉方案</h2>
+            <div class="detail-tags"><span class="space-tag"><span class="space-dot" style="width:6px;height:6px;border-radius:2px;background:var(--blue)"></span>序格 2.0</span><span class="status-tag">推进中</span></div>
+            <div class="detail-progress-head"><strong>完成进度</strong><span>3 / 5 · 60%</span></div>
+            <div class="detail-progress"><i></i></div>
+
+            <section class="inspect-section">
+              <div class="meta-row"><svg class="icon sm"><use href="#i-calendar"/></svg><span class="meta-label">日期</span><span class="meta-value">8 月 24 日</span></div>
+              <div class="meta-row"><svg class="icon sm"><use href="#i-user"/></svg><span class="meta-label">负责人</span><span class="meta-value">我</span></div>
+              <div class="meta-row"><svg class="icon sm"><use href="#i-flag"/></svg><span class="meta-label">优先级</span><span class="meta-value" style="color:var(--danger)">高</span></div>
+              <div class="meta-row"><svg class="icon sm"><use href="#i-home"/></svg><span class="meta-label">空间</span><span class="meta-value">序格 2.0</span></div>
+              <div class="meta-row"><svg class="icon sm"><use href="#i-clock"/></svg><span class="meta-label">状态</span><span class="meta-value accent">推进中</span></div>
+            </section>
+
+            <section class="inspect-section">
+              <h3 class="note-title">便签</h3>
+              <p class="note-body">先确定整体气质，再处理各页面的组件细节。今天页要成为视觉基准，同时保留高密度扫读能力。</p>
+              <div class="folder-link"><svg class="icon xs"><use href="#i-folder"/></svg><span>设计预览 / 静谧编排台</span></div>
+            </section>
+
+            <section class="inspect-section">
+              <div class="steps-head"><h3 class="steps-title">子任务</h3><span>3 / 5</span></div>
+              <div class="step-row done"><span class="step-check done"><svg class="icon xs"><use href="#i-check"/></svg></span><span class="step-name">建立颜色与间距基线</span><span class="step-date">完成</span></div>
+              <div class="step-row done"><span class="step-check done"><svg class="icon xs"><use href="#i-check"/></svg></span><span class="step-name">重组今日页信息层级</span><span class="step-date">完成</span></div>
+              <div class="step-row done"><span class="step-check done"><svg class="icon xs"><use href="#i-check"/></svg></span><span class="step-name">完成右侧检查器</span><span class="step-date">完成</span></div>
+              <div class="step-row"><span class="step-check"></span><span class="step-name">检查中文排版与密度</span><span class="step-date">今天</span></div>
+              <div class="step-row"><span class="step-check"></span><span class="step-name">确认后整理设计规范</span><span class="step-date">待处理</span></div>
+              <div class="add-step">＋ 添加子任务</div>
+            </section>
+          </div>
+          <footer class="inspector-footer"><button class="edit-btn">编辑任务</button><button class="more-btn"><svg class="icon sm" style="margin:auto"><use href="#i-more"/></svg></button></footer>
+        </aside>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

@@ -113,6 +113,23 @@ function verifyDeviceSignature({ req, bodyBuffer, device }) {
   if (!ok) {
     fail("SEQRA_SIGNATURE_INVALID", "Seqra 设备签名无效", 401);
   }
+  return { nonce, timestamp };
+}
+
+function consumeDeviceNonce(db, deviceId, nonce, timestamp) {
+  const now = Date.now();
+  db.prepare("DELETE FROM request_nonces WHERE expires_at < ?").run(now);
+  try {
+    db.prepare(`
+      INSERT INTO request_nonces (device_id, nonce, request_timestamp, expires_at)
+      VALUES (?, ?, ?, ?)
+    `).run(deviceId, nonce, timestamp, now + 5 * 60 * 1000);
+  } catch (error) {
+    if (String(error.code || "").includes("SQLITE_CONSTRAINT")) {
+      fail("SEQRA_REQUEST_REPLAYED", "该同步请求已处理，已拒绝重复执行", 409);
+    }
+    throw error;
+  }
 }
 
 function isPublicNetworkRequest(req) {
@@ -128,6 +145,7 @@ function isLocalRequest(req) {
 module.exports = {
   SIGNATURE_HEADERS,
   canonicalRequest,
+  consumeDeviceNonce,
   isLocalRequest,
   isPrivateAddress,
   isPublicNetworkRequest,

@@ -1,6 +1,6 @@
 {
   "name": "seqra-lan-server",
-  "version": "0.1.0",
+  "version": "2.4.0",
   "description": "序格 Seqra LAN server — lightweight Express server for multi-user collaboration",
   "private": true,
   "main": "src/index.js",
@@ -8,7 +8,9 @@
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
     "verify:v2-sync": "node scripts/verify-v2-sync.js",
-    "verify:v2-migration": "node scripts/verify-v2-migration.js"
+    "verify:v2-migration": "node scripts/verify-v2-migration.js",
+    "verify:v2-security": "node scripts/verify-v2-security.js",
+    "verify:v2-transport": "node scripts/verify-v2-transport.js"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",

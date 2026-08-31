@@ -1,7 +1,7 @@
 const { Router } = require("express");
 const crypto = require("node:crypto");
 const { getDatabase } = require("../db");
-const { MIN_SYNC_PROTOCOL_VERSION } = require("../config");
+const { MIN_SYNC_PROTOCOL_VERSION, MAX_SYNC_PROTOCOL_VERSION } = require("../config");
 
 const router = Router();
 
@@ -127,10 +127,10 @@ function normalizeDay(value, fallback) {
 
 function requireProtocolVersion(req) {
   const value = Number(req.body?.syncProtocolVersion ?? req.query?.syncProtocolVersion ?? 0);
-  if (!Number.isInteger(value) || value < MIN_SYNC_PROTOCOL_VERSION) {
+  if (!Number.isInteger(value) || value < MIN_SYNC_PROTOCOL_VERSION || value > MAX_SYNC_PROTOCOL_VERSION) {
     fail(
       "SYNC_PROTOCOL_UPGRADE_REQUIRED",
-      `Seqra 2.0 requires sync protocol v${MIN_SYNC_PROTOCOL_VERSION} or later.`,
+      `Seqra 2.4 supports sync protocol v${MIN_SYNC_PROTOCOL_VERSION} through v${MAX_SYNC_PROTOCOL_VERSION}.`,
       426
     );
   }

@@ -1,6 +1,7 @@
 const { Router } = require("express");
 const crypto = require("node:crypto");
 const { getDatabase } = require("../db");
+const { ensureTLSMaterial } = require("../securityMaterial");
 
 const router = Router();
 
@@ -19,7 +20,11 @@ function fail(code, message, status = 500) {
 
 // ── In-memory pairing code store ─────────────────────────
 
-const pairingStore = new Map(); // code -> { serverURL, expiresAt }
+const pairingStore = new Map(); // code -> { serverURL, expiresAt, attempts }
+const verifyAttemptsByAddress = new Map();
+const MAX_CODE_ATTEMPTS = 5;
+const MAX_ADDRESS_ATTEMPTS = 12;
+const ADDRESS_WINDOW_MS = 5 * 60 * 1000;
 
 function cleanExpiredCodes() {
   const now = Date.now();
@@ -31,7 +36,21 @@ function cleanExpiredCodes() {
 }
 
 function generatePairingCode() {
-  return String(Math.floor(100000 + Math.random() * 900000)); // 6-digit
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function assertVerifyRateLimit(req) {
+  const address = req.socket?.remoteAddress || req.ip || "unknown";
+  const now = Date.now();
+  const entry = verifyAttemptsByAddress.get(address);
+  if (!entry || entry.resetAt <= now) {
+    verifyAttemptsByAddress.set(address, { count: 1, resetAt: now + ADDRESS_WINDOW_MS });
+    return;
+  }
+  entry.count += 1;
+  if (entry.count > MAX_ADDRESS_ATTEMPTS) {
+    fail("PAIRING_RATE_LIMITED", "配对尝试过多，请稍后重新生成配对码", 429);
+  }
 }
 
 // ── POST /api/v1/pairing/generate ────────────────────────
@@ -42,18 +61,24 @@ router.post("/api/v1/pairing/generate", (req, res) => {
 
   const code = generatePairingCode();
   const expiresAt = Date.now() + 120_000; // 2 minutes
-  const serverURL = req.body.serverURL || `http://127.0.0.1:3100`;
+  const serverURL = req.body.serverURL || `https://127.0.0.1:3101`;
+  if (!String(serverURL).startsWith("https://")) {
+    fail("PAIRING_TLS_REQUIRED", "配对地址必须使用 HTTPS", 400);
+  }
+  const { certificateSHA256 } = ensureTLSMaterial();
 
-  pairingStore.set(code, { serverURL, expiresAt, deviceId: null });
+  pairingStore.set(code, { serverURL, expiresAt, attempts: 0 });
 
   const payload = JSON.stringify({
     app: "Seqra",
     type: "seqra-pairing",
-    version: 2,
+    version: 3,
     server: serverURL,
     pairingCode: code,
     security: {
       requestSigning: "p256-ecdsa-sha256",
+      transport: "tls-certificate-pinning",
+      certificateSHA256,
       publicKeyFormats: ["p256-raw", "spki-der"],
     },
     expiresAt: new Date(expiresAt).toISOString(),
@@ -71,6 +96,7 @@ router.post("/api/v1/pairing/generate", (req, res) => {
 // Called by iOS to verify a scanned pairing code and register the device.
 
 router.post("/api/v1/pairing/verify", (req, res) => {
+  assertVerifyRateLimit(req);
   const db = getDatabase();
   const code = (req.body.pairingCode || "").trim();
   const deviceName = (req.body.deviceName || "iPhone").trim();
@@ -93,6 +119,11 @@ router.post("/api/v1/pairing/verify", (req, res) => {
 
   if (!entry) {
     fail("INVALID_CODE", "配对码无效或已过期", 401);
+  }
+  entry.attempts += 1;
+  if (entry.attempts > MAX_CODE_ATTEMPTS) {
+    pairingStore.delete(code);
+    fail("PAIRING_CODE_LOCKED", "配对码尝试次数过多，请在电脑端重新生成", 429);
   }
 
   // Register the device

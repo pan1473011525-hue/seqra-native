@@ -2,6 +2,14 @@ import SwiftUI
 import AppKit
 import UniformTypeIdentifiers
 
+private struct ContextPanelContentBottomKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
 /// Seqra 2.0 Context Panel（spec §2.8）— 常驻右侧 320px。
 ///
 /// 三态：
@@ -23,22 +31,68 @@ struct ContextPanelView: View {
     @State private var stepDropTarget: StepDropTarget?
     @State private var isCreatingSpace = false
     @State private var hoveredActionTaskID: UUID?
+    @State private var taskContentBottom: CGFloat = 0
+    @State private var isFloatingActionsHovered = false
 
     var body: some View {
-        ScrollView {
-            Group {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                ScrollView(.vertical) {
+                    Group {
+                        if let selectedTask {
+                            taskDetail(selectedTask)
+                                .background {
+                                    GeometryReader { contentProxy in
+                                        Color.clear.preference(
+                                            key: ContextPanelContentBottomKey.self,
+                                            value: contentProxy.frame(in: .named("contextPanelViewport")).maxY
+                                        )
+                                    }
+                                }
+                                // 操作条悬浮在 ScrollView 外；额外的尾部安全区保证长内容
+                                // 可以完整滚到操作条上方，而不是永久被覆盖。
+                                .padding(.bottom, 48)
+                        } else if let space = selectedSpace {
+                            spaceDetail(space)
+                        } else {
+                            actionOverview
+                        }
+                    }
+                    // 按右侧面板的完整宽度排版，不接受 NSScrollView 在首次布局时
+                    // 扣除滚动条槽位后的宽度提案。细滚动条只覆盖在最右侧 padding 上。
+                    .frame(width: proxy.size.width)
+                    .id(contextStateID)
+                }
+                .seqraPlainScroll()
+
                 if let selectedTask {
-                    taskDetail(selectedTask)
-                } else if let space = selectedSpace {
-                    spaceDetail(space)
-                } else {
-                    actionOverview
+                    floatingTaskActions(
+                        selectedTask,
+                        // taskDetail 的测量边界包含 16pt 底部 padding。扣除后只在
+                        // 实际内容越过按钮顶边时降透明度；内容只是较长、但仍停在
+                        // 按钮上方时保持 100%。滚到底后该值会随滚动回到顶边之上。
+                        dimsOverContent: taskContentBottom - 16 > max(0, proxy.size.height - 48)
+                    )
+                    // HStack 内两个 label 都使用 maxWidth: .infinity；仅在外层加 padding
+                    // 仍可能保留 320pt 理想宽度并把右缘推入 clip 区。直接锁定为
+                    // 面板宽度减去双侧安全边距，保证左右始终各留 16pt。
+                    .frame(width: max(0, proxy.size.width - 32))
+                    // 不再依赖 ScrollView 出现滚动条后的 alignment guide；直接以
+                    // 右栏几何中心定位，长短内容只改变透明度，不改变位置与尺寸。
+                    .position(
+                        x: proxy.size.width / 2,
+                        y: proxy.size.height - 32
+                    )
+                    .zIndex(1)
                 }
             }
-            .id(contextStateID)
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .coordinateSpace(name: "contextPanelViewport")
+            .onPreferenceChange(ContextPanelContentBottomKey.self) { bottom in
+                taskContentBottom = bottom
+            }
         }
         .background(theme.palette.panelBackground)
-        .seqraPlainScroll()
         .sheet(item: $editingStep) { step in
             TaskStepEditSheet(step: step)
                 .environmentObject(store)
@@ -241,7 +295,7 @@ struct ContextPanelView: View {
         let liveTask = store.tasks.first(where: { $0.id == task.id }) ?? task
         let isFocus = store.isFocus(liveTask.id)
 
-        // v2-12：顶行 + 标题区 / 元信息卡 / 备注卡 / 子任务卡 / 底部操作行，区间距 14。
+        // v2-12：顶行 + 标题区 / 元信息卡 / 备注卡 / 子任务卡，区间距 14。
         return VStack(alignment: .leading, spacing: 14) {
             // 顶行：任务详情 + ⚡今日重点 + ✕清除选中
             // 保持关闭按钮与右侧卡片右缘对齐；将其左侧两个按钮向左展开，
@@ -320,38 +374,46 @@ struct ContextPanelView: View {
             // 子任务卡
             stepSection(liveTask)
                 .panelCard()
-
-            Spacer(minLength: 8)
-
-            // 底部操作行：编辑任务 / 移到回收站 同一行 50/50（v2-12，不再单独危险区）
-            // v3：两按钮同高 32、同 radius 8、同字号字重（12 medium）；
-            // 编辑 = PrimaryButtonStyle（accent 实底白字，主操作）；
-            // 删除 = DangerButtonStyle（白底红字红描边，同尺寸）。
-            // label 内 .frame(maxWidth: .infinity) 使按钮背景填满半宽
-            // （frame 放在 buttonStyle 之外只会撑开点击区、背景仍包裹文字，导致两按钮视觉大小不一）。
-            HStack(spacing: 10) {
-                Button {
-                    appState.requestEditTask(liveTask)
-                } label: {
-                    Text("编辑任务")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(PrimaryButtonStyle(height: 32))
-
-                Button {
-                    showTrashConfirm = true
-                } label: {
-                    HStack(spacing: 5) {
-                        LucideIcon(symbol: "trash", size: 13)
-                        Text("移到回收站")
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(DangerButtonStyle(height: 32))
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// 固定在右栏可见区域底部的任务操作条，不再属于 NSScrollView 的文档视图，
+    /// 因此滚动条出现、消失或改变 clip 宽度都不会挤压、裁切按钮。
+    private func floatingTaskActions(_ task: PlannerTask, dimsOverContent: Bool) -> some View {
+        let liveTask = store.tasks.first(where: { $0.id == task.id }) ?? task
+
+        return HStack(spacing: 10) {
+            Button {
+                appState.requestEditTask(liveTask)
+            } label: {
+                HStack(spacing: 5) {
+                    LucideIcon(symbol: "pencil-line", size: 13)
+                    Text("编辑任务")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle(height: 32))
+
+            Button {
+                showTrashConfirm = true
+            } label: {
+                HStack(spacing: 5) {
+                    LucideIcon(symbol: "trash", size: 13)
+                    Text("移到回收站")
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(DangerButtonStyle(height: 32))
+        }
+        .contentShape(Rectangle())
+        .opacity(dimsOverContent && !isFloatingActionsHovered ? 0.78 : 1)
+        .animation(SeqraMotion.detail, value: dimsOverContent)
+        .animation(SeqraMotion.detail, value: isFloatingActionsHovered)
+        .onHover { hovering in
+            isFloatingActionsHovered = hovering
+        }
     }
 
     /// 元信息卡：label-value 行（11 secondary label 宽 56，值 12）。

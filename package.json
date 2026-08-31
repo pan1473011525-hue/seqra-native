@@ -1,11 +1,14 @@
 {
   "name": "seqra-native",
-  "version": "1.4.1",
+  "version": "2.4.0",
   "private": true,
   "description": "序格 Seqra，本地 SwiftUI macOS 工作排期应用。",
   "scripts": {
     "build:mac": "./scripts/build-native-mac.sh",
+    "verify:contrast": "node scripts/verify-theme-contrast.js",
+    "verify:ios-sync": "node scripts/verify-ios-sync-contract.js",
     "dist:mac": "./scripts/package-native-mac.sh",
+    "dist:ios": "./scripts/package-ios-ipa.sh",
     "win:dev": "npm --prefix windows-tauri run tauri:dev",
     "win:build": "npm --prefix windows-tauri run tauri:build",
     "win:web:build": "npm --prefix windows-tauri run build",

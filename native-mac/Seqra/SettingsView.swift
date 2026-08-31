@@ -60,6 +60,7 @@ struct SettingsView: View {
     @State private var isServerRunning = false
     @State private var isStartingServer = false
     @State private var isStoppingServer = false
+    @State private var syncServerPID: Int32?
 
     var body: some View {
         ScrollView {
@@ -478,10 +479,14 @@ struct SettingsView: View {
 
     private var resolvedServerURL: String {
         if isDemoScreenshotMode {
-            return "http://192.168.0.42:3100"
+            return "https://192.168.0.42:3101"
         }
         guard let localLanAddress else { return "" }
-        return "http://\(localLanAddress.address):3100"
+        return "https://\(localLanAddress.address):3101"
+    }
+
+    private var desktopServerURL: String {
+        "http://127.0.0.1:3100"
     }
 
     private var displayLanAddress: String {
@@ -784,6 +789,7 @@ struct SettingsView: View {
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
                 "HOME": NSHomeDirectory(),
                 "PORT": "3100",
+                "LAN_PORT": "3101",
             ]
             let pipe = Pipe()
             task.standardOutput = pipe
@@ -794,6 +800,7 @@ struct SettingsView: View {
                 DispatchQueue.main.async {
                     self.isStartingServer = false
                     if task.isRunning {
+                        self.syncServerPID = task.processIdentifier
                         self.isServerRunning = true
                         self.syncServerStatus = "服务已启动：\(self.resolvedServerURL)"
                         self.syncServerStatusColor = .green
@@ -840,29 +847,35 @@ struct SettingsView: View {
         isStoppingServer = true
         syncServerStatus = "正在停止同步服务…"
         syncServerStatusColor = .orange
+        let candidatePID = syncServerPID ?? Self.persistedSeqraServerPID()
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let pids = Self.listeningPIDs(onPort: 3100)
-            for pid in pids {
-                _ = Self.runProcess(executable: "/bin/kill", arguments: [pid])
-            }
+            let ownedPID = candidatePID
+            let stoppedPID: Int32? = {
+                guard let ownedPID, Self.isOwnedSeqraServer(pid: ownedPID) else { return nil }
+                _ = Self.runProcess(executable: "/bin/kill", arguments: [String(ownedPID)])
+                return ownedPID
+            }()
 
             Thread.sleep(forTimeInterval: 0.4)
-            let remaining = Self.listeningPIDs(onPort: 3100)
+            let stillRunning = stoppedPID.map(Self.isOwnedSeqraServer(pid:)) ?? false
 
             DispatchQueue.main.async {
                 self.isStoppingServer = false
-                self.isServerRunning = false
-                if remaining.isEmpty {
-                    self.syncServerStatus = pids.isEmpty ? "同步服务未运行。" : "同步服务已停止。"
+                self.isServerRunning = stillRunning
+                if !stillRunning {
+                    self.syncServerPID = nil
+                    self.syncServerStatus = stoppedPID == nil ? "未发现由序格启动的同步服务。" : "同步服务已停止。"
                     self.syncServerStatusColor = SeqraTheme.secondaryText
-                    self.syncMessage = pids.isEmpty ? "端口 3100 当前没有监听服务。" : "已清理端口 3100 的同步服务。"
+                    self.syncMessage = stoppedPID == nil
+                        ? "端口若被其他程序占用，序格不会终止该程序。"
+                        : "已停止当前序格同步服务。"
                 } else {
-                    self.syncServerStatus = "停止失败：端口 3100 仍被占用。"
+                    self.syncServerStatus = "停止失败：序格同步服务仍在运行。"
                     self.syncServerStatusColor = .red
-                    self.syncMessage = "端口 3100 仍被进程 \(remaining.joined(separator: ", ")) 占用。"
+                    self.syncMessage = "无法停止进程 \(stoppedPID.map(String.init) ?? "未知")，请稍后重试。"
                 }
-                if restartAfterStop && remaining.isEmpty {
+                if restartAfterStop && !stillRunning {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
                         self.startServer()
                     }
@@ -888,6 +901,23 @@ struct SettingsView: View {
             .filter { !$0.isEmpty }
     }
 
+    nonisolated private static func persistedSeqraServerPID() -> Int32? {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let url = base.appendingPathComponent("Seqra/security/server.pid")
+        guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+        return Int32(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    nonisolated private static func isOwnedSeqraServer(pid: Int32) -> Bool {
+        guard pid > 1 else { return false }
+        let result = runProcess(executable: "/bin/ps", arguments: ["-p", String(pid), "-o", "command="])
+        guard result.status == 0 else { return false }
+        let command = result.output.lowercased()
+        return command.contains("node")
+            && command.contains("src/index.js")
+            && (command.contains("/sync-server/") || command.contains("/工作快速排期/server/"))
+    }
+
     nonisolated private static func runProcess(executable: String, arguments: [String]) -> (status: Int32, output: String) {
         let task = Process()
         task.executableURL = URL(fileURLWithPath: executable)
@@ -906,7 +936,7 @@ struct SettingsView: View {
     }
 
     private func ensureServerURL() -> String {
-        let url = resolvedServerURL
+        let url = desktopServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         return url
@@ -925,7 +955,7 @@ struct SettingsView: View {
     }
 
     private func checkServerAndPair() {
-        let url = resolvedServerURL
+        let url = desktopServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         isCheckingSyncServer = true
@@ -950,13 +980,14 @@ struct SettingsView: View {
     }
 
     private func generatePairing() {
-        let url = resolvedServerURL
-        guard !url.isEmpty else { return }
+        let lanURL = resolvedServerURL
+        let url = desktopServerURL
+        guard !lanURL.isEmpty else { return }
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         Task {
             do {
-                let result = try await service.generatePairing(serverURL: url)
+                let result = try await service.generatePairing(serverURL: lanURL)
                 let img = Self.generateQRImage(from: result.qrPayload)
                 await MainActor.run {
                     pairingCode = result.pairingCode
@@ -1001,7 +1032,7 @@ struct SettingsView: View {
     }
 
     private func removeDevice(_ id: String) {
-        let url = resolvedServerURL
+        let url = desktopServerURL
         guard !url.isEmpty else { return }
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
@@ -1020,7 +1051,7 @@ struct SettingsView: View {
     }
 
     private func performSync() {
-        let url = resolvedServerURL
+        let url = desktopServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         // Snapshot the MainActor-owned store before crossing into the network

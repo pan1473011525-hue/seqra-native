@@ -1,7 +1,7 @@
 const crypto = require("node:crypto");
 
-const SCHEMA_VERSION = 7;
-const MIN_SYNC_PROTOCOL_VERSION = 2;
+const SCHEMA_VERSION = 8;
+const MIN_SYNC_PROTOCOL_VERSION = 5;
 
 /**
  * Creates all application tables if they do not already exist.
@@ -122,6 +122,14 @@ function createTables(db) {
       revoked_at  TEXT
     );
 
+    CREATE TABLE IF NOT EXISTS request_nonces (
+      device_id        TEXT NOT NULL,
+      nonce            TEXT NOT NULL,
+      request_timestamp INTEGER NOT NULL,
+      expires_at       INTEGER NOT NULL,
+      PRIMARY KEY (device_id, nonce)
+    );
+
     CREATE TABLE IF NOT EXISTS daily_task_placements (
       id         TEXT PRIMARY KEY,
       date       TEXT NOT NULL,
@@ -219,6 +227,7 @@ function createIndexes(db) {
     CREATE INDEX IF NOT EXISTS idx_sync_events_user_device ON sync_events(user_id, device_id);
     CREATE INDEX IF NOT EXISTS idx_project_members_user_id ON project_members(user_id);
     CREATE INDEX IF NOT EXISTS idx_devices_user_id    ON devices(user_id);
+    CREATE INDEX IF NOT EXISTS idx_request_nonces_expiry ON request_nonces(expires_at);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_date ON daily_task_placements(date, deleted_at);
     CREATE INDEX IF NOT EXISTS idx_daily_placements_task_date ON daily_task_placements(date, task_id);
     CREATE INDEX IF NOT EXISTS idx_space_modules_project ON space_modules(project_id, sort_order, deleted_at);

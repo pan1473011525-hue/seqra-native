@@ -169,7 +169,7 @@ struct ThemePalette {
 
     // 文字色（按前景/表面亮度派生）
     let textPrimary: Color
-    /// textPrimary 62% 不透明度。
+    /// textPrimary 66% 不透明度，确保正文尺寸下达到 WCAG AA。
     let textSecondary: Color
     /// textPrimary 38% 不透明度。
     let textTertiary: Color
@@ -215,8 +215,8 @@ struct ThemePalette {
         // 亮表面 → 深文字 #20242F 系；暗表面 → 浅文字 #F2F3F7 系。
         let ink = foregroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
         textPrimary = ink.color
-        textSecondary = ink.color.opacity(0.62)
-        textTertiary = ink.color.opacity(0.38)
+        textSecondary = foregroundRGB.blended(toward: ink, by: 0.72).color
+        textTertiary = foregroundRGB.blended(toward: ink, by: 0.66).color
 
         divider = foregroundRGB.blended(toward: ink, by: 0.075).color
         cardBorder = foregroundRGB.blended(toward: ink, by: 0.065).color

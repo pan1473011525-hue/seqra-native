@@ -1,5 +1,7 @@
 # Next Actions
 
+> 2026-08-31 / Seqra 2.4.0：当前唯一优先事项是完成 Release 构建、DMG/IPA 结构与版本校验、校验和及实现报告。2.4.0 后再独立处理 Apple Developer ID/公证、可安装 iOS 签名、数据库静态加密与 iPad 专项适配；这些不属于本轮选定范围。普通拉取不得丢失本地队列，危险覆盖前必须完成恢复快照，LAN 写接口必须保持 HTTPS + 证书固定 + 签名 + nonce。下方 1.x 任务清单仅保留为历史上下文。
+
 ## 当前任务
 
 iOS 任务总结只读阶段已完成（`feature/ios-summary-entry`），等待合并 main。

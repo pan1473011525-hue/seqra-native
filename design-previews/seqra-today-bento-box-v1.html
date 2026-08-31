@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>序格 Seqra · 日序便当 今日页</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      --ink: #202524;
+      --muted: #59625f;
+      --quiet: #5f6b67;
+      --stage: #d8dcdb;
+      --chrome: #f7f8f7;
+      --app: #eef1ef;
+      --tray: #cdd3d1;
+      --white: #fbfcfa;
+      --blue: #315fa7;
+      --blue-soft: #dce7f4;
+      --red: #bd4c3b;
+      --red-soft: #f0ddd8;
+      --green: #346d59;
+      --green-soft: #dce9e1;
+      --yellow: #d5a92d;
+      --yellow-soft: #f2e7bd;
+      --violet: #6d5795;
+      --violet-soft: #e7e0ef;
+      --cyan: #3f7e82;
+      --cyan-soft: #dbe9e8;
+      --orange: #995326;
+      --orange-soft: #eee0d3;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; min-height: 100%; }
+    body {
+      min-width: 1600px;
+      background: var(--stage);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
+    }
+    button, input { border: 0; padding: 0; color: inherit; background: transparent; font: inherit; }
+    button { cursor: default; }
+    img, svg { display: block; }
+    .stage {
+      width: 2048px;
+      height: 1280px;
+      margin: 0 auto;
+      padding: 24px 36px 36px;
+      overflow: hidden;
+      background: var(--stage);
+    }
+    .preview-head {
+      height: 70px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 6px;
+    }
+    .preview-title { display: flex; align-items: center; gap: 13px; }
+    .preview-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #fff;
+      background: var(--green);
+      font-size: 12px;
+      font-weight: 760;
+    }
+    .preview-title h1 { margin: 0; font-size: 21px; line-height: 1.1; letter-spacing: -.02em; }
+    .preview-title p { margin: 5px 0 0; color: var(--muted); font-size: 11px; }
+    .preview-note { color: var(--muted); font-size: 11px; line-height: 1.55; text-align: right; }
+
+    .app-window {
+      width: 1976px;
+      height: 1150px;
+      overflow: hidden;
+      border-radius: 17px;
+      background: var(--app);
+      box-shadow: 0 12px 28px rgba(39, 47, 44, .16), 0 2px 5px rgba(39, 47, 44, .08);
+    }
+    .titlebar {
+      height: 43px;
+      display: grid;
+      grid-template-columns: 180px 1fr 180px;
+      align-items: center;
+      padding: 0 15px;
+      background: #fafbfa;
+      border-bottom: 1px solid #d5dad8;
+    }
+    .traffic { display: flex; align-items: center; gap: 6px; }
+    .traffic i { width: 9px; height: 9px; border-radius: 50%; }
+    .traffic i:nth-child(1) { background: #e66760; }
+    .traffic i:nth-child(2) { background: #e5ac40; }
+    .traffic i:nth-child(3) { background: #4fa36a; }
+    .titlebar strong { justify-self: center; font-size: 11px; font-weight: 650; }
+    .titlebar span { justify-self: end; color: var(--quiet); font-size: 10px; }
+
+    .app-shell { height: calc(100% - 43px); display: grid; grid-template-rows: 72px 50px minmax(0, 1fr); }
+    .app-head {
+      display: grid;
+      grid-template-columns: 290px 1fr 290px;
+      align-items: center;
+      padding: 0 26px;
+      background: var(--white);
+      border-bottom: 1px solid #d7dcda;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand img { width: 33px; height: 33px; border-radius: 9px; }
+    .brand strong { display: block; font-size: 14px; line-height: 1.1; }
+    .brand small { display: block; margin-top: 3px; color: var(--quiet); font-size: 9px; }
+    .nav { justify-self: center; display: flex; align-items: center; gap: 5px; }
+    .nav button {
+      min-width: 68px;
+      height: 35px;
+      padding: 0 13px;
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 570;
+    }
+    .nav button.active { color: #fff; background: var(--green); font-weight: 680; }
+    .head-actions { justify-self: end; display: flex; align-items: center; gap: 8px; }
+    .search {
+      width: 184px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 10px;
+      border-radius: 7px;
+      color: var(--muted);
+      background: #e9ecea;
+      font-size: 10px;
+    }
+    .search svg { width: 13px; height: 13px; }
+    .new-task { height: 32px; padding: 0 13px; border-radius: 7px; color: #fff; background: var(--green); font-size: 10px; font-weight: 680; }
+
+    .space-strip {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 0 27px;
+      background: #f1f3f1;
+      border-bottom: 1px solid #d4dad7;
+    }
+    .space-strip strong { margin-right: 5px; font-size: 10px; }
+    .space-pill {
+      height: 25px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 9px;
+      border-radius: 6px;
+      color: #4f5956;
+      background: #e3e7e5;
+      font-size: 9px;
+    }
+    .space-pill i { width: 8px; height: 8px; border-radius: 2px; }
+    .space-pill.active { color: #fff; background: #2c3331; }
+    .space-pill.active i { background: var(--yellow) !important; }
+    .manage-spaces { margin-left: auto; color: var(--green); font-size: 9px; font-weight: 650; }
+
+    .workspace { min-height: 0; padding: 18px 22px 22px; overflow: hidden; }
+    .bento {
+      height: 100%;
+      display: grid;
+      grid-template-columns: 250px 1.24fr 1fr 286px;
+      grid-template-rows: 226px 270px 1fr;
+      gap: 8px;
+      padding: 8px;
+      border-radius: 14px;
+      background: var(--tray);
+    }
+    .cell { min-width: 0; min-height: 0; overflow: hidden; border-radius: 8px; }
+    .cell-label { color: var(--muted); font-size: 10px; font-weight: 650; }
+
+    .date-cell {
+      grid-column: 1;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 22px 21px 18px;
+      background: var(--red);
+      color: #fff;
+    }
+    .date-cell .cell-label { color: #fff; }
+    .date-number { display: flex; align-items: flex-end; gap: 8px; }
+    .date-number strong { font-size: 79px; line-height: .8; letter-spacing: -.035em; font-weight: 760; }
+    .date-number span { padding-bottom: 3px; font-size: 14px; font-weight: 680; }
+    .date-meta { display: flex; justify-content: space-between; color: #fff; font-size: 10px; }
+
+    .intro-cell {
+      grid-column: 2 / 4;
+      grid-row: 1;
+      display: grid;
+      grid-template-columns: 1fr 235px;
+      padding: 25px 27px;
+      background: var(--white);
+    }
+    .intro-copy { align-self: center; max-width: 650px; }
+    .intro-copy p { margin: 0 0 9px; color: var(--green); font-size: 11px; font-weight: 680; }
+    .intro-copy h1 { margin: 0; font-size: 30px; line-height: 1.26; letter-spacing: -.025em; font-weight: 720; text-wrap: balance; }
+    .intro-copy small { display: block; margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.55; }
+    .week-grid { align-self: stretch; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding-left: 19px; border-left: 1px solid #d7ddda; }
+    .week-day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: var(--quiet); font-size: 9px; }
+    .week-day small { font-size: 9px; }
+    .week-day b { width: 27px; height: 27px; display: grid; place-items: center; border-radius: 6px; color: var(--ink); background: #e8ece9; font-size: 10px; }
+    .week-day.active { color: var(--green); font-weight: 680; }
+    .week-day.active b { color: #fff; background: var(--green); }
+
+    .progress-cell {
+      grid-column: 4;
+      grid-row: 1;
+      display: flex;
+      flex-direction: column;
+      padding: 21px;
+      background: var(--yellow-soft);
+    }
+    .progress-top { display: flex; align-items: baseline; justify-content: space-between; }
+    .progress-top .cell-label { color: #665615; }
+    .progress-top strong { font-size: 24px; letter-spacing: -.02em; }
+    .progress-copy { margin: 9px 0 0; color: #64571f; font-size: 10px; line-height: 1.5; }
+    .progress-boxes { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .progress-boxes i { height: 25px; border-radius: 5px; background: rgba(98,81,18,.14); }
+    .progress-boxes i:nth-child(-n+3) { background: var(--yellow); }
+    .progress-legend { display: flex; justify-content: space-between; margin-top: 8px; color: #65591f; font-size: 9px; }
+
+    .focus-cell {
+      grid-column: 1 / 4;
+      grid-row: 2;
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      background: var(--blue-soft);
+    }
+    .focus-heading {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 23px 22px 20px;
+      color: #fff;
+      background: var(--blue);
+    }
+    .focus-heading .cell-label { color: rgba(255,255,255,.84); }
+    .focus-heading h2 { margin: 10px 0 0; font-size: 26px; line-height: 1.25; letter-spacing: -.02em; }
+    .focus-heading p { margin: 0; color: rgba(255,255,255,.86); font-size: 10px; line-height: 1.55; }
+    .focus-content { min-width: 0; display: grid; grid-template-rows: 1.45fr 1fr; }
+    .focus-primary { min-width: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr) 315px; gap: 15px; align-items: center; padding: 19px 23px; border-bottom: 1px solid #bccdde; }
+    .task-check { width: 22px; height: 22px; border-radius: 7px; border: 1.5px solid #6686ab; background: rgba(255,255,255,.34); }
+    .focus-copy { min-width: 0; }
+    .focus-copy h3 { margin: 0; font-size: 16px; line-height: 1.4; font-weight: 690; }
+    .focus-copy p { margin: 6px 0 0; color: #43566b; font-size: 10px; line-height: 1.55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .focus-chips { display: flex; gap: 6px; margin-top: 9px; }
+    .chip { padding: 4px 7px; border-radius: 5px; color: #fff; background: #385879; font-size: 9px; font-weight: 650; }
+    .task-detail { padding-left: 20px; border-left: 1px solid #aebfd1; }
+    .task-detail-top { display: flex; align-items: center; justify-content: space-between; color: #43566b; font-size: 9px; }
+    .task-detail-top strong { color: var(--blue); font-size: 10px; }
+    .substeps { display: flex; flex-direction: column; gap: 7px; margin-top: 10px; }
+    .substep { display: grid; grid-template-columns: 12px 1fr auto; gap: 7px; align-items: center; color: #3d4f62; font-size: 9px; }
+    .substep i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid #6686ab; }
+    .substep.done i { border-color: var(--blue); background: var(--blue); }
+    .substep span:last-child { color: #43566b; }
+    .focus-secondary { min-width: 0; display: grid; grid-template-columns: 42px minmax(0, 1fr) 230px; gap: 15px; align-items: center; padding: 16px 23px; background: rgba(255,255,255,.23); }
+    .focus-secondary h3 { margin: 0; font-size: 14px; line-height: 1.4; font-weight: 660; }
+    .focus-secondary p { margin: 5px 0 0; color: #43566b; font-size: 9px; }
+    .due { justify-self: end; display: flex; align-items: center; gap: 11px; color: #4d6074; font-size: 9px; }
+    .due strong { color: var(--blue); font-size: 10px; }
+
+    .capture-cell {
+      grid-column: 4;
+      grid-row: 2;
+      display: flex;
+      flex-direction: column;
+      padding: 21px;
+      background: var(--violet-soft);
+    }
+    .capture-head { display: flex; align-items: center; justify-content: space-between; }
+    .capture-head .cell-label { color: #564770; }
+    .capture-head button { color: var(--violet); font-size: 9px; font-weight: 680; }
+    .capture-cell h3 { margin: 21px 0 0; font-size: 16px; line-height: 1.45; }
+    .capture-cell p { margin: 9px 0 0; color: #5c526c; font-size: 10px; line-height: 1.65; }
+    .quick-input { margin-top: auto; height: 36px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; border-radius: 6px; color: #5d536e; background: rgba(255,255,255,.48); font-size: 9px; }
+    .quick-input b { width: 21px; height: 21px; display: grid; place-items: center; border-radius: 5px; color: #fff; background: var(--violet); font-size: 12px; }
+
+    .ordinary-cell {
+      grid-column: 1 / 4;
+      grid-row: 3;
+      display: grid;
+      grid-template-columns: 250px minmax(0, 1fr);
+      background: var(--white);
+    }
+    .ordinary-head { display: flex; flex-direction: column; justify-content: space-between; padding: 21px 22px; background: var(--cyan-soft); }
+    .ordinary-head .cell-label { color: #2d6669; }
+    .ordinary-head h2 { margin: 9px 0 0; font-size: 22px; line-height: 1.3; letter-spacing: -.015em; }
+    .ordinary-head p { margin: 0; color: #3f686a; font-size: 10px; line-height: 1.5; }
+    .task-list { display: grid; grid-template-rows: repeat(3, 1fr); padding: 0 23px; }
+    .task-row { min-width: 0; display: grid; grid-template-columns: 35px minmax(0, 1fr) 190px 100px; gap: 11px; align-items: center; border-bottom: 1px solid #dde1df; }
+    .task-row:last-child { border-bottom: 0; }
+    .task-row .task-check { width: 18px; height: 18px; border-radius: 6px; border-color: #87a09d; background: transparent; }
+    .task-row h3 { margin: 0; font-size: 12px; line-height: 1.4; font-weight: 640; }
+    .task-row p { margin: 4px 0 0; color: var(--muted); font-size: 9px; }
+    .task-status { color: var(--muted); font-size: 9px; }
+    .task-status strong { display: block; margin-bottom: 3px; font-size: 9px; }
+    .task-row:nth-child(1) .task-status strong { color: var(--red); }
+    .task-row:nth-child(2) .task-status strong { color: var(--green); }
+    .task-row:nth-child(3) .task-status strong { color: var(--violet); }
+    .task-date { justify-self: end; color: var(--quiet); font-size: 9px; }
+
+    .side-stack { grid-column: 4; grid-row: 3; display: grid; grid-template-rows: 1.2fr .8fr; gap: 8px; min-height: 0; }
+    .spaces-cell { padding: 19px 19px 16px; background: var(--green-soft); }
+    .spaces-head { display: flex; align-items: center; justify-content: space-between; }
+    .spaces-head .cell-label { color: #315f4f; }
+    .spaces-head span { color: var(--green); font-size: 9px; font-weight: 650; }
+    .space-list { display: flex; flex-direction: column; gap: 7px; margin-top: 14px; }
+    .space-row { display: grid; grid-template-columns: 12px 1fr auto; gap: 7px; align-items: center; color: #3e554d; font-size: 9px; }
+    .space-row i { width: 9px; height: 9px; border-radius: 2px; }
+    .space-row b { color: #31443d; font-size: 9px; }
+    .done-cell { display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: var(--orange-soft); }
+    .done-cell div span { display: block; color: #755034; font-size: 9px; }
+    .done-cell div strong { display: block; margin-top: 4px; font-size: 13px; }
+    .done-cell button { height: 28px; padding: 0 9px; border-radius: 6px; color: #fff; background: var(--orange); font-size: 9px; font-weight: 650; }
+
+    @media (min-width: 2600px) {
+      .stage { transform: scale(1.4); transform-origin: top left; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="stage">
+    <header class="preview-head">
+      <div class="preview-title">
+        <span class="preview-mark">G</span>
+        <div>
+          <h1>日序便当</h1>
+          <p>模块不是卡片，而是一块可重新编排的工作托盘</p>
+        </div>
+      </div>
+      <div class="preview-note">完整横向桌面界面 · Today / 2026.08.24<br />同一视野内完成查看、推进、记录与空间切换</div>
+    </header>
+
+    <section class="app-window" aria-label="序格日序便当今日页高保真界面">
+      <header class="titlebar">
+        <div class="traffic"><i></i><i></i><i></i></div>
+        <strong>序格 · 今日</strong>
+        <span>本地保存&nbsp;&nbsp; ⌘ K</span>
+      </header>
+
+      <div class="app-shell">
+        <header class="app-head">
+          <div class="brand">
+            <img src="../windows-tauri/src/assets/seqra-icon.png" alt="序格" />
+            <div><strong>序格</strong><small>SEQRA · PERSONAL</small></div>
+          </div>
+          <nav class="nav" aria-label="主导航">
+            <button class="active">今日</button>
+            <button>周期</button>
+            <button>任务</button>
+            <button>空间</button>
+            <button>数据</button>
+            <button>设置</button>
+          </nav>
+          <div class="head-actions">
+            <div class="search">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+              搜索任务、空间
+            </div>
+            <button class="new-task">＋ 新建任务</button>
+          </div>
+        </header>
+
+        <div class="space-strip">
+          <strong>当前空间</strong>
+          <span class="space-pill active"><i></i>所有空间</span>
+          <span class="space-pill"><i style="background:#315fa7"></i>序格 2.0</span>
+          <span class="space-pill"><i style="background:#bd4c3b"></i>版本发布</span>
+          <span class="space-pill"><i style="background:#346d59"></i>内容生产</span>
+          <span class="space-pill"><i style="background:#6d5795"></i>个人成长</span>
+          <button class="manage-spaces">管理空间 →</button>
+        </div>
+
+        <div class="workspace">
+          <section class="bento" aria-label="今日模块工作台">
+            <article class="cell date-cell">
+              <span class="cell-label">2026 年 · 第 35 周</span>
+              <div class="date-number"><strong>24</strong><span>八月<br />星期一</span></div>
+              <div class="date-meta"><span>今天</span><span>08 / 24</span></div>
+            </article>
+
+            <article class="cell intro-cell">
+              <div class="intro-copy">
+                <p>今日排期</p>
+                <h1>把重要的事情做清楚，<br />其余的事情从容推进。</h1>
+                <small>两项重点、三项随后推进；完成记录保持收起，让注意力留在当下。</small>
+              </div>
+              <div class="week-grid" aria-label="本周日期">
+                <span class="week-day"><small>五</small><b>21</b></span>
+                <span class="week-day"><small>六</small><b>22</b></span>
+                <span class="week-day"><small>日</small><b>23</b></span>
+                <span class="week-day active"><small>一</small><b>24</b></span>
+                <span class="week-day"><small>二</small><b>25</b></span>
+                <span class="week-day"><small>三</small><b>26</b></span>
+                <span class="week-day"><small>四</small><b>27</b></span>
+              </div>
+            </article>
+
+            <article class="cell progress-cell">
+              <div class="progress-top"><span class="cell-label">今日完成</span><strong>3 / 8</strong></div>
+              <p class="progress-copy">完成率 37.5%<br />还剩 5 项，先保持当前节奏。</p>
+              <div class="progress-boxes"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="progress-legend"><span>已完成 3</span><span>待推进 5</span></div>
+            </article>
+
+            <article class="cell focus-cell">
+              <div class="focus-heading">
+                <div><span class="cell-label">今日重点 · 2 项</span><h2>先完成<br />最重要的两件事</h2></div>
+                <p>详情在任务原位展开，<br />无需占用永久侧栏。</p>
+              </div>
+              <div class="focus-content">
+                <div class="focus-primary">
+                  <span class="task-check" aria-hidden="true"></span>
+                  <div class="focus-copy">
+                    <h3>完成「静谧编排台」今日页视觉方案</h3>
+                    <p>确认版面语言，为后续页面建立一致的视觉基准。</p>
+                    <div class="focus-chips"><span class="chip">序格 2.0</span><span class="chip">推进中</span><span class="chip">高优先级</span></div>
+                  </div>
+                  <div class="task-detail">
+                    <div class="task-detail-top"><span>子任务 · 3 / 5</span><strong>今日截止</strong></div>
+                    <div class="substeps">
+                      <div class="substep done"><i></i><span>确认完整横向布局</span><span>完成</span></div>
+                      <div class="substep done"><i></i><span>统一模块色彩角色</span><span>完成</span></div>
+                      <div class="substep"><i></i><span>检查长标题与对比度</span><span>今天</span></div>
+                    </div>
+                  </div>
+                </div>
+                <div class="focus-secondary">
+                  <span class="task-check" aria-hidden="true"></span>
+                  <div><h3>整理本周开发回归结果</h3><p>合并各端验证结论，标记仍需跟进的问题。</p></div>
+                  <div class="due"><span>版本发布 · 中优先级</span><strong>8 月 25 日</strong></div>
+                </div>
+              </div>
+            </article>
+
+            <aside class="cell capture-cell">
+              <div class="capture-head"><span class="cell-label">随手记</span><button>查看便签</button></div>
+              <h3>把临时想到的事情先放在这里。</h3>
+              <p>它不会打断今天的排期；整理时再决定是否转换为任务。</p>
+              <div class="quick-input"><span>输入一句便签…</span><b>＋</b></div>
+            </aside>
+
+            <article class="cell ordinary-cell">
+              <div class="ordinary-head">
+                <div><span class="cell-label">随后推进 · 3 项</span><h2>做完重点后，<br />从这里继续</h2></div>
+                <p>按到期时间排列<br />拖动即可调整顺序</p>
+              </div>
+              <div class="task-list">
+                <div class="task-row">
+                  <span class="task-check"></span>
+                  <div><h3>检查局域网同步异常日志</h3><p>序格 2.0 · Windows</p></div>
+                  <span class="task-status"><strong>推进中</strong>高优先级</span>
+                  <span class="task-date">今日</span>
+                </div>
+                <div class="task-row">
+                  <span class="task-check"></span>
+                  <div><h3>补充 Android 真机测试记录</h3><p>序格 2.0 · Android</p></div>
+                  <span class="task-status"><strong>规划中</strong>中优先级</span>
+                  <span class="task-date">8 月 26 日</span>
+                </div>
+                <div class="task-row">
+                  <span class="task-check"></span>
+                  <div><h3>整理下周内容选题</h3><p>内容生产 · 选题库</p></div>
+                  <span class="task-status"><strong>规划中</strong>低优先级</span>
+                  <span class="task-date">8 月 27 日</span>
+                </div>
+              </div>
+            </article>
+
+            <div class="side-stack">
+              <aside class="cell spaces-cell">
+                <div class="spaces-head"><span class="cell-label">空间负载</span><span>查看全部</span></div>
+                <div class="space-list">
+                  <div class="space-row"><i style="background:#315fa7"></i><span>序格 2.0</span><b>8</b></div>
+                  <div class="space-row"><i style="background:#bd4c3b"></i><span>版本发布</span><b>3</b></div>
+                  <div class="space-row"><i style="background:#346d59"></i><span>内容生产</span><b>4</b></div>
+                  <div class="space-row"><i style="background:#6d5795"></i><span>个人成长</span><b>6</b></div>
+                </div>
+              </aside>
+              <aside class="cell done-cell">
+                <div><span>已经完成</span><strong>3 项记录</strong></div>
+                <button>展开完成记录</button>
+              </aside>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

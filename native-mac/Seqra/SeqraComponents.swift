@@ -885,6 +885,7 @@ extension View {
         scrollIndicators(.automatic)
             .background(SeqraScrollAppearanceConfigurator())
     }
+
 }
 
 /// SwiftUI 的 `.scrollIndicators` 无法稳定控制 macOS 实际呈现的滑块，
@@ -918,7 +919,6 @@ enum SeqraScrollAppearance {
     private static var monitors: [ObjectIdentifier: SeqraScrollAppearanceMonitor] = [:]
     /// 每个实际滚动容器持有一个活动控制器，统一处理“滚动显示、停顿隐藏”。
     private static var activityControllers: [ObjectIdentifier: SeqraScrollActivityController] = [:]
-
     static func apply(from view: NSView) {
         DispatchQueue.main.async {
             var candidate: NSView? = view

@@ -42,7 +42,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         deviceId: "verification-device",
         tasks: [
           // Intentionally submit the child first. The server must resolve the
@@ -91,7 +91,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         platform: "ios",
         deviceId: "verification-ios",
         tasks: [{
@@ -111,7 +111,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         platform: "ios",
         deviceId: "verification-ios",
         tasks: [{ id: coloredTaskID, note_color: "paper", version: 1 }],
@@ -134,7 +134,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         deviceId: "verification-device",
         tasks: [{ id: ids.step, status: "已完成", completed_at: "2026-07-16T09:30:00.000Z", version: 1 }],
       }),
@@ -156,7 +156,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         deviceId: "verification-ios",
         platform: "ios",
         tasks: [{ id: ids.task, title: "Stale phone edit", version: 1 }],
@@ -175,7 +175,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         deviceId: "verification-ios",
         platform: "ios",
         tasks: [{ id: ids.task, deleted_at: new Date().toISOString(), version: 1 }],
@@ -195,7 +195,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         deviceId: "verification-ios",
         platform: "ios",
         tasks: [{ id: ids.task, deleted_at: null, version: 2 }],
@@ -214,7 +214,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         tasks: [{
           id: ids.invalidStep,
           title: "Invalid nested step",
@@ -234,7 +234,7 @@ async function run() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        syncProtocolVersion: 3,
+        syncProtocolVersion: 5,
         tasks: [{
           id: ids.invalidContextStep,
           title: "Step without parent project context",
@@ -250,12 +250,19 @@ async function run() {
     assert.equal(invalidContextPush.data.rejected.length, 1);
     assert.match(invalidContextPush.data.rejected[0].reason, /继承父任务所属 Space/);
 
-    const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=3`);
+    const changes = await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=5`);
     assert.equal(changes.status, 200);
     const payload = await changes.json();
     assert.equal(payload.data.tasks.length, 3);
     assert.equal(payload.data.spaces.length, 1);
     assert.equal(payload.data.spaceModules.length, 1);
+
+    const incompatible = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ syncProtocolVersion: 6, tasks: [] }),
+    });
+    assert.equal(incompatible.status, 426);
 
     // Daily Focus is intentionally independent from Task. Two devices may add
     // the same date+task relation with different local IDs; the server returns

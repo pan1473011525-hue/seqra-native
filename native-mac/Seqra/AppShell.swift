@@ -31,21 +31,25 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
         // 会保留上一次主题的静态 token。
         let palette = theme.palette
 
-        HStack(spacing: 0) {
-            sidebar
+        GeometryReader { proxy in
+            let showsContextPanel = proxy.size.width >= 1040
+            let adaptiveSidebarWidth = proxy.size.width < 960 ? 184.0 : SeqraTheme.sidebarWidth
+
+            HStack(spacing: 0) {
+                sidebar
                 // SeqraTheme 是兼容静态 token；以区域为粒度重建可保证每个
                 // 子组件在主题切换时重新读取 token，同时保留 AppState/PlannerStore。
                 .id(theme.presetID)
-                .frame(width: SeqraTheme.sidebarWidth)
+                .frame(width: adaptiveSidebarWidth)
                 .frame(maxHeight: .infinity)
                 // 画布可以在其自身视口内无限移动，但绝不能越出工作区参与侧栏命中。
                 .clipped()
                 .background(palette.sidebarBackground)
                 .zIndex(2)
 
-            Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
+                Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
 
-            workspace
+                workspace
                 .id(theme.presetID)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 // 为中部工作区建立独立裁剪层；缩放后的画布内容和覆盖层均止于此边界。
@@ -53,15 +57,20 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .background(palette.appBackground)
                 .zIndex(0)
 
-            Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
+                if showsContextPanel {
+                    Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
 
-            contextPanel
-                .id(theme.presetID)
-                .frame(width: SeqraTheme.panelWidth)
-                .frame(maxHeight: .infinity)
-                .clipped()
-                .background(palette.panelBackground)
-                .zIndex(2)
+                    contextPanel
+                        .id(theme.presetID)
+                        .frame(width: SeqraTheme.panelWidth)
+                        .frame(maxHeight: .infinity)
+                        .clipped()
+                        .background(palette.panelBackground)
+                        .zIndex(2)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            .animation(SeqraMotion.selection, value: showsContextPanel)
         }
         // v3：整壳衬底——分栏缝/圆角抗锯齿等任何 1px 缝隙都透出主题底色，
         // 而不是 macOS 窗口默认白底（暗色主题"白条"根因之一）。

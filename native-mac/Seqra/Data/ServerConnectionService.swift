@@ -2,8 +2,8 @@ import Foundation
 
 struct ServerConnectionService: @unchecked Sendable {
     private static let defaultsKey = AppBrand.serverDefaultsKey
-    private static let expectedSyncGuardVersion = "seqra-v2-space-step-2026-07-16"
-    private static let syncProtocolVersion = 3
+    private static let expectedSyncGuardVersion = "seqra-2.4-secure-sync-2026-08-31"
+    private static let syncProtocolVersion = 5
     private let urlSession: URLSession
     private let defaults: UserDefaults
 
@@ -83,6 +83,7 @@ struct ServerConnectionService: @unchecked Sendable {
         let healthURL = baseURL.appendingPathComponent("health")
         var request = URLRequest(url: healthURL)
         request.httpMethod = "GET"
+        authorizeDesktopRequest(&request)
 
         let data: Data
         let response: URLResponse
@@ -115,6 +116,14 @@ struct ServerConnectionService: @unchecked Sendable {
             return .incompatible("同步服务版本过旧，请点击「刷新服务」后重试")
         }
 
+        guard let protocolInfo = json["protocol"] as? [String: Any],
+              let minimum = protocolInfo["minimum"] as? Int,
+              let maximum = protocolInfo["maximum"] as? Int,
+              minimum <= Self.syncProtocolVersion,
+              maximum >= Self.syncProtocolVersion else {
+            return .incompatible("同步协议不兼容，请将电脑端和移动端都升级到 2.4.0")
+        }
+
         let serverId = json["serverId"] as? String
         let schemaVersion = json["schemaVersion"] as? String
 
@@ -134,6 +143,7 @@ struct ServerConnectionService: @unchecked Sendable {
         let bootstrapURL = baseURL.appendingPathComponent("api/v1/bootstrap")
         var request = URLRequest(url: bootstrapURL)
         request.httpMethod = "GET"
+        authorizeDesktopRequest(&request)
 
         let data: Data
         let response: URLResponse
@@ -394,7 +404,9 @@ struct ServerConnectionService: @unchecked Sendable {
         return baseURL.appendingPathComponent(trimmed)
     }
 
-    private func syncPerform<T: Codable>(_ request: URLRequest) async throws -> APIResponse<T> {
+    private func syncPerform<T: Codable>(_ originalRequest: URLRequest) async throws -> APIResponse<T> {
+        var request = originalRequest
+        authorizeDesktopRequest(&request)
         let (data, response) = try await urlSession.data(for: request)
 
         guard let httpResponse = response as? HTTPURLResponse else {
@@ -408,6 +420,23 @@ struct ServerConnectionService: @unchecked Sendable {
 
         let decoder = JSONDecoder()
         return try decoder.decode(APIResponse<T>.self, from: data)
+    }
+
+    private func authorizeDesktopRequest(_ request: inout URLRequest) {
+        guard let host = request.url?.host?.lowercased(),
+              host == "127.0.0.1" || host == "localhost" || host == "::1",
+              let token = Self.desktopInstanceToken() else { return }
+        request.setValue(token, forHTTPHeaderField: "X-Seqra-Desktop-Token")
+    }
+
+    private static func desktopInstanceToken() -> String? {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+        let url = base
+            .appendingPathComponent(AppBrand.nameEN, isDirectory: true)
+            .appendingPathComponent("security", isDirectory: true)
+            .appendingPathComponent("desktop-token")
+        return try? String(contentsOf: url, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
