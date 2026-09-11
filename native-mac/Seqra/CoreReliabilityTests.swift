@@ -522,6 +522,22 @@ enum CoreReliabilityTests {
             end: cal.date(byAdding: .day, value: 1, to: state.currentCycleInterval.end)!, source: "本地", concise: false,
             saved: SavedSummary(text: "完成微光系列前期拍摄，进入交付确认。\n\n持续推进新品内容策划。", facts: [], summary: nil))
         archive.add(entry)
+        var toggleDurations: [Double] = []
+        for _ in 0..<20 {
+            for done in [false, true] {
+                let current = store.tasks.first { $0.id == child.id }!
+                let started = Date.timeIntervalSinceReferenceDate
+                if done { store.completeStep(current) } else { store.reopenStep(current) }
+                toggleDurations.append(Date.timeIntervalSinceReferenceDate - started)
+            }
+        }
+        try check(store.tasks.first { $0.id == child.id }?.status == .done, "repeated step toggles preserve final state")
+        try check(try repo.loadTasks().first { $0.id == child.id }?.status == .done, "repeated step toggles persist final state")
+        store.undoLastOperation()
+        try check(store.tasks.first { $0.id == child.id }?.status == .todo, "step toggle undo")
+        store.redoLastOperation()
+        try check(store.tasks.first { $0.id == child.id }?.status == .done, "step toggle redo")
+        print(String(format: "STEP_TOGGLE_SAVE_MS mean=%.2f max=%.2f count=%d", toggleDurations.reduce(0, +) / Double(toggleDurations.count) * 1000, (toggleDurations.max() ?? 0) * 1000, toggleDurations.count))
         for route in [SeqraRoute.today, .cycle, .task, .data] {
             state.route = route
             let host = NSHostingView(rootView: ContextPanelView(selectedTask: nil, summaryHistory: archive)

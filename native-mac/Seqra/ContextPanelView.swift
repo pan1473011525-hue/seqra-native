@@ -817,25 +817,33 @@ struct ContextPanelView: View {
                 HStack(spacing: 8) {
                     TaskCheckbox(isDone: step.status == .done, onToggle: { toggleStep(step) }, priority: step.priority)
 
-                    Text(step.title)
-                        .font(.system(size: 12, weight: .medium))
-                        .strikethrough(step.status == .done)
-                        .foregroundStyle(step.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                        .lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text(step.title)
+                            .font(.system(size: 12, weight: .medium))
+                            .strikethrough(step.status == .done)
+                            .foregroundStyle(step.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                            .lineLimit(2)
 
-                    Spacer(minLength: 4)
+                        Spacer(minLength: 4)
 
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(step.status == .done ? "已完成" : TaskRow<EmptyView>.monthDay(step.end))
-                            .font(.system(size: 10, weight: step.isOverdue ? .semibold : .regular))
-                            .foregroundStyle(step.isOverdue ? SeqraTheme.danger : SeqraTheme.textTertiary)
-                            .monospacedDigit()
-                        if let minutes = step.actualDurationMinutes {
-                            Text(durationText(minutes))
-                                .font(.system(size: 9.5, weight: .medium))
-                                .foregroundStyle(SeqraTheme.textSecondary)
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text(step.status == .done ? "已完成" : TaskRow<EmptyView>.monthDay(step.end))
+                                .font(.system(size: 10, weight: step.isOverdue ? .semibold : .regular))
+                                .foregroundStyle(step.isOverdue ? SeqraTheme.danger : SeqraTheme.textTertiary)
                                 .monospacedDigit()
+                            if let minutes = step.actualDurationMinutes {
+                                Text(durationText(minutes))
+                                    .font(.system(size: 9.5, weight: .medium))
+                                    .foregroundStyle(SeqraTheme.textSecondary)
+                                    .monospacedDigit()
+                            }
                         }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { editingStep = step }
+                    .onDrag {
+                        draggingStepID = step.id
+                        return NSItemProvider(object: step.id.uuidString as NSString)
                     }
                 }
                 .padding(.vertical, 4)
@@ -854,10 +862,6 @@ struct ContextPanelView: View {
                     if isDropAfter { stepInsertionIndicator }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
-                .onDrag {
-                    draggingStepID = step.id
-                    return NSItemProvider(object: step.id.uuidString as NSString)
-                }
                 .onDrop(
                     of: [.text],
                     delegate: StepReorderDropDelegate(
@@ -875,9 +879,6 @@ struct ContextPanelView: View {
                         }
                     )
                 )
-                .onTapGesture(count: 2) {
-                    editingStep = step
-                }
                 .contextMenu {
                     if step.status != .done && step.startedAt == nil {
                         Button("开始子任务") {
