@@ -22,11 +22,19 @@ struct TaskPage: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
+                if appState.taskReviewFilter != .all {
+                    HStack {
+                        Text(appState.taskReviewFilter.rawValue).font(.system(size: 13, weight: .semibold))
+                        Spacer()
+                        Button("显示全部任务") { appState.taskReviewFilter = .all }
+                    }.padding(.horizontal, 24).padding(.top, 16)
+                }
+
                 if visibleTasks.isEmpty {
                     EmptyStateView(
                         icon: "checklist",
-                        text: "还没有任务",
-                        detail: "点击右上角「＋ 新建任务」开始规划"
+                        text: appState.taskReviewFilter == .all ? "还没有任务" : "没有符合条件的任务",
+                        detail: appState.taskReviewFilter == .all ? "点击右上角「＋ 新建任务」开始规划" : "可以切换筛选查看其他任务"
                     )
                 } else {
                     VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
@@ -187,7 +195,7 @@ struct TaskPage: View {
 
     /// 全部未删除执行任务（过滤子任务）。
     private var visibleTasks: [PlannerTask] {
-        store.executionTasks().filter { !$0.isDeleted }
+        store.executionTasks().filter { !$0.isDeleted && appState.taskReviewFilter.includes($0, store: store, today: Date()) }
     }
 
     /// 组内排序：优先级 高→中→低，同级按截止日期（再按标题稳定排序）。

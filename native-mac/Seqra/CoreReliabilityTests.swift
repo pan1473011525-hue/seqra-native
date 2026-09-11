@@ -172,6 +172,7 @@ enum CoreReliabilityTests {
         try Data("broken old legacy".utf8).write(to: legacy.dataFileURL)
         let skipped = try PlannerMigration.migrateIfNeeded(legacyRepository: legacy, sqliteRepositoryProvider: { migrationDB })
         try check(skipped.status == .skippedSQLiteAlreadyHasData, "existing SQLite is not blocked by obsolete legacy corruption")
+        try await verifyContextActions()
         try await verifyContextPanel(store: store, task: rootTask)
         // Real AppKit windows, independent from the user's release process.
         let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 520, height: 320), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
@@ -473,6 +474,83 @@ enum CoreReliabilityTests {
         store.setTaskStatus(taskID: second.id, status: .todo)
         store.undoLastOperation()
         try check(store.followsProgress(second.id), "undo manual status restores automation preference")
+    }
+
+
+    static func verifyContextActions() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-context-actions-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = try SQLitePlannerRepository(database: SQLiteDatabase(databaseURL: root.appendingPathComponent("test.sqlite")))
+        let store = PlannerStore(repository: repo)
+        let state = AppState()
+        let cal = Calendar.planner
+        let anchor = cal.date(from: DateComponents(year: 2026, month: 9, day: 12))!
+        state.cycleMode = .month; state.cycleAnchorDate = anchor; state.todayDate = anchor
+        let prior = cal.date(byAdding: .day, value: -20, to: anchor)!
+        let parent = PlannerTask(id: UUID(), title: "微光系列拍摄与交付", owner: "我", start: prior, end: anchor, order: 0,
+            priority: .high, status: .active, noteColor: .paper, note: "等待最终交付确认", deletedAt: nil)
+        try check(store.addTask(parent), "context fixture parent")
+        var child = parent; child.id = UUID(); child.parentTaskID = parent.id; child.title = "完成前期拍摄"; child.status = .done
+        try check(store.addTask(child), "context fixture completed child")
+        let ready = store.tasks.first { $0.id == parent.id }!
+        try check(TaskReviewFilter.ready.includes(ready, store: store, today: anchor), "ready filter requires all child tasks complete")
+        var todo = parent; todo.id = UUID(); todo.title = "安排新品内容策划"; todo.status = .todo; todo.start = anchor
+        try check(store.addTask(todo), "context fixture todo")
+        try check(TaskReviewFilter.planning.includes(todo, store: store, today: anchor), "planning filter includes unstarted task")
+        var stale = parent; stale.id = UUID(); stale.updatedAt = prior
+        try check(TaskReviewFilter.stale.includes(stale, store: store, today: anchor), "stale filter includes 14 day inactivity")
+        stale.updatedAt = anchor
+        try check(!TaskReviewFilter.stale.includes(stale, store: store, today: anchor), "recent activity excluded from stale filter")
+        state.cycleReviewFilter = .carryover
+        try check(state.cycleTasks(store: store).map(\.id) == [parent.id], "carryover filter uses selected period start")
+        state.cycleReviewFilter = .deadline(anchor)
+        try check(state.cycleTasks(store: store).count == 2, "deadline filter matches exact date and excludes child tasks")
+        state.cycleStatusFilter = .done
+        try check(state.cycleTasks(store: store).isEmpty, "sidebar date filtering respects cycle status")
+        state.cycleStatusFilter = .all
+        state.goToNextCycle()
+        try check(state.cycleReviewFilter == .all, "period navigation clears stale day filter")
+        state.cycleAnchorDate = anchor
+        state.taskReviewFilter = .ready; state.selectTask(ready); state.clearTaskSelection()
+        try check(state.taskReviewFilter == .ready, "closing task detail preserves review filter")
+        let historyDomain = "seqra-context-history-" + UUID().uuidString
+        let historyDefaults = UserDefaults(suiteName: historyDomain)!
+        defer { historyDefaults.removePersistentDomain(forName: historyDomain) }
+        let archive = SummaryHistory(defaults: historyDefaults)
+        let entry = SummaryHistoryEntry(period: "本月工作总结（2026年9月）", start: state.currentCycleInterval.start,
+            end: cal.date(byAdding: .day, value: 1, to: state.currentCycleInterval.end)!, source: "本地", concise: false,
+            saved: SavedSummary(text: "完成微光系列前期拍摄，进入交付确认。\n\n持续推进新品内容策划。", facts: [], summary: nil))
+        archive.add(entry)
+        for route in [SeqraRoute.today, .cycle, .task, .data] {
+            state.route = route
+            let host = NSHostingView(rootView: ContextPanelView(selectedTask: nil, summaryHistory: archive)
+                .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 720), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false; window.contentView = host; window.orderFront(nil)
+            try await Task.sleep(for: .milliseconds(150)); host.layoutSubtreeIfNeeded()
+            if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/tmp/seqra-context-" + route.rawValue + ".png"))
+            }
+            try check(host.bounds.width == 320, "context fits minimum width: " + route.rawValue)
+            window.close()
+        }
+        state.openSummary(entry)
+        try check(state.route == .data && state.cycleMode == .month && state.requestedSummaryID == entry.id,
+            "opening sidebar history navigates to matching period and version")
+        let reportHost = NSHostingView(rootView: DataPage(summaryHistory: archive)
+            .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
+        let reportWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+        reportWindow.isReleasedWhenClosed = false; reportWindow.contentView = reportHost; reportWindow.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(350)); reportHost.layoutSubtreeIfNeeded()
+        func reportEditor(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            return view.subviews.lazy.compactMap { reportEditor($0) }.first
+        }
+        try check(reportEditor(reportHost)?.string == entry.saved.text, "data page loads sidebar selected history without generating")
+        try check(state.requestedSummaryID == nil, "history selection consumed after opening")
+        reportWindow.close()
     }
 
     static func verifyContextPanel(store: PlannerStore, task: PlannerTask) async throws {

@@ -11,7 +11,7 @@ import SwiftUI
 struct DataPage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
-    @State private var openedSummaryID: UUID?
+    var summaryHistory: SummaryHistory = .shared
     @State private var selectedMetric: TaskMetricFilter?
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
@@ -24,6 +24,7 @@ struct DataPage: View {
 
     var body: some View {
         GeometryReader { viewport in
+            ScrollViewReader { scroll in
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
                     controlArea
@@ -32,12 +33,9 @@ struct DataPage: View {
                     spaceProgress
                     WorkSummaryPanel(period: reportTitle + "（" + derived.displayText + "）",
                         start: derived.interval.start, end: Calendar.current.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end,
-                        requestedHistoryID: openedSummaryID, onOpenHistory: { entry in
-                            openedSummaryID = entry.id
-                            appState.cycleMode = entry.kind == "周" ? .week : entry.kind == "月" ? .month : .quarter
-                            appState.cycleAnchorDate = entry.start
-                        }, historySelectionConsumed: { openedSummaryID = nil })
+                        requestedHistoryID: appState.requestedSummaryID, onOpenHistory: { entry in appState.openSummary(entry) }, historySelectionConsumed: { appState.requestedSummaryID = nil }, history: summaryHistory)
                         .id("\(derived.interval.start.timeIntervalSince1970)-\(derived.interval.end.timeIntervalSince1970)")
+                        .id("work-summary")
                 }
                 // Bind the reading column to the workspace viewport, not to the
                 // NSScrollView's transient content proposal. When a generated
@@ -49,6 +47,15 @@ struct DataPage: View {
                 .frame(width: viewport.size.width, alignment: .top)
             }
             .seqraPlainScroll()
+            .onChange(of: appState.summaryScrollRequest) { _ in
+                DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
+            }
+            .onAppear {
+                if appState.requestedSummaryID != nil {
+                    DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
+                }
+            }
+            }
         }
         .background(SeqraTheme.appBackground)
 

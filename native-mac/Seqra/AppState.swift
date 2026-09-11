@@ -37,8 +37,63 @@ enum SeqraRoute: String, CaseIterable, Identifiable {
     }
 }
 
+enum TaskReviewFilter: String, CaseIterable, Identifiable {
+    case all = "全部任务", planning = "待安排", stale = "长期未更新", ready = "待确认完成"
+    var id: String { rawValue }
+    @MainActor func includes(_ task: PlannerTask, store: PlannerStore, today: Date) -> Bool {
+        switch self {
+        case .all: return true
+        case .planning: return task.status == .todo
+        case .stale:
+            let cutoff = Calendar.planner.date(byAdding: .day, value: -14, to: today.startOfDay) ?? today
+            let lastUpdate = ([task.updatedAt] + store.steps(for: task).map(\.updatedAt)).max() ?? task.updatedAt
+            return task.status != .done && task.status != .todo && lastUpdate < cutoff
+        case .ready:
+            let progress = store.stepProgress(for: task)
+            return task.status != .done && progress.total > 0 && progress.completed == progress.total
+        }
+    }
+}
+
+enum GanttStatusFilter: String, CaseIterable, Identifiable {
+    case all, unfinished, done
+    var id: String { rawValue }
+    var title: String { self == .all ? "全部" : self == .unfinished ? "未完成" : "已完成" }
+    func includes(_ task: PlannerTask) -> Bool { self == .all || (self == .done ? task.status == .done : task.status != .done) }
+}
+
+enum CycleReviewFilter: Equatable {
+    case all, deadline(Date), carryover
+}
+
 @MainActor
 final class AppState: ObservableObject {
+    @Published var taskReviewFilter: TaskReviewFilter = .all
+    @Published var cycleStatusFilter: GanttStatusFilter = .all
+    @Published var cycleReviewFilter: CycleReviewFilter = .all
+    @Published var requestedSummaryID: UUID?
+    @Published var summaryScrollRequest = UUID()
+
+    func openSummary(_ entry: SummaryHistoryEntry) {
+        route = .data; selectedTask = nil
+        cycleMode = entry.kind == "周" ? .week : entry.kind == "月" ? .month : .quarter
+        cycleAnchorDate = entry.start
+        requestedSummaryID = entry.id
+        summaryScrollRequest = UUID()
+    }
+
+    func cycleTasks(store: PlannerStore, applyReview: Bool = true) -> [PlannerTask] {
+        store.tasks(in: currentCycleInterval).filter { task in
+            guard cycleStatusFilter.includes(task) else { return false }
+            guard applyReview else { return true }
+            switch cycleReviewFilter {
+            case .all: return true
+            case .deadline(let date): return task.end.startOfDay == date.startOfDay
+            case .carryover: return task.status != .done && task.start.startOfDay < currentCycleInterval.start
+            }
+        }
+    }
+
     @Published var route: SeqraRoute = .today
     @Published var selectedTask: PlannerTask?
     /// 全局任务编辑请求，由工作区外壳统一呈现编辑弹窗，避免页面各自持有 sheet 状态。
@@ -58,9 +113,9 @@ final class AppState: ObservableObject {
     // MARK: - 周期单一源（P0-3 自然派生）
 
     /// 周期模式：周 / 月 / 季度。Cycle 页、Data 页、Context Panel 概览共用此源。
-    @Published var cycleMode: CycleMode = .week
+    @Published var cycleMode: CycleMode = .week { didSet { if oldValue != cycleMode { cycleReviewFilter = .all } } }
     /// 周期锚定日期：所在自然周期即为当前统计范围。
-    @Published var cycleAnchorDate: Date = Date().startOfDay
+    @Published var cycleAnchorDate: Date = Date().startOfDay { didSet { if oldValue != cycleAnchorDate { cycleReviewFilter = .all } } }
 
     /// 当前派生周期（范围 + 显示文案 + 上/下一期锚点）。
     var currentDerivedCycle: DerivedCycle {
@@ -127,6 +182,7 @@ final class AppState: ObservableObject {
 
     func openTaskPage(focusing status: TaskDisplayStatus, selecting task: PlannerTask? = nil) {
         route = .task
+        taskReviewFilter = .all
         taskPageFocus = status
         selectedTask = task
     }

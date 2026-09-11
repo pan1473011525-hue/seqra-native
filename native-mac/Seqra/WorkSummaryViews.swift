@@ -96,6 +96,7 @@ struct SummaryHistoryEntry: Codable, Identifiable {
 /// Each generation is a version; edits only replace the selected version.
 @MainActor
 final class SummaryHistory: ObservableObject {
+    static let shared = SummaryHistory()
     @Published private(set) var entries: [SummaryHistoryEntry] = []
     private let defaults: UserDefaults
     private let key = "seqra.summary.history.v1"
@@ -148,7 +149,7 @@ struct WorkSummaryPanel: View {
         self.period = period; self.start = start; self.end = end
         self.requestedHistoryID = requestedHistoryID; self.onOpenHistory = onOpenHistory
         self.historySelectionConsumed = historySelectionConsumed
-        _history = StateObject(wrappedValue: history ?? SummaryHistory())
+        _history = StateObject(wrappedValue: history ?? SummaryHistory.shared)
     }
     @State private var text = ""
     @State private var selectedID: UUID?
@@ -270,7 +271,7 @@ private func copySummary(period: String, text: String) {
     NSPasteboard.general.setString(period + "\n\n" + text, forType: .string)
 }
 
-private struct SummaryHistoryView: View {
+struct SummaryHistoryView: View {
     @Environment(\.dismiss) private var dismiss
     @ObservedObject var history: SummaryHistory
     let open: (SummaryHistoryEntry) -> Void

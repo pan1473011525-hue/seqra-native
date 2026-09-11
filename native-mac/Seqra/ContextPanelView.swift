@@ -23,6 +23,13 @@ struct ContextPanelView: View {
 
     let selectedTask: PlannerTask?
 
+    init(selectedTask: PlannerTask?, summaryHistory: SummaryHistory = .shared) {
+        self.selectedTask = selectedTask
+        _summaryHistory = ObservedObject(wrappedValue: summaryHistory)
+    }
+
+    @ObservedObject private var summaryHistory: SummaryHistory
+    @State private var showSummaryHistory = false
     @State private var editingStep: PlannerTask?
     @State private var newStepTitle = ""
     @State private var showTrashConfirm = false
@@ -56,7 +63,7 @@ struct ContextPanelView: View {
                         } else if let space = selectedSpace {
                             spaceDetail(space)
                         } else {
-                            actionOverview
+                            routeOverview
                         }
                     }
                     // 按右侧面板的完整宽度排版，不接受 NSScrollView 在首次布局时
@@ -94,6 +101,8 @@ struct ContextPanelView: View {
             }
         }
         .background(theme.palette.panelBackground)
+        .foregroundStyle(SeqraTheme.textPrimary)
+        .environment(\.colorScheme, theme.palette.isDark ? .dark : .light)
         .sheet(item: $editingStep) { step in
             TaskStepEditSheet(step: step)
                 .environmentObject(store)
@@ -140,6 +149,184 @@ struct ContextPanelView: View {
     }
 
     // MARK: - 未选中任务：行动面板
+
+
+    @ViewBuilder private var routeOverview: some View {
+        switch appState.route {
+        case .today: todayActions
+        case .cycle: cycleActions
+        case .task: taskActions
+        case .data: summaryActions
+        default: actionOverview
+        }
+    }
+
+    private var liveTasks: [PlannerTask] { store.executionTasks().filter { !$0.isDeleted } }
+
+    private func sectionHeading(_ title: String) -> some View {
+        Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(SeqraTheme.textPrimary)
+    }
+
+    private func quietText(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func actionList(_ title: String, tasks: [PlannerTask], empty: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeading(title)
+            if tasks.isEmpty { quietText(empty) }
+            else {
+                ForEach(tasks, id: \.id) { task in
+                    actionTaskRow(task, showsUpdate: false)
+                        .contextMenu {
+                            Button("编辑任务") { appState.requestEditTask(task) }
+                            Button(store.todayFocusTaskIDs.contains(task.id) ? "取消今日重点" : "设为今日重点") { store.toggleFocus(taskID: task.id) }
+                            if task.status != .done {
+                                Button("确认完成任务") { requestCompletion(task) }
+                            }
+                        }
+                }
+            }
+        }
+    }
+
+    private var todayActions: some View {
+        let date = appState.todayDate.startOfDay
+        let open = liveTasks.filter { $0.status != .done }
+        let due = open.filter { $0.end.startOfDay <= date }.sorted { $0.end < $1.end }
+        let ready = open.filter { TaskReviewFilter.ready.includes($0, store: store, today: date) }
+        return VStack(alignment: .leading, spacing: 24) {
+            sectionHeading("今日收尾")
+            quietText(date.formatted(date: .abbreviated, time: .omitted))
+            actionList("到期与逾期", tasks: Array(due.prefix(6)), empty: "这一天没有到期或逾期任务。")
+            actionList("等待确认完成", tasks: Array(ready.prefix(4)), empty: "没有需要确认完成的任务。")
+            if due.count > 6 || ready.count > 4 {
+                Button("查看全部未完成任务") { appState.openTaskPage(focusing: .active) }
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
+    }
+
+    private var cycleActions: some View {
+        let interval = appState.currentCycleInterval
+        let tasks = appState.cycleTasks(store: store, applyReview: false)
+        let groups = Dictionary(grouping: tasks.filter { $0.end.startOfDay >= interval.start && $0.end.startOfDay <= interval.end }, by: { $0.end.startOfDay })
+        let dates = groups.keys.sorted()
+        let carryover = tasks.filter { $0.status != .done && $0.start.startOfDay < interval.start }.sorted { $0.end < $1.end }
+        return VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeading("周期安排")
+                quietText(appState.currentDerivedCycle.displayText + " · " + appState.cycleStatusFilter.title)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeading("截止安排")
+                if dates.isEmpty { quietText("当前范围内没有截止任务。") }
+                ForEach(dates, id: \.self) { date in
+                    Button {
+                        appState.cycleReviewFilter = .deadline(date)
+                    } label: {
+                        HStack {
+                            Text(date.formatted(.dateTime.month().day().weekday(.abbreviated)))
+                            Spacer()
+                            Text("\(groups[date]?.count ?? 0) 项")
+                            Image(systemName: "chevron.right").font(.system(size: 9))
+                        }.font(.system(size: 11)).padding(.vertical, 7)
+                            .foregroundStyle(appState.cycleReviewFilter == .deadline(date) ? SeqraTheme.accent : SeqraTheme.textPrimary)
+                            .contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    sectionHeading("跨期未完成")
+                    Spacer()
+                    if !carryover.isEmpty {
+                        Button("查看 \(carryover.count) 项") { appState.cycleReviewFilter = .carryover }
+                            .font(.system(size: 11))
+                    }
+                }
+                if carryover.isEmpty { quietText("没有从前期延续至此的未完成任务。") }
+                ForEach(Array(carryover.prefix(4))) { task in actionTaskRow(task, showsUpdate: false) }
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var taskActions: some View {
+        let selected = appState.taskReviewFilter
+        let matches = liveTasks.filter { selected.includes($0, store: store, today: Date()) }.sorted { $0.end < $1.end }
+        return VStack(alignment: .leading, spacing: 24) {
+            sectionHeading("整理任务")
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(TaskReviewFilter.allCases) { filter in
+                    let count = liveTasks.filter { filter.includes($0, store: store, today: Date()) }.count
+                    Button { appState.taskReviewFilter = filter } label: {
+                        HStack {
+                            Text(filter.rawValue); Spacer(); Text("\(count)")
+                            if filter == selected { Image(systemName: "checkmark").font(.system(size: 10)) }
+                        }.font(.system(size: 12)).padding(.vertical, 6).contentShape(Rectangle())
+                            .foregroundStyle(filter == selected ? SeqraTheme.accent : SeqraTheme.textPrimary)
+                    }.buttonStyle(.plain)
+                }
+                quietText("待安排：尚未开始的任务。长期未更新：已启动，且主任务和子任务均超过 14 天没有更新。")
+            }
+            if selected != .all {
+                actionList(selected.rawValue, tasks: Array(matches.prefix(5)), empty: "当前没有需要处理的任务。")
+            } else {
+                quietText("选择一个类别，在主界面集中处理。点击任务后，可在这里修改日期、备注和子任务。")
+            }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
+    }
+
+    private var summaryActions: some View {
+        let start = appState.currentCycleInterval.start
+        let end = Calendar.planner.date(byAdding: .day, value: 1, to: appState.currentCycleInterval.end) ?? appState.currentCycleInterval.end
+        let versions = summaryHistory.versions(start: start, end: end).sorted { $0.updatedAt > $1.updatedAt }
+        return VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeading("总结记录")
+                quietText(appState.currentDerivedCycle.displayText)
+            }
+            if let latest = versions.first {
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeading("最近保存")
+                    quietText(latest.source + " · " + latest.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                    Text(latest.saved.text).font(.system(size: 12)).foregroundStyle(SeqraTheme.textPrimary).lineLimit(5)
+                    HStack {
+                        Button("打开总结") { appState.openSummary(latest) }
+                        Button("复制") {
+                            NSPasteboard.general.clearContents()
+                            NSPasteboard.general.setString(latest.period + "\n\n" + latest.saved.text, forType: .string)
+                        }
+                    }
+                }
+                if versions.count > 1 {
+                    VStack(alignment: .leading, spacing: 10) {
+                        sectionHeading("此前版本")
+                        ForEach(Array(versions.dropFirst().prefix(4))) { entry in
+                            Button { appState.openSummary(entry) } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.source + " · " + entry.createdAt.formatted(date: .abbreviated, time: .shortened))
+                                    Text(entry.saved.text).lineLimit(2)
+                                }.font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else {
+                quietText("本期还没有保存的总结。可以在主界面生成本地摘要或智能总结。")
+                Button("前往工作总结") { appState.summaryScrollRequest = UUID() }
+            }
+            Button("全部历史总结") { showSummaryHistory = true }
+        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+        .sheet(isPresented: $showSummaryHistory) {
+            SummaryHistoryView(history: summaryHistory) { entry in
+                showSummaryHistory = false
+                appState.openSummary(entry)
+            }
+        }
+    }
 
     /// 右栏不重复数据页的统计，而是给出下一步行动、近期变化与极简空间节奏。
     private var actionOverview: AnyView {
@@ -480,19 +667,7 @@ struct ContextPanelView: View {
         }
         .font(.system(size: 12))
         .panelCard()
-        .alert("仍有子任务未完成", isPresented: Binding(
-            get: { taskPendingCompletion != nil },
-            set: { if !$0 { taskPendingCompletion = nil } }
-        ), presenting: taskPendingCompletion) { pending in
-            Button("取消", role: .cancel) { taskPendingCompletion = nil }
-            Button("确认完成") {
-                store.setTaskStatus(taskID: pending.id, status: .done)
-                taskPendingCompletion = nil
-            }
-        } message: { pending in
-            let remaining = store.steps(for: pending).filter { $0.status != .done }.count
-            Text("“\(pending.title)”还有 \(remaining) 个子任务未完成，仍要完成此任务吗？子任务将保留原状态。")
-        }
+        .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
     }
 
     private func requestCompletion(_ task: PlannerTask) {
@@ -1443,6 +1618,22 @@ private struct NoteTextSurface: NSViewRepresentable {
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             parent.text = view.string
+        }
+    }
+}
+
+
+private struct CompletionPrompt: ViewModifier {
+    @Binding var pending: PlannerTask?
+    let store: PlannerStore
+    func body(content: Content) -> some View {
+        content.alert("仍有子任务未完成", isPresented: Binding(
+            get: { pending != nil }, set: { if !$0 { pending = nil } }
+        ), presenting: pending) { task in
+            Button("取消", role: .cancel) { pending = nil }
+            Button("确认完成") { store.setTaskStatus(taskID: task.id, status: .done); pending = nil }
+        } message: { task in
+            Text("“\(task.title)”还有 \(store.steps(for: task).filter { $0.status != .done }.count) 个子任务未完成，仍要完成此任务吗？子任务将保留原状态。")
         }
     }
 }

@@ -14,27 +14,6 @@ struct CyclePage: View {
     @EnvironmentObject private var appState: AppState
 
     @State private var trashTarget: PlannerTask?
-    @State private var statusFilter: GanttStatusFilter = .all
-    /// 甘特任务状态筛选（全部 / 未完成 / 已完成）。
-    private enum GanttStatusFilter: String, CaseIterable, Identifiable {
-        case all, unfinished, done
-        var id: String { rawValue }
-        var title: String {
-            switch self {
-            case .all: return "全部"
-            case .unfinished: return "未完成"
-            case .done: return "已完成"
-            }
-        }
-        func includes(_ task: PlannerTask) -> Bool {
-            switch self {
-            case .all: return true
-            case .unfinished: return task.status != .done
-            case .done: return task.status == .done
-            }
-        }
-    }
-
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var calendar: Calendar { Calendar.planner }
     private var today: Date { Date().startOfDay }
@@ -47,6 +26,13 @@ struct CyclePage: View {
     var body: some View {
         VStack(spacing: 0) {
             controlArea
+            if appState.cycleReviewFilter != .all {
+                HStack {
+                    Text(reviewTitle).font(.system(size: 12))
+                    Spacer()
+                    Button("显示全部日期") { appState.cycleReviewFilter = .all }
+                }.padding(.horizontal, 24).padding(.bottom, 12)
+            }
 
             ScrollView {
                 ganttSection
@@ -72,6 +58,14 @@ struct CyclePage: View {
             }
         } message: {
             Text("「\(trashTarget?.title ?? "")」将移入回收站。")
+        }
+    }
+
+    private var reviewTitle: String {
+        switch appState.cycleReviewFilter {
+        case .all: return ""
+        case .deadline(let date): return date.formatted(date: .abbreviated, time: .omitted) + "截止的任务"
+        case .carryover: return "跨期未完成任务"
         }
     }
 
@@ -111,7 +105,7 @@ struct CyclePage: View {
             // 状态筛选：全部 / 未完成 / 已完成（同一 segmented 语言）。
             SeqraSegmentedControl(
                 Array(GanttStatusFilter.allCases),
-                selection: $statusFilter,
+                selection: $appState.cycleStatusFilter,
                 title: \.title
             )
         }
@@ -425,7 +419,7 @@ struct CyclePage: View {
 
     /// 甘特任务行排序：start 升序，同 start 按优先级 高→低。按状态筛选（全部/未完成/已完成）。
     private var ganttTasks: [PlannerTask] {
-        rangeTasks.filter(statusFilter.includes).sorted { lhs, rhs in
+        appState.cycleTasks(store: store).sorted { lhs, rhs in
             let l = lhs.start.startOfDay
             let r = rhs.start.startOfDay
             if l != r { return l < r }
