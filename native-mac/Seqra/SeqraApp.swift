@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Combine
 
 @main
 struct SeqraApp: App {
@@ -17,6 +18,14 @@ struct SeqraApp: App {
                 .environmentObject(appState)
                 .environmentObject(ThemeManager.shared)
                 .frame(minWidth: 1040, minHeight: 620)
+                .task {
+                    HistoryMenuController.shared.install(store: store)
+                    #if DEBUG
+                    if ProcessInfo.processInfo.arguments.contains("--seqra-menu-tests") {
+                        await CoreReliabilityTests.runMenuUndo(store: store, state: appState)
+                    }
+                    #endif
+                }
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("本地数据暂时无法打开").font(.headline)
@@ -40,21 +49,75 @@ struct SeqraApp: App {
                 .keyboardShortcut("n", modifiers: [.command])
             }
 
-            CommandGroup(replacing: .undoRedo) {
-                Button(startup.store?.undoActionName.map { "撤回：\($0)" } ?? "撤回") {
-                    startup.store?.undoFromInterface()
-                }
-                .keyboardShortcut("z", modifiers: [.command])
-                .disabled(!(startup.store?.canUndoFromInterface ?? false))
+            CommandGroup(replacing: .undoRedo) { }
 
-                Button(startup.store?.redoActionName.map { "重做：\($0)" } ?? "重做") {
-                    startup.store?.redoFromInterface()
-                }
-                .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!(startup.store?.canRedoFromInterface ?? false))
-            }
         }
 
+    }
+}
+
+/// Native menu validation reads the current responder/history at key dispatch time.
+/// SwiftUI scene command snapshots can leave a previously disabled shortcut stale.
+@MainActor
+final class HistoryMenuController: NSObject, NSMenuItemValidation {
+    static let shared = HistoryMenuController()
+    private weak var store: PlannerStore?
+    private var keyMonitor: Any?
+    private var historySubscription: AnyCancellable?
+    private weak var menu: NSMenu?
+    private let undoTag = 25001
+    private let redoTag = 25002
+
+    func install(store: PlannerStore, attempt: Int = 0) {
+        if self.store !== store {
+            self.store = store
+            historySubscription = store.objectWillChange.sink { [weak self] in
+                DispatchQueue.main.async { self?.menu?.update() }
+            }
+        }
+        if keyMonitor == nil {
+            keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+                let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                guard flags.contains(.command), !flags.contains(.option), !flags.contains(.control),
+                      event.charactersIgnoringModifiers?.lowercased() == "z", let store = self?.store else { return event }
+                // Dispatch before menu shortcut lookup can swallow a stale disabled item.
+                if flags.contains(.shift) { store.redoFromInterface() }
+                else { store.undoFromInterface() }
+                self?.menu?.update()
+                return nil
+            }
+        }
+        guard let editMenu = NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { menu in
+            menu.items.contains { $0.keyEquivalent == "x" && $0.keyEquivalentModifierMask.contains(.command) }
+        }) else {
+            if attempt < 10 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self, weak store] in
+                    if let store { self?.install(store: store, attempt: attempt + 1) }
+                }
+            }
+            return
+        }
+        self.menu = editMenu
+        guard editMenu.item(withTag: undoTag) == nil else { editMenu.update(); return }
+        let undo = NSMenuItem(title: "撤销", action: #selector(undoAction(_:)), keyEquivalent: "z")
+        undo.target = self; undo.tag = undoTag; undo.keyEquivalentModifierMask = [.command]
+        let redo = NSMenuItem(title: "重做", action: #selector(redoAction(_:)), keyEquivalent: "Z")
+        redo.target = self; redo.tag = redoTag; redo.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.insertItem(undo, at: 0)
+        editMenu.insertItem(redo, at: 1)
+        editMenu.insertItem(.separator(), at: 2)
+        editMenu.update()
+    }
+    @objc private func undoAction(_ sender: Any?) { store?.undoFromInterface() }
+    @objc private func redoAction(_ sender: Any?) { store?.redoFromInterface() }
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard let store else { return false }
+        if item.tag == undoTag {
+            item.title = store.noteDrafts.isEmpty ? (store.undoActionName.map { "撤销：\($0)" } ?? "撤销") : "撤销备注输入"
+            return store.canUndoFromInterface
+        }
+        item.title = store.noteDrafts.isEmpty ? (store.redoActionName.map { "重做：\($0)" } ?? "重做") : "重做备注输入"
+        return store.canRedoFromInterface
     }
 }
 
@@ -68,6 +131,13 @@ final class PlannerStartupState: ObservableObject {
     init(repositoryFactory: (() throws -> PlannerRepository)? = nil,
          dailyFactory: (() -> DailyBoardRepository)? = nil) {
         #if DEBUG
+        if repositoryFactory == nil && ProcessInfo.processInfo.arguments.contains("--seqra-menu-tests") {
+            let path = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-menu-" + UUID().uuidString + ".sqlite")
+            self.repositoryFactory = { try SQLitePlannerRepository(database: SQLiteDatabase(databaseURL: path)) }
+            self.dailyFactory = { SeqraApp.makeDailyBoardRepository() }
+            self.store = try! PlannerStore(repository: self.repositoryFactory())
+            return
+        }
         if repositoryFactory == nil && ProcessInfo.processInfo.arguments.contains("--seqra-core-tests") {
             self.repositoryFactory = { throw NSError(domain: "test-only", code: 1) }
             self.dailyFactory = { SeqraApp.makeDailyBoardRepository() }

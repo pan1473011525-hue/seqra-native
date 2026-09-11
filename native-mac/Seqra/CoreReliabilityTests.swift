@@ -14,6 +14,87 @@ enum CoreReliabilityTests {
         do { try await suite(); print("SEQRA_MAC_CORE_TESTS_PASSED"); exit(0) }
         catch { print("SEQRA_MAC_CORE_TESTS_FAILED: \(error)"); exit(1) }
     }
+    static var menuTestStarted = false
+    static func runMenuUndo(store: PlannerStore, state: AppState) async {
+        guard !menuTestStarted else { return }; menuTestStarted = true
+        do {
+            func waitFor(_ condition: () -> Bool) async throws {
+                for _ in 0..<100 {
+                    if condition() { return }
+                    try await Task.sleep(for: .milliseconds(20))
+                }
+            }
+
+            try await Task.sleep(for: .milliseconds(600))
+            let task = PlannerTask(id: UUID(), title: "快捷键测试", owner: "我", start: Date(), end: Date(), order: 0,
+                priority: .medium, status: .todo, noteColor: .paper, note: "保存前", deletedAt: nil)
+            try check(store.addTask(task), "menu fixture saved")
+            store.noteDrafts[task.id] = "保存前"
+            state.selectTask(task)
+            try await Task.sleep(for: .milliseconds(250))
+            guard let window = NSApp.windows.first(where: { $0.isVisible && String(describing: type(of: $0)).contains("AppKitWindow") }) else {
+                throw NSError(domain: "Actual application window missing", code: 1)
+            }
+            window.isReleasedWhenClosed = false
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(250))
+            func editor(_ view: NSView) -> InlineNoteTextView? {
+                if let text = view as? InlineNoteTextView { return text }
+                return view.subviews.lazy.compactMap { editor($0) }.first
+            }
+            guard let content = window.contentView, let text = editor(content) else { throw NSError(domain: "Missing menu editor", code: 1) }
+            window.makeFirstResponder(text)
+            text.selectAll(nil); text.insertText("保存后", replacementRange: text.selectedRange())
+            try await Task.sleep(for: .milliseconds(200))
+            func shortcut(redo: Bool = false) -> Bool {
+                let event = NSEvent.keyEvent(with: .keyDown, location: .zero,
+                    modifierFlags: redo ? [.command, .shift] : [.command], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, characters: redo ? "Z" : "z", charactersIgnoringModifiers: redo ? "Z" : "z",
+                    isARepeat: false, keyCode: 6)!
+                NSApp.postEvent(event, atStart: false)
+                return true
+            }
+            window.makeKeyAndOrderFront(nil)
+            window.makeFirstResponder(text)
+            try await Task.sleep(for: .milliseconds(100))
+            try check(window.isKeyWindow, "actual application window owns keyboard focus")
+            try check(shortcut(), "keyboard event sent for Command Z during editing")
+            try await waitFor { text.string == "保存前" }
+            try check(text.string == "保存前", "keyboard undo restores input")
+            try check(shortcut(redo: true), "keyboard event sent for Shift Command Z during editing")
+            try await waitFor { text.string == "保存后" }
+            try check(text.string == "保存后", "keyboard redo restores input")
+            let outside = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 350, y: 10),
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 3, clickCount: 1, pressure: 1)!
+            NSApp.postEvent(outside, atStart: false)
+            try await waitFor { store.noteDrafts[task.id] == nil }
+            try check(store.noteDrafts[task.id] == nil && store.tasks.first { $0.id == task.id }?.note == "保存后",
+                "outside mouse click commits note")
+            try check(shortcut(), "keyboard event sent for Command Z after save")
+            try await waitFor { store.tasks.first { $0.id == task.id }?.note == "保存前" }
+            try check(store.tasks.first { $0.id == task.id }?.note == "保存前", "keyboard undo restores saved note")
+            try check(shortcut(redo: true), "keyboard event sent for Shift Command Z after save")
+            try await waitFor { store.tasks.first { $0.id == task.id }?.note == "保存后" }
+            try check(store.tasks.first { $0.id == task.id }?.note == "保存后", "keyboard redo restores saved note")
+            guard let menu = NSApp.mainMenu?.items.compactMap(\.submenu).first(where: { $0.item(withTag: 25001) != nil }) else {
+                throw NSError(domain: "Undo menu missing", code: 1)
+            }
+            menu.update() // Opening a native menu validates its items.
+            menu.performActionForItem(at: menu.indexOfItem(withTag: 25001))
+            try await waitFor { store.tasks.first { $0.id == task.id }?.note == "保存前" }
+            try check(store.tasks.first { $0.id == task.id }?.note == "保存前", "clicking native undo menu restores saved note")
+            menu.update()
+            menu.performActionForItem(at: menu.indexOfItem(withTag: 25002))
+            try await waitFor { store.tasks.first { $0.id == task.id }?.note == "保存后" }
+            try check(store.tasks.first { $0.id == task.id }?.note == "保存后", "clicking native redo menu restores saved note")
+            window.close()
+            print("SEQRA_MENU_UNDO_TESTS_PASSED")
+            exit(0)
+        } catch { print("SEQRA_MENU_UNDO_TESTS_FAILED: \(error)"); exit(1) }
+    }
+
     static func suite() async throws {
         try verifyProgressAutomation()
         try await verifyInlineNoteUI()
