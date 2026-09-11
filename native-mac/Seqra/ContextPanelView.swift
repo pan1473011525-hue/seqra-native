@@ -63,7 +63,7 @@ struct ContextPanelView: View {
                         } else if let space = selectedSpace {
                             spaceDetail(space)
                         } else {
-                            routeOverview
+                            routeOverview(height: max(0, proxy.size.height - 76))
                         }
                     }
                     // 按右侧面板的完整宽度排版，不接受 NSScrollView 在首次布局时
@@ -72,6 +72,15 @@ struct ContextPanelView: View {
                     .id(contextStateID)
                 }
                 .seqraPlainScroll()
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if usesActionLayout {
+                        overviewFooter
+                            .padding(.horizontal, 16).padding(.vertical, 14)
+                            .frame(maxWidth: .infinity)
+                            .background(theme.palette.panelBackground)
+                            .overlay(alignment: .top) { Rectangle().fill(SeqraTheme.divider).frame(height: 0.75) }
+                    }
+                }
 
                 if let selectedTask {
                     floatingTaskActions(
@@ -151,13 +160,61 @@ struct ContextPanelView: View {
     // MARK: - 未选中任务：行动面板
 
 
-    @ViewBuilder private var routeOverview: some View {
+    @ViewBuilder private func routeOverview(height: CGFloat) -> some View {
         switch appState.route {
-        case .today: todayActions
-        case .cycle: cycleActions
-        case .task: taskActions
-        case .data: summaryActions
+        case .today: todayActions(height: height)
+        case .cycle: cycleActions(height: height)
+        case .task: taskActions(height: height)
+        case .data: summaryActions(height: height)
         default: actionOverview
+        }
+    }
+
+    private var usesActionLayout: Bool {
+        selectedTask == nil && selectedSpace == nil && [.today, .cycle, .task, .data].contains(appState.route)
+    }
+
+    private func sectionHeight(_ height: CGFloat) -> CGFloat {
+        min(220, max(140, (height - 100) * 0.36))
+    }
+
+    private func overviewHeader(_ title: String, subtitle: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            sectionHeading(title)
+            quietText(subtitle)
+        }.padding(.bottom, 12).panelCard()
+    }
+
+    @ViewBuilder private var overviewFooter: some View {
+        switch appState.route {
+        case .today:
+            Button { appState.openTaskPage(focusing: .active) } label: {
+                Text("查看全部任务").frame(maxWidth: .infinity)
+            }.buttonStyle(SecondaryButtonStyle())
+        case .cycle:
+            Button { appState.cycleReviewFilter = .all } label: {
+                Text("显示全部日期").frame(maxWidth: .infinity)
+            }.buttonStyle(SecondaryButtonStyle()).disabled(appState.cycleReviewFilter == .all)
+        case .task:
+            Button { appState.taskReviewFilter = .all } label: {
+                Text("显示全部任务").frame(maxWidth: .infinity)
+            }.buttonStyle(SecondaryButtonStyle()).disabled(appState.taskReviewFilter == .all)
+        case .data:
+            HStack(spacing: 10) {
+                Button {
+                    let interval = appState.currentCycleInterval
+                    let end = Calendar.planner.date(byAdding: .day, value: 1, to: interval.end) ?? interval.end
+                    if let entry = summaryHistory.versions(start: interval.start, end: end).max(by: { $0.updatedAt < $1.updatedAt }) {
+                        appState.openSummary(entry)
+                    } else { appState.summaryScrollRequest = UUID() }
+                } label: {
+                    Text("打开工作总结").frame(maxWidth: .infinity)
+                }.buttonStyle(PrimaryButtonStyle())
+                Button { showSummaryHistory = true } label: {
+                    Text("历史总结").frame(maxWidth: .infinity)
+                }.buttonStyle(SecondaryButtonStyle())
+            }
+        default: EmptyView()
         }
     }
 
@@ -191,34 +248,31 @@ struct ContextPanelView: View {
         }
     }
 
-    private var todayActions: some View {
+    private func todayActions(height: CGFloat) -> some View {
         let date = appState.todayDate.startOfDay
         let open = liveTasks.filter { $0.status != .done }
         let due = open.filter { $0.end.startOfDay <= date }.sorted { $0.end < $1.end }
         let ready = open.filter { TaskReviewFilter.ready.includes($0, store: store, today: date) }
-        return VStack(alignment: .leading, spacing: 24) {
-            sectionHeading("今日收尾")
-            quietText(date.formatted(date: .abbreviated, time: .omitted))
+        return VStack(alignment: .leading, spacing: 0) {
+            overviewHeader("今日收尾", subtitle: date.formatted(date: .abbreviated, time: .omitted))
             actionList("到期与逾期", tasks: Array(due.prefix(6)), empty: "这一天没有到期或逾期任务。")
+                .frame(minHeight: sectionHeight(height), alignment: .topLeading).panelCard()
             actionList("等待确认完成", tasks: Array(ready.prefix(4)), empty: "没有需要确认完成的任务。")
-            if due.count > 6 || ready.count > 4 {
-                Button("查看全部未完成任务") { appState.openTaskPage(focusing: .active) }
-            }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 12).panelCard()
+            Spacer(minLength: 20)
+        }.padding(.horizontal, 16).padding(.top, 8)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
     }
 
-    private var cycleActions: some View {
+    private func cycleActions(height: CGFloat) -> some View {
         let interval = appState.currentCycleInterval
         let tasks = appState.cycleTasks(store: store, applyReview: false)
         let groups = Dictionary(grouping: tasks.filter { $0.end.startOfDay >= interval.start && $0.end.startOfDay <= interval.end }, by: { $0.end.startOfDay })
         let dates = groups.keys.sorted()
         let carryover = tasks.filter { $0.status != .done && $0.start.startOfDay < interval.start }.sorted { $0.end < $1.end }
-        return VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                sectionHeading("周期安排")
-                quietText(appState.currentDerivedCycle.displayText + " · " + appState.cycleStatusFilter.title)
-            }
+        return VStack(alignment: .leading, spacing: 0) {
+            overviewHeader("周期安排", subtitle: appState.currentDerivedCycle.displayText + " · " + appState.cycleStatusFilter.title)
             VStack(alignment: .leading, spacing: 8) {
                 sectionHeading("截止安排")
                 if dates.isEmpty { quietText("当前范围内没有截止任务。") }
@@ -236,28 +290,31 @@ struct ContextPanelView: View {
                             .contentShape(Rectangle())
                     }.buttonStyle(.plain)
                 }
-            }
+            }.frame(minHeight: sectionHeight(height), alignment: .topLeading).panelCard()
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     sectionHeading("跨期未完成")
                     Spacer()
                     if !carryover.isEmpty {
                         Button("查看 \(carryover.count) 项") { appState.cycleReviewFilter = .carryover }
-                            .font(.system(size: 11))
+                            .font(.system(size: 11)).buttonStyle(.plain).foregroundStyle(SeqraTheme.accent)
                     }
                 }
                 if carryover.isEmpty { quietText("没有从前期延续至此的未完成任务。") }
                 ForEach(Array(carryover.prefix(4))) { task in actionTaskRow(task, showsUpdate: false) }
-            }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            }.padding(.top, 12).panelCard()
+            Spacer(minLength: 20)
+        }.padding(.horizontal, 16).padding(.top, 8)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
     }
 
-    private var taskActions: some View {
+    private func taskActions(height: CGFloat) -> some View {
         let selected = appState.taskReviewFilter
         let matches = liveTasks.filter { selected.includes($0, store: store, today: Date()) }.sorted { $0.end < $1.end }
-        return VStack(alignment: .leading, spacing: 24) {
-            sectionHeading("整理任务")
-            VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 0) {
+            overviewHeader("整理任务", subtitle: "按当前事项集中处理")
+            VStack(alignment: .leading, spacing: 8) {
+                sectionHeading("任务分类")
                 ForEach(TaskReviewFilter.allCases) { filter in
                     let count = liveTasks.filter { filter.includes($0, store: store, today: Date()) }.count
                     Button { appState.taskReviewFilter = filter } label: {
@@ -268,39 +325,41 @@ struct ContextPanelView: View {
                             .foregroundStyle(filter == selected ? SeqraTheme.accent : SeqraTheme.textPrimary)
                     }.buttonStyle(.plain)
                 }
-                quietText("待安排：尚未开始的任务。长期未更新：已启动，且主任务和子任务均超过 14 天没有更新。")
-            }
+            }.frame(minHeight: sectionHeight(height), alignment: .topLeading).panelCard()
             if selected != .all {
                 actionList(selected.rawValue, tasks: Array(matches.prefix(5)), empty: "当前没有需要处理的任务。")
+                    .padding(.top, 12).panelCard()
             } else {
-                quietText("选择一个类别，在主界面集中处理。点击任务后，可在这里修改日期、备注和子任务。")
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionHeading("处理提示")
+                    quietText("选择上方分类，在主界面集中处理任务。长期未更新指主任务和子任务均超过 14 天没有更新。")
+                }.padding(.top, 12).panelCard()
             }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 20)
+        }.padding(.horizontal, 16).padding(.top, 8)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
     }
 
-    private var summaryActions: some View {
+    private func summaryActions(height: CGFloat) -> some View {
         let start = appState.currentCycleInterval.start
         let end = Calendar.planner.date(byAdding: .day, value: 1, to: appState.currentCycleInterval.end) ?? appState.currentCycleInterval.end
         let versions = summaryHistory.versions(start: start, end: end).sorted { $0.updatedAt > $1.updatedAt }
-        return VStack(alignment: .leading, spacing: 24) {
-            VStack(alignment: .leading, spacing: 8) {
-                sectionHeading("总结记录")
-                quietText(appState.currentDerivedCycle.displayText)
-            }
+        return VStack(alignment: .leading, spacing: 0) {
+            overviewHeader("总结记录", subtitle: appState.currentDerivedCycle.displayText)
             if let latest = versions.first {
                 VStack(alignment: .leading, spacing: 10) {
-                    sectionHeading("最近保存")
-                    quietText(latest.source + " · " + latest.updatedAt.formatted(date: .abbreviated, time: .shortened))
-                    Text(latest.saved.text).font(.system(size: 12)).foregroundStyle(SeqraTheme.textPrimary).lineLimit(5)
                     HStack {
-                        Button("打开总结") { appState.openSummary(latest) }
+                        sectionHeading("最近保存")
+                        Spacer()
                         Button("复制") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(latest.period + "\n\n" + latest.saved.text, forType: .string)
-                        }
+                        }.buttonStyle(.plain).foregroundStyle(SeqraTheme.accent).font(.system(size: 11))
                     }
-                }
+                    quietText(latest.source + " · " + latest.updatedAt.formatted(date: .abbreviated, time: .shortened))
+                    Text(latest.saved.text).font(.system(size: 12)).foregroundStyle(SeqraTheme.textPrimary).lineLimit(5)
+                }.frame(minHeight: sectionHeight(height), alignment: .topLeading).panelCard()
                 if versions.count > 1 {
                     VStack(alignment: .leading, spacing: 10) {
                         sectionHeading("此前版本")
@@ -312,14 +371,22 @@ struct ContextPanelView: View {
                                 }.font(.system(size: 11)).frame(maxWidth: .infinity, alignment: .leading)
                             }.buttonStyle(.plain)
                         }
-                    }
+                    }.padding(.top, 12).panelCard()
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        sectionHeading("此前版本")
+                        quietText("本期暂无其他版本。")
+                    }.padding(.top, 12).panelCard()
                 }
             } else {
-                quietText("本期还没有保存的总结。可以在主界面生成本地摘要或智能总结。")
-                Button("前往工作总结") { appState.summaryScrollRequest = UUID() }
+                VStack(alignment: .leading, spacing: 8) {
+                    sectionHeading("本期总结")
+                    quietText("本期还没有保存的总结。可以在主界面生成本地摘要或智能总结。")
+                }.frame(minHeight: sectionHeight(height), alignment: .topLeading).panelCard()
             }
-            Button("全部历史总结") { showSummaryHistory = true }
-        }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 20)
+        }.padding(.horizontal, 16).padding(.top, 8)
+            .frame(maxWidth: .infinity, minHeight: height, alignment: .topLeading)
         .sheet(isPresented: $showSummaryHistory) {
             SummaryHistoryView(history: summaryHistory) { entry in
                 showSummaryHistory = false

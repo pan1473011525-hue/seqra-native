@@ -1,0 +1,4 @@
+Version: 2.7.1 (271)
+Signature: valid (ad-hoc)
+/tmp/seqra271-mounted/序格.app/Contents/MacOS/Seqra: Mach-O 64-bit executable arm64
+SHA256: c4cc2b60f547796282bf9122a22fe803956212b5c88ae6ab3e791644ce4ae0a0
