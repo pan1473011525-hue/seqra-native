@@ -94,43 +94,57 @@ enum AppSettings {
     }
 }
 
+@MainActor
 final class SeqraAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            // The main window is intentionally retained when the user clicks
-            // the close button in “hide” mode. Restore that same instance and
-            // suppress WindowGroup's default reopen behavior; otherwise SwiftUI
-            // creates another scene while the hidden window is also restored.
-            SeqraWindowRegistry.showMainWindow()
-        }
-        return false
+        // An auxiliary visible window must not prevent the main window reopening.
+        if SeqraWindowRegistry.showMainWindow() { return false }
+        return !SeqraWindowRegistry.requestMainWindow()
     }
 }
 
+@MainActor
 enum SeqraWindowRegistry {
-    nonisolated(unsafe) private static weak var mainWindow: NSWindow?
+    static let sceneID = "seqra-main"
+    static let identifier = NSUserInterfaceItemIdentifier(sceneID)
+    private static weak var mainWindow: NSWindow?
+    static var createMainWindow: (() -> Void)?
+    private static var opening = false
 
-    @MainActor static func registerMainWindow(_ window: NSWindow) {
-        // A duplicate WindowGroup scene must never replace the retained main
-        // window. Keeping the original reference ensures future Dock clicks
-        // continue to restore one, stable window.
-        if mainWindow == nil || mainWindow === window {
-            mainWindow = window
-        }
+    static func registerMainWindow(_ window: NSWindow) {
+        window.identifier = identifier
+        mainWindow = window
+        opening = false
     }
 
-    @MainActor static func showMainWindow() {
-        if let mainWindow {
-            mainWindow.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
-            return
+    @discardableResult
+    static func showMainWindow() -> Bool {
+        let candidates = NSApp.windows.filter { $0.identifier == identifier }
+        guard let window = candidates.first(where: { $0 === mainWindow }) ?? candidates.first else {
+            mainWindow = nil
+            NSLog("[SeqraWindow] No registered main window; requesting scene")
+            return false
         }
-
-        NSApp.windows
-            .filter { !$0.title.contains("设置") }
-            .first?
-            .makeKeyAndOrderFront(nil)
+        mainWindow = window
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        if !NSScreen.screens.contains(where: { $0.visibleFrame.intersects(window.frame) }) {
+            window.center()
+        }
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        NSLog("[SeqraWindow] Reopen number=%ld visible=%d", window.windowNumber, window.isVisible ? 1 : 0)
+        return window.isVisible
+    }
+
+    static func requestMainWindow() -> Bool {
+        guard let createMainWindow else { return false }
+        guard !opening else { return true }
+        opening = true
+        createMainWindow()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { opening = false }
+        return true
     }
 }
 
@@ -154,19 +168,19 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
     }
 
     let role: Role
+    @Environment(\.openWindow) private var openWindow
 
-    func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            configure(window: view.window)
-        }
+    func makeNSView(context: Context) -> WindowAttachmentView {
+        let view = WindowAttachmentView()
+        view.attached = { configure(window: $0) }
+        SeqraWindowRegistry.createMainWindow = { openWindow(id: SeqraWindowRegistry.sceneID) }
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async {
-            configure(window: nsView.window)
-        }
+    func updateNSView(_ nsView: WindowAttachmentView, context: Context) {
+        nsView.attached = { configure(window: $0) }
+        SeqraWindowRegistry.createMainWindow = { openWindow(id: SeqraWindowRegistry.sceneID) }
+        if let window = nsView.window { configure(window: window) }
     }
 
     private func configure(window: NSWindow?) {
@@ -205,5 +219,14 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
             }
             #endif
         }
+    }
+}
+
+/// AppKit attachment, rather than a one-shot async lookup that can run too early.
+final class WindowAttachmentView: NSView {
+    var attached: ((NSWindow) -> Void)?
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let window { attached?(window) }
     }
 }

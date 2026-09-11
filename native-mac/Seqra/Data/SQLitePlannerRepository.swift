@@ -262,6 +262,14 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         }
     }
 
+    func saveTaskChange(_ task: PlannerTask, previous: PlannerTask, reason: String) throws {
+        // Savepoint also covers the nested revision transaction.
+        try transaction {
+            try saveTaskRevision(previous, reason: reason)
+            try saveTask(task)
+        }
+    }
+
     /// Retain the previous state before a destructive or editing write. The
     /// newest 20 snapshots per task are kept locally; this is intentionally
     /// separate from sync data and from the user's normal task list.
@@ -585,12 +593,14 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     // MARK: - SQLite Helpers
 
     private func transaction(_ work: () throws -> Void) throws {
-        try execute("BEGIN IMMEDIATE TRANSACTION;")
+        let savepoint = "seqra_" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        try execute("SAVEPOINT \(savepoint);")
         do {
             try work()
-            try execute("COMMIT;")
+            try execute("RELEASE SAVEPOINT \(savepoint);")
         } catch {
-            try? execute("ROLLBACK;")
+            try? execute("ROLLBACK TO SAVEPOINT \(savepoint);")
+            try? execute("RELEASE SAVEPOINT \(savepoint);")
             throw error
         }
     }

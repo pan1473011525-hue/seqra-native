@@ -32,7 +32,6 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
         let palette = theme.palette
 
         GeometryReader { proxy in
-            let showsContextPanel = proxy.size.width >= 1040
             let adaptiveSidebarWidth = proxy.size.width < 960 ? 184.0 : SeqraTheme.sidebarWidth
 
             HStack(spacing: 0) {
@@ -57,7 +56,8 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .background(palette.appBackground)
                 .zIndex(0)
 
-                if showsContextPanel {
+                // The detail panel is a permanent product surface, even when restoring an old narrow window.
+                Group {
                     Rectangle().fill(palette.divider.opacity(0.62)).frame(width: 1)
 
                     contextPanel
@@ -70,7 +70,6 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                         .transition(.move(edge: .trailing).combined(with: .opacity))
                 }
             }
-            .animation(SeqraMotion.selection, value: showsContextPanel)
         }
         // v3：整壳衬底——分栏缝/圆角抗锯齿等任何 1px 缝隙都透出主题底色，
         // 而不是 macOS 窗口默认白底（暗色主题"白条"根因之一）。

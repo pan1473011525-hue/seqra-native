@@ -1,41 +1,35 @@
 import SwiftUI
+import AppKit
 
 @main
 struct SeqraApp: App {
     @NSApplicationDelegateAdaptor(SeqraAppDelegate.self) private var appDelegate
-    @StateObject private var store: PlannerStore
+    @StateObject private var startup = PlannerStartupState()
     @StateObject private var appState = AppState()
 
-    init() {
-        AppSettings.registerDefaults()
-        AppBrandMigration.migrateSupportDirectoryIfNeeded()
-        let legacyRepository = LegacyJSONPlannerRepository()
-        let repository = Self.makeStartupRepository(legacyRepository: legacyRepository)
-        // task_canvas_items 表由 SQLiteDatabase 统一补建；2.0 无画布 UI，
-        // 画布仓库仅保留 Data 层代码，启动期不再实例化。
-        let dailyBoard = Self.makeDailyBoardRepository()
-        let plannerStore = PlannerStore(repository: repository, dailyBoardRepository: dailyBoard)
-        #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("--seqra-demo-data") {
-            plannerStore.seedDemoData()
-        }
-        #endif
-        _store = StateObject(wrappedValue: plannerStore)
-
-        #if DEBUG
-        runDebugMigrationVerificationIfRequested()
-        #endif
-    }
-
     var body: some Scene {
-        WindowGroup {
+        Window("序格", id: SeqraWindowRegistry.sceneID) {
+            Group {
+            if let store = startup.store {
             // 六款内置主题由 ThemeManager 统一驱动。
             ContentView()
                 .environmentObject(store)
                 .environmentObject(appState)
                 .environmentObject(ThemeManager.shared)
-                .frame(minWidth: 860, minHeight: 620)
-                .background(SeqraWindowConfigurator(role: .main))
+                .frame(minWidth: 1040, minHeight: 620)
+            } else {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("本地数据暂时无法打开").font(.headline)
+                    Text("序格没有切换到旧数据，也没有重建数据库。请排除存储问题后重试。")
+                    Text(startup.failure ?? "未知存储错误").textSelection(.enabled)
+                    HStack {
+                        Button("重试") { startup.load() }
+                        Button("退出序格") { NSApp.terminate(nil) }
+                    }
+                }.padding(24).frame(minWidth: 520, minHeight: 260)
+            }
+            }
+            .background(SeqraWindowConfigurator(role: .main))
         }
         .windowStyle(.hiddenTitleBar)
         .commands {
@@ -47,20 +41,68 @@ struct SeqraApp: App {
             }
 
             CommandGroup(replacing: .undoRedo) {
-                Button(store.undoActionName.map { "撤回：\($0)" } ?? "撤回") {
-                    store.undoLastOperation()
+                Button(startup.store?.undoActionName.map { "撤回：\($0)" } ?? "撤回") {
+                    startup.store?.undoLastOperation()
                 }
                 .keyboardShortcut("z", modifiers: [.command])
-                .disabled(!store.canUndo)
+                .disabled(!(startup.store?.canUndo ?? false))
 
-                Button(store.redoActionName.map { "重做：\($0)" } ?? "重做") {
-                    store.redoLastOperation()
+                Button(startup.store?.redoActionName.map { "重做：\($0)" } ?? "重做") {
+                    startup.store?.redoLastOperation()
                 }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!store.canRedo)
+                .disabled(!(startup.store?.canRedo ?? false))
             }
         }
 
+    }
+}
+
+@MainActor
+final class PlannerStartupState: ObservableObject {
+    @Published private(set) var store: PlannerStore?
+    @Published private(set) var failure: String?
+    private let repositoryFactory: () throws -> PlannerRepository
+    private let dailyFactory: () -> DailyBoardRepository
+
+    init(repositoryFactory: (() throws -> PlannerRepository)? = nil,
+         dailyFactory: (() -> DailyBoardRepository)? = nil) {
+        #if DEBUG
+        if repositoryFactory == nil && ProcessInfo.processInfo.arguments.contains("--seqra-core-tests") {
+            self.repositoryFactory = { throw NSError(domain: "test-only", code: 1) }
+            self.dailyFactory = { SeqraApp.makeDailyBoardRepository() }
+            Task { await CoreReliabilityTests.run() }
+            return
+        }
+        #endif
+        AppSettings.registerDefaults()
+        AppBrandMigration.migrateSupportDirectoryIfNeeded()
+        self.repositoryFactory = repositoryFactory ?? {
+            try SeqraApp.makeStartupRepository(legacyRepository: LegacyJSONPlannerRepository())
+        }
+        self.dailyFactory = dailyFactory ?? { SeqraApp.makeDailyBoardRepository() }
+        load()
+    }
+
+    func load() {
+        do {
+            let repository = try repositoryFactory()
+            // Read failures must also keep startup in recovery state.
+            _ = try repository.loadTasks()
+            _ = try repository.loadSpaces()
+            _ = try repository.loadSpaceModules(spaceID: nil)
+            _ = try repository.loadCycles(spaceID: nil)
+            // No store, background polling or sync UI exists until open succeeds.
+            let loaded = PlannerStore(repository: repository, dailyBoardRepository: dailyFactory())
+            #if DEBUG
+            if ProcessInfo.processInfo.arguments.contains("--seqra-demo-data") { loaded.seedDemoData() }
+            #endif
+            store = loaded
+            failure = nil
+        } catch {
+            store = nil
+            failure = error.localizedDescription
+        }
     }
 }
 
@@ -68,8 +110,8 @@ extension Notification.Name {
     static let openAddTaskSheet = Notification.Name("openAddTaskSheet")
 }
 
-private extension SeqraApp {
-    static func makeStartupRepository(legacyRepository: LegacyJSONPlannerRepository) -> PlannerRepository {
+extension SeqraApp {
+    static func makeStartupRepository(legacyRepository: LegacyJSONPlannerRepository) throws -> PlannerRepository {
         do {
             let database = SQLiteDatabase()
             let sqliteRepository = try SQLitePlannerRepository(database: database)
@@ -95,10 +137,8 @@ private extension SeqraApp {
             NSLog("[PlannerBackup] Message: \(backupResult.message)")
             return sqliteRepository
         } catch {
-            NSLog("[PlannerStorage] SQLite startup failed, falling back to legacy JSON: \(error.localizedDescription)")
-            NSLog("[PlannerStorage] SQLite backups directory: \(SQLiteBackupService(database: SQLiteDatabase()).backupDirectoryURL.path)")
-            NSLog("[PlannerStorage] Backup restore is not automatic; choose-backup restore is reserved for a later phase.")
-            return legacyRepository
+            NSLog("[PlannerStorage] Startup blocked: %@", error.localizedDescription)
+            throw error
         }
     }
 

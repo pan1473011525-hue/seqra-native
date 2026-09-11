@@ -33,6 +33,19 @@ enum PlannerMigration {
             )
         }
 
+        let sqliteRepository = try sqliteRepositoryProvider()
+        let sqliteHadData = try sqliteRepository.hasExistingPlannerData()
+        guard !sqliteHadData else {
+            return MigrationResult(
+                status: .skippedSQLiteAlreadyHasData,
+                taskCount: try sqliteRepository.loadTasks().count,
+                backupURL: nil,
+                legacyFileExists: true,
+                sqliteHadData: true,
+                message: "SQLite 已有任务，跳过迁移。"
+            )
+        }
+
         let legacyData = try legacyRepository.exportLegacyJSON()
         guard !legacyData.tasks.isEmpty else {
             return MigrationResult(
@@ -42,19 +55,6 @@ enum PlannerMigration {
                 legacyFileExists: true,
                 sqliteHadData: false,
                 message: "旧 JSON 为空，跳过迁移。"
-            )
-        }
-
-        let sqliteRepository = try sqliteRepositoryProvider()
-        let sqliteHadData = try sqliteRepository.hasExistingPlannerData()
-        guard !sqliteHadData else {
-            return MigrationResult(
-                status: .skippedSQLiteAlreadyHasData,
-                taskCount: legacyData.tasks.count,
-                backupURL: nil,
-                legacyFileExists: true,
-                sqliteHadData: true,
-                message: "SQLite 已有任务，跳过迁移。"
             )
         }
 

@@ -299,8 +299,7 @@ struct TaskEditSheet: View {
         updated.spaceModuleID = selectedSpaceID == nil ? nil : selectedModuleID
         // cycleID 不在此读写（v2-1：周期纯按时间派生）。
 
-        store.updateTask(updated)
-        dismiss()
+        if store.updateTask(updated) { dismiss() }
     }
 }
 

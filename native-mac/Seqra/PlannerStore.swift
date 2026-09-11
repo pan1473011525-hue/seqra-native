@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 enum TaskFolderLinkError: LocalizedError {
     case storageUnavailable
@@ -64,8 +65,12 @@ final class PlannerStore: ObservableObject {
     private var databaseChangeToken = ""
     private var autoReloadTask: Task<Void, Never>?
 
-    init(repository: PlannerRepository? = nil, dailyBoardRepository: DailyBoardRepository? = nil) {
-        self.repository = repository ?? Self.makeDefaultRepository()
+    private let writeFailureReporter: ((String) -> Void)?
+
+    init(repository: PlannerRepository, dailyBoardRepository: DailyBoardRepository? = nil,
+         writeFailureReporter: ((String) -> Void)? = nil) {
+        self.writeFailureReporter = writeFailureReporter
+        self.repository = repository
         self.dailyBoardRepository = dailyBoardRepository
         self.safetyBackupService = self.repository is SQLitePlannerRepository
             ? SQLiteBackupService(database: SQLiteDatabase())
@@ -92,7 +97,8 @@ final class PlannerStore: ObservableObject {
 
     // MARK: - Task CRUD
 
-    func addTask(_ task: PlannerTask) {
+    @discardableResult
+    func addTask(_ task: PlannerTask) -> Bool {
         var stamped = task
         // A new row has no server revision yet. It must remain version 1 until
         // the server accepts it; incrementing here would make the next edit use
@@ -109,13 +115,18 @@ final class PlannerStore: ObservableObject {
 
         // A child task must never renumber unrelated root tasks. Persist first so
         // a failed write cannot leave a phantom item in the in-memory list.
-        guard persistTasks({ try $0.saveTask(stamped) }) else { return }
+        guard persistTasks({ try $0.saveTask(stamped) }) else { return false }
         tasks.append(stamped)
         registerHistory(.init(name: stamped.parentTaskID == nil ? "新建任务" : "新建子任务", before: [stamped.id: nil], after: [stamped.id: stamped]))
+        return true
     }
 
-    func updateTask(_ task: PlannerTask, actionName: String = "编辑任务") {
-        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else { return }
+    @discardableResult
+    func updateTask(_ task: PlannerTask, actionName: String = "编辑任务") -> Bool {
+        guard let index = tasks.firstIndex(where: { $0.id == task.id }) else {
+            reportWriteFailure("任务已被删除或更新，请保留草稿并重新加载任务。")
+            return false
+        }
         let previous = tasks[index]
         var stamped = task
         applyStepTimingTransition(from: previous, to: &stamped)
@@ -123,11 +134,11 @@ final class PlannerStore: ObservableObject {
         normalizeDates(&stamped)
         stamped = normalizedTaskRelations(for: stamped)
         guard persistTasks({ repository in
-            try repository.saveTaskRevision(previous, reason: actionName)
-            try repository.saveTask(stamped)
-        }) else { return }
+            try repository.saveTaskChange(stamped, previous: previous, reason: actionName)
+        }) else { return false }
         tasks[index] = stamped
         registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
+        return true
     }
 
     func startStep(_ step: PlannerTask) {
@@ -358,10 +369,27 @@ final class PlannerStore: ObservableObject {
             refreshDatabaseChangeToken()
             return true
         } catch {
+            reportWriteFailure(error.localizedDescription)
             NSLog("Incremental task save failed; preserving database and reloading: \(String(reflecting: error))")
             load()
             refreshDatabaseChangeToken()
             return false
+        }
+    }
+
+    private func reportWriteFailure(_ message: String) {
+        if let writeFailureReporter { writeFailureReporter(message); return }
+        NSLog("[PlannerWrite] %@", message)
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = "未能保存修改"
+            alert.informativeText = "修改没有成功写入。请保留草稿，排除存储问题后重试。\n" + message
+            alert.addButton(withTitle: "知道了")
+            if let window = NSApp.keyWindow {
+                alert.beginSheetModal(for: window)
+            } else {
+                alert.runModal()
+            }
         }
     }
 
@@ -1517,14 +1545,7 @@ final class PlannerStore: ObservableObject {
         loadTodayFocus(date: today)
     }
 
-    private static func makeDefaultRepository() -> PlannerRepository {
-        do {
-            return try SQLitePlannerRepository()
-        } catch {
-            NSLog("Failed to initialize SQLite planner repository, falling back to legacy JSON: \(error.localizedDescription)")
-            return LegacyJSONPlannerRepository()
-        }
-    }
+
 }
 
 extension Notification.Name {

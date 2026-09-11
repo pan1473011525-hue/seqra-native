@@ -340,14 +340,14 @@ struct ContextPanelView: View {
                 .keyboardShortcut(.escape, modifiers: [])
             }
 
-            // 标题区（v4 重排，全部左对齐）：Space chip 行 → 标题(17 semibold，最多 2 行) → 进度行；
+            // 标题区（v4 重排，全部左对齐）：Space chip 行 → 标题(13 bold，与左栏主项同字号，最多 2 行) → 进度行；
             // 已删除标题旁的大 ProgressRing。进度行与标题间距 8，与下方元信息卡间距 14（外层 VStack）。
             VStack(alignment: .leading, spacing: 8) {
                 if let spaceName = spaceName(for: liveTask) {
                     TagChip(spaceName, key: spaceName)
                 }
                 Text(liveTask.title)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(.system(size: 13, weight: .bold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -658,8 +658,7 @@ struct ContextPanelView: View {
             parentTaskID: parent.id,
             stepOrder: maxOrder + 10
         )
-        store.addTask(step)
-        newStepTitle = ""
+        if store.addTask(step) { newStepTitle = "" }
     }
 
     // MARK: - Space Detail（选中 Space）
@@ -683,7 +682,7 @@ struct ContextPanelView: View {
                     }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(space.name)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textPrimary)
                         .lineLimit(2)
                     TagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
@@ -1010,8 +1009,7 @@ private struct TaskStepEditSheet: View {
         updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.start = min(updated.start.startOfDay, dueDate.startOfDay)
         updated.end = dueDate.startOfDay
-        store.updateTask(updated, actionName: "编辑子任务")
-        dismiss()
+        if store.updateTask(updated, actionName: "编辑子任务") { dismiss() }
     }
 }
 

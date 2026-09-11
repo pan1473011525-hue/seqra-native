@@ -359,7 +359,6 @@ struct TaskCreationSheet: View {
             spaceModuleID: selectedModuleID,
             cycleID: nil
         )
-        store.addTask(task)
-        isPresented = false
+        if store.addTask(task) { isPresented = false }
     }
 }

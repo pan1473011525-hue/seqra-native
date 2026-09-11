@@ -1582,7 +1582,7 @@ struct BranchAddTaskSheet: View {
             var updated = task
             updated.spaceID = spaceID
             updated.spaceModuleID = moduleID
-            store.updateTask(updated)
+            guard store.updateTask(updated) else { return }
         }
         dismiss()
     }
@@ -1607,8 +1607,7 @@ struct BranchAddTaskSheet: View {
             spaceID: spaceID,
             spaceModuleID: moduleID
         )
-        store.addTask(task)
-        dismiss()
+        if store.addTask(task) { dismiss() }
     }
 }
 
