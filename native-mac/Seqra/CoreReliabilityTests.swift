@@ -15,6 +15,8 @@ enum CoreReliabilityTests {
         catch { print("SEQRA_MAC_CORE_TESTS_FAILED: \(error)"); exit(1) }
     }
     static func suite() async throws {
+        try verifyProgressAutomation()
+        try await verifyInlineNoteUI()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-tests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -123,6 +125,129 @@ enum CoreReliabilityTests {
         try check(requests == 1, "missing main requests one scene without duplicate reopen requests")
         window.close(); auxiliary.close()
     }
+    static func verifyInlineNoteUI() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-note-ui-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let repo = try SQLitePlannerRepository(database: SQLiteDatabase(databaseURL: root.appendingPathComponent("test.sqlite")))
+        let domain = "seqra-note-ui-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        let store = PlannerStore(repository: repo, writeFailureReporter: { _ in }, statusPreferences: defaults)
+        let task = PlannerTask(id: UUID(), title: "备注交互", owner: "我", start: Date(), end: Date(), order: 0,
+            priority: .medium, status: .todo, noteColor: .paper, note: "原备注", deletedAt: nil)
+        try check(store.addTask(task), "note UI fixture created")
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 360, height: 320),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        func editor(in view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            return view.subviews.lazy.compactMap { editor(in: $0) }.first
+        }
+        func mount() async throws -> NSHostingView<some View> {
+            let host = NSHostingView(rootView: InlineTaskNote(taskID: task.id).environmentObject(store).padding(16))
+            window.contentView = host
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(180))
+            return host
+        }
+        var host = try await mount()
+        try check(editor(in: host) == nil, "note defaults to read-only preview")
+        store.noteDrafts[task.id] = "待恢复草稿"
+        host = try await mount()
+        guard let text = editor(in: host) else { throw NSError(domain: "Missing inline note editor", code: 1) }
+        try check(text.string == "待恢复草稿", "retained note draft reopens in text editor")
+        window.makeFirstResponder(text)
+        text.selectAll(nil); text.insertText("第一行\n第二行", replacementRange: text.selectedRange())
+        try await Task.sleep(for: .milliseconds(80))
+        try check(store.noteDrafts[task.id] == "第一行\n第二行", "multiline editor updates draft without saving")
+        if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/private/tmp/seqra-note-editing.png"))
+        }
+        // Leaving the selected task commits via the view's disappearance lifecycle.
+        window.contentView = NSView()
+        try await Task.sleep(for: .milliseconds(150))
+        try check(store.tasks.first?.note == "第一行\n第二行" && store.noteDrafts[task.id] == nil,
+            "leaving note editor saves multiline draft")
+        try check(store.tasks.first?.status == .planning, "inline note save starts planning")
+        store.noteDrafts[task.id] = "应取消的修改"
+        host = try await mount()
+        guard let cancelEditor = editor(in: host) else { throw NSError(domain: "Missing cancel editor", code: 1) }
+        window.makeFirstResponder(cancelEditor)
+        let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}", isARepeat: false, keyCode: 53)!
+        window.sendEvent(escape)
+        try await Task.sleep(for: .milliseconds(120))
+        try check(store.noteDrafts[task.id] == nil && store.tasks.first?.note == "第一行\n第二行", "Escape cancels draft and preserves saved note")
+        store.noteDrafts[task.id] = "快捷键保存"
+        host = try await mount()
+        let saveKey = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
+        _ = window.performKeyEquivalent(with: saveKey)
+        try await Task.sleep(for: .milliseconds(120))
+        try check(store.noteDrafts[task.id] == nil && store.tasks.first?.note == "快捷键保存", "Command Return saves inline note")
+    }
+
+    static func verifyProgressAutomation() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-progress-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let suite = "seqra-progress-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { try? FileManager.default.removeItem(at: root); defaults.removePersistentDomain(forName: suite) }
+        let db = SQLiteDatabase(databaseURL: root.appendingPathComponent("test.sqlite"))
+        let repo = try SQLitePlannerRepository(database: db)
+        let store = PlannerStore(repository: repo, writeFailureReporter: { _ in }, statusPreferences: defaults)
+        let parent = PlannerTask(id: UUID(), title: "自动联动", owner: "我", start: Date(), end: Date(), order: 0,
+            priority: .medium, status: .todo, noteColor: .paper, note: "创建时的说明", deletedAt: nil)
+        func live(_ id: UUID) -> PlannerTask { store.tasks.first { $0.id == id }! }
+        try check(store.addTask(parent) && live(parent.id).status == .todo, "creation note does not start task")
+        var metadata = live(parent.id); metadata.owner = "测试"; metadata.end = Date().addingTimeInterval(86400)
+        try check(store.updateTask(metadata) && live(parent.id).status == .todo, "metadata edit does not start task")
+        try check(store.updateNote(taskID: parent.id, note: "开始梳理") && live(parent.id).status == .planning, "note edit starts planning")
+        store.undoLastOperation()
+        try check(live(parent.id).status == .todo && live(parent.id).note == parent.note, "note and automatic status undo together")
+        var child = parent; child.id = UUID(); child.parentTaskID = parent.id; child.note = ""; child.title = "子任务"
+        try check(store.addTask(child) && live(parent.id).status == .planning, "adding child starts planning")
+        store.startStep(live(child.id))
+        try check(live(parent.id).status == .active && live(child.id).startedAt != nil, "starting child advances parent and records time")
+        store.undoLastOperation()
+        try check(live(parent.id).status == .planning && live(child.id).status == .todo, "child and parent undo atomically")
+        store.completeStep(live(child.id))
+        try check(live(parent.id).status == .active && store.stepProgress(for: live(parent.id)).completed == 1, "all children complete still requires parent confirmation")
+        store.reopenStep(live(child.id))
+        try check(live(parent.id).status == .active, "reopening child does not regress parent")
+        store.setTaskStatus(taskID: parent.id, status: .todo)
+        store.startStep(live(child.id))
+        try check(live(parent.id).status == .todo && !store.followsProgress(parent.id), "manual override blocks automation")
+        let reloaded = PlannerStore(repository: repo, writeFailureReporter: { _ in }, statusPreferences: defaults)
+        try check(!reloaded.followsProgress(parent.id), "manual override survives store reload")
+        store.setFollowsProgress(true, taskID: parent.id)
+        try check(live(parent.id).status == .active, "resume follows existing progress")
+        store.setTaskStatus(taskID: parent.id, status: .done)
+        store.setFollowsProgress(true, taskID: parent.id)
+        store.reopenStep(live(child.id))
+        try check(store.updateNote(taskID: parent.id, note: "补充说明") && live(parent.id).status == .done, "completed parent stays complete")
+        var second = parent; second.id = UUID(); second.note = ""
+        try check(store.addTask(second), "second task created")
+        var step = child; step.id = UUID(); step.parentTaskID = second.id
+        try check(store.addTask(step), "second child created")
+        try db.execute("CREATE TRIGGER fail_parent BEFORE UPDATE ON tasks WHEN NEW.id = '\(second.id.uuidString)' BEGIN SELECT RAISE(ABORT, 'parent failure'); END;")
+        store.completeStep(live(step.id))
+        try check(live(step.id).status == .todo && live(second.id).status == .planning, "parent write failure preserves both in-memory states")
+        try check(try repo.loadTasks().first { $0.id == step.id }?.status == .todo, "parent write failure rolls child back in SQLite")
+        try check(!store.updateNote(taskID: second.id, note: "草稿"), "note failure returns false for draft retention")
+        try db.execute("DROP TRIGGER fail_parent;")
+        var latest = live(second.id); latest.title = "最新标题"; latest.priority = .high
+        try check(store.updateTask(latest), "concurrent metadata saved")
+        try check(store.updateNote(taskID: second.id, note: "草稿") && live(second.id).title == "最新标题" && live(second.id).priority == .high,
+            "note-only save preserves latest metadata")
+        store.setTaskStatus(taskID: second.id, status: .todo)
+        store.undoLastOperation()
+        try check(store.followsProgress(second.id), "undo manual status restores automation preference")
+    }
+
     static func verifyContextPanel(store: PlannerStore, task: PlannerTask) async throws {
         let state = AppState()
         let host = NSHostingView(rootView: AppShell(

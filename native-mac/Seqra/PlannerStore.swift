@@ -57,6 +57,7 @@ final class PlannerStore: ObservableObject {
 
     private static let demoSeedKey = "seqra2_seed_data_v2"
     private let trashRetentionDays = 15
+    private let statusPreferences: UserDefaults
     private let repository: PlannerRepository
     private let dailyBoardRepository: DailyBoardRepository?
     /// A once-per-day safety checkpoint before task writes. It is unavailable
@@ -68,7 +69,9 @@ final class PlannerStore: ObservableObject {
     private let writeFailureReporter: ((String) -> Void)?
 
     init(repository: PlannerRepository, dailyBoardRepository: DailyBoardRepository? = nil,
-         writeFailureReporter: ((String) -> Void)? = nil) {
+         writeFailureReporter: ((String) -> Void)? = nil, statusPreferences: UserDefaults = .standard) {
+        self.statusPreferences = statusPreferences
+        self.manualStatusIDs = Set(statusPreferences.stringArray(forKey: "seqra.manualStatusIDs") ?? [])
         self.writeFailureReporter = writeFailureReporter
         self.repository = repository
         self.dailyBoardRepository = dailyBoardRepository
@@ -95,6 +98,52 @@ final class PlannerStore: ObservableObject {
         LegacyJSONPlannerRepository.defaultDataFileURL
     }
 
+    // Mac-local preference: sync changes the shared status, never this override.
+    @Published private(set) var manualStatusIDs: Set<String> = []
+    @Published var progressNotice: String?
+    @Published var noteDrafts: [UUID: String] = [:]
+
+    func followsProgress(_ id: UUID) -> Bool { !manualStatusIDs.contains(id.uuidString) }
+
+    func setFollowsProgress(_ enabled: Bool, taskID: UUID) {
+        if enabled { manualStatusIDs.remove(taskID.uuidString) }
+        else { manualStatusIDs.insert(taskID.uuidString) }
+        statusPreferences.set(Array(manualStatusIDs), forKey: "seqra.manualStatusIDs")
+        if enabled, let task = tasks.first(where: { $0.id == taskID }), task.status != .done {
+            let children = steps(for: task)
+            let target: TaskStatus = children.contains { $0.status == .active || $0.status == .done }
+                ? .active : (!children.isEmpty || !task.note.isEmpty ? .planning : .todo)
+            if let advanced = advancing(task, toward: target) {
+                _ = updateTask(advanced, actionName: "恢复跟随进度", automaticStatus: true)
+            }
+        }
+    }
+
+    private func advancing(_ task: PlannerTask, toward status: TaskStatus) -> PlannerTask? {
+        guard followsProgress(task.id), !task.isDeleted, task.status != .done else { return nil }
+        let rank: [TaskStatus: Int] = [.todo: 0, .planning: 1, .active: 2, .done: 3]
+        guard rank[status, default: 0] > rank[task.status, default: 0] else { return nil }
+        var result = task
+        result.status = status
+        stamp(&result)
+        return result
+    }
+
+    @discardableResult
+    func updateNote(taskID: UUID, note: String) -> Bool {
+        guard var task = tasks.first(where: { $0.id == taskID && !$0.isDeleted }) else { return false }
+        let value = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard task.note != value else { return true }
+        task.note = value
+        return updateTask(task, actionName: "修改备注")
+    }
+
+    func setTaskStatus(taskID: UUID, status: TaskStatus) {
+        guard var task = tasks.first(where: { $0.id == taskID && !$0.isDeleted }) else { return }
+        task.status = status
+        if updateTask(task, actionName: "修改任务状态") { setFollowsProgress(false, taskID: taskID) }
+    }
+
     // MARK: - Task CRUD
 
     @discardableResult
@@ -113,31 +162,68 @@ final class PlannerStore: ObservableObject {
         }
         stamped = normalizedTaskRelations(for: stamped)
 
-        // A child task must never renumber unrelated root tasks. Persist first so
-        // a failed write cannot leave a phantom item in the in-memory list.
-        guard persistTasks({ try $0.saveTask(stamped) }) else { return false }
+        var changes = [stamped]
+        var notice: String?
+        var before: [UUID: PlannerTask?] = [stamped.id: nil]
+        if let parentID = stamped.parentTaskID,
+           let parent = tasks.first(where: { $0.id == parentID }),
+           let advanced = advancing(parent, toward: .planning) {
+            changes.append(advanced)
+            before[parentID] = parent
+        }
+        guard persistTasks({ try $0.saveTaskChanges(changes, previous: before.values.compactMap { $0 }, reason: "添加任务") }) else { return false }
         tasks.append(stamped)
-        registerHistory(.init(name: stamped.parentTaskID == nil ? "新建任务" : "新建子任务", before: [stamped.id: nil], after: [stamped.id: stamped]))
+        for parent in changes.dropFirst() {
+            if let index = tasks.firstIndex(where: { $0.id == parent.id }) { tasks[index] = parent }
+            notice = "已根据子任务安排切换为\(parent.status.rawValue)"
+        }
+        registerHistory(.init(name: stamped.parentTaskID == nil ? "新建任务" : "新建子任务", before: before,
+                              after: Dictionary(uniqueKeysWithValues: changes.map { ($0.id, Optional($0)) })))
+        progressNotice = notice
         return true
     }
 
     @discardableResult
-    func updateTask(_ task: PlannerTask, actionName: String = "编辑任务") -> Bool {
+    func updateTask(_ task: PlannerTask, actionName: String = "编辑任务", automaticStatus: Bool = false) -> Bool {
         guard let index = tasks.firstIndex(where: { $0.id == task.id }) else {
             reportWriteFailure("任务已被删除或更新，请保留草稿并重新加载任务。")
             return false
         }
         let previous = tasks[index]
         var stamped = task
+        let manualChange = task.parentTaskID == nil && task.status != previous.status && !automaticStatus
         applyStepTimingTransition(from: previous, to: &stamped)
         stamp(&stamped)
         normalizeDates(&stamped)
         stamped = normalizedTaskRelations(for: stamped)
-        guard persistTasks({ repository in
-            try repository.saveTaskChange(stamped, previous: previous, reason: actionName)
-        }) else { return false }
-        tasks[index] = stamped
-        registerHistory(.init(name: actionName, before: [task.id: previous], after: [task.id: stamped]))
+        var notice: String?
+        if !manualChange && task.parentTaskID == nil && task.note != previous.note,
+           let advanced = advancing(stamped, toward: .planning) {
+            stamped = advanced
+            notice = "已根据备注更新切换为规划中"
+        }
+        var changes = [stamped]
+        var old = [previous]
+        if let parentID = task.parentTaskID,
+           let parent = tasks.first(where: { $0.id == parentID }) {
+            let executing = task.status != previous.status && (task.status == .active || task.status == .done)
+            let planning = task.note != previous.note
+            if let advanced = advancing(parent, toward: executing ? .active : (planning ? .planning : .todo)) {
+                changes.append(advanced); old.append(parent)
+                notice = "已根据子任务进展切换为\(advanced.status.rawValue)"
+            }
+        }
+        guard persistTasks({ try $0.saveTaskChanges(changes, previous: old, reason: actionName) }) else { return false }
+        for changed in changes {
+            if let i = tasks.firstIndex(where: { $0.id == changed.id }) { tasks[i] = changed }
+        }
+        let followedBefore = followsProgress(task.id)
+        if manualChange { setFollowsProgress(false, taskID: task.id) }
+        registerHistory(.init(name: actionName, before: Dictionary(uniqueKeysWithValues: old.map { ($0.id, Optional($0)) }),
+                              after: Dictionary(uniqueKeysWithValues: changes.map { ($0.id, Optional($0)) }),
+                              followingBefore: manualChange ? [task.id: followedBefore] : [:],
+                              followingAfter: manualChange ? [task.id: false] : [:]))
+        progressNotice = notice
         return true
     }
 
@@ -341,6 +427,8 @@ final class PlannerStore: ObservableObject {
 
     func undoLastOperation() {
         guard let entry = undoHistory.last, applyHistory(entry.before) else { return }
+        restoreFollowing(entry.followingBefore)
+        progressNotice = nil
         undoHistory.removeLast()
         redoHistory.append(entry)
         refreshHistoryLabels()
@@ -348,6 +436,8 @@ final class PlannerStore: ObservableObject {
 
     func redoLastOperation() {
         guard let entry = redoHistory.last, applyHistory(entry.after) else { return }
+        restoreFollowing(entry.followingAfter)
+        progressNotice = nil
         redoHistory.removeLast()
         undoHistory.append(entry)
         refreshHistoryLabels()
@@ -410,13 +500,24 @@ final class PlannerStore: ObservableObject {
         /// `nil` means the task did not exist at that point in history.
         let before: [UUID: PlannerTask?]
         let after: [UUID: PlannerTask?]
+        var followingBefore: [UUID: Bool] = [:]
+        var followingAfter: [UUID: Bool] = [:]
     }
 
     private func registerHistory(_ entry: TaskHistoryEntry) {
+        progressNotice = nil
         undoHistory.append(entry)
         if undoHistory.count > historyLimit { undoHistory.removeFirst() }
         redoHistory.removeAll()
         refreshHistoryLabels()
+    }
+
+    private func restoreFollowing(_ values: [UUID: Bool]) {
+        for (id, enabled) in values {
+            if enabled { manualStatusIDs.remove(id.uuidString) }
+            else { manualStatusIDs.insert(id.uuidString) }
+        }
+        statusPreferences.set(Array(manualStatusIDs), forKey: "seqra.manualStatusIDs")
     }
 
     private func refreshHistoryLabels() {

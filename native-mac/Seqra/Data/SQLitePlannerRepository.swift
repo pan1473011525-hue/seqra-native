@@ -262,6 +262,13 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         }
     }
 
+    func saveTaskChanges(_ tasks: [PlannerTask], previous: [PlannerTask], reason: String) throws {
+        try transaction {
+            for task in previous { try saveTaskRevision(task, reason: reason) }
+            try saveTasks(tasks)
+        }
+    }
+
     func saveTaskChange(_ task: PlannerTask, previous: PlannerTask, reason: String) throws {
         // Savepoint also covers the nested revision transaction.
         try transaction {

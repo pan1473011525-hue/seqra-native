@@ -11,6 +11,7 @@ protocol PlannerRepository {
 
     func saveTask(_ task: PlannerTask) throws
     func saveTasks(_ tasks: [PlannerTask]) throws
+    func saveTaskChanges(_ tasks: [PlannerTask], previous: [PlannerTask], reason: String) throws
     func saveTaskChange(_ task: PlannerTask, previous: PlannerTask, reason: String) throws
     func saveTaskRevision(_ task: PlannerTask, reason: String) throws
     func deleteTask(id: UUID) throws
@@ -44,6 +45,11 @@ protocol TaskFolderLinkRepository: AnyObject {
 }
 
 extension PlannerRepository {
+    func saveTaskChanges(_ tasks: [PlannerTask], previous: [PlannerTask], reason: String) throws {
+        for task in previous { try saveTaskRevision(task, reason: reason) }
+        try saveTasks(tasks)
+    }
+
     func saveTaskChange(_ task: PlannerTask, previous: PlannerTask, reason: String) throws {
         try saveTaskRevision(previous, reason: reason)
         try saveTask(task)

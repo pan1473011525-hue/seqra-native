@@ -337,7 +337,7 @@ struct ContextPanelView: View {
                 .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help("关闭任务详情")
                 .accessibilityLabel("关闭任务详情")
-                .keyboardShortcut(.escape, modifiers: [])
+                .keyboardShortcut(store.noteDrafts[liveTask.id] == nil ? KeyboardShortcut(.escape, modifiers: []) : nil)
             }
 
             // 标题区（v4 重排，全部左对齐）：Space chip 行 → 标题(13 bold，与左栏主项同字号，最多 2 行) → 进度行；
@@ -351,25 +351,23 @@ struct ContextPanelView: View {
                     .foregroundStyle(SeqraTheme.textPrimary)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                detailProgressRow(liveTask)
+                if store.stepProgress(for: liveTask).total > 0 { detailProgressRow(liveTask) }
             }
             .panelCard()
 
+            statusControls(liveTask)
+            if let notice = store.progressNotice {
+                HStack {
+                    Text(notice).font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
+                    Button("撤销") { store.undoLastOperation(); store.progressNotice = nil }
+                    Button { store.progressNotice = nil } label: { Image(systemName: "xmark") }
+                        .help("关闭提示")
+                }
+            }
             metaCard(liveTask)
 
-            // 备注卡（有备注才显示）
-            if !liveTask.note.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("备注")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
-                    Text(liveTask.note)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .panelCard()
-            }
+            InlineTaskNote(taskID: liveTask.id)
+                .id(liveTask.id)
 
             // 子任务卡
             stepSection(liveTask)
@@ -440,6 +438,40 @@ struct ContextPanelView: View {
                 metaRow(icon: "folder", label: "归属", value: "暂不分类", valueColor: SeqraTheme.textTertiary)
             }
         }
+        .panelCard()
+    }
+
+    private func statusControls(_ task: PlannerTask) -> some View {
+        let progress = store.stepProgress(for: task)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Menu {
+                    ForEach(TaskStatus.allCases) { status in
+                        Button(status.rawValue) { store.setTaskStatus(taskID: task.id, status: status) }
+                    }
+                    Divider()
+                    Toggle("跟随进度", isOn: Binding(
+                        get: { store.followsProgress(task.id) },
+                        set: { store.setFollowsProgress($0, taskID: task.id) }
+                    ))
+                } label: {
+                    Text(task.status.rawValue + (store.followsProgress(task.id) ? " · 自动" : " · 手动"))
+                }
+                .menuStyle(.borderlessButton)
+                Spacer()
+                if progress.total == 0 && (task.status == .todo || task.status == .planning) {
+                    Button("开始推进") { store.setTaskStatus(taskID: task.id, status: .active) }
+                }
+            }
+            if progress.total > 0 && progress.completed == progress.total && task.status != .done {
+                Text("子任务全部完成，可确认完成任务")
+                    .font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
+            }
+            if task.status != .done {
+                Button("确认完成任务") { store.setTaskStatus(taskID: task.id, status: .done) }
+            }
+        }
+        .font(.system(size: 12))
         .panelCard()
     }
 
@@ -1224,5 +1256,100 @@ private struct PanelCardModifier: ViewModifier {
 private extension View {
     func panelCard() -> some View {
         modifier(PanelCardModifier())
+    }
+}
+
+/// Drafts live in the store so a failed save survives selection changes.
+struct InlineTaskNote: View {
+    @EnvironmentObject private var store: PlannerStore
+    let taskID: UUID
+    @State private var editing = false
+    @State private var error: String?
+    @State private var hovered = false
+    @State private var mouseMonitor: Any?
+    @FocusState private var focused: Bool
+
+    private var currentNote: String { store.tasks.first { $0.id == taskID }?.note ?? "" }
+    private var draft: Binding<String> {
+        Binding(get: { store.noteDrafts[taskID] ?? currentNote }, set: { store.noteDrafts[taskID] = $0 })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("备注").font(.system(size: 11, weight: .semibold))
+                Spacer()
+                if !editing {
+                    Button("编辑") { beginEditing() }.font(.system(size: 11))
+                }
+            }
+            if editing {
+                TextEditor(text: draft)
+                    .font(.system(size: 11.5))
+                    .frame(minHeight: 100, maxHeight: 260)
+                    .focused($focused)
+                    .onExitCommand { cancel() }
+                HStack {
+                    Text("⌘Enter 保存").foregroundStyle(SeqraTheme.textTertiary)
+                    Spacer()
+                    Button("取消") { cancel() }
+                    Button("保存") { save() }.keyboardShortcut(.return, modifiers: .command)
+                }.font(.system(size: 11))
+                if let error { Text(error).font(.system(size: 11)).foregroundStyle(SeqraTheme.danger) }
+            } else {
+                Text(currentNote.isEmpty ? "双击添加备注" : currentNote)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(currentNote.isEmpty ? SeqraTheme.textTertiary : SeqraTheme.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 2) { beginEditing() }
+                    .help("双击修改备注")
+            }
+        }
+        .panelCard()
+        .onHover { hovered = $0 }
+        .onAppear {
+            if store.noteDrafts[taskID] != nil { beginEditing() }
+        }
+        .onDisappear {
+            if editing { save() }
+            removeMonitor()
+        }
+    }
+
+    private func beginEditing() {
+        if store.noteDrafts[taskID] == nil { store.noteDrafts[taskID] = currentNote }
+        editing = true
+        focused = true
+        error = nil
+        if mouseMonitor == nil {
+            mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
+                if !hovered && editing { save() }
+                return event
+            }
+        }
+    }
+
+    private func removeMonitor() {
+        if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
+        mouseMonitor = nil
+    }
+
+    private func cancel() {
+        editing = false
+        store.noteDrafts.removeValue(forKey: taskID)
+        focused = false
+        error = nil
+        removeMonitor()
+    }
+
+    private func save() {
+        guard editing else { return }
+        if store.updateNote(taskID: taskID, note: draft.wrappedValue) {
+            cancel()
+        } else {
+            error = "保存失败，草稿已保留。请重试。"
+        }
     }
 }
