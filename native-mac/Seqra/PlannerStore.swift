@@ -144,6 +144,8 @@ final class PlannerStore: ObservableObject {
         if updateTask(task, actionName: "修改任务状态") { setFollowsProgress(false, taskID: taskID) }
     }
 
+    func summaryActivities() throws -> [WorkActivity] { try repository.loadWorkActivities() }
+
     // MARK: - Task CRUD
 
     @discardableResult
@@ -425,18 +427,23 @@ final class PlannerStore: ObservableObject {
     var canUndo: Bool { !undoHistory.isEmpty }
     var canRedo: Bool { !redoHistory.isEmpty }
 
-    private var activeNoteEditor: InlineNoteTextView? {
-        guard let editor = NSApp.keyWindow?.firstResponder as? InlineNoteTextView, editor.isEditable else { return nil }
+    private var activeTextEditor: NSTextView? {
+        guard let editor = NSApp.keyWindow?.firstResponder as? NSTextView, editor.isEditable else { return nil }
         return editor
     }
-    var canUndoFromInterface: Bool { activeNoteEditor?.undoManager?.canUndo ?? canUndo }
-    var canRedoFromInterface: Bool { activeNoteEditor?.undoManager?.canRedo ?? canRedo }
+    var isEditingText: Bool { activeTextEditor != nil }
+    var canUndoFromInterface: Bool {
+        if let editor = activeTextEditor { return editor.undoManager?.canUndo ?? false }; return canUndo
+    }
+    var canRedoFromInterface: Bool {
+        if let editor = activeTextEditor { return editor.undoManager?.canRedo ?? false }; return canRedo
+    }
     func undoFromInterface() {
-        if let editor = activeNoteEditor { editor.undoManager?.undo() }
+        if let editor = activeTextEditor { editor.undoManager?.undo() }
         else { undoLastOperation() }
     }
     func redoFromInterface() {
-        if let editor = activeNoteEditor { editor.undoManager?.redo() }
+        if let editor = activeTextEditor { editor.undoManager?.redo() }
         else { redoLastOperation() }
     }
 

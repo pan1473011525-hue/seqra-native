@@ -24,6 +24,20 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     // MARK: - Task CRUD
 
+    func loadWorkActivities() throws -> [WorkActivity] {
+        let statement = try prepare("SELECT task_id, occurred_at, kind, title, before_status, status FROM work_activity ORDER BY occurred_at, id")
+        defer { sqlite3_finalize(statement) }
+        var result: [WorkActivity] = []
+        while true {
+            let code = sqlite3_step(statement)
+            if code == SQLITE_DONE { break }
+            guard code == SQLITE_ROW else { throw RepositoryError.stepFailed("读取工作变化记录失败") }
+            result.append(WorkActivity(taskID: requiredText(statement, 0), occurredAt: decodeDate(requiredText(statement, 1)),
+                kind: requiredText(statement, 2), title: requiredText(statement, 3), beforeStatus: requiredText(statement, 4), status: requiredText(statement, 5)))
+        }
+        return result
+    }
+
     func loadTasks() throws -> [PlannerTask] {
         let sql = """
         SELECT id, title, description, status, priority, note_color,

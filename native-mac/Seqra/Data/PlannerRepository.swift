@@ -1,6 +1,7 @@
 import Foundation
 
 protocol PlannerRepository {
+    func loadWorkActivities() throws -> [WorkActivity]
     func loadTasks() throws -> [PlannerTask]
     func loadTasksChangedSince(_ date: Date) throws -> [PlannerTask]
     func changeToken() throws -> String
@@ -45,6 +46,7 @@ protocol TaskFolderLinkRepository: AnyObject {
 }
 
 extension PlannerRepository {
+    func loadWorkActivities() throws -> [WorkActivity] { [] }
     func saveTaskChanges(_ tasks: [PlannerTask], previous: [PlannerTask], reason: String) throws {
         for task in previous { try saveTaskRevision(task, reason: reason) }
         try saveTasks(tasks)

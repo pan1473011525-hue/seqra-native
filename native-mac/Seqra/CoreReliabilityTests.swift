@@ -96,6 +96,7 @@ enum CoreReliabilityTests {
     }
 
     static func suite() async throws {
+        try await verifySummaryAPI()
         try verifyProgressAutomation()
         try await verifyInlineNoteUI()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-tests-" + UUID().uuidString)
@@ -206,6 +207,110 @@ enum CoreReliabilityTests {
         try check(requests == 1, "missing main requests one scene without duplicate reopen requests")
         window.close(); auxiliary.close()
     }
+    static func verifySummaryAPI() async throws {
+        let config = SummaryConfiguration(endpoint: "https://api.deepseek.com/", model: "test-model")
+        let api = SummaryAPI(configuration: config, key: "test-key")
+        let request = try api.request(messages: [["role": "user", "content": "测试"]])
+        try check(request.url?.absoluteString == "https://api.deepseek.com/chat/completions", "DeepSeek base URL joins correctly")
+        let custom = SummaryConfiguration(endpoint: "https://example.test/v1", model: "custom")
+        try check(try SummaryAPI(configuration: custom, key: "test").request(messages: []).url?.path == "/v1/chat/completions", "compatible v1 path preserved")
+        try check(config.keyAccount != custom.keyAccount, "credentials are scoped to API endpoint")
+        for address in ["http://example.test", "https://user:pass@example.test", "https://example.test?key=x", "https://example.test/chat/completions"] {
+            do { _ = try SummaryConfiguration(endpoint: address).baseURL(); throw NSError(domain: "Invalid URL accepted", code: 1) }
+            catch is SummaryError { }
+        }
+        let keyAccount = "https://summary-test.invalid/" + UUID().uuidString
+        defer { try? SummaryKeychain.remove(account: keyAccount) }
+        try SummaryKeychain.save("test-only-secret", account: keyAccount)
+        try check(try SummaryKeychain.read(account: keyAccount) == "test-only-secret", "API key roundtrips through Keychain")
+        try SummaryKeychain.remove(account: keyAccount)
+        try check(try SummaryKeychain.read(account: keyAccount) == nil, "API key can be removed without touching other endpoints")
+        let item = WorkSummary(overview: "本期完成拍摄。", items: [.init(text: "完成前期拍摄。", sourceIDs: ["a"])])
+        let raw = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
+        try check(try SummaryAPI.decode("```json\n" + raw + "\n```", allowedIDs: ["a"]).items.count == 1, "structured summary accepts valid source IDs")
+        do { _ = try SummaryAPI.decode(raw, allowedIDs: ["b"]); throw NSError(domain: "Invented source accepted", code: 1) }
+        catch is SummaryError { }
+        let settings = URLSessionConfiguration.ephemeral
+        settings.protocolClasses = [SummaryMockProtocol.self]
+        let session = URLSession(configuration: settings)
+        defer { session.invalidateAndCancel() }
+        SummaryMockProtocol.status = 200
+        SummaryMockProtocol.body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": raw], "finish_reason": "stop"]]])
+        let mock = SummaryAPI(configuration: custom, key: "not-a-real-key", session: session)
+        let fact = SummaryFact(id: "a", title: "拍摄", project: "微光", status: "推进中", note: "", steps: [], events: ["前期拍摄已完成"])
+        try check(try await mock.generate(facts: [fact], period: "本周", concise: true).items[0].sourceIDs == ["a"], "mock API generation returns traced summary")
+        SummaryMockProtocol.status = 401
+        do { _ = try await mock.completion(messages: []); throw NSError(domain: "401 accepted", code: 1) }
+        catch let error as SummaryError { try check(error.localizedDescription.contains("401"), "authentication failure gives actionable error") }
+        SummaryMockProtocol.status = 200
+        SummaryMockProtocol.body = try JSONSerialization.data(withJSONObject: ["choices": [["message": ["content": raw], "finish_reason": "length"]]])
+        do { _ = try await mock.completion(messages: []); throw NSError(domain: "Truncated response accepted", code: 1) }
+        catch is SummaryError { }
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-summary-" + UUID().uuidString + ".sqlite")
+        let db = SQLiteDatabase(databaseURL: path)
+        let repo = try SQLitePlannerRepository(database: db)
+        let now = Date()
+        var task = PlannerTask(id: UUID(), title: "旧任务", owner: "我", start: now, end: now, order: 0,
+            priority: .medium, status: .todo, noteColor: .paper, note: "", deletedAt: nil)
+        try repo.saveTask(task)
+        task.status = .done; task.updatedAt = now
+        try repo.saveTask(task)
+        task.note = "补充备注"; try repo.saveTask(task)
+        let activities = try repo.loadWorkActivities()
+        try check(activities.count == 2 && activities.filter { $0.beforeStatus != $0.status }.count == 1, "note edit does not duplicate completion activity")
+        let before = activities.count
+        try db.execute("CREATE TRIGGER summary_failure BEFORE UPDATE ON tasks BEGIN SELECT RAISE(ABORT, 'failure'); END;")
+        task.status = .todo
+        do { try repo.saveTask(task); throw NSError(domain: "Write should fail", code: 1) } catch is SQLitePlannerRepository.RepositoryError { }
+        try check(try repo.loadWorkActivities().count == before, "failed writes leave no phantom work activity")
+        try db.execute("DROP TRIGGER summary_failure;")
+        try repo.saveTask(task)
+        try check(try repo.loadWorkActivities().last?.status == TaskStatus.todo.rawValue, "reopening is retained in activity history")
+        let facts = SummaryFacts.build(tasks: [task], spaces: [], activities: [], start: now.startOfDay, end: now.addingTimeInterval(86400))
+        try check(facts.first?.events.first?.contains("不能认定") == true, "historical snapshots are marked as uncertain")
+        try repo.permanentlyDeleteTask(id: task.id)
+        try check(try repo.loadWorkActivities().isEmpty, "permanent task deletion removes its report activity")
+        let host = NSHostingView(rootView: SummarySettingsView().environmentObject(ThemeManager.shared).frame(width: 540).padding(20).background(SeqraTheme.panelBackground))
+        let window = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 580, height: 480), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.contentView = host; window.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(150)); host.layoutSubtreeIfNeeded()
+        if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/tmp/seqra-summary-settings.png"))
+        }
+        window.close()
+        let previewStart = Date(timeIntervalSince1970: 4_000_000_000 + Double(Int.random(in: 1...1_000_000)))
+        let previewEnd = previewStart.addingTimeInterval(86400)
+        let cache = "seqra.summary.draft.\(Int(previewStart.timeIntervalSince1970)).\(Int(previewEnd.timeIntervalSince1970))"
+        defer { UserDefaults.standard.removeObject(forKey: cache) }
+        UserDefaults.standard.set(try JSONEncoder().encode(SavedSummary(text: item.plainText, facts: [fact], summary: item)), forKey: cache)
+        let panelStore = PlannerStore(repository: repo)
+        let reportHost = NSHostingView(rootView: WorkSummaryPanel(period: "本周工作总结（界面测试）", start: previewStart, end: previewEnd)
+            .environmentObject(panelStore).environmentObject(ThemeManager.shared).padding(24).background(SeqraTheme.panelBackground))
+        let reportWindow = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 760, height: 540), styleMask: [.titled], backing: .buffered, defer: false)
+        reportWindow.isReleasedWhenClosed = false; reportWindow.contentView = reportHost; reportWindow.orderFront(nil)
+        try await Task.sleep(for: .milliseconds(150)); reportHost.layoutSubtreeIfNeeded()
+        if let bitmap = reportHost.bitmapImageRepForCachingDisplay(in: reportHost.bounds) {
+            reportHost.cacheDisplay(in: reportHost.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/tmp/seqra-summary-report.png"))
+        }
+        func textEditor(_ view: NSView) -> NSTextView? {
+            if let text = view as? NSTextView { return text }
+            return view.subviews.lazy.compactMap { textEditor($0) }.first
+        }
+        if let editor = textEditor(reportHost) {
+            NSApp.activate(ignoringOtherApps: true); reportWindow.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(200))
+            reportWindow.makeFirstResponder(editor)
+            editor.selectAll(nil); editor.insertText("修改后的总结", replacementRange: editor.selectedRange())
+            try await Task.sleep(for: .milliseconds(150))
+            panelStore.undoFromInterface()
+            try await Task.sleep(for: .milliseconds(150))
+            try check(editor.string == item.plainText, "summary text edits use native text undo")
+        } else { throw NSError(domain: "Summary editor missing", code: 1) }
+        reportWindow.close()
+    }
+
     static func verifyInlineNoteUI() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-note-ui-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -401,5 +506,18 @@ private struct PanelPresenceProbe: NSViewRepresentable {
         let view = NSView(); view.identifier = NSUserInterfaceItemIdentifier("seqra-test-context-panel"); return view
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
+}
+final class SummaryMockProtocol: URLProtocol {
+    nonisolated(unsafe) static var status = 200
+    nonisolated(unsafe) static var body = Data()
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        let response = HTTPURLResponse(url: request.url!, statusCode: Self.status, httpVersion: "HTTP/1.1", headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Self.body)
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() { }
 }
 #endif

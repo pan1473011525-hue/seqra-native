@@ -1,0 +1,8 @@
+Artifact: 安装包/序格-2.6.0-arm64.dmg
+hdiutil verify: VALID, CRC32 E0BFD1BE
+Read-only mount: /private/tmp/seqra260-mounted
+CFBundleShortVersionString: 2.6.0
+CFBundleVersion: 260
+Executable: Mach-O 64-bit arm64
+codesign --verify --deep --strict: exit 0 (ad-hoc signature)
+SHA256: d6ce4d66974ef7d954f2d5fb5ef5e0b7bd4e9946704c8f180c48e93df6722941

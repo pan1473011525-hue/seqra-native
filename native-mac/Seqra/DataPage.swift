@@ -11,8 +11,6 @@ import SwiftUI
 struct DataPage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
-    @State private var reportText: String?
-    @State private var showCopiedToast = false
     @State private var selectedMetric: TaskMetricFilter?
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
@@ -31,7 +29,9 @@ struct DataPage: View {
                     statCards
                     statusDistribution
                     spaceProgress
-                    reportSection
+                    WorkSummaryPanel(period: reportTitle + "（" + derived.displayText + "）",
+                        start: derived.interval.start, end: Calendar.current.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end)
+                        .id("\(derived.interval.start.timeIntervalSince1970)-\(derived.interval.end.timeIntervalSince1970)")
                 }
                 // Bind the reading column to the workspace viewport, not to the
                 // NSScrollView's transient content proposal. When a generated
@@ -45,26 +45,7 @@ struct DataPage: View {
             .seqraPlainScroll()
         }
         .background(SeqraTheme.appBackground)
-        .overlay(alignment: .bottom) {
-            if showCopiedToast {
-                Text("已复制到剪贴板")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .background(SeqraTheme.accent, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-                    .padding(.bottom, 24)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(SeqraMotion.selection, value: showCopiedToast)
-        #if DEBUG
-        .onAppear {
-            if ProcessInfo.processInfo.arguments.contains("--seqra-report-generated"), reportText == nil {
-                generateReport()
-            }
-        }
-        #endif
+
     }
 
     private func stableContentWidth(in viewportWidth: CGFloat) -> CGFloat {
@@ -339,197 +320,6 @@ struct DataPage: View {
             return color
         }
         return SeqraTheme.branchHeaderColor(at: index)
-    }
-
-    // MARK: - §2.7 汇报生成（P1-7，迁移 1.x SummaryView 总结能力）
-
-    private var reportSection: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            HStack {
-                Text("周期汇报")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                Spacer()
-                if reportText != nil {
-                    Button {
-                        copyReport()
-                    } label: {
-                        LucideLabel("复制", symbol: "doc.on.doc")
-                    }
-                    .buttonStyle(SecondaryButtonStyle())
-                }
-                Button {
-                    generateReport()
-                } label: {
-                    LucideLabel("生成\(appState.cycleMode.currentPeriodTitle)汇报", symbol: "doc.plaintext")
-                }
-                .buttonStyle(PrimaryButtonStyle())
-            }
-
-            if let reportText {
-                // 汇报框保留初始阅读高度；长文本直接撑开，由页面唯一的外层滚动负责浏览。
-                // 这避免容器内外同时出现滚动条，选择和复制文本也更顺畅。
-                Text(reportText)
-                    .font(.system(size: 11, design: .monospaced))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(12)
-                    .frame(maxWidth: .infinity, minHeight: 320, alignment: .topLeading)
-                .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-                .overlay(
-                    RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                        .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-                )
-            } else {
-                Text("点击「生成\(appState.cycleMode.currentPeriodTitle)汇报」生成当前范围的纯文本工作总结。")
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-            }
-        }
-    }
-
-    private func generateReport() {
-        reportText = buildReportText()
-    }
-
-    private func copyReport() {
-        guard let reportText else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(reportText, forType: .string)
-        showCopiedToast = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-            showCopiedToast = false
-        }
-    }
-
-    /// 生成面向工作回顾的中文汇报：只纳入本周期确实有更新的已启动任务，
-    /// 以子任务步骤说明完成与持续推进，而非用任务数量、完成率等统计替代内容。
-    private func buildReportText() -> String {
-        var lines: [String] = []
-        lines.append("\(reportTitle)（\(derived.displayText)）")
-
-        let progressedTasks = rangeTasks.filter(hasSubstantiveActivity)
-        let completedTasks = progressedTasks.filter { $0.status == .done && updatedInCurrentCycle($0) }
-        let continuingTasks = progressedTasks.filter { $0.status != .done }
-
-        if progressedTasks.isEmpty {
-            lines.append("")
-            lines.append("本周期未记录到已启动任务的实质更新或子任务步骤更新。")
-            lines.append("仅创建、领取或维持原状态的任务未计入本次工作回顾。")
-            return lines.joined(separator: "\n")
-        }
-
-        if !completedTasks.isEmpty {
-            lines.append("")
-            lines.append("已完成")
-            for task in completedTasks.sorted(by: { $0.updatedAt > $1.updatedAt }) {
-                let finishedSteps = completedStepsUpdatedThisCycle(for: task)
-                let detail = finishedSteps.isEmpty
-                    ? "本周期完成该任务"
-                    : "完成步骤：\(finishedSteps.map(stepReportText).joined(separator: "、"))"
-                lines.append("- \(task.title)：\(detail)")
-            }
-        }
-
-        if !continuingTasks.isEmpty {
-            lines.append("")
-            lines.append("持续推进")
-            for task in continuingTasks.sorted(by: { $0.updatedAt > $1.updatedAt }) {
-                lines.append("- \(task.title)：\(progressNarrative(for: task))")
-            }
-        }
-
-        let inactiveTasks = rangeTasks
-            .filter { !$0.isDeleted && $0.status != .done && !hasSubstantiveActivity($0) }
-            .sorted { $0.end < $1.end }
-        if !inactiveTasks.isEmpty {
-            lines.append("")
-            lines.append("未计入进度")
-            lines.append("以下任务在本周期没有记录到状态或步骤更新，仅作为待办保留：\(inactiveTasks.prefix(6).map(\.title).joined(separator: "、"))\(inactiveTasks.count > 6 ? "等 \(inactiveTasks.count) 项" : "")")
-        }
-
-        return lines.joined(separator: "\n")
-    }
-
-    /// 是否落在当前自然周期的闭区间内（周期派生以日期起止日为边界）。
-    private func isInCurrentCycle(_ date: Date) -> Bool {
-        date >= derived.interval.start && date <= derived.interval.end.addingTimeInterval(86_399)
-    }
-
-    private func updatedInCurrentCycle(_ task: PlannerTask) -> Bool {
-        isInCurrentCycle(task.updatedAt)
-    }
-
-    private func createdInCurrentCycle(_ task: PlannerTask) -> Bool {
-        isInCurrentCycle(task.createdAt)
-    }
-
-    /// 正文准入：父任务本周期有更新且不是“只领取未启动”，或至少有一个子任务在本期变更。
-    private func hasSubstantiveActivity(_ task: PlannerTask) -> Bool {
-        let steps = store.steps(for: task)
-        let hasStepActivity = steps.contains { step in
-            updatedInCurrentCycle(step) || createdInCurrentCycle(step)
-                || (step.startedAt.map(isInCurrentCycle) ?? false)
-                || (step.completedAt.map(isInCurrentCycle) ?? false)
-        }
-        let parentUpdatedAfterCreation = updatedInCurrentCycle(task) && task.updatedAt > task.createdAt
-        let startedThisCycle = updatedInCurrentCycle(task) && task.status != .todo
-        return hasStepActivity || parentUpdatedAfterCreation || startedThisCycle
-    }
-
-    private func completedStepsUpdatedThisCycle(for task: PlannerTask) -> [PlannerTask] {
-        store.steps(for: task).filter { step in
-            guard step.status == .done else { return false }
-            return isInCurrentCycle(step.completedAt ?? step.updatedAt)
-        }
-    }
-
-    private func stepReportText(_ step: PlannerTask) -> String {
-        var details: [String] = []
-        if let startedAt = step.startedAt {
-            details.append("开始 \(DateFormatter.plannerShortDateTime.string(from: startedAt))")
-        }
-        if let completedAt = step.completedAt {
-            details.append("完成 \(DateFormatter.plannerShortDateTime.string(from: completedAt))")
-        }
-        if let minutes = step.actualDurationMinutes {
-            details.append("耗时 \(reportDurationText(minutes))")
-        }
-        return details.isEmpty ? step.title : "\(step.title)（\(details.joined(separator: "，"))）"
-    }
-
-    private func reportDurationText(_ minutes: Int) -> String {
-        if minutes < 60 { return "\(minutes) 分钟" }
-        let hours = minutes / 60
-        let remainder = minutes % 60
-        return remainder == 0 ? "\(hours) 小时" : "\(hours) 小时 \(remainder) 分钟"
-    }
-
-    private func progressNarrative(for task: PlannerTask) -> String {
-        let steps = store.steps(for: task)
-        let completedSteps = completedStepsUpdatedThisCycle(for: task)
-        let changedOpenSteps = steps.filter { $0.status != .done && (updatedInCurrentCycle($0) || createdInCurrentCycle($0)) }
-        var fragments: [String] = []
-
-        if createdInCurrentCycle(task) && task.status != .todo {
-            fragments.append("本周期启动")
-        }
-        if !completedSteps.isEmpty {
-            fragments.append("完成步骤：\(completedSteps.map(stepReportText).joined(separator: "、"))")
-        }
-        if !changedOpenSteps.isEmpty {
-            fragments.append("正在推进：\(changedOpenSteps.map(stepReportText).joined(separator: "、"))")
-        }
-        if fragments.isEmpty {
-            fragments.append("已更新，当前状态为\(task.status.rawValue)")
-        }
-        if !steps.isEmpty {
-            let doneCount = steps.filter { $0.status == .done }.count
-            fragments.append("整体步骤 \(doneCount)/\(steps.count)")
-        }
-        return fragments.joined(separator: "；")
     }
 
     private var reportTitle: String {

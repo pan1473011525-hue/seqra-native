@@ -67,6 +67,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
                 appearanceSection
                 mobileSyncSection
+                SummarySettingsView()
 
                 settingsSection("通用") {
                     settingRow(

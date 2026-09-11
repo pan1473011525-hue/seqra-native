@@ -228,6 +228,27 @@ final class SQLiteDatabase {
         FOREIGN KEY(space_id) REFERENCES projects(id)
     );
 
+    CREATE TABLE IF NOT EXISTS work_activity (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        task_id TEXT NOT NULL,
+        occurred_at TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        before_status TEXT NOT NULL,
+        status TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS work_activity_task_time ON work_activity(task_id, occurred_at);
+    CREATE TRIGGER IF NOT EXISTS work_activity_changes AFTER UPDATE ON tasks
+    WHEN OLD.status != NEW.status OR OLD.description != NEW.description
+    BEGIN
+        INSERT INTO work_activity(task_id, occurred_at, kind, title, before_status, status)
+        VALUES(NEW.id, NEW.updated_at,
+            CASE WHEN OLD.status != NEW.status THEN '状态变化' ELSE '备注更新（非完成证据）' END,
+            NEW.title, OLD.status, NEW.status);
+    END;
+    CREATE TRIGGER IF NOT EXISTS work_activity_delete AFTER DELETE ON tasks
+    BEGIN DELETE FROM work_activity WHERE task_id = OLD.id; END;
+
     CREATE TABLE IF NOT EXISTS space_modules (
         id TEXT PRIMARY KEY,
         project_id TEXT NOT NULL,

@@ -113,10 +113,10 @@ final class HistoryMenuController: NSObject, NSMenuItemValidation {
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         guard let store else { return false }
         if item.tag == undoTag {
-            item.title = store.noteDrafts.isEmpty ? (store.undoActionName.map { "撤销：\($0)" } ?? "撤销") : "撤销备注输入"
+            item.title = !store.isEditingText ? (store.undoActionName.map { "撤销：\($0)" } ?? "撤销") : "撤销文字"
             return store.canUndoFromInterface
         }
-        item.title = store.noteDrafts.isEmpty ? (store.redoActionName.map { "重做：\($0)" } ?? "重做") : "重做备注输入"
+        item.title = !store.isEditingText ? (store.redoActionName.map { "重做：\($0)" } ?? "重做") : "重做文字"
         return store.canRedoFromInterface
     }
 }
