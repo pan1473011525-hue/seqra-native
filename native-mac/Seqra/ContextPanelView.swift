@@ -26,6 +26,7 @@ struct ContextPanelView: View {
     @State private var editingStep: PlannerTask?
     @State private var newStepTitle = ""
     @State private var showTrashConfirm = false
+    @State private var taskPendingCompletion: PlannerTask?
     @State private var stepPendingDelete: PlannerTask?
     @State private var draggingStepID: UUID?
     @State private var stepDropTarget: StepDropTarget?
@@ -447,7 +448,10 @@ struct ContextPanelView: View {
             HStack {
                 Menu {
                     ForEach(TaskStatus.allCases) { status in
-                        Button(status.rawValue) { store.setTaskStatus(taskID: task.id, status: status) }
+                        Button(status.rawValue) {
+                            if status == .done { requestCompletion(task) }
+                            else { store.setTaskStatus(taskID: task.id, status: status) }
+                        }
                     }
                     Divider()
                     Toggle("跟随进度", isOn: Binding(
@@ -458,21 +462,46 @@ struct ContextPanelView: View {
                     Text(task.status.rawValue + (store.followsProgress(task.id) ? " · 自动" : " · 手动"))
                 }
                 .menuStyle(.borderlessButton)
-                Spacer()
-                if progress.total == 0 && (task.status == .todo || task.status == .planning) {
-                    Button("开始推进") { store.setTaskStatus(taskID: task.id, status: .active) }
+                .fixedSize()
+                Spacer(minLength: 8)
+                if task.status != .done {
+                    Button("确认完成任务") { requestCompletion(task) }
+                        .fixedSize()
                 }
+            }
+            if progress.total == 0 && (task.status == .todo || task.status == .planning) {
+                Button("开始推进") { store.setTaskStatus(taskID: task.id, status: .active) }
             }
             if progress.total > 0 && progress.completed == progress.total && task.status != .done {
                 Text("子任务全部完成，可确认完成任务")
                     .font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
             }
-            if task.status != .done {
-                Button("确认完成任务") { store.setTaskStatus(taskID: task.id, status: .done) }
-            }
+
         }
         .font(.system(size: 12))
         .panelCard()
+        .alert("仍有子任务未完成", isPresented: Binding(
+            get: { taskPendingCompletion != nil },
+            set: { if !$0 { taskPendingCompletion = nil } }
+        ), presenting: taskPendingCompletion) { pending in
+            Button("取消", role: .cancel) { taskPendingCompletion = nil }
+            Button("确认完成") {
+                store.setTaskStatus(taskID: pending.id, status: .done)
+                taskPendingCompletion = nil
+            }
+        } message: { pending in
+            let remaining = store.steps(for: pending).filter { $0.status != .done }.count
+            Text("“\(pending.title)”还有 \(remaining) 个子任务未完成，仍要完成此任务吗？子任务将保留原状态。")
+        }
+    }
+
+    private func requestCompletion(_ task: PlannerTask) {
+        guard task.status != .done else { return }
+        if store.steps(for: task).contains(where: { $0.status != .done }) {
+            taskPendingCompletion = task
+        } else {
+            store.setTaskStatus(taskID: task.id, status: .done)
+        }
     }
 
     private func metaRow(icon: String, label: String, value: String, valueColor: Color, emphasized: Bool = false) -> some View {
