@@ -1259,15 +1259,15 @@ private extension View {
     }
 }
 
-/// Drafts live in the store so a failed save survives selection changes.
+/// The same text view renders preview and editing, preserving line metrics.
 struct InlineTaskNote: View {
     @EnvironmentObject private var store: PlannerStore
+    @EnvironmentObject private var theme: ThemeManager
     let taskID: UUID
     @State private var editing = false
     @State private var error: String?
     @State private var hovered = false
     @State private var mouseMonitor: Any?
-    @FocusState private var focused: Bool
 
     private var currentNote: String { store.tasks.first { $0.id == taskID }?.note ?? "" }
     private var draft: Binding<String> {
@@ -1276,52 +1276,29 @@ struct InlineTaskNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text("备注").font(.system(size: 11, weight: .semibold))
-                Spacer()
-                if !editing {
-                    Button("编辑") { beginEditing() }.font(.system(size: 11))
+            Text("备注").font(.system(size: 11, weight: .semibold)).foregroundStyle(SeqraTheme.textPrimary)
+            NoteTextSurface(text: draft, editing: editing, color: NSColor(SeqraTheme.textSecondary),
+                            begin: beginEditing, save: save, cancel: cancel)
+                .frame(minHeight: 28)
+                .overlay(alignment: .topLeading) {
+                    if !editing && currentNote.isEmpty {
+                        Text("双击添加备注").font(.system(size: 11.5))
+                            .foregroundStyle(SeqraTheme.textTertiary).allowsHitTesting(false)
+                    }
                 }
-            }
-            if editing {
-                TextEditor(text: draft)
-                    .font(.system(size: 11.5))
-                    .frame(minHeight: 100, maxHeight: 260)
-                    .focused($focused)
-                    .onExitCommand { cancel() }
-                HStack {
-                    Text("⌘Enter 保存").foregroundStyle(SeqraTheme.textTertiary)
-                    Spacer()
-                    Button("取消") { cancel() }
-                    Button("保存") { save() }.keyboardShortcut(.return, modifiers: .command)
-                }.font(.system(size: 11))
-                if let error { Text(error).font(.system(size: 11)).foregroundStyle(SeqraTheme.danger) }
-            } else {
-                Text(currentNote.isEmpty ? "双击添加备注" : currentNote)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(currentNote.isEmpty ? SeqraTheme.textTertiary : SeqraTheme.textSecondary)
-                    .frame(maxWidth: .infinity, minHeight: 28, alignment: .topLeading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .contentShape(Rectangle())
-                    .onTapGesture(count: 2) { beginEditing() }
-                    .help("双击修改备注")
-            }
+                .background(editing ? (theme.palette.isDark ? Color.black : Color.white).opacity(0.18) : Color.clear)
+                .help("双击修改备注")
+            if let error { Text(error).font(.system(size: 11)).foregroundStyle(SeqraTheme.danger) }
         }
         .panelCard()
         .onHover { hovered = $0 }
-        .onAppear {
-            if store.noteDrafts[taskID] != nil { beginEditing() }
-        }
-        .onDisappear {
-            if editing { save() }
-            removeMonitor()
-        }
+        .onAppear { if store.noteDrafts[taskID] != nil { beginEditing() } }
+        .onDisappear { if editing { save() }; removeMonitor() }
     }
 
     private func beginEditing() {
         if store.noteDrafts[taskID] == nil { store.noteDrafts[taskID] = currentNote }
         editing = true
-        focused = true
         error = nil
         if mouseMonitor == nil {
             mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { event in
@@ -1330,26 +1307,113 @@ struct InlineTaskNote: View {
             }
         }
     }
-
     private func removeMonitor() {
         if let mouseMonitor { NSEvent.removeMonitor(mouseMonitor) }
         mouseMonitor = nil
     }
-
     private func cancel() {
         editing = false
         store.noteDrafts.removeValue(forKey: taskID)
-        focused = false
         error = nil
         removeMonitor()
     }
-
     private func save() {
         guard editing else { return }
-        if store.updateNote(taskID: taskID, note: draft.wrappedValue) {
-            cancel()
-        } else {
-            error = "保存失败，草稿已保留。请重试。"
+        if store.updateNote(taskID: taskID, note: draft.wrappedValue) { cancel() }
+        else { error = "保存失败，草稿已保留。请重试。" }
+    }
+}
+
+final class InlineNoteTextView: NSTextView {
+    var beginEditing: (() -> Void)?
+    var saveEditing: (() -> Void)?
+    var cancelEditing: (() -> Void)?
+    private let noteUndoManager = UndoManager()
+    override var undoManager: UndoManager? { noteUndoManager }
+
+    override func mouseDown(with event: NSEvent) {
+        if !isEditable {
+            if event.clickCount == 2 { beginEditing?() }
+            return
+        }
+        super.mouseDown(with: event)
+    }
+    override func cancelOperation(_ sender: Any?) { cancelEditing?() }
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if isEditable && event.modifierFlags.contains(.command) {
+            if event.keyCode == 36 { saveEditing?(); return true }
+            if event.charactersIgnoringModifiers?.lowercased() == "z" {
+                if event.modifierFlags.contains(.shift) { undoManager?.redo() }
+                else { undoManager?.undo() }
+                return true
+            }
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
+private struct NoteTextSurface: NSViewRepresentable {
+    @Binding var text: String
+    let editing: Bool
+    let color: NSColor
+    let begin: () -> Void
+    let save: () -> Void
+    let cancel: () -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+    func makeNSView(context: Context) -> InlineNoteTextView {
+        let view = InlineNoteTextView(frame: .zero)
+        view.isEditable = false
+        view.isRichText = false
+        view.drawsBackground = false
+        view.textContainerInset = .zero
+        view.textContainer?.lineFragmentPadding = 0
+        view.textContainer?.widthTracksTextView = true
+        view.isHorizontallyResizable = false
+        view.isVerticallyResizable = true
+        view.allowsUndo = true
+        view.font = .systemFont(ofSize: 11.5)
+        view.delegate = context.coordinator
+        view.setAccessibilityLabel("备注")
+        return view
+    }
+    func updateNSView(_ view: InlineNoteTextView, context: Context) {
+        context.coordinator.parent = self
+        let wasEditing = view.isEditable
+        if view.string != text { view.string = text }
+        view.textColor = color
+        view.insertionPointColor = color
+        view.isEditable = editing
+        view.isSelectable = editing
+        view.beginEditing = begin
+        view.saveEditing = save
+        view.cancelEditing = cancel
+        if editing && !wasEditing {
+            view.undoManager?.removeAllActions()
+            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+        } else if !editing && wasEditing {
+            view.undoManager?.removeAllActions()
+            if view.window?.firstResponder === view { view.window?.makeFirstResponder(nil) }
+        }
+    }
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: InlineNoteTextView, context: Context) -> CGSize? {
+        let width = max(1, proposal.width ?? 280)
+        let storage = NSTextStorage(string: text.isEmpty ? " " : text,
+                                    attributes: [.font: NSFont.systemFont(ofSize: 11.5)])
+        let layout = NSLayoutManager()
+        let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container); storage.addLayoutManager(layout)
+        layout.ensureLayout(for: container)
+        let extra = text.hasSuffix("\n") ? layout.defaultLineHeight(for: .systemFont(ofSize: 11.5)) : 0
+        return CGSize(width: width, height: max(28, ceil(layout.usedRect(for: container).height + extra)))
+    }
+    final class Coordinator: NSObject, NSTextViewDelegate {
+        var parent: NoteTextSurface
+        init(_ parent: NoteTextSurface) { self.parent = parent }
+        func textDidChange(_ notification: Notification) {
+            guard let view = notification.object as? NSTextView else { return }
+            parent.text = view.string
         }
     }
 }

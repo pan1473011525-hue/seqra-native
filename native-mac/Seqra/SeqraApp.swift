@@ -42,16 +42,16 @@ struct SeqraApp: App {
 
             CommandGroup(replacing: .undoRedo) {
                 Button(startup.store?.undoActionName.map { "撤回：\($0)" } ?? "撤回") {
-                    startup.store?.undoLastOperation()
+                    startup.store?.undoFromInterface()
                 }
                 .keyboardShortcut("z", modifiers: [.command])
-                .disabled(!(startup.store?.canUndo ?? false))
+                .disabled(!(startup.store?.canUndoFromInterface ?? false))
 
                 Button(startup.store?.redoActionName.map { "重做：\($0)" } ?? "重做") {
-                    startup.store?.redoLastOperation()
+                    startup.store?.redoFromInterface()
                 }
                 .keyboardShortcut("z", modifiers: [.command, .shift])
-                .disabled(!(startup.store?.canRedo ?? false))
+                .disabled(!(startup.store?.canRedoFromInterface ?? false))
             }
         }
 

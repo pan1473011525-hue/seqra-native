@@ -425,6 +425,21 @@ final class PlannerStore: ObservableObject {
     var canUndo: Bool { !undoHistory.isEmpty }
     var canRedo: Bool { !redoHistory.isEmpty }
 
+    private var activeNoteEditor: InlineNoteTextView? {
+        guard let editor = NSApp.keyWindow?.firstResponder as? InlineNoteTextView, editor.isEditable else { return nil }
+        return editor
+    }
+    var canUndoFromInterface: Bool { activeNoteEditor?.undoManager?.canUndo ?? canUndo }
+    var canRedoFromInterface: Bool { activeNoteEditor?.undoManager?.canRedo ?? canRedo }
+    func undoFromInterface() {
+        if let editor = activeNoteEditor { editor.undoManager?.undo() }
+        else { undoLastOperation() }
+    }
+    func redoFromInterface() {
+        if let editor = activeNoteEditor { editor.undoManager?.redo() }
+        else { redoLastOperation() }
+    }
+
     func undoLastOperation() {
         guard let entry = undoHistory.last, applyHistory(entry.before) else { return }
         restoreFollowing(entry.followingBefore)

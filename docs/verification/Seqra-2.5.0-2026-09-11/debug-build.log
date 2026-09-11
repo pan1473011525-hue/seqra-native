@@ -1,10 +1,10 @@
-2026-09-11 14:02:53.959 xcodebuild[16810:751858]  DVTFilePathFSEvents: Failed to start fs event stream.
-2026-09-11 14:02:54.064 xcodebuild[16810:751856] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
-2026-09-11 14:02:54.301 xcodebuild[16810:751859] CoreSimulatorService connection became invalid.  Simulator services will no longer be available.
-2026-09-11 14:02:54.302 xcodebuild[16810:751885] Logging connecton invalid: <OS_xpc_error: <dictionary: 0x1e9004b60> { count = 1, transaction: 0, voucher = 0x0, contents =
+2026-09-11 14:16:40.455 xcodebuild[17922:777929]  DVTFilePathFSEvents: Failed to start fs event stream.
+2026-09-11 14:16:40.558 xcodebuild[17922:777928] [MT] DVTDeveloperPaths: Failed to get length of DARWIN_USER_CACHE_DIR from confstr(3), error = Error Domain=NSPOSIXErrorDomain Code=5 "Input/output error". Using NSCachesDirectory instead.
+2026-09-11 14:16:40.782 xcodebuild[17922:777930] CoreSimulatorService connection became invalid.  Simulator services will no longer be available.
+2026-09-11 14:16:40.783 xcodebuild[17922:777955] Logging connecton invalid: <OS_xpc_error: <dictionary: 0x1e9004b60> { count = 1, transaction: 0, voucher = 0x0, contents =
 	"XPCErrorDescription" => <string: 0x1e9004ca0> { string cache = 0x0, length = 18, contents = "Connection invalid" }
 }>
-2026-09-11 14:02:54.302 xcodebuild[16810:751885] Error opening log file (/Users/monarch/Library/Logs/CoreSimulator/CoreSimulator.com.apple.dt.xcodebuild.log): Operation not permitted
+2026-09-11 14:16:40.783 xcodebuild[17922:777955] Error opening log file (/Users/monarch/Library/Logs/CoreSimulator/CoreSimulator.com.apple.dt.xcodebuild.log): Operation not permitted
 [-[SimServiceContext sendRequest:]:1751] ERROR : Unable to deliver request ({
     "developer_dir" = "/Applications/Xcode.app/Contents/Developer";
     request = "set_developer_dir";
@@ -24,27 +24,27 @@ Build settings from command line:
     request = "notification_subscription";
     "set_path" = "/Users/monarch/Library/Developer/CoreSimulator/Devices";
 }) because we are not connected to CoreSimulatorService.
-2026-09-11 14:02:54.339 xcodebuild[16810:751858] Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}
+2026-09-11 14:16:40.820 xcodebuild[17922:777929] Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}
 [-[SimServiceContext sendRequest:reply:error:]:1771] ERROR : Unable to deliver request ({
     request = "notification_subscription";
     "set_path" = "/Users/monarch/Library/Developer/CoreSimulator/Devices";
 }) because we are not connected to CoreSimulatorService.
-2026-09-11 14:02:54.340 xcodebuild[16810:751884] Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}
-2026-09-11 14:02:54.340 xcodebuild[16810:751858]  IDESimulatorAvailability: startObservingSimulatorUpdates() FAILED to register SimDeviceSet observer
-2026-09-11 14:02:54.340 xcodebuild[16810:751884]  iOSSimulator: [SimServiceContext defaultDeviceSetWithError:] returned nil (Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedFailureReason=Failed to subscribe to notifications from CoreSimulatorService., NSLocalizedDescription=Failed to initialize simulator device set., NSUnderlyingError=0x7a46a4ccf0 {Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}}}). Simulator device support disabled.
-2026-09-11 14:02:54.354 xcodebuild[16810:751856] [MT] DVTAssertions: Warning in DVTFrameworks/DVTFoundation/FileTypes/DVTFileDataTypeDetection.m:80
+2026-09-11 14:16:40.821 xcodebuild[17922:777954] Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}
+2026-09-11 14:16:40.821 xcodebuild[17922:777929]  IDESimulatorAvailability: startObservingSimulatorUpdates() FAILED to register SimDeviceSet observer
+2026-09-11 14:16:40.821 xcodebuild[17922:777954]  iOSSimulator: [SimServiceContext defaultDeviceSetWithError:] returned nil (Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedFailureReason=Failed to subscribe to notifications from CoreSimulatorService., NSLocalizedDescription=Failed to initialize simulator device set., NSUnderlyingError=0x7c9ea24d80 {Error Domain=NSPOSIXErrorDomain Code=61 "Connection refused" UserInfo={NSLocalizedDescription=CoreSimulatorService connection became invalid.  Simulator services will no longer be available.}}}). Simulator device support disabled.
+2026-09-11 14:16:40.833 xcodebuild[17922:777928] [MT] DVTAssertions: Warning in DVTFrameworks/DVTFoundation/FileTypes/DVTFileDataTypeDetection.m:80
 Details:  detectedTypeIdentifier (com.apple.xml-property-list) does not conform to matchedTypeIdentifier in MagicFileDataTypeDetector extenson com.apple.property-list. When both are specified, this conformance is required unless overridden by setting allowNonInheritance. extension.identifier:Xcode.MagicFileDataTypeDetector.XMLPlist
-Object:   <DVTFileDataTypeDetectionMagicCache: 0x7a46a4e1c0>
+Object:   <DVTFileDataTypeDetectionMagicCache: 0x7c9e902b80>
 Method:   -initWithExtension:
-Thread:   <_NSMainThread: 0x104e35530>{number = 1, name = main}
+Thread:   <_NSMainThread: 0x1030b5530>{number = 1, name = main}
 Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
-2026-09-11 14:02:54.355 xcodebuild[16810:751856] [MT] DVTAssertions: Warning in DVTFrameworks/DVTFoundation/FileTypes/DVTFileDataTypeDetection.m:80
+2026-09-11 14:16:40.834 xcodebuild[17922:777928] [MT] DVTAssertions: Warning in DVTFrameworks/DVTFoundation/FileTypes/DVTFileDataTypeDetection.m:80
 Details:  detectedTypeIdentifier (com.apple.binary-property-list) does not conform to matchedTypeIdentifier in MagicFileDataTypeDetector extenson com.apple.property-list. When both are specified, this conformance is required unless overridden by setting allowNonInheritance. extension.identifier:Xcode.MagicFileDataTypeDetector.BinaryPlist
-Object:   <DVTFileDataTypeDetectionMagicCache: 0x7a46a4f330>
+Object:   <DVTFileDataTypeDetectionMagicCache: 0x7c9e94dce0>
 Method:   -initWithExtension:
-Thread:   <_NSMainThread: 0x104e35530>{number = 1, name = main}
+Thread:   <_NSMainThread: 0x1030b5530>{number = 1, name = main}
 Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
-2026-09-11 14:02:54.440 xcodebuild[16810:751856] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
+2026-09-11 14:16:40.913 xcodebuild[17922:777928] [MT] IDERunDestination: Supported platforms for the buildables in the current scheme is empty.
 --- xcodebuild: WARNING: Using the first of multiple matching destinations:
 { platform:macOS, arch:arm64, id:00006050-000568EA21F9401C, name:My Mac }
 { platform:macOS, arch:x86_64, id:00006050-000568EA21F9401C, name:My Mac }
@@ -126,8 +126,8 @@ Ld /tmp/seqra250-derived/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra nor
 ExtractAppIntentsMetadata (in target 'Seqra' from project 'Seqra')
     cd /Users/monarch/Documents/工作快速排期/native-mac
     /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Seqra --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX26.5.sdk --xcode-version 17F113 --platform-family macOS --deployment-target 14.0 --bundle-identifier com.local.xiaomaplan.native.debug --output /tmp/seqra250-derived/Build/Products/Debug/Seqra.app/Contents/Resources --target-triple arm64-apple-macos14.0 --binary-file /tmp/seqra250-derived/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra --dependency-file /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_dependency_info.dat --stringsdata-file /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList --metadata-file-list /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyMetadataFileList --static-metadata-file-list /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/seqra250-derived/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --validate-assistant-intents --no-app-shortcuts-localization
-2026-09-11 14:02:57.015 appintentsmetadataprocessor[16833:752067] Starting appintentsmetadataprocessor export
-2026-09-11 14:02:57.016 appintentsmetadataprocessor[16833:752067] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
+2026-09-11 14:16:43.610 appintentsmetadataprocessor[17998:778385] Starting appintentsmetadataprocessor export
+2026-09-11 14:16:43.610 appintentsmetadataprocessor[17998:778385] warning: Metadata extraction skipped. No AppIntents.framework dependency found.
 
 CopySwiftLibs /tmp/seqra250-derived/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
     cd /Users/monarch/Documents/工作快速排期/native-mac

@@ -1,8 +1,8 @@
 Artifact: 安装包/序格-2.5.0-arm64.dmg
-hdiutil verify: VALID, CRC32 8E0A663A
-Mounted read-only at /private/tmp/seqra250-mounted
+hdiutil verify: VALID, CRC32 7248F03B
+Mounted read-only at /private/tmp/seqra251-mounted
 CFBundleShortVersionString: 2.5.0
-CFBundleVersion: 250
+CFBundleVersion: 251
 Executable: Mach-O 64-bit arm64
 codesign --verify --deep --strict: exit 0 (ad-hoc signature)
-SHA256: 12bbb3d39e0202b0dfb918392538e41e33a038f3801d77d3471b31eead00ee12
+SHA256: 0f9a89f5dc1a12a8aafb64cdd6053502a2bcd4c73478473bc13fcb150eea7904

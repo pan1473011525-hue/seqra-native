@@ -146,14 +146,27 @@ enum CoreReliabilityTests {
             return view.subviews.lazy.compactMap { editor(in: $0) }.first
         }
         func mount() async throws -> NSHostingView<some View> {
-            let host = NSHostingView(rootView: InlineTaskNote(taskID: task.id).environmentObject(store).padding(16))
+            let host = NSHostingView(rootView: InlineTaskNote(taskID: task.id).environmentObject(store).environmentObject(ThemeManager.shared).padding(16).background(SeqraTheme.panelBackground))
             window.contentView = host
+            NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(for: .milliseconds(180))
             return host
         }
         var host = try await mount()
-        try check(editor(in: host) == nil, "note defaults to read-only preview")
+        try check(editor(in: host)?.isEditable == false, "note defaults to read-only preview")
+        let preview = editor(in: host)!
+        let originalFrame = preview.frame
+        let originalFont = preview.font
+        let doubleClick = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 2, pressure: 1)!
+        preview.mouseDown(with: doubleClick)
+        try await Task.sleep(for: .milliseconds(150))
+        try check(editor(in: host) === preview && preview.isEditable, "double click activates same note surface")
+        try check(preview.frame == originalFrame && preview.font == originalFont, "editing preserves note frame and font")
+        preview.cancelOperation(nil)
+        try await Task.sleep(for: .milliseconds(80))
+
         store.noteDrafts[task.id] = "待恢复草稿"
         host = try await mount()
         guard let text = editor(in: host) else { throw NSError(domain: "Missing inline note editor", code: 1) }
@@ -162,6 +175,13 @@ enum CoreReliabilityTests {
         text.selectAll(nil); text.insertText("第一行\n第二行", replacementRange: text.selectedRange())
         try await Task.sleep(for: .milliseconds(80))
         try check(store.noteDrafts[task.id] == "第一行\n第二行", "multiline editor updates draft without saving")
+        store.undoFromInterface()
+        try await Task.sleep(for: .milliseconds(80))
+        try check(store.noteDrafts[task.id] == "待恢复草稿", "interface undo edits active note draft")
+        store.redoFromInterface()
+        try await Task.sleep(for: .milliseconds(80))
+        try check(store.noteDrafts[task.id] == "第一行\n第二行", "interface redo restores active note draft")
+
         if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
             host.cacheDisplay(in: host.bounds, to: bitmap)
             try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/private/tmp/seqra-note-editing.png"))
@@ -185,7 +205,7 @@ enum CoreReliabilityTests {
         host = try await mount()
         let saveKey = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.command], timestamp: 0,
             windowNumber: window.windowNumber, context: nil, characters: "\r", charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36)!
-        _ = window.performKeyEquivalent(with: saveKey)
+        _ = editor(in: host)?.performKeyEquivalent(with: saveKey)
         try await Task.sleep(for: .milliseconds(120))
         try check(store.noteDrafts[task.id] == nil && store.tasks.first?.note == "快捷键保存", "Command Return saves inline note")
     }
