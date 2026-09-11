@@ -11,6 +11,7 @@ import SwiftUI
 struct DataPage: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
+    @State private var openedSummaryID: UUID?
     @State private var selectedMetric: TaskMetricFilter?
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
@@ -30,7 +31,12 @@ struct DataPage: View {
                     statusDistribution
                     spaceProgress
                     WorkSummaryPanel(period: reportTitle + "（" + derived.displayText + "）",
-                        start: derived.interval.start, end: Calendar.current.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end)
+                        start: derived.interval.start, end: Calendar.current.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end,
+                        requestedHistoryID: openedSummaryID, onOpenHistory: { entry in
+                            openedSummaryID = entry.id
+                            appState.cycleMode = entry.kind == "周" ? .week : entry.kind == "月" ? .month : .quarter
+                            appState.cycleAnchorDate = entry.start
+                        }, historySelectionConsumed: { openedSummaryID = nil })
                         .id("\(derived.interval.start.timeIntervalSince1970)-\(derived.interval.end.timeIntervalSince1970)")
                 }
                 // Bind the reading column to the workspace viewport, not to the

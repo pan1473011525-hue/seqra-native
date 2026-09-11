@@ -1,0 +1,5 @@
+Version: 2.6.1 (261)
+Signature: valid (ad-hoc)
+/tmp/seqra261-mounted/序格.app/Contents/MacOS/Seqra: Mach-O 64-bit executable arm64
+No bundled SQLite data
+SHA256: 871c43b9d47d56853cda3ae7eac3530e0805b3beb817be29532dc73a2883c153

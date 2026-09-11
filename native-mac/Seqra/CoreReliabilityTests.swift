@@ -282,10 +282,21 @@ enum CoreReliabilityTests {
         let previewStart = Date(timeIntervalSince1970: 4_000_000_000 + Double(Int.random(in: 1...1_000_000)))
         let previewEnd = previewStart.addingTimeInterval(86400)
         let cache = "seqra.summary.draft.\(Int(previewStart.timeIntervalSince1970)).\(Int(previewEnd.timeIntervalSince1970))"
-        defer { UserDefaults.standard.removeObject(forKey: cache) }
-        UserDefaults.standard.set(try JSONEncoder().encode(SavedSummary(text: item.plainText, facts: [fact], summary: item)), forKey: cache)
+        let historyDomain = "seqra-summary-history-tests-" + UUID().uuidString
+        let historyDefaults = UserDefaults(suiteName: historyDomain)!
+        defer { historyDefaults.removePersistentDomain(forName: historyDomain) }
+        historyDefaults.set(try JSONEncoder().encode(SavedSummary(text: item.plainText, facts: [fact], summary: item)), forKey: cache)
+        let archive = SummaryHistory(defaults: historyDefaults)
+        try check(archive.entries.count == 1, "legacy draft migrated")
+        try check(SummaryHistory(defaults: historyDefaults).entries.count == 1, "migration is idempotent")
+        let originalID = archive.entries[0].id
+        let second = SummaryHistoryEntry(period: "另一期", start: previewStart.addingTimeInterval(86400), end: previewEnd.addingTimeInterval(86400), source: "本地", concise: false, saved: SavedSummary(text: "另一份总结", facts: [], summary: nil))
+        archive.add(second)
+        archive.edit(second.id, text: "另一份总结已编辑")
+        try check(archive.entries.first { $0.id == originalID }?.saved.text == item.plainText, "editing a version preserves other history")
+        try check(SummaryHistory(defaults: historyDefaults).entries.count == 2, "history survives reopen")
         let panelStore = PlannerStore(repository: repo)
-        let reportHost = NSHostingView(rootView: WorkSummaryPanel(period: "本周工作总结（界面测试）", start: previewStart, end: previewEnd)
+        let reportHost = NSHostingView(rootView: WorkSummaryPanel(period: "本周工作总结（界面测试）", start: previewStart, end: previewEnd, history: archive)
             .environmentObject(panelStore).environmentObject(ThemeManager.shared).padding(24).background(SeqraTheme.panelBackground))
         let reportWindow = NSWindow(contentRect: NSRect(x: 50, y: 50, width: 760, height: 540), styleMask: [.titled], backing: .buffered, defer: false)
         reportWindow.isReleasedWhenClosed = false; reportWindow.contentView = reportHost; reportWindow.orderFront(nil)
@@ -307,6 +318,16 @@ enum CoreReliabilityTests {
             panelStore.undoFromInterface()
             try await Task.sleep(for: .milliseconds(150))
             try check(editor.string == item.plainText, "summary text edits use native text undo")
+            try check(archive.entries.first { $0.id == originalID }?.saved.text == item.plainText, "undo autosaves selected history")
+            panelStore.redoFromInterface()
+            try await Task.sleep(for: .milliseconds(100))
+            try check(editor.string == "修改后的总结", "summary text redo")
+            editor.selectAll(nil)
+            editor.insertText(Array(repeating: "这是用于验证完整展开的长工作总结，每一段都应可见。", count: 80).joined(separator: "\n"), replacementRange: editor.selectedRange())
+            try await Task.sleep(for: .milliseconds(150))
+            reportHost.layoutSubtreeIfNeeded()
+            try check(editor.frame.height > 1000, "long summary expands beyond viewport")
+            try check(editor.enclosingScrollView == nil, "summary has no nested scroll view")
         } else { throw NSError(domain: "Summary editor missing", code: 1) }
         reportWindow.close()
     }
