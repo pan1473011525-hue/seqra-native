@@ -62,6 +62,7 @@ NPM_REALPATH="$(realpath "$NPM_SOURCE")"
 (cd "$RESOURCES/sync-server" && PATH="$RESOURCES/node/bin:$PATH" \
   "$RESOURCES/node/bin/node" "$NPM_REALPATH" ci --omit=dev --no-audit --no-fund)
 "$RESOURCES/node/bin/node" "$ROOT/scripts/verify-packaged-sync.cjs" "$RESOURCES"
+"$RESOURCES/node/bin/node" "$ROOT/scripts/verify-sync-lifecycle.cjs" "$RESOURCES/sync-server" "$RESOURCES/node/bin/node"
 
 
 codesign \

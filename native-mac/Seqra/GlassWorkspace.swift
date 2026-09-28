@@ -125,6 +125,9 @@ private struct CardFace: AnimatableModifier {
     nonisolated var animatableData: Double { get { angle } set { angle = newValue } }
     func body(content: Content) -> some View {
         content
+            #if DEBUG
+            .background(FlipAngleProbe(angle: angle, front: front))
+            #endif
             .opacity(front ? (angle < 90 ? 1 : 0) : (angle >= 90 ? 1 : 0))
             .rotation3DEffect(.degrees(front ? angle : angle - 180), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
     }
@@ -320,7 +323,6 @@ struct GlassPairingPresentation: ViewModifier {
             ZStack {
                 content
                     .frame(width: proxy.size.width, height: proxy.size.height)
-                    .transaction { $0.animation = nil }
                     .blur(radius: appState.pairingPresentation == nil ? 0 : 28)
                     .allowsHitTesting(appState.pairingPresentation == nil)
                     .accessibilityHidden(appState.pairingPresentation != nil)
@@ -419,3 +421,18 @@ struct GlassPairingPresentation: ViewModifier {
         return String(format: "有效期剩余 %d:%02d · 到期后可重新生成", remaining / 60, remaining % 60)
     }
 }
+
+#if DEBUG
+/// Exposes the interpolated presentation angle to the native animation regression.
+private struct FlipAngleProbe: NSViewRepresentable {
+    let angle: Double
+    let front: Bool
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.identifier = NSUserInterfaceItemIdentifier(front ? "seqra-flip-front-angle" : "seqra-flip-back-angle")
+        view.setAccessibilityValue(angle)
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { view.setAccessibilityValue(angle) }
+}
+#endif

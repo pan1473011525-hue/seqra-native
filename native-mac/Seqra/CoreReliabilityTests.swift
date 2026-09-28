@@ -660,7 +660,7 @@ enum CoreReliabilityTests {
                     .seqraPlainScroll()
             },
             contextPanel: { PanelPresenceProbe() }
-        ).modifier(GlassTaskPresentation())
+        ).modifier(GlassTaskPresentation()).modifier(GlassPairingPresentation())
             .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
@@ -683,14 +683,19 @@ enum CoreReliabilityTests {
         backgroundScroll.reflectScrolledClipView(backgroundScroll.contentView)
         SeqraScrollAppearance.apply(to: window)
         let backgroundBounds = backgroundScroll.contentView.bounds
+        var sawIntermediateAngle = false
         state.selectTask(task)
         for _ in 0..<8 {
             try await Task.sleep(for: .milliseconds(60))
+            if let angle = probe(in: host, id: "seqra-flip-back-angle")?.accessibilityValue() as? Double {
+                sawIntermediateAngle = sawIntermediateAngle || (angle > 1 && angle < 179)
+            }
             try check(backgroundScroll.contentView.bounds == backgroundBounds,
                 "card flip leaves background scroll bounds unchanged")
             try check((backgroundScroll.verticalScroller as? SeqraLightScroller)?.isActivityVisible == false,
                 "card flip does not reveal background scrollbar")
         }
+        try check(sawIntermediateAngle, "task flip interpolates under the pairing presentation wrapper")
         for width in [1040.0, 1248.0, 1600.0, 1040.0] {
             window.setContentSize(NSSize(width: width, height: 620))
             try await Task.sleep(for: .milliseconds(600))

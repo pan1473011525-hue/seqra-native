@@ -1,0 +1,4 @@
+PASS duplicate start fails clearly and preserves live server PID and health
+PASS stop and restart twice release both endpoints and clean PID
+PASS LAN port conflict releases desktop port, preserves prior PID, and leaves unrelated listener intact
+PASS server starts after conflicting port is released

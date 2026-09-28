@@ -224,6 +224,7 @@ struct SettingsView: View {
         .tint(SeqraTheme.accent)
         .onAppear {
             detectNetwork()
+            refreshServerState()
             #if DEBUG
             if isPairingQAMode { category = .sync; generatePairing() }
             #endif
@@ -682,63 +683,118 @@ struct SettingsView: View {
         return parts[0] == 172 && (16...31).contains(parts[1])
     }
 
-    private func startServer(completion: (@MainActor @Sendable (Bool) -> Void)? = nil) {
-        guard !isServerRunning else { completion?(true); return }
-        guard !isStartingServer else { return }
-        isStartingServer = true
-        syncServerStatus = "正在启动同步服务…"
-        syncServerStatusColor = .orange
-
-        let serverDir = Self.syncServerDirectoryPath()
-        let nodePath = Self.nodeExecutablePath()
-
-        DispatchQueue.global(qos: .userInitiated).async {
-            let task = Process()
-            task.executableURL = URL(fileURLWithPath: nodePath)
-            task.arguments = [URL(fileURLWithPath: serverDir).appendingPathComponent("src/index.js").path]
-            task.currentDirectoryURL = URL(fileURLWithPath: serverDir)
-            task.environment = [
-                "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
-                "HOME": NSHomeDirectory(),
-                "PORT": "3100",
-                "LAN_PORT": "3101",
-            ]
-            let pipe = Pipe()
-            task.standardOutput = pipe
-            task.standardError = pipe
-            do {
-                try task.run()
-                Thread.sleep(forTimeInterval: 1.5)
-                DispatchQueue.main.async {
-                    self.isStartingServer = false
-                    if task.isRunning {
-                        self.syncServerPID = task.processIdentifier
-                        self.isServerRunning = true
-                        self.syncServerStatus = "服务已启动：\(self.resolvedServerURL)"
-                        self.syncServerStatusColor = .green
-                        self.syncMessage = "同步服务已运行：\(self.resolvedServerURL)/health"
-                        completion?(true)
-                    } else {
-                        task.waitUntilExit()
-                        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                        let output = String(data: data, encoding: .utf8) ?? ""
-                        let short = output.components(separatedBy: "\n").prefix(5).joined(separator: " ")
-                        self.syncServerStatus = "启动失败: \(short)"
-                        self.syncServerStatusColor = .red
-                        self.syncMessage = "内置同步服务启动失败，请重新安装完整版本后重试。"
-                        completion?(false)
-                    }
-                }
-            } catch {
-                DispatchQueue.main.async {
-                    self.isStartingServer = false
-                    self.syncServerStatus = "启动失败: \(error.localizedDescription)"
-                    self.syncServerStatusColor = .red
-                    self.syncMessage = "同步服务启动失败。请确认 App 内置服务资源完整，或开发目录 server/ 已安装依赖。"
-                    completion?(false)
-                }
+    private func refreshServerState() {
+        guard !isDemoScreenshotMode else { return }
+        Task { @MainActor in
+            let service = ServerConnectionService()
+            try? service.setServerBaseURL(desktopServerURL)
+            let result = await service.checkHealth()
+            let pid = await Task.detached { Self.activeOwnedServerPID() }.value
+            guard !isStartingServer, !isStoppingServer else { return }
+            if case .reachable = result.status, let pid {
+                markServerRunning(pid)
             }
         }
+    }
+
+    private func markServerRunning(_ pid: Int32) {
+        syncServerPID = pid
+        isServerRunning = true
+        syncServerStatus = "同步服务正在运行"
+        syncServerStatusColor = .green
+        syncMessage = ""
+    }
+
+    private func startServer(completion: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+        guard !isStartingServer, !isStoppingServer else { return }
+        isStartingServer = true
+        syncServerStatus = "正在检查同步服务…"
+        syncServerStatusColor = .orange
+        let serverDir = Self.syncServerDirectoryPath()
+        let nodePath = Self.nodeExecutablePath()
+        Task { @MainActor in
+            defer { isStartingServer = false }
+            let service = ServerConnectionService()
+            try? service.setServerBaseURL(desktopServerURL)
+            let existing = await service.checkHealth()
+            let activePID = await Task.detached { Self.activeOwnedServerPID() }.value
+            if case .reachable = existing.status, let activePID {
+                markServerRunning(activePID)
+                completion?(true)
+                return
+            }
+            let occupied = await Task.detached {
+                [3100, 3101].filter { !Self.listeningPIDs(onPort: $0).isEmpty }
+            }.value
+            guard occupied.isEmpty else {
+                isServerRunning = false
+                let owned = await Task.detached { Self.ownedServerPIDs() }.value
+                let message = owned.isEmpty
+                    ? "同步端口 \(occupied.map(String.init).joined(separator: "、")) 被其他程序占用，请释放端口后重试。"
+                    : "已有序格同步进程未就绪，请点击「刷新服务」重新启动。"
+                syncServerStatus = message; syncMessage = message; syncServerStatusColor = .red
+                completion?(false)
+                return
+            }
+            syncServerStatus = "正在启动同步服务…"
+            let launch = await Task.detached { Self.launchSyncServer(nodePath: nodePath, serverDir: serverDir) }.value
+            if let pid = launch.pid {
+                for _ in 0..<12 {
+                    let result = await service.checkHealth()
+                    let readyPID = await Task.detached { Self.activeOwnedServerPID() }.value
+                    if case .reachable = result.status, readyPID == pid {
+                        markServerRunning(pid); completion?(true); return
+                    }
+                    try? await Task.sleep(for: .milliseconds(250))
+                }
+            }
+            isServerRunning = false
+            syncServerStatus = launch.error ?? "同步服务未完成启动，请点击「刷新服务」重试。"
+            syncServerStatusColor = .red
+            syncMessage = syncServerStatus
+            completion?(false)
+        }
+    }
+
+    nonisolated private static func launchSyncServer(nodePath: String, serverDir: String) -> (pid: Int32?, error: String?) {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: nodePath)
+        process.arguments = [URL(fileURLWithPath: serverDir).appendingPathComponent("src/index.js").path]
+        process.currentDirectoryURL = URL(fileURLWithPath: serverDir)
+        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
+            "HOME": NSHomeDirectory(), "PORT": "3100", "LAN_PORT": "3101"]
+        do {
+            // A persistent log avoids an undrained Pipe blocking a long-running server.
+            let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
+                .appendingPathComponent("Seqra/logs", isDirectory: true)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let logURL = directory.appendingPathComponent("sync-server.log")
+            if !FileManager.default.fileExists(atPath: logURL.path) {
+                FileManager.default.createFile(atPath: logURL.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            }
+            let log = try FileHandle(forWritingTo: logURL)
+            defer { try? log.close() }
+            if try log.seekToEnd() > 512 * 1024 { try log.truncate(atOffset: 0) }
+            let offset = try log.seekToEnd()
+            process.standardOutput = log; process.standardError = log
+            try process.run()
+            Thread.sleep(forTimeInterval: 0.4)
+            if process.isRunning { return (process.processIdentifier, nil) }
+            process.waitUntilExit()
+            let reader = try FileHandle(forReadingFrom: logURL)
+            defer { try? reader.close() }
+            try reader.seek(toOffset: offset)
+            let output = String(data: try reader.readToEnd() ?? Data(), encoding: .utf8) ?? ""
+            return (nil, syncStartupError(output))
+        } catch { return (nil, "同步服务启动失败：" + error.localizedDescription) }
+    }
+
+    nonisolated static func syncStartupError(_ output: String) -> String {
+        if output.contains("EADDRINUSE") { return "同步端口被占用。请点击「刷新服务」；若为其他程序占用，请先释放端口。" }
+        if output.contains("EACCES") || output.contains("EPERM") { return "同步服务没有所需的文件或端口访问权限，请检查系统权限。" }
+        if output.contains("MODULE_NOT_FOUND") || output.contains("NODE_MODULE_VERSION") { return "内置同步组件不完整，请使用完整安装包更新应用。" }
+        let detail = output.components(separatedBy: .newlines).last { $0.contains("Error:") || $0.contains("SEQRA_START_FAILED") }
+        return "同步服务启动失败：" + (detail.map { String($0.prefix(200)) } ?? "请查看 Seqra/logs/sync-server.log 获取完整日志。")
     }
 
     nonisolated private static func syncServerDirectoryPath() -> String {
@@ -762,18 +818,18 @@ struct SettingsView: View {
         isStoppingServer = true
         syncServerStatus = "正在停止同步服务…"
         syncServerStatusColor = .orange
-        let candidatePID = syncServerPID ?? Self.persistedSeqraServerPID()
+        let candidatePID = syncServerPID
 
         DispatchQueue.global(qos: .userInitiated).async {
-            let ownedPID = candidatePID
-            let stoppedPID: Int32? = {
-                guard let ownedPID, Self.isOwnedSeqraServer(pid: ownedPID) else { return nil }
-                _ = Self.runProcess(executable: "/bin/kill", arguments: [String(ownedPID)])
-                return ownedPID
-            }()
-
-            Thread.sleep(forTimeInterval: 0.4)
-            let stillRunning = stoppedPID.map(Self.isOwnedSeqraServer(pid:)) ?? false
+            let pids = Set(Self.ownedServerPIDs() + [candidatePID].compactMap { $0 })
+                .filter { Self.isOwnedSeqraServer(pid: $0) }
+            for pid in pids { _ = Self.runProcess(executable: "/bin/kill", arguments: [String(pid)]) }
+            for _ in 0..<20 {
+                if !pids.contains(where: { Self.isOwnedSeqraServer(pid: $0) }) { break }
+                Thread.sleep(forTimeInterval: 0.1)
+            }
+            let stillRunning = pids.contains { Self.isOwnedSeqraServer(pid: $0) }
+            let stoppedPID = pids.first
 
             DispatchQueue.main.async {
                 self.isStoppingServer = false
@@ -814,6 +870,18 @@ struct SettingsView: View {
             .components(separatedBy: .newlines)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+    }
+
+    nonisolated private static func activeOwnedServerPID() -> Int32? {
+        let desktop = Set(listeningPIDs(onPort: 3100).compactMap(Int32.init))
+        let lan = Set(listeningPIDs(onPort: 3101).compactMap(Int32.init))
+        return desktop.intersection(lan).first { isOwnedSeqraServer(pid: $0) }
+    }
+
+    nonisolated private static func ownedServerPIDs() -> [Int32] {
+        let listening = [3100, 3101].flatMap { listeningPIDs(onPort: $0).compactMap(Int32.init) }
+        return Array(Set(listening + [persistedSeqraServerPID()].compactMap { $0 }))
+            .filter { isOwnedSeqraServer(pid: $0) }
     }
 
     nonisolated private static func persistedSeqraServerPID() -> Int32? {
