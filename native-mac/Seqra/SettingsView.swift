@@ -40,6 +40,11 @@ struct SettingsView: View {
     @AppStorage(AppSettings.Keys.backupRetentionCount) private var backupRetentionCount = 14
     @AppStorage(AppSettings.Keys.reduceMotion) private var reduceMotion = false
 
+    private enum Category: String, CaseIterable, Identifiable {
+        case appearance = "外观与通用", sync = "手机同步", model = "总结模型", data = "数据与关于"
+        var id: String { rawValue }
+    }
+    @State private var category: Category = .appearance
     @State private var launchAtLoginMessage = AppSettings.launchAtLoginStatusText
     @State private var backupMessage = ""
     @State private var syncServerStatus = ""
@@ -65,10 +70,12 @@ struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                SeqraSegmentedControl(Array(Category.allCases), selection: $category, title: \.rawValue, itemWidth: 118)
+                    .padding(.bottom, 20)
+                if category == .sync { mobileSyncSection }
+                if category == .model { SummarySettingsView() }
+                if category == .appearance {
                 appearanceSection
-                mobileSyncSection
-                SummarySettingsView()
-
                 settingsSection("通用") {
                     settingRow(
                         title: "开机自启动",
@@ -128,6 +135,8 @@ struct SettingsView: View {
                     }
                 }
 
+                }
+                if category == .data {
                 settingsSection("数据与备份") {
                     settingRow(
                         title: "自动每日备份",
@@ -202,16 +211,17 @@ struct SettingsView: View {
                     }
                     .padding(.vertical, 10)
                 }
+                            }
             }
-            .frame(maxWidth: 860, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxWidth: .infinity)
-            .padding(.horizontal, SeqraTheme.spacing24)
+            .padding(.horizontal, 32)
             .padding(.vertical, SeqraTheme.spacing20)
         }
         .seqraPlainScroll()
         // v3：删除固定 .frame(width: 620)——内容列与其他页一致（max 860 居中 + 24/20 padding），
         // 主窗口内进入设置页不再宽度跳变；独立设置窗口按内容理想宽度自适应。
-        .background(SeqraTheme.appBackground)
+        .background(GlassWorkspaceBackground())
         // Settings observes the selected theme directly, so choosing a theme
         // refreshes its tint and selection state without rebuilding the app.
         .tint(SeqraTheme.accent)
@@ -384,59 +394,26 @@ struct SettingsView: View {
 
     /// 仅提供六款经过可读性校验的内置主题。
     private var appearanceSection: some View {
-        settingsSection("主题") {
-            HStack(spacing: 0) {
-                ForEach(Array(theme.themes.enumerated()), id: \.element.id) { index, option in
-                    themeCard(option)
-                        .fixedSize()
-                    if index < theme.themes.count - 1 {
-                        // Cards keep their fixed visual size. The flexible gaps
-                        // absorb all horizontal resizing so the row stays aligned
-                        // with every other settings card.
-                        Spacer(minLength: 8)
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 10)
-        }
+        VStack(alignment: .leading, spacing: 20) {
+            Text("主题").font(.system(size: 14, weight: .medium))
+            HStack(spacing: 20) { ForEach(theme.themes) { option in themeCard(option) } }
+        }.padding(.bottom, 10)
     }
 
     /// 主题卡：三色小样圆角块（背景底 + 前景卡 + 强调条）+ 名称，选中态 accent 描边。
     private func themeCard(_ option: ThemeOption) -> some View {
         let isSelected = theme.presetID == option.id
-        let bg = Color(hexString: option.backgroundHex) ?? SeqraTheme.appBackground
-        let fg = Color(hexString: option.foregroundHex) ?? SeqraTheme.cardBackground
-        let ac = Color(hexString: option.accentHex) ?? SeqraTheme.accent
-
-        return Button {
-            theme.applyTheme(option)
-        } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(bg)
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(fg)
-                        .padding(9)
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(ac)
-                        .frame(width: 24, height: 5)
-                        .padding(13)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                .frame(width: 72, height: 48)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8)
-                        .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: isSelected ? 2 : 1)
-                )
-
-                Text(option.title)
-                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-            }
-        }
-        .buttonStyle(.plain)
+        let palette = option.palette
+        return Button { theme.applyTheme(option) } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                Capsule().fill(palette.accent).frame(width: 32, height: 4)
+                Capsule().fill(palette.textTertiary.opacity(0.3)).frame(height: 3)
+                Spacer(minLength: 6)
+                Text(option.title).font(.system(size: 12)).foregroundStyle(palette.textPrimary)
+            }.padding(16).frame(maxWidth: .infinity).frame(height: 92)
+                .background(palette.appBackground, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(isSelected ? SeqraTheme.accent : Color.clear, lineWidth: 1))
+        }.buttonStyle(.plain).accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     // MARK: - Sync computed
@@ -559,25 +536,12 @@ struct SettingsView: View {
     // MARK: - Shared components
 
     /// 分组卡片：11 semibold secondary 组标题 + 白卡（radius 12 / cardBorder）。
-    private func settingsSection<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textSecondary)
-
-            VStack(alignment: .leading, spacing: 0) {
-                content()
+    private func settingsSection<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if category != .appearance {
+                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(SeqraTheme.textPrimary)
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 4)
-            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-            .overlay(
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-            )
+            VStack(alignment: .leading, spacing: 0) { content() }
         }
     }
 
@@ -591,10 +555,10 @@ struct SettingsView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Text(detail)
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -602,7 +566,8 @@ struct SettingsView: View {
             Spacer(minLength: 16)
             accessory()
         }
-        .padding(.vertical, 10)
+        .frame(minHeight: 76)
+        .overlay(alignment: .bottom) { Rectangle().fill(SeqraTheme.divider.opacity(0.5)).frame(height: 0.5) }
     }
 
     private func openURL(_ url: URL) {

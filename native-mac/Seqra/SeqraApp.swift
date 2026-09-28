@@ -41,6 +41,7 @@ struct SeqraApp: App {
             .background(SeqraWindowConfigurator(role: .main))
         }
         .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1248, height: 760)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("新建任务") {
@@ -131,6 +132,14 @@ final class PlannerStartupState: ObservableObject {
     init(repositoryFactory: (() throws -> PlannerRepository)? = nil,
          dailyFactory: (() -> DailyBoardRepository)? = nil) {
         #if DEBUG
+        if repositoryFactory == nil && ProcessInfo.processInfo.arguments.contains("--seqra-glass-qa") {
+            let database = SQLiteDatabase(databaseURL: FileManager.default.temporaryDirectory.appendingPathComponent("seqra-glass-qa-" + UUID().uuidString + ".sqlite"))
+            self.repositoryFactory = { try SQLitePlannerRepository(database: database) }
+            self.dailyFactory = { try! SQLiteDailyBoardRepository(database: database) }
+            load()
+            store?.seedGlassFixture()
+            return
+        }
         if repositoryFactory == nil && ProcessInfo.processInfo.arguments.contains("--seqra-menu-tests") {
             let path = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-menu-" + UUID().uuidString + ".sqlite")
             self.repositoryFactory = { try SQLitePlannerRepository(database: SQLiteDatabase(databaseURL: path)) }

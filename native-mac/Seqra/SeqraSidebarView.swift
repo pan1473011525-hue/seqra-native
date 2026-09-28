@@ -26,12 +26,12 @@ struct SeqraSidebarView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             brand
-                .padding(.bottom, SeqraTheme.spacing20)
+                .padding(.bottom, 40)
 
             primaryNavigation
 
             mySpacesSection
-                .padding(.top, SeqraTheme.spacing16)
+                .padding(.top, 28)
 
             Spacer(minLength: SeqraTheme.spacing20)
 
@@ -47,7 +47,7 @@ struct SeqraSidebarView: View {
             .environmentObject(store)
         }
         // 侧栏文字、悬浮态和选中态均使用主题 token；显式订阅保证切换时立即重绘。
-        .tint(theme.palette.accent)
+        .tint(theme.glassPalette.accent)
     }
 
     // MARK: - Brand
@@ -61,7 +61,7 @@ struct SeqraSidebarView: View {
                 .frame(width: 30, height: 30)
                 .clipShape(RoundedRectangle(cornerRadius: 7))
 
-            Text(AppBrand.nameCN)
+            Text("序格 Seqra")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
 
@@ -73,7 +73,7 @@ struct SeqraSidebarView: View {
     // MARK: - Primary Navigation
 
     private var primaryNavigation: some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
             ForEach(primaryRoutes) { route in
                 navButton(route)
             }
@@ -97,7 +97,7 @@ struct SeqraSidebarView: View {
                 Text(route.title)
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                 Spacer(minLength: 4)
-                sidebarCount(navCount(for: route), emphasized: isActive)
+
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -128,7 +128,7 @@ struct SeqraSidebarView: View {
                     HStack(spacing: 7) {
                         Text("我的空间")
                             .font(.system(size: 12, weight: isOverviewActive ? .bold : .semibold))
-                        sidebarCount(activeSpaces.count, emphasized: isOverviewActive)
+
                     }
                     .foregroundStyle(isOverviewActive ? SeqraTheme.accentDeep : SeqraTheme.textTertiary)
                     .padding(.horizontal, 8)
@@ -194,11 +194,11 @@ struct SeqraSidebarView: View {
                     .font(.system(size: 13, weight: isActive ? .semibold : .regular))
                     .lineLimit(1)
                 Spacer(minLength: 4)
-                sidebarCount(store.executionTasks(inSpace: space.id).count, emphasized: isActive)
+
             }
             .padding(.horizontal, 12)
             // 显式撑满侧栏内容宽度并保证至少 32pt 行高，避免只有文字部分可点。
-            .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
             .foregroundStyle(isActive ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
             .background { sidebarRowBackground(isActive: isActive, isHovered: isHovered) }
             .contentShape(Rectangle())

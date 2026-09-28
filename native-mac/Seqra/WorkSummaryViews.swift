@@ -37,7 +37,7 @@ struct SummarySettingsView: View {
                 .font(.system(size: 11)).foregroundStyle(SeqraTheme.textTertiary)
             if !message.isEmpty { Text(message).font(.system(size: 12)).textSelection(.enabled) }
         }
-        .environment(\.colorScheme, theme.palette.isDark ? .dark : .light)
+        .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
         .textFieldStyle(.roundedBorder)
         .disabled(testing)
         .foregroundStyle(SeqraTheme.textPrimary)
@@ -162,29 +162,38 @@ struct WorkSummaryPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("工作总结").font(.system(size: 13, weight: .semibold))
             HStack(spacing: 8) {
                 Picker("", selection: $concise) { Text("精简").tag(true); Text("标准").tag(false) }
                     .labelsHidden().pickerStyle(.segmented).frame(width: 108)
                 Spacer(minLength: 0)
                 Button("历史总结") { showHistory = true }.disabled(loading)
                 Button("复制") { copySummary(period: period, text: text) }.disabled(text.isEmpty)
-                Button("生成本地摘要") { localSummary() }.disabled(loading)
-                if loading { Button("取消生成") { operation?.cancel() } }
-                else { Button(selectedID == nil ? "生成智能总结" : "重新生成") { generate() }.buttonStyle(PrimaryButtonStyle()) }
+                Button("模型设置") { showSettings = true }
             }.buttonStyle(SecondaryButtonStyle())
             Text(period).font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
             if loading { HStack { ProgressView().controlSize(.small); Text("正在整理工作总结…").font(.system(size: 12)) } }
             if !error.isEmpty { Text(error).foregroundStyle(SeqraTheme.danger).font(.system(size: 12)) }
-            if selectedID != nil {
+            VStack(alignment: .leading, spacing: 20) {
+                Text(period).font(.system(size: 18, weight: .semibold))
+                if selectedID != nil {
                 SummaryTextSurface(text: $text, editable: !loading, color: NSColor(SeqraTheme.textPrimary))
                     .id(selectedID)
                     .padding(12).frame(maxWidth: .infinity)
-                    .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: 8))
+
                     .onChange(of: text) { value in if let selectedID { history.edit(selectedID, text: value) } }
-            }
+                } else {
+                    Text(loading ? "正在整理本周期的任务、子任务与变化记录…" : "还没有这段时间的总结。生成本地摘要，或使用已配置的模型整理工作总结。")
+                        .font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
+                }
+            }.padding(28).frame(maxWidth: .infinity, minHeight: 330, alignment: .topLeading).glassSurface()
+            HStack {
+                Spacer()
+                Button("生成本地摘要") { localSummary() }.buttonStyle(SecondaryButtonStyle()).disabled(loading)
+                if loading { Button("取消生成") { operation?.cancel() }.buttonStyle(SecondaryButtonStyle()) }
+                else { Button(selectedID == nil ? "生成智能总结" : "重新生成智能总结") { generate() }.buttonStyle(PrimaryButtonStyle()) }
+            }.padding(.top, 20)
         }
-        .environment(\.colorScheme, theme.palette.isDark ? .dark : .light)
+        .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
         .onAppear { restore() }
         .onChange(of: requestedHistoryID) { value in if value != nil { restore() } }
         .onDisappear { operation?.cancel() }

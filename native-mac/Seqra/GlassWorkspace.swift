@@ -1,0 +1,287 @@
+import AppKit
+import SwiftUI
+
+/// Coordinates belong to the entire application content area, never to a column.
+struct TaskSourceFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+extension View {
+    func taskPresentationSource(_ id: UUID) -> some View {
+        background(GeometryReader { proxy in
+            Color.clear.preference(key: TaskSourceFrames.self,
+                                   value: [id: proxy.frame(in: .named("glass-window"))])
+        })
+    }
+    func glassSurface(radius: CGFloat = 24) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: radius, style: .continuous)
+                .fill(SeqraTheme.cardBackground.opacity(0.82))
+                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 0.8))
+                .shadow(color: Color.black.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.055), radius: 16, y: 6)
+        }
+    }
+}
+
+struct GlassStatusPill: View {
+    let status: TaskStatus
+    private var color: Color { status == .active ? SeqraTheme.accentDeep : SeqraTheme.statusColor(status) }
+    var body: some View {
+        HStack(spacing: 6) {
+            Circle().fill(status == .active ? SeqraTheme.accent : color).frame(width: 7, height: 7)
+            Text(status.rawValue).font(.system(size: 11, weight: .medium))
+        }
+        .foregroundStyle(color)
+        .padding(.horizontal, 12).frame(height: 26)
+        .background(color.opacity(0.09), in: Capsule())
+    }
+}
+
+struct GlassFocusCard: View {
+    @EnvironmentObject private var store: PlannerStore
+    @EnvironmentObject private var appState: AppState
+    let task: PlannerTask
+    let onSelect: () -> Void
+    let onToggle: () -> Void
+    @State private var hovered = false
+    var body: some View {
+        let progress = store.stepProgress(for: task)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                GlassStatusPill(status: task.status)
+                Spacer()
+                Menu {
+                    Button("查看详情", action: onSelect)
+                    Button(store.isFocus(task.id) ? "移出今日重点" : "设为今日重点") {
+                        store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").font(.system(size: 14)).foregroundStyle(SeqraTheme.textSecondary)
+                }
+                .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+                .accessibilityLabel("任务更多操作")
+            }
+            .padding(.bottom, 19)
+            HStack(spacing: 12) {
+                Text(task.title).font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary).lineLimit(1)
+                Spacer(minLength: 0)
+                if progress.total == 0 {
+                    TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, size: 20, priority: task.priority)
+                }
+            }
+            Text(task.note.isEmpty ? "点击查看详情，添加子任务或备注" : task.note)
+                .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+                .lineLimit(1).padding(.top, 8)
+            if progress.total > 0 {
+                HStack(spacing: 12) {
+                    ProgressBar(value: Double(progress.completed) / Double(progress.total), height: 3)
+                        .frame(maxWidth: 224)
+                    Text("\(progress.completed) / \(progress.total)").font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                }.padding(.top, 20)
+            }
+            Spacer(minLength: 12)
+            HStack(spacing: 22) {
+                LucideLabel(spacePath, symbol: "folder", iconSize: 14).lineLimit(1)
+                LucideLabel(TaskRow<EmptyView>.monthDay(task.end), symbol: "calendar", iconSize: 14)
+                Spacer(minLength: 0)
+                LucideLabel("查看详情", symbol: "chevron.right", iconSize: 12)
+                    .foregroundStyle(SeqraTheme.accentDeep)
+            }
+            .font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
+        }
+        .padding(24).frame(maxWidth: .infinity).frame(height: 216)
+        .glassSurface()
+        .offset(y: hovered && !SeqraMotion.isReduced ? -2 : 0)
+        .contentShape(RoundedRectangle(cornerRadius: 24))
+        .onTapGesture(perform: onSelect)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(task.title)
+        .accessibilityAction(named: "查看详情", onSelect)
+        .accessibilityAddTraits(.isButton)
+        .focusable()
+        .onKeyPress(.return) { onSelect(); return .handled }
+        .onHover { hovered = $0 }
+        .animation(SeqraMotion.hover, value: hovered)
+    }
+    private var spacePath: String {
+        let space = store.spaces.first { $0.id == task.spaceID }?.name ?? "暂不分类"
+        let branch = store.spaceModules.first { $0.id == task.spaceModuleID }?.name
+        return branch.map { space + " / " + $0 } ?? space
+    }
+}
+
+/// An animatable face hides exactly at 90°, so no mirrored text is ever visible.
+private struct CardFace: AnimatableModifier {
+    nonisolated var angle: Double
+    nonisolated let front: Bool
+    nonisolated var animatableData: Double { get { angle } set { angle = newValue } }
+    func body(content: Content) -> some View {
+        content
+            .opacity(front ? (angle < 90 ? 1 : 0) : (angle >= 90 ? 1 : 0))
+            .rotation3DEffect(.degrees(front ? angle : angle - 180), axis: (x: 0, y: 1, z: 0), perspective: 0.5)
+    }
+}
+
+struct GlassTaskPresentation: ViewModifier {
+    @EnvironmentObject private var appState: AppState
+    @EnvironmentObject private var store: PlannerStore
+    @State private var frames: [UUID: CGRect] = [:]
+    @State private var presented: PlannerTask?
+    @State private var source = CGRect.zero
+    @State private var expanded = false
+    @State private var turn: Double = 0
+    @State private var closing = false
+    @State private var sheetDepth = 0
+
+    func body(content: Content) -> some View {
+        GeometryReader { proxy in
+            ZStack {
+                content
+                    .blur(radius: expanded || sheetDepth > 0 ? 28 : 0)
+                    .disabled(presented != nil)
+                    .allowsHitTesting(presented == nil)
+                    .accessibilityHidden(presented != nil)
+                if sheetDepth > 0 && presented == nil {
+                    SeqraTheme.appBackground.opacity(0.65).allowsHitTesting(false)
+                }
+                if let presented {
+                    SeqraTheme.appBackground.opacity(expanded ? 0.70 : 0)
+                        .contentShape(Rectangle()).onTapGesture { close() }
+                    let width = min(720, proxy.size.width - 48)
+                    let height = min(400, proxy.size.height - 48)
+                    let live = store.tasks.first { $0.id == presented.id } ?? presented
+                    ZStack {
+                        if !SeqraMotion.isReduced {
+                            GlassFocusCard(task: live, onSelect: {}, onToggle: {})
+                                .allowsHitTesting(false)
+                                .modifier(CardFace(angle: turn, front: true))
+                        }
+                        ContextPanelView(selectedTask: live, compactCard: true)
+                            .modifier(CardFace(angle: SeqraMotion.isReduced ? 180 : turn, front: false))
+                            .allowsHitTesting(expanded && !closing)
+                    }
+                    .frame(width: expanded || SeqraMotion.isReduced ? width : max(180, source.width),
+                           height: expanded || SeqraMotion.isReduced ? height : max(120, source.height))
+                    .background(CardFocusRestoration())
+                    .position(x: expanded || SeqraMotion.isReduced ? proxy.size.width / 2 : source.midX,
+                              y: expanded || SeqraMotion.isReduced ? proxy.size.height / 2 : source.midY)
+                    .opacity(SeqraMotion.isReduced && !expanded ? 0 : 1)
+                    .accessibilityAddTraits(.isModal)
+                    .focusSection()
+                    .onExitCommand { if store.noteDrafts[live.id] == nil { close() } }
+                }
+            }
+            .coordinateSpace(name: "glass-window")
+            .onReceive(NotificationCenter.default.publisher(for: .glassSheetVisibility)) { notification in
+                withAnimation(.easeOut(duration: 0.16)) { sheetDepth = max(0, sheetDepth + (notification.object as? Int ?? 0)) }
+            }
+            .onPreferenceChange(TaskSourceFrames.self) { frames = $0 }
+            .onChange(of: appState.selectedTask?.id, initial: true) { _, id in
+                if let id, let task = store.tasks.first(where: { $0.id == id }) {
+                    closing = false
+                    presented = task
+                    source = frames[id] ?? CGRect(x: proxy.size.width / 2 - 240, y: proxy.size.height / 2 - 108, width: 480, height: 216)
+                    expanded = false; turn = 0
+                    DispatchQueue.main.async {
+                        withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .spring(duration: 0.42, bounce: 0.04)) {
+                            expanded = true; turn = 180
+                        }
+                    }
+                } else { close() }
+            }
+            .onChange(of: store.tasks) { _, tasks in
+                if let presented, !tasks.contains(where: { $0.id == presented.id && !$0.isDeleted }) { close() }
+            }
+        }
+    }
+    private func close() {
+        guard presented != nil, !closing else { return }
+        closing = true
+        NSApp.keyWindow?.makeFirstResponder(nil)
+        withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.28), completionCriteria: .logicallyComplete) {
+            expanded = false; turn = 0
+        } completion: {
+            presented = nil; closing = false
+            appState.clearTaskSelection()
+        }
+    }
+}
+
+/// Store the existing responder and restore it after the temporary detail surface closes.
+private struct CardFocusRestoration: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.identifier = NSUserInterfaceItemIdentifier("seqra-task-detail-card")
+        DispatchQueue.main.async {
+            context.coordinator.window = view.window
+            context.coordinator.responder = view.window?.firstResponder
+            view.window?.makeFirstResponder(nil)
+        }
+        return view
+    }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
+        if let responder = coordinator.responder { coordinator.window?.makeFirstResponder(responder) }
+    }
+    final class Coordinator {
+        weak var window: NSWindow?
+        weak var responder: NSResponder?
+    }
+}
+
+struct GlassWorkspaceBackground: View {
+    var body: some View {
+        LinearGradient(colors: [SeqraTheme.cardBackground, SeqraTheme.appBackground], startPoint: .topLeading, endPoint: .bottomTrailing)
+            .overlay(alignment: .trailing) {
+                Ellipse().fill(SeqraTheme.accent.opacity(0.025)).frame(width: 360, height: 440).blur(radius: 80)
+            }.allowsHitTesting(false)
+    }
+}
+
+#if DEBUG
+extension PlannerStore {
+    func seedGlassFixture() {
+        guard let work = addSpace(name: "工作", description: "设计、协作与日常推进"),
+              let life = addSpace(name: "生活", description: "给日常留一点从容") else { return }
+        let design = addSpaceModule(name: "设计", to: work.id)
+        let plan = addSpaceModule(name: "规划", to: work.id)
+        let today = Date().startOfDay
+        let titles = ["完成新一轮界面设计", "准备下周计划", "整理参考资料", "确认沟通提纲", "归档本周文件", "整理下周素材"]
+        for (index, title) in titles.enumerated() {
+            let task = PlannerTask(id: UUID(), title: title, owner: "我", start: today,
+                end: Calendar.planner.date(byAdding: .day, value: index % 3, to: today)!, order: Double(index * 10),
+                priority: index == 0 ? .high : .medium, status: index == 0 ? .active : .todo,
+                noteColor: .paper, note: index == 0 ? "先确定方向，再打磨细节。\n\n减少首屏字段，保留操作入口。\n重点扩展卡片翻面与背景虚化。\n详情统一在窗口中心展开。\n长内容在卡片内部独立滚动。\n\n后续补充动效与异常状态处理。" : "确认重点与时间安排。", deletedAt: nil,
+                spaceID: index == 4 ? life.id : work.id, spaceModuleID: index == 4 ? nil : index == 1 ? plan?.id : design?.id, cycleID: nil)
+            _ = addTask(task)
+            if index < 2 { toggleFocus(taskID: task.id, date: today) }
+            if index == 0 {
+                for i in 0..<12 {
+                    let names = ["确定配色与材质", "整理交互方向", "确认界面预览", "补充交互细节"]
+                    let step = PlannerTask(id: UUID(), title: names[i % 4] + (i > 3 ? " · \(i + 1)" : ""), owner: "我", start: today, end: task.end, order: 0, priority: .medium, status: i < 2 ? .done : .todo, noteColor: .paper, note: "", deletedAt: nil, spaceID: work.id, spaceModuleID: design?.id, cycleID: nil, parentTaskID: task.id, stepOrder: Double(i * 10))
+                    _ = addTask(step)
+                }
+            }
+        }
+        loadTodayFocus(date: today)
+    }
+}
+#endif
+
+extension Notification.Name { static let glassSheetVisibility = Notification.Name("seqra.glass.sheet-visibility") }
+struct GlassSheetSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial)
+            .onAppear { NotificationCenter.default.post(name: .glassSheetVisibility, object: 1) }
+            .onDisappear { NotificationCenter.default.post(name: .glassSheetVisibility, object: -1) }
+    }
+}

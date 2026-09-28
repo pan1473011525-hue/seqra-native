@@ -201,8 +201,8 @@ struct SeqraWindowConfigurator: NSViewRepresentable {
             if ProcessInfo.processInfo.arguments.contains("--seqra-screenshot") {
                 let isMinimum = ProcessInfo.processInfo.arguments.contains("--seqra-minimum-window")
                 let targetSize = isMinimum
-                    ? NSSize(width: 1120, height: 720)
-                    : NSSize(width: 1531, height: 893)
+                    ? NSSize(width: 1040, height: 620)
+                    : NSSize(width: 1248, height: 760)
                 window.setFrameAutosaveName("")
                 window.setFrame(NSRect(origin: window.frame.origin, size: targetSize), display: true)
                 window.center()

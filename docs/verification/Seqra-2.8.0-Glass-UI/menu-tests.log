@@ -1,0 +1,14 @@
+PASS menu fixture saved
+PASS actual application window owns keyboard focus
+PASS keyboard event sent for Command Z during editing
+PASS keyboard undo restores input
+PASS keyboard event sent for Shift Command Z during editing
+PASS keyboard redo restores input
+PASS outside mouse click commits note
+PASS keyboard event sent for Command Z after save
+PASS keyboard undo restores saved note
+PASS keyboard event sent for Shift Command Z after save
+PASS keyboard redo restores saved note
+PASS clicking native undo menu restores saved note
+PASS clicking native redo menu restores saved note
+SEQRA_MENU_UNDO_TESTS_PASSED

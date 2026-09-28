@@ -4,14 +4,14 @@ import AppKit
 /// Seqra 2.0 设计 Token（唯一标准：docs/seqra-2.0-macos-ui-spec.md §1）。
 ///
 /// v2-14 起为 ThemeManager 兼容层：全部颜色 token 从
-/// `ThemeManager.shared.palette` 派生（accent + background + foreground 三元模型），
+/// `ThemeManager.shared.glassPalette` 派生（accent + background + foreground 三元模型），
 /// 视图代码继续以 `SeqraTheme.xxx` 静态方式引用，零改动。
 /// 根视图观察 ThemeManager 的色板；切换主题不会重置导航或编辑状态。
 /// radius / spacing / 宽度常量为固定值，不随主题变化。
 @MainActor
 enum SeqraTheme {
     /// 当前色板（ThemeManager 单例）。
-    private static var palette: ThemePalette { ThemeManager.shared.palette }
+    private static var palette: ThemePalette { ThemeManager.shared.glassPalette }
 
     // MARK: - 2.0 Core Colors（spec §1.1 → v2-14 palette 派生）
 
@@ -140,7 +140,7 @@ enum SeqraTheme {
 
     /// 日期、页标题与编辑性大标题使用现代宋体骨架。
     static func editorialFont(size: CGFloat, weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .serif)
+        .system(size: size, weight: weight, design: .default)
     }
 
     static func branchHeaderColor(at index: Int) -> Color {
@@ -153,10 +153,10 @@ enum SeqraTheme {
 
     // MARK: - 圆角（spec §1.3）
 
-    static let radiusCard: CGFloat = 12
-    static let radiusControl: CGFloat = 8
-    static let radiusChip: CGFloat = 5
-    static let radiusPill: CGFloat = 8
+    static let radiusCard: CGFloat = 24
+    static let radiusControl: CGFloat = 11
+    static let radiusChip: CGFloat = 13
+    static let radiusPill: CGFloat = 14
 
     // MARK: - 间距刻度（spec §1.3）
 
@@ -169,7 +169,7 @@ enum SeqraTheme {
 
     // MARK: - 分栏宽度（spec §1.3）
 
-    static let sidebarWidth: CGFloat = 220
+    static let sidebarWidth: CGFloat = 200
     static let panelWidth: CGFloat = 320
 
     // MARK: - Adaptive（旧机制保留；v2-14 新 token 不再使用）

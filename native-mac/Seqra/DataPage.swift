@@ -13,6 +13,7 @@ struct DataPage: View {
     @EnvironmentObject private var appState: AppState
     var summaryHistory: SummaryHistory = .shared
     @State private var selectedMetric: TaskMetricFilter?
+    @State private var showsSummary = false
 
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var today: Date { Date().startOfDay }
@@ -28,49 +29,67 @@ struct DataPage: View {
             ScrollView(.vertical) {
                 VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
                     controlArea
-                    statCards
-                    statusDistribution
-                    spaceProgress
+                    if !showsSummary {
+                        statCards.padding(.vertical, 20)
+                        HStack(alignment: .top, spacing: 24) {
+                            statusDistribution
+                            spaceProgress.padding(24).frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading).glassSurface()
+                        }
+                        HStack {
+                            VStack(alignment: .leading, spacing: 14) {
+                                Text("工作总结").font(.system(size: 14, weight: .medium))
+                                Text("把这段时间的推进，整理成一份清晰的记录。").font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
+                            }
+                            Spacer()
+                            Button("查看总结") { showsSummary = true }.buttonStyle(PrimaryButtonStyle())
+                        }.padding(.top, 24)
+                    } else {
+                    Button("返回数据概览") { showsSummary = false }.buttonStyle(QuietActionButtonStyle())
                     WorkSummaryPanel(period: reportTitle + "（" + derived.displayText + "）",
                         start: derived.interval.start, end: Calendar.current.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end,
                         requestedHistoryID: appState.requestedSummaryID, onOpenHistory: { entry in appState.openSummary(entry) }, historySelectionConsumed: { appState.requestedSummaryID = nil }, history: summaryHistory)
                         .id("\(derived.interval.start.timeIntervalSince1970)-\(derived.interval.end.timeIntervalSince1970)")
                         .id("work-summary")
+                    }
                 }
                 // Bind the reading column to the workspace viewport, not to the
                 // NSScrollView's transient content proposal. When a generated
                 // report makes vertical scrolling necessary, the indicator may
                 // appear without narrowing or recentering the page.
                 .frame(width: stableContentWidth(in: viewport.size.width), alignment: .leading)
-                .padding(.horizontal, SeqraTheme.spacing24)
+                .padding(.horizontal, 32)
                 .padding(.vertical, SeqraTheme.spacing20)
                 .frame(width: viewport.size.width, alignment: .top)
             }
             .seqraPlainScroll()
             .onChange(of: appState.summaryScrollRequest) { _ in
+                showsSummary = true
                 DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
             }
             .onAppear {
                 if appState.requestedSummaryID != nil {
-                    DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
+                    showsSummary = true
+                DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
                 }
             }
             }
         }
-        .background(SeqraTheme.appBackground)
+        .background(GlassWorkspaceBackground())
 
     }
 
     private func stableContentWidth(in viewportWidth: CGFloat) -> CGFloat {
-        min(860, max(0, viewportWidth - SeqraTheme.spacing24 * 2))
+        max(0, viewportWidth - 64)
     }
 
     // MARK: - 顶部控制区（segmented + 范围导航）
 
     private var controlArea: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            modeSwitcher
-            rangeNavigation
+        HStack {
+            SeqraSegmentedControl(Array(CycleMode.allCases), selection: $appState.cycleMode, title: { scopeTitle(for: $0) })
+            Spacer()
+            rangeNavigation.frame(maxWidth: 432)
+            Button("回到本期", action: appState.goToCurrentCycle).buttonStyle(QuietActionButtonStyle())
         }
     }
 
@@ -143,7 +162,7 @@ struct DataPage: View {
                 label: "任务总数",
                 value: "\(stats.total)",
                 unit: "个",
-                trend: StatCard.Trend("本\(appState.cycleMode.currentPeriodTitle)范围", color: SeqraTheme.textTertiary)
+                trend: StatCard.Trend("\(appState.cycleMode.currentPeriodTitle)范围", color: SeqraTheme.textTertiary)
             ) }
             metricCard(.done) { StatCard(
                 label: "已完成",
@@ -212,61 +231,17 @@ struct DataPage: View {
     }
 
     private var statusDistribution: some View {
-        let buckets = statusBuckets
-        let total = buckets.map(\.count).reduce(0, +)
-
-        return VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            Text("状态分布")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textPrimary)
-
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-                // 横向堆叠条
-                GeometryReader { geo in
-                    HStack(spacing: 2) {
-                        if total == 0 {
-                            Capsule()
-                                .fill(SeqraTheme.progressTrack)
-                        } else {
-                            ForEach(buckets) { bucket in
-                                if bucket.count > 0 {
-                                    RoundedRectangle(cornerRadius: 2.5)
-                                        .fill(bucket.color)
-                                        .frame(width: max(6, geo.size.width * Double(bucket.count) / Double(total)))
-                                }
-                            }
-                        }
-                    }
-                }
-                .frame(height: 10)
-                .clipShape(Capsule())
-
-                // 图例行：色点 + 标签 + 计数
-                HStack(spacing: SeqraTheme.spacing16) {
-                    ForEach(buckets) { bucket in
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(bucket.color)
-                                .frame(width: 8, height: 8)
-                            Text(bucket.label)
-                                .font(.system(size: 11))
-                                .foregroundStyle(SeqraTheme.textSecondary)
-                            Text("\(bucket.count)")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(SeqraTheme.textPrimary)
-                                .monospacedDigit()
-                        }
-                    }
-                    Spacer()
+        VStack(alignment: .leading, spacing: 24) {
+            Text("状态分布").font(.system(size: 14, weight: .medium))
+            ForEach(TaskStatus.allCases) { status in
+                let count = rangeTasks.filter { $0.status == status }.count
+                HStack(spacing: 16) {
+                    Text(status.rawValue).font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary).frame(width: 64, alignment: .leading)
+                    ProgressBar(value: rangeTasks.isEmpty ? 0 : Double(count) / Double(rangeTasks.count), tint: status == .done ? SeqraTheme.success : SeqraTheme.accent, height: 6)
+                    Text("\(count)").font(.system(size: 11)).frame(width: 20)
                 }
             }
-            .padding(14)
-            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-            .overlay(
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-            )
-        }
+        }.padding(24).frame(maxWidth: .infinity, minHeight: 230, alignment: .topLeading).glassSurface()
     }
 
     // MARK: - §2.7 Space 进度
@@ -277,7 +252,7 @@ struct DataPage: View {
 
     private var spaceProgress: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            Text("Space 进度")
+            Text("空间进度")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
 
@@ -308,7 +283,7 @@ struct DataPage: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(SeqraTheme.textPrimary)
                 .lineLimit(1)
-                .frame(width: 160, alignment: .leading)
+                .frame(width: 80, alignment: .leading)
 
             ProgressBar(value: ratio, tint: stats.done == stats.total && stats.total > 0 ? SeqraTheme.success : SeqraTheme.accent)
 
@@ -320,11 +295,6 @@ struct DataPage: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
-        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(SeqraTheme.cardBorder, lineWidth: 1)
-        )
     }
 
     /// Space 颜色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页一致）。

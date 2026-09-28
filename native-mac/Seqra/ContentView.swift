@@ -10,6 +10,6 @@ struct ContentView: View {
             .environmentObject(appState)
             // Observe the published palette so a theme refresh preserves route,
             // sheet and scroll state instead of recreating the entire subtree.
-            .tint(theme.palette.accent)
+            .tint(theme.glassPalette.accent)
     }
 }

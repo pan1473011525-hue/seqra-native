@@ -1,11 +1,6 @@
 import SwiftUI
 
-/// Seqra 2.0 工作区外壳：AppShell 三栏（Sidebar 220 / Workspace / Context Panel 320）。
-///
-/// 页面路由由 WorkspaceRouterView 按 appState.route 分发；
-/// 侧栏内容由 SeqraSidebarView 提供；选中任务经 ContextPanelView 展示与编辑。
-/// 1.x 遗留头部（weekStrip / sortControls / summaryPanel / taskGrid / 画布入口等）
-/// 已在 Phase F 死代码清理中移除。
+/// Two-column workspace with task details presented at the center of the whole window.
 struct RouteWorkspaceView: View {
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
@@ -33,23 +28,22 @@ struct RouteWorkspaceView: View {
             workspace: {
                 VStack(spacing: 0) {
                     WorkspaceHeaderView()
-                    if !theme.palette.isDark {
-                        Rectangle().fill(theme.palette.divider).frame(height: 1)
-                    }
                     WorkspaceRouterView()
                 }
             },
             contextPanel: {
-                ContextPanelView(selectedTask: selectedTaskForContext)
+                EmptyView()
             }
         )
+        .modifier(GlassTaskPresentation())
+        .ignoresSafeArea(.container, edges: .top)
         .sheet(item: $appState.editingTask) { task in
             TaskEditSheet(task: task)
                 .environmentObject(store)
                 .environmentObject(appState)
         }
         // 建立主题依赖；AppShell 会按区域重建静态 token 的使用者。
-        .tint(theme.palette.accent)
+        .tint(theme.glassPalette.accent)
     }
 
     private var sidebar: some View {

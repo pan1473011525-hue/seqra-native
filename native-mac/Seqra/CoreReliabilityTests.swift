@@ -69,6 +69,10 @@ enum CoreReliabilityTests {
                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, eventNumber: 3, clickCount: 1, pressure: 1)!
             NSApp.postEvent(outside, atStart: false)
+            let outsideUp = NSEvent.mouseEvent(with: .leftMouseUp, location: outside.locationInWindow,
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 4, clickCount: 1, pressure: 0)!
+            NSApp.postEvent(outsideUp, atStart: false)
             try await waitFor { store.noteDrafts[task.id] == nil }
             try check(store.noteDrafts[task.id] == nil && store.tasks.first { $0.id == task.id }?.note == "保存后",
                 "outside mouse click commits note")
@@ -574,45 +578,38 @@ enum CoreReliabilityTests {
         let host = NSHostingView(rootView: AppShell(
             sidebar: { Text("Sidebar") },
             workspace: { Text("Workspace") },
-            contextPanel: { ContextPanelView(selectedTask: task).background(PanelPresenceProbe()) }
-        ).environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
+            contextPanel: { PanelPresenceProbe() }
+        ).modifier(GlassTaskPresentation())
+            .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        func probe(in view: NSView) -> NSView? {
-            if view.identifier?.rawValue == "seqra-test-context-panel" { return view }
-            return view.subviews.lazy.compactMap { probe(in: $0) }.first
+        func probe(in view: NSView, id: String) -> NSView? {
+            if view.identifier?.rawValue == id { return view }
+            return view.subviews.lazy.compactMap { probe(in: $0, id: id) }.first
         }
-        for width in [860.0, 900.0, 1040.0, 1200.0, 900.0] {
-            window.setContentSize(NSSize(width: width, height: 720))
-            try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(200))
+        try check(probe(in: host, id: "seqra-test-context-panel") == nil, "right context sidebar is removed")
+        state.selectTask(task)
+        for width in [1040.0, 1248.0, 1600.0, 1040.0] {
+            window.setContentSize(NSSize(width: width, height: 620))
+            try await Task.sleep(for: .milliseconds(600))
             host.layoutSubtreeIfNeeded()
-            guard let panel = probe(in: host) else { throw NSError(domain: "Context panel missing at width \(width)", code: 1) }
-            let frame = panel.convert(panel.bounds, to: host)
-            try check(frame.width >= 319 && frame.minX >= 0 && frame.maxX <= host.bounds.width + 1,
-                "detail panel remains mounted and visible at width \(width)")
-        }
-        var previewTask = store.tasks.first ?? task
-        previewTask.title = "秋冬形象与浴室柜互动拍摄任务"
-        _ = store.updateTask(previewTask)
-        state.selectTask(previewTask)
-        let complete = NSHostingView(rootView: ContentView()
-            .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared)
-            .frame(minWidth: 1040, minHeight: 620))
-        window.contentView = complete
-        window.setContentSize(NSSize(width: 1040, height: 760))
-        try await Task.sleep(for: .milliseconds(250))
-        complete.layoutSubtreeIfNeeded()
-        try check(complete.fittingSize.width >= 1040, "complete workspace preserves three-column minimum width")
-        if let bitmap = complete.bitmapImageRepForCachingDisplay(in: complete.bounds) {
-            complete.cacheDisplay(in: complete.bounds, to: bitmap)
-            if let png = bitmap.representation(using: .png, properties: [:]) {
-                try png.write(to: URL(fileURLWithPath: "/private/tmp/seqra-context-panel-regression.png"))
+            guard let card = probe(in: host, id: "seqra-task-detail-card") else {
+                throw NSError(domain: "Centered detail missing at width \(width)", code: 1)
             }
+            let frame = card.convert(card.bounds, to: host)
+            try check(abs(frame.width - 720) < 1 && abs(frame.height - 400) < 1,
+                "detail keeps 720 by 400 size at window width \(width)")
+            try check(abs(frame.midX - host.bounds.midX) < 1 && abs(frame.midY - host.bounds.midY) < 1,
+                "detail stays centered in entire window at width \(width)")
         }
+        state.clearTaskSelection()
+        try await Task.sleep(for: .milliseconds(400))
+        try check(probe(in: host, id: "seqra-task-detail-card") == nil, "closing detail removes the overlay")
     }
 
 }

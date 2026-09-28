@@ -22,9 +22,11 @@ struct ContextPanelView: View {
     @EnvironmentObject private var theme: ThemeManager
 
     let selectedTask: PlannerTask?
+    let compactCard: Bool
 
-    init(selectedTask: PlannerTask?, summaryHistory: SummaryHistory = .shared) {
+    init(selectedTask: PlannerTask?, compactCard: Bool = false, summaryHistory: SummaryHistory = .shared) {
         self.selectedTask = selectedTask
+        self.compactCard = compactCard
         _summaryHistory = ObservedObject(wrappedValue: summaryHistory)
     }
 
@@ -43,6 +45,10 @@ struct ContextPanelView: View {
     @State private var isFloatingActionsHovered = false
 
     var body: some View {
+        Group {
+            if compactCard, let selectedTask {
+                glassTaskDetail(selectedTask)
+            } else {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 ScrollView(.vertical) {
@@ -77,7 +83,7 @@ struct ContextPanelView: View {
                         overviewFooter
                             .padding(.horizontal, 16).padding(.vertical, 14)
                             .frame(maxWidth: .infinity)
-                            .background(theme.palette.panelBackground)
+                            .background(theme.glassPalette.panelBackground)
                             .overlay(alignment: .top) { Rectangle().fill(SeqraTheme.divider).frame(height: 0.75) }
                     }
                 }
@@ -109,9 +115,11 @@ struct ContextPanelView: View {
                 taskContentBottom = bottom
             }
         }
-        .background(theme.palette.panelBackground)
+        .background(theme.glassPalette.panelBackground)
+            }
+        }
         .foregroundStyle(SeqraTheme.textPrimary)
-        .environment(\.colorScheme, theme.palette.isDark ? .dark : .light)
+        .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
         .sheet(item: $editingStep) { step in
             TaskStepEditSheet(step: step)
                 .environmentObject(store)
@@ -123,6 +131,7 @@ struct ContextPanelView: View {
             }
             .environmentObject(store)
         }
+        .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
         .alert("移到回收站", isPresented: $showTrashConfirm, presenting: selectedTask) { task in
             Button("移到回收站", role: .destructive) {
                 store.moveToTrash(task)
@@ -143,6 +152,76 @@ struct ContextPanelView: View {
         } message: { step in
             Text("「\(step.title)」将移入回收站。")
         }
+    }
+
+
+    /// Fixed header/footer around two independently scrollable reading columns.
+    private func glassTaskDetail(_ task: PlannerTask) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                Text(task.title).font(.system(size: 18, weight: .semibold))
+                    .lineLimit(1).help(task.title).frame(width: 236, alignment: .leading)
+                GlassStatusPill(status: task.status)
+                Spacer(minLength: 0)
+                Button { appState.clearTaskSelection() } label: {
+                    LucideLabel("翻回", symbol: "arrow.triangle.2.circlepath", iconSize: 14)
+                }.buttonStyle(QuietActionButtonStyle())
+                .keyboardShortcut(store.noteDrafts[task.id] == nil ? KeyboardShortcut(.escape, modifiers: []) : nil)
+            }.padding(.bottom, 16)
+            HStack(spacing: 24) {
+                LucideLabel([spaceName(for: task), moduleName(for: task)].compactMap { $0 }.joined(separator: " / "), symbol: "folder", iconSize: 14)
+                LucideLabel(monthDayText(task.end) + "截止", symbol: "calendar", iconSize: 14)
+                Divider().frame(height: 14)
+                LucideLabel(task.priority.rawValue + "优先级", symbol: "flag", iconSize: 14)
+                    .foregroundStyle(SeqraTheme.priorityColor(task.priority))
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+            .padding(.bottom, 20)
+            Rectangle().fill(SeqraTheme.divider).frame(height: 0.5)
+            HStack(alignment: .top, spacing: 24) {
+                ScrollView {
+                    stepSection(task)
+                        .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
+                }.seqraPlainScroll().frame(maxWidth: .infinity)
+                Rectangle().fill(SeqraTheme.divider).frame(width: 0.5)
+                ScrollView {
+                    InlineTaskNote(taskID: task.id).id(task.id)
+                        .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
+                }.seqraPlainScroll().frame(maxWidth: .infinity)
+            }.padding(.vertical, 18)
+            Rectangle().fill(SeqraTheme.divider).frame(height: 0.5)
+            HStack(spacing: 12) {
+                Button { appState.requestEditTask(task) } label: {
+                    LucideLabel("编辑任务", symbol: "pencil-line", iconSize: 14)
+                }.buttonStyle(QuietActionButtonStyle())
+                TaskFolderButton(taskID: task.id)
+                Menu {
+                    Toggle("跟随子任务进度", isOn: Binding(get: { store.followsProgress(task.id) }, set: { store.setFollowsProgress($0, taskID: task.id) }))
+                    ForEach(TaskStatus.allCases) { status in
+                        Button(status.rawValue) {
+                            if status == .done { requestCompletion(task) }
+                            else { store.setTaskStatus(taskID: task.id, status: status) }
+                        }
+                    }
+                    Divider()
+                    Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
+                        store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                    }
+                    Button("移到回收站", role: .destructive) { showTrashConfirm = true }
+                } label: { Image(systemName: "ellipsis").frame(width: 24, height: 28) }
+                .menuStyle(.borderlessButton).fixedSize().help("任务更多操作")
+                Spacer()
+                Button(task.status == .done ? "重新打开" : "标记完成") {
+                    if task.status == .done { store.setTaskStatus(taskID: task.id, status: .todo) }
+                    else { requestCompletion(task) }
+                }.buttonStyle(PrimaryButtonStyle())
+            }.padding(.top, 18)
+        }
+        .padding(.horizontal, 28).padding(.vertical, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassSurface()
+        .shadow(color: Color.black.opacity(0.18), radius: 28, y: 18)
     }
 
     /// 空间页选中 Space（无选中任务）时进入空间详情态。
@@ -805,7 +884,7 @@ struct ContextPanelView: View {
                 Spacer()
             }
 
-            if progress.total > 0 {
+            if progress.total > 0 && !compactCard {
                 ProgressBar(value: Double(progress.completed) / Double(progress.total))
             }
 
@@ -1548,7 +1627,7 @@ struct InlineTaskNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("备注").font(.system(size: 11, weight: .semibold)).foregroundStyle(SeqraTheme.textPrimary)
+            Text("备注").font(.system(size: 14, weight: .medium)).foregroundStyle(SeqraTheme.textPrimary)
             NoteTextSurface(text: draft, editing: editing, color: NSColor(SeqraTheme.textSecondary),
                             begin: beginEditing, save: save, cancel: cancel)
                 .frame(minHeight: 28)
@@ -1558,11 +1637,10 @@ struct InlineTaskNote: View {
                             .foregroundStyle(SeqraTheme.textTertiary).allowsHitTesting(false)
                     }
                 }
-                .background(editing ? (theme.palette.isDark ? Color.black : Color.white).opacity(0.18) : Color.clear)
+                .background(editing ? (theme.glassPalette.isDark ? Color.black : Color.white).opacity(0.18) : Color.clear)
                 .help("双击修改备注")
             if let error { Text(error).font(.system(size: 11)).foregroundStyle(SeqraTheme.danger) }
         }
-        .panelCard()
         .onHover { hovered = $0 }
         .onAppear { if store.noteDrafts[taskID] != nil { beginEditing() } }
         .onDisappear { if editing { save() }; removeMonitor() }

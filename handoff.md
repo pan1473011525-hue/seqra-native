@@ -1,5 +1,15 @@
 # Seqra / 序格 当前交接文档
 
+## 2026-09-28 — macOS 2.8.0 UI 重构验收版
+
+- 分支 `codex/seqra-glass-ui`，独立工作树 `~/.codex/worktrees/seqra-glass-ui/工作快速排期`，尚未合并 main。
+- 以 `Seqra Mac · 全套界面设计` 为依据实现原生界面，版本 2.8.0 (280)；对应暖色外观为“米纸”。已保存的主题选择仍被尊重。
+- 所有右侧栏均已去除，主画布代码按原逻辑冻结。详情卡在整个窗口中央翻转，独立滚动与键盘退出已验证。
+- 主项目 `安装包/序格-2.8.0-arm64.dmg` 和 `安装包/Seqra-2.8.0/序格.app` 为正式 Release 打包产物，未覆盖已安装应用。
+- 验收报告与原生截图：`docs/verification/Seqra-2.8.0-Glass-UI/README.md`。所有交互测试采用隔离测试数据；本次没有更改 iOS、服务端或存储格式。
+- 未执行 Apple 公证；外部真实手机同步、真实模型服务调用未重新联调。系统原生菜单/确认框保留平台外观，非逐像素复制 Penpot。
+
+
 更新时间：2026-07-03
 当前分支：`feature/ios-desktop-sync`
 当前版本：macOS/package 为 `1.4.1`；iOS Xcode target `MARKETING_VERSION` 已统一为 `1.4.1`；Android 骨架使用 `versionName = 1.4.1`
