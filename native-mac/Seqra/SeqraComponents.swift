@@ -1050,9 +1050,9 @@ private final class SeqraScrollActivityController {
         let newOrigin = scrollView.contentView.bounds.origin
         guard newOrigin != lastContentOrigin else { return }
         lastContentOrigin = newOrigin
-        // 窗口缩放导致的内容钳位不是滚动操作，不应闪出滚动条。
-        guard scrollView.window?.inLiveResize != true else { return }
-        revealAndScheduleHide()
+        // Layout, focus restoration and programmatic scrolling also change bounds.
+        // Only native live-scroll notifications reveal the scroller.
+        // Keep tracking the origin without treating a card click as scrolling.
     }
 
     private func revealAndScheduleHide() {
@@ -1086,7 +1086,7 @@ private final class SeqraScrollActivityController {
 }
 
 /// 无轨道、细圆角的原生滚动滑块，纵向与横向共用同一绘制逻辑。
-private final class SeqraLightScroller: NSScroller {
+final class SeqraLightScroller: NSScroller {
     override var isOpaque: Bool { false }
     private(set) var isActivityVisible = false
 
@@ -1103,6 +1103,7 @@ private final class SeqraLightScroller: NSScroller {
     func setActivityVisible(_ visible: Bool, animated: Bool) {
         guard isActivityVisible != visible else { return }
         isActivityVisible = visible
+        needsDisplay = true
         let targetAlpha: CGFloat = visible ? 1 : 0
         let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
@@ -1122,6 +1123,7 @@ private final class SeqraLightScroller: NSScroller {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard isActivityVisible else { return }
         let knob = rect(for: .knob)
         guard !knob.isEmpty else { return }
 

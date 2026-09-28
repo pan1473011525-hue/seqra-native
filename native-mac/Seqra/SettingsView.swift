@@ -737,8 +737,9 @@ struct SettingsView: View {
         return parts[0] == 172 && (16...31).contains(parts[1])
     }
 
-    private func startServer() {
-        guard !isServerRunning, !isStartingServer else { return }
+    private func startServer(completion: (@MainActor @Sendable (Bool) -> Void)? = nil) {
+        guard !isServerRunning else { completion?(true); return }
+        guard !isStartingServer else { return }
         isStartingServer = true
         syncServerStatus = "正在启动同步服务…"
         syncServerStatusColor = .orange
@@ -749,7 +750,7 @@ struct SettingsView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             let task = Process()
             task.executableURL = URL(fileURLWithPath: nodePath)
-            task.arguments = ["src/index.js"]
+            task.arguments = [URL(fileURLWithPath: serverDir).appendingPathComponent("src/index.js").path]
             task.currentDirectoryURL = URL(fileURLWithPath: serverDir)
             task.environment = [
                 "PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
@@ -771,6 +772,7 @@ struct SettingsView: View {
                         self.syncServerStatus = "服务已启动：\(self.resolvedServerURL)"
                         self.syncServerStatusColor = .green
                         self.syncMessage = "同步服务已运行：\(self.resolvedServerURL)/health"
+                        completion?(true)
                     } else {
                         task.waitUntilExit()
                         let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -778,7 +780,8 @@ struct SettingsView: View {
                         let short = output.components(separatedBy: "\n").prefix(5).joined(separator: " ")
                         self.syncServerStatus = "启动失败: \(short)"
                         self.syncServerStatusColor = .red
-                        self.syncMessage = "服务启动失败。请确认 server/ 目录已执行 npm install。"
+                        self.syncMessage = "内置同步服务启动失败，请重新安装完整版本后重试。"
+                        completion?(false)
                     }
                 }
             } catch {
@@ -787,6 +790,7 @@ struct SettingsView: View {
                     self.syncServerStatus = "启动失败: \(error.localizedDescription)"
                     self.syncServerStatusColor = .red
                     self.syncMessage = "同步服务启动失败。请确认 App 内置服务资源完整，或开发目录 server/ 已安装依赖。"
+                    completion?(false)
                 }
             }
         }
@@ -911,22 +915,26 @@ struct SettingsView: View {
     private func ensureServerThenPair() {
         _ = ensureServerURL()
         if !isServerRunning {
-            startServer()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
-                self.checkServerAndPair()
+            startServer { started in
+                if started { self.checkServerAndPair(retries: 12) }
             }
         } else {
             checkServerAndPair()
         }
     }
 
-    private func checkServerAndPair() {
+    private func checkServerAndPair(retries: Int = 0) {
         let url = desktopServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
         isCheckingSyncServer = true
         Task {
-            let result = await service.checkHealth()
+            var result = await service.checkHealth()
+            for _ in 0..<retries {
+                if case .reachable = result.status { break }
+                try? await Task.sleep(for: .milliseconds(250))
+                result = await service.checkHealth()
+            }
             await MainActor.run {
                 isCheckingSyncServer = false
                 if case .reachable = result.status {

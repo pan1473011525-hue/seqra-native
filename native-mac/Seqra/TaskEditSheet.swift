@@ -626,6 +626,8 @@ struct SeqraCalendarPopover: View {
         }
         .padding(12)
         .frame(width: 288)
+        .background(SeqraTheme.cardBackground)
+        .preferredColorScheme(SeqraTheme.isDarkTheme ? .dark : .light)
         .onAppear {
             displayedMonth = monthStart(of: selection)
         }

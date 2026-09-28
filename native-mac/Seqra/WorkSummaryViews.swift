@@ -168,7 +168,9 @@ struct WorkSummaryPanel: View {
                 Spacer(minLength: 0)
                 Button("历史总结") { showHistory = true }.disabled(loading)
                 Button("复制") { copySummary(period: period, text: text) }.disabled(text.isEmpty)
-                Button("模型设置") { showSettings = true }
+                Button("生成本地摘要") { localSummary() }.disabled(loading)
+                if loading { Button("取消生成") { operation?.cancel() } }
+                else { Button("生成智能总结") { generate() }.buttonStyle(PrimaryButtonStyle()) }
             }.buttonStyle(SecondaryButtonStyle())
             Text(period).font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
             if loading { HStack { ProgressView().controlSize(.small); Text("正在整理工作总结…").font(.system(size: 12)) } }
@@ -186,12 +188,6 @@ struct WorkSummaryPanel: View {
                         .font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
                 }
             }.padding(28).frame(maxWidth: .infinity, minHeight: 330, alignment: .topLeading).glassSurface()
-            HStack {
-                Spacer()
-                Button("生成本地摘要") { localSummary() }.buttonStyle(SecondaryButtonStyle()).disabled(loading)
-                if loading { Button("取消生成") { operation?.cancel() }.buttonStyle(SecondaryButtonStyle()) }
-                else { Button(selectedID == nil ? "生成智能总结" : "重新生成智能总结") { generate() }.buttonStyle(PrimaryButtonStyle()) }
-            }.padding(.top, 20)
         }
         .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
         .onAppear { restore() }

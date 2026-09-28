@@ -16,9 +16,12 @@ struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: Vi
                 .frame(maxHeight: .infinity).clipped()
                 .background(.ultraThinMaterial)
                 .background(SeqraTheme.sidebarBackground)
+                .contentShape(Rectangle())
+                .zIndex(1)
             Rectangle().fill(SeqraTheme.divider.opacity(0.5)).frame(width: 0.5)
             workspace.id(theme.presetID)
                 .frame(maxWidth: .infinity, maxHeight: .infinity).clipped()
+                .contentShape(Rectangle())
         }
         .background(SeqraTheme.appBackground)
     }

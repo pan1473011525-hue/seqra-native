@@ -98,7 +98,7 @@ struct TodayPage: View {
             Button { datePickerOpen = true } label: {
                 LucideLabel(dayNavigationText, symbol: "calendar", iconSize: 14)
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(SeqraTheme.textSecondary)
+                    .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
                     .frame(minWidth: 264, minHeight: 32)
             }.buttonStyle(.plain)
                 .popover(isPresented: $datePickerOpen) {

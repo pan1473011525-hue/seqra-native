@@ -22,7 +22,7 @@ extension View {
                 .fill(SeqraTheme.cardBackground.opacity(0.82))
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(SeqraTheme.cardBorder, lineWidth: 0.8))
+                    .strokeBorder(SeqraTheme.isDarkTheme ? .clear : SeqraTheme.cardBorder, lineWidth: 0.8))
                 .shadow(color: Color.black.opacity(SeqraTheme.isDarkTheme ? 0.12 : 0.055), radius: 16, y: 6)
         }
     }
@@ -98,14 +98,15 @@ struct GlassFocusCard: View {
         }
         .padding(24).frame(maxWidth: .infinity).frame(height: 216)
         .glassSurface()
-        .offset(y: hovered && !SeqraMotion.isReduced ? -2 : 0)
+        .brightness(hovered ? 0.008 : 0)
         .contentShape(RoundedRectangle(cornerRadius: 24))
         .onTapGesture(perform: onSelect)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(task.title)
         .accessibilityAction(named: "查看详情", onSelect)
         .accessibilityAddTraits(.isButton)
-        .focusable()
+        .focusable(interactions: .activate)
+        .focusEffectDisabled()
         .onKeyPress(.return) { onSelect(); return .handled }
         .onHover { hovered = $0 }
         .animation(SeqraMotion.hover, value: hovered)
@@ -144,8 +145,9 @@ struct GlassTaskPresentation: ViewModifier {
         GeometryReader { proxy in
             ZStack {
                 content
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .transaction { $0.animation = nil }
                     .blur(radius: expanded || sheetDepth > 0 ? 28 : 0)
-                    .disabled(presented != nil)
                     .allowsHitTesting(presented == nil)
                     .accessibilityHidden(presented != nil)
                 if sheetDepth > 0 && presented == nil {
@@ -178,6 +180,8 @@ struct GlassTaskPresentation: ViewModifier {
                     .onExitCommand { if store.noteDrafts[live.id] == nil { close() } }
                 }
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
             .coordinateSpace(name: "glass-window")
             .onReceive(NotificationCenter.default.publisher(for: .glassSheetVisibility)) { notification in
                 withAnimation(.easeOut(duration: 0.16)) { sheetDepth = max(0, sheetDepth + (notification.object as? Int ?? 0)) }
@@ -280,6 +284,7 @@ extension Notification.Name { static let glassSheetVisibility = Notification.Nam
 struct GlassSheetSurface: ViewModifier {
     func body(content: Content) -> some View {
         content
+            .background(SeqraTheme.cardBackground.opacity(0.9))
             .background(.ultraThinMaterial)
             .onAppear { NotificationCenter.default.post(name: .glassSheetVisibility, object: 1) }
             .onDisappear { NotificationCenter.default.post(name: .glassSheetVisibility, object: -1) }

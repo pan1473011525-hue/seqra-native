@@ -103,6 +103,7 @@ enum CoreReliabilityTests {
         try await verifySummaryAPI()
         try verifyProgressAutomation()
         try verifyBranchColorPreferences()
+        try verifyVerticalStepTargets()
         try await verifyInlineNoteUI()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-tests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -204,6 +205,11 @@ enum CoreReliabilityTests {
         window.setFrameOrigin(NSPoint(x: -50000, y: -50000))
         _ = delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
         try check(NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }, "off-screen main returns to a display")
+        // SwiftUI may finish creating its launch scene while the async tests run.
+        // Exclude that test-process scene when exercising the missing-window case.
+        let launchWindows = NSApp.windows.filter { $0 !== window && $0.identifier?.rawValue == "seqra-main" }
+        launchWindows.forEach { $0.identifier = nil; $0.orderOut(nil) }
+        defer { launchWindows.forEach { $0.identifier = NSUserInterfaceItemIdentifier("seqra-main") } }
         window.identifier = nil; window.orderOut(nil)
         SeqraWindowRegistry.createMainWindow = nil
         try check(delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false), "missing registry allows system fallback")
@@ -574,6 +580,26 @@ enum CoreReliabilityTests {
         reportWindow.close()
     }
 
+    static func verifyVerticalStepTargets() throws {
+        let ids = (0..<4).map { _ in UUID() }
+        // Variable-height rows: do not infer ordering from a fixed 30-point height.
+        let frames = Dictionary(uniqueKeysWithValues: zip(ids, [
+            CGRect(x: 0, y: 0, width: 280, height: 30),
+            CGRect(x: 0, y: 38, width: 280, height: 46),
+            CGRect(x: 0, y: 92, width: 280, height: 30),
+            CGRect(x: 0, y: 130, width: 280, height: 30)]))
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 0), frames: frames) == nil,
+            "horizontal-only step drag does not reorder")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 100), frames: frames) == .init(stepID: ids[2], placement: .after),
+            "downward step drag crosses variable-height row centers")
+        try check(StepVerticalDrag.destination(.init(id: ids[3], translation: -100), frames: frames) == .init(stepID: ids[1], placement: .before),
+            "upward step drag inserts before target")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 900), frames: frames) == .init(stepID: ids[3], placement: .after),
+            "step drag beyond bottom stays within its parent")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: -900), frames: frames) == nil,
+            "drag above first step leaves ordering unchanged")
+    }
+
     static func verifyBranchColorPreferences() throws {
         let first = UUID(), second = UUID()
         let suiteName = "seqra-color-tests-" + UUID().uuidString
@@ -595,7 +621,10 @@ enum CoreReliabilityTests {
         let state = AppState()
         let host = NSHostingView(rootView: AppShell(
             sidebar: { Text("Sidebar") },
-            workspace: { Text("Workspace") },
+            workspace: {
+                ScrollView { VStack { ForEach(0..<50) { Text("Background row \($0)").frame(height: 36) } }.frame(maxWidth: .infinity) }
+                    .seqraPlainScroll()
+            },
             contextPanel: { PanelPresenceProbe() }
         ).modifier(GlassTaskPresentation())
             .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
@@ -611,7 +640,23 @@ enum CoreReliabilityTests {
         }
         try await Task.sleep(for: .milliseconds(200))
         try check(probe(in: host, id: "seqra-test-context-panel") == nil, "right context sidebar is removed")
+        func scroll(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scroll(in: $0) }.first
+        }
+        guard let backgroundScroll = scroll(in: host) else { throw NSError(domain: "Background scroll missing", code: 1) }
+        backgroundScroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
+        backgroundScroll.reflectScrolledClipView(backgroundScroll.contentView)
+        SeqraScrollAppearance.apply(to: window)
+        let backgroundBounds = backgroundScroll.contentView.bounds
         state.selectTask(task)
+        for _ in 0..<8 {
+            try await Task.sleep(for: .milliseconds(60))
+            try check(backgroundScroll.contentView.bounds == backgroundBounds,
+                "card flip leaves background scroll bounds unchanged")
+            try check((backgroundScroll.verticalScroller as? SeqraLightScroller)?.isActivityVisible == false,
+                "card flip does not reveal background scrollbar")
+        }
         for width in [1040.0, 1248.0, 1600.0, 1040.0] {
             window.setContentSize(NSSize(width: width, height: 620))
             try await Task.sleep(for: .milliseconds(600))

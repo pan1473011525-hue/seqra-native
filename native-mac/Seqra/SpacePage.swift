@@ -462,6 +462,7 @@ struct SpacePage: View {
             }
             .background(
                 CanvasInputMonitor(
+                    isEnabled: appState.selectedTask == nil,
                     onPan: { delta in
                         canvasOffset.width += delta.width
                         canvasOffset.height += delta.height
@@ -525,9 +526,10 @@ struct SpacePage: View {
                 .animation(.easeOut(duration: 0.22), value: store.tasks)
 
             }
-            // 以完整中部工作区作为无限坐标系的可视裁剪窗口；内容本身可以移出窗口。
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            // Visual clipping and hit testing share the same viewport, including offscreen cards.
+            .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)
             .clipped()
+            .contentShape(Rectangle())
             .simultaneousGesture(
                 MagnifyGesture()
                     .onChanged { value in
@@ -1984,6 +1986,7 @@ private struct CanvasMiddleMousePanHandler: NSViewRepresentable {
 /// 仅在画布宿主存在时注册的本地输入处理器。它不会安装在侧栏、列表或详情面板中。
 /// 只接管画布相机操作；撤回/重做等全局快捷键始终向下传递。
 private struct CanvasInputMonitor: NSViewRepresentable {
+    let isEnabled: Bool
     let onPan: (CGSize) -> Void
     let onZoomIn: () -> Void
     let onZoomOut: () -> Void
@@ -1996,6 +1999,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
+        context.coordinator.isEnabled = isEnabled
         context.coordinator.onPan = onPan
         context.coordinator.onZoomIn = onZoomIn
         context.coordinator.onZoomOut = onZoomOut
@@ -2011,6 +2015,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
+        var isEnabled = true
         var onPan: ((CGSize) -> Void)?
         var onZoomIn: (() -> Void)?
         var onZoomOut: (() -> Void)?
@@ -2039,7 +2044,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
         }
 
         private func handle(_ event: NSEvent) -> NSEvent? {
-            guard let view, let window = view.window, event.window === window else { return event }
+            guard isEnabled, let view, let window = view.window, event.window === window else { return event }
 
             // 键盘快捷键在画布视图内即生效，不依赖键盘事件的鼠标坐标；滚动和
             // 中键仍严格要求指针位于画布，避免影响侧栏、列表和详情面板。
@@ -2092,7 +2097,7 @@ private struct CanvasInputMonitor: NSViewRepresentable {
 
         private func isPointerInsideCanvas(_ event: NSEvent, view: NSView) -> Bool {
             let location = view.convert(event.locationInWindow, from: nil)
-            return view.bounds.contains(location)
+            return view.visibleRect.contains(location)
         }
     }
 }

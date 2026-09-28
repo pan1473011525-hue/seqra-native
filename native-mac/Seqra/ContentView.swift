@@ -11,5 +11,6 @@ struct ContentView: View {
             // Observe the published palette so a theme refresh preserves route,
             // sheet and scroll state instead of recreating the entire subtree.
             .tint(theme.glassPalette.accent)
+            .preferredColorScheme(theme.glassPalette.isDark ? .dark : .light)
     }
 }
