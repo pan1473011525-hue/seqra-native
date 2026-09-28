@@ -41,6 +41,8 @@ struct SpacePage: View {
     @State private var isCreatingSpace = false
     @State private var editingSpace: ProjectRecord?
     @State private var deletingSpace: ProjectRecord?
+    @State private var coloringModule: SpaceModuleRecord?
+    @AppStorage(BranchColorPreferences.key) private var branchColors = "{}"
     @State private var renamingModule: SpaceModuleRecord?
     @State private var moduleNameDraft = ""
     @State private var deletingModule: SpaceModuleRecord?
@@ -82,7 +84,7 @@ struct SpacePage: View {
                 overviewView
             }
         }
-        .background(viewMode == .canvas && selectedSpace != nil ? CanvasTheme.appBackground : SeqraTheme.appBackground)
+        .background(SeqraTheme.appBackground)
         .onAppear {
             #if DEBUG
             let arguments = ProcessInfo.processInfo.arguments
@@ -682,10 +684,50 @@ struct SpacePage: View {
         }
     }
 
+    private func branchColor(_ module: SpaceModuleRecord, index: Int) -> Color {
+        (BranchColorPreferences.selection(for: module.id, in: branchColors)
+            ?? BranchColorPreset.allCases[index % BranchColorPreset.allCases.count]).color
+    }
+
+    private func branchColorPresented(_ module: SpaceModuleRecord) -> Binding<Bool> {
+        Binding(get: { coloringModule?.id == module.id }, set: { if !$0 && coloringModule?.id == module.id { coloringModule = nil } })
+    }
+
+    private func branchColorPicker(_ module: SpaceModuleRecord) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("分支颜色").font(.system(size: 15, weight: .semibold))
+            Text(module.name).font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary).lineLimit(1)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                ForEach(BranchColorPreset.allCases) { preset in
+                    let selected = BranchColorPreferences.selection(for: module.id, in: branchColors) == preset
+                    Button {
+                        branchColors = BranchColorPreferences.setting(preset, for: module.id, in: branchColors)
+                    } label: {
+                        VStack(spacing: 6) {
+                            Circle().fill(preset.color.opacity(0.16))
+                                .overlay(Circle().strokeBorder(preset.color.opacity(selected ? 1 : 0.4), lineWidth: selected ? 2 : 1))
+                                .overlay {
+                                    if selected { LucideIcon(symbol: "checkmark", size: 14).foregroundStyle(preset.color) }
+                                }.frame(width: 32, height: 32)
+                            Text(preset.title).font(.system(size: 12)).foregroundStyle(SeqraTheme.textPrimary)
+                        }.frame(maxWidth: .infinity).padding(.vertical, 4).contentShape(Rectangle())
+                    }.buttonStyle(.plain).accessibilityLabel(preset.title)
+                        .accessibilityValue(selected ? "已选择" : "未选择")
+                }
+            }
+            Divider()
+            Button("恢复自动配色") {
+                branchColors = BranchColorPreferences.setting(nil, for: module.id, in: branchColors)
+            }.buttonStyle(QuietActionButtonStyle())
+        }.padding(20).frame(width: 288)
+            .foregroundStyle(SeqraTheme.textPrimary).background(SeqraTheme.cardBackground)
+            .environment(\.colorScheme, CanvasTheme.isDarkTheme ? .dark : .light)
+    }
+
     // MARK: - 分支列
 
     private func branchColumn(space: ProjectRecord, module: SpaceModuleRecord, index: Int) -> some View {
-        let color = CanvasTheme.branchHeaderColor(at: index)
+        let color = branchColor(module, index: index)
         let tasks = tasksFor(module)
         let done = tasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: module.id)
@@ -696,6 +738,9 @@ struct SpacePage: View {
                 name: module.name,
                 progressText: "\(done)/\(tasks.count) 完成"
             ) {
+                Button("分支颜色…") {
+                    DispatchQueue.main.async { coloringModule = module }
+                }
                 Button("重命名分支") {
                     moduleNameDraft = module.name
                     renamingModule = module
@@ -703,6 +748,7 @@ struct SpacePage: View {
                 Divider()
                 Button("删除分支", role: .destructive) { deletingModule = module }
             }
+            .popover(isPresented: branchColorPresented(module), arrowEdge: .trailing) { branchColorPicker(module) }
 
             ForEach(tasks) { task in
                 taskCard(task)
@@ -806,8 +852,8 @@ struct SpacePage: View {
         }
         .padding(.horizontal, canvasValue(12))
         .padding(.vertical, canvasValue(10))
+        .background(color.opacity(CanvasTheme.isDarkTheme ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
         .background(CanvasTheme.cardBackground, in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
-        .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
         .overlay(
             RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
                 .strokeBorder(color.opacity(0.32), lineWidth: 1)
@@ -896,6 +942,7 @@ struct SpacePage: View {
                 RoundedRectangle(cornerRadius: canvasValue(10))
                     .strokeBorder(isSelected ? CanvasTheme.accent.opacity(0.4) : CanvasTheme.cardBorder, lineWidth: 1)
             )
+            .shadow(color: Color.black.opacity(CanvasTheme.isDarkTheme ? 0.14 : 0.045), radius: 5, y: 2)
             .contentShape(RoundedRectangle(cornerRadius: canvasValue(10)))
             .animation(SeqraMotion.selection, value: isSelected)
             .animation(SeqraMotion.completion, value: task.status)
@@ -1046,7 +1093,7 @@ struct SpacePage: View {
     }
 
     private func branchListSection(module: SpaceModuleRecord, index: Int) -> some View {
-        let color = SeqraTheme.branchHeaderColor(at: index)
+        let color = branchColor(module, index: index)
         let tasks = tasksFor(module)
         let done = tasks.filter { $0.status == .done }.count
         return VStack(alignment: .leading, spacing: 6) {
@@ -1064,6 +1111,9 @@ struct SpacePage: View {
                     .monospacedDigit()
                 Spacer()
                 Menu {
+                    Button("分支颜色…") {
+                        DispatchQueue.main.async { coloringModule = module }
+                    }
                     Button("重命名分支") {
                         moduleNameDraft = module.name
                         renamingModule = module
@@ -1079,6 +1129,7 @@ struct SpacePage: View {
                 .menuStyle(.borderlessButton)
                 .menuIndicator(.hidden)
                 .fixedSize()
+                .popover(isPresented: branchColorPresented(module), arrowEdge: .trailing) { branchColorPicker(module) }
             }
             .padding(.leading, 12)
 

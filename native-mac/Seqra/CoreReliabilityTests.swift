@@ -102,6 +102,7 @@ enum CoreReliabilityTests {
     static func suite() async throws {
         try await verifySummaryAPI()
         try verifyProgressAutomation()
+        try verifyBranchColorPreferences()
         try await verifyInlineNoteUI()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-tests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -571,6 +572,23 @@ enum CoreReliabilityTests {
         try check(reportEditor(reportHost)?.string == entry.saved.text, "data page loads sidebar selected history without generating")
         try check(state.requestedSummaryID == nil, "history selection consumed after opening")
         reportWindow.close()
+    }
+
+    static func verifyBranchColorPreferences() throws {
+        let first = UUID(), second = UUID()
+        let suiteName = "seqra-color-tests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var data = BranchColorPreferences.setting(.sage, for: first, in: "{}")
+        data = BranchColorPreferences.setting(.rose, for: second, in: data)
+        defaults.set(data, forKey: BranchColorPreferences.key)
+        let reloaded = UserDefaults(suiteName: suiteName)!.string(forKey: BranchColorPreferences.key)!
+        try check(BranchColorPreferences.selection(for: first, in: reloaded) == .sage, "branch color persists by stable identity")
+        try check(BranchColorPreferences.selection(for: second, in: reloaded) == .rose, "branch colors remain independent")
+        let reset = BranchColorPreferences.setting(nil, for: first, in: reloaded)
+        try check(BranchColorPreferences.selection(for: first, in: reset) == nil, "branch color resets to automatic")
+        try check(BranchColorPreferences.selection(for: second, in: reset) == .rose, "reset preserves other branch colors")
+        try check(BranchColorPreferences.selection(for: first, in: "invalid") == nil, "damaged color preferences fall back safely")
     }
 
     static func verifyContextPanel(store: PlannerStore, task: PlannerTask) async throws {

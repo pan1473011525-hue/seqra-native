@@ -1,5 +1,7 @@
 # Seqra macOS 2.8.0 UI 验收记录
 
+> 本文记录初版构建 280。同名安装包已更新为构建 281，画布配色改动及最新校验值见 [补充验收](../Seqra-2.8.0-Canvas-Colors/README.md)。
+
 日期：2026-09-28。分支：`codex/seqra-glass-ui`，版本：2.8.0 (280)，目标：Apple Silicon macOS。
 
 ## 实现依据

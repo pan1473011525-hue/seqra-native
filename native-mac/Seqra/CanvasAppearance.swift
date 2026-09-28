@@ -1,17 +1,12 @@
 import SwiftUI
 import AppKit
 
-/// Seqra 2.0 设计 Token（唯一标准：docs/seqra-2.0-macos-ui-spec.md §1）。
-///
-/// v2-14 起为 ThemeManager 兼容层：全部颜色 token 从
-/// `ThemeManager.shared.palette` 派生（accent + background + foreground 三元模型），
-/// 视图代码继续以 `SeqraTheme.xxx` 静态方式引用，零改动。
-/// 根视图观察 ThemeManager 的色板；切换主题不会重置导航或编辑状态。
-/// radius / spacing / 宽度常量为固定值，不随主题变化。
+/// Canvas geometry and compact controls retain their established dimensions.
+/// Colors share the 2.8 workspace palette so canvas/list switching keeps the same surface.
 @MainActor
 enum CanvasTheme {
     /// 当前色板（ThemeManager 单例）。
-    private static var palette: ThemePalette { ThemeManager.shared.palette }
+    private static var palette: ThemePalette { ThemeManager.shared.glassPalette }
 
     // MARK: - 2.0 Core Colors（spec §1.1 → v2-14 palette 派生）
 
@@ -281,5 +276,59 @@ struct CanvasSegmentedControl<Option: Identifiable & Hashable>: View {
             CanvasTheme.controlFill,
             in: RoundedRectangle(cornerRadius: CanvasTheme.radiusControl)
         )
+    }
+}
+
+/// Local presentation preferences, keyed by stable branch identity rather than position/name.
+/// Unknown or damaged values fall back to the automatic palette without touching task data.
+enum BranchColorPreset: String, CaseIterable, Identifiable {
+    case terracotta, wheat, sage, mist, mauve, rose
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .terracotta: return "陶橙"
+        case .wheat: return "麦金"
+        case .sage: return "苔绿"
+        case .mist: return "雾蓝"
+        case .mauve: return "灰紫"
+        case .rose: return "豆沙"
+        }
+    }
+    var lightHex: UInt32 {
+        switch self {
+        case .terracotta: return 0x9E4B2E
+        case .wheat: return 0x826323
+        case .sage: return 0x426D5D
+        case .mist: return 0x426A80
+        case .mauve: return 0x70607F
+        case .rose: return 0x935D69
+        }
+    }
+    var darkHex: UInt32 {
+        switch self {
+        case .terracotta: return 0xE5AA8D
+        case .wheat: return 0xD5BF84
+        case .sage: return 0x9BC5AE
+        case .mist: return 0x9DBED1
+        case .mauve: return 0xBEACD1
+        case .rose: return 0xD7A6B2
+        }
+    }
+    @MainActor var color: Color { Color.hex(CanvasTheme.isDarkTheme ? darkHex : lightHex) }
+}
+
+struct BranchColorPreferences {
+    static let key = "seqra.appearance.branchColors.v1"
+    static func selection(for id: UUID, in data: String) -> BranchColorPreset? {
+        values(in: data)[id.uuidString].flatMap(BranchColorPreset.init(rawValue:))
+    }
+    static func setting(_ preset: BranchColorPreset?, for id: UUID, in data: String) -> String {
+        var values = values(in: data)
+        values[id.uuidString] = preset?.rawValue
+        guard let encoded = try? JSONEncoder().encode(values) else { return data }
+        return String(decoding: encoded, as: UTF8.self)
+    }
+    private static func values(in data: String) -> [String: String] {
+        (try? JSONDecoder().decode([String: String].self, from: Data(data.utf8))) ?? [:]
     }
 }

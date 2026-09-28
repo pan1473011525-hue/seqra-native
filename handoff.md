@@ -1,5 +1,9 @@
 # Seqra / 序格 当前交接文档
 
+## 2026-09-28 — 2.8.0 构建 281 画布配色补充
+
+画布底色及卡片表面按最新要求改用新版共享色板；几何布局仍保留。分支更多菜单支持六种预设颜色，以分支 UUID 保存在本机外观偏好，列表标记同步显示。验收与更新后的校验值见 `docs/verification/Seqra-2.8.0-Canvas-Colors/README.md`。主项目同名 DMG 和 `Seqra-2.8.0/序格.app` 已更新为构建 281。
+
 ## 2026-09-28 — macOS 2.8.0 UI 重构验收版
 
 - 分支 `codex/seqra-glass-ui`，独立工作树 `~/.codex/worktrees/seqra-glass-ui/工作快速排期`，尚未合并 main。

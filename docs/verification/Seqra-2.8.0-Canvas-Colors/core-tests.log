@@ -1,0 +1,353 @@
+sandbox_extension_issue_file_to_process failed for /tmp/seqra-glass-build/Build/Products/Debug/Seqra.app: 1 (Operation not permitted)
+2026-09-28 11:06:22.922 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+2026-09-28 11:06:24.293 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+2026-09-28 11:06:24.300 Seqra[94685:9108155] Incremental task save failed; preserving database and reloading: Seqra.SQLitePlannerRepository.RepositoryError.stepFailed("parent failure")
+2026-09-28 11:06:24.302 Seqra[94685:9108155] Incremental task save failed; preserving database and reloading: Seqra.SQLitePlannerRepository.RepositoryError.stepFailed("parent failure")
+2026-09-28 11:06:24.310 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+2026-09-28 11:06:26.016 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+2026-09-28 11:06:26.017 Seqra[94685:9108155] Incremental task save failed; preserving database and reloading: Seqra.SQLitePlannerRepository.RepositoryError.stepFailed("injected write failure")
+2026-09-28 11:06:26.018 Seqra[94685:9108155] Incremental task save failed; preserving database and reloading: Seqra.SQLitePlannerRepository.RepositoryError.stepFailed("injected insert failure")
+2026-09-28 11:06:26.034 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+2026-09-28 11:06:26.038 Seqra[94685:9108155] [SQLiteMigration] user_version 0 → 6，迁移完成。
+PASS DeepSeek base URL joins correctly
+PASS compatible v1 path preserved
+PASS credentials are scoped to API endpoint
+PASS API key roundtrips through Keychain
+PASS API key can be removed without touching other endpoints
+PASS structured summary accepts valid source IDs
+PASS mock API generation returns traced summary
+PASS authentication failure gives actionable error
+PASS note edit does not duplicate completion activity
+PASS failed writes leave no phantom work activity
+PASS reopening is retained in activity history
+PASS historical snapshots are marked as uncertain
+PASS permanent task deletion removes its report activity
+PASS legacy draft migrated
+PASS migration is idempotent
+PASS editing a version preserves other history
+PASS history survives reopen
+PASS summary text edits use native text undo
+PASS undo autosaves selected history
+PASS summary text redo
+PASS long summary expands beyond viewport
+PASS summary has no nested scroll view
+PASS creation note does not start task
+PASS metadata edit does not start task
+PASS note edit starts planning
+PASS note and automatic status undo together
+PASS adding child starts planning
+PASS starting child advances parent and records time
+PASS child and parent undo atomically
+PASS all children complete still requires parent confirmation
+PASS reopening child does not regress parent
+PASS manual override blocks automation
+PASS manual override survives store reload
+PASS resume follows existing progress
+PASS completed parent stays complete
+PASS second task created
+PASS second child created
+PASS parent write failure preserves both in-memory states
+PASS parent write failure rolls child back in SQLite
+PASS note failure returns false for draft retention
+PASS concurrent metadata saved
+PASS note-only save preserves latest metadata
+PASS undo manual status restores automation preference
+PASS branch color persists by stable identity
+PASS branch colors remain independent
+PASS branch color resets to automatic
+PASS reset preserves other branch colors
+PASS damaged color preferences fall back safely
+PASS note UI fixture created
+PASS note defaults to read-only preview
+PASS double click activates same note surface
+PASS editing preserves note frame and font
+PASS retained note draft reopens in text editor
+PASS multiline editor updates draft without saving
+PASS interface undo edits active note draft
+PASS interface redo restores active note draft
+PASS leaving note editor saves multiline draft
+PASS inline note save starts planning
+PASS Escape cancels draft and preserves saved note
+PASS Command Return saves inline note
+PASS normal task save succeeds
+PASS failed edit reports false
+PASS failed edit leaves persisted task unchanged
+PASS failed edit preserves model and undo history, reports error
+PASS failed task update rolls revision back
+PASS retry commits draft
+PASS failed create leaves no phantom task
+PASS manual SQLite backup created
+PASS restore retains pre-restore safety backup
+PASS restored database contains original task
+PASS backup restores space and branch
+PASS backup restores child relation and workspace
+PASS backup restores local folder and daily placement
+PASS restored data readable through new SQLite connection
+PASS corrupt database enters explicit startup failure
+PASS startup failure preserves source database
+PASS legitimate legacy migration retains backup
+PASS existing SQLite is not blocked by obsolete legacy corruption
+PASS context fixture parent
+PASS context fixture completed child
+PASS ready filter requires all child tasks complete
+PASS context fixture todo
+PASS planning filter includes unstarted task
+PASS stale filter includes 14 day inactivity
+PASS recent activity excluded from stale filter
+PASS carryover filter uses selected period start
+PASS deadline filter matches exact date and excludes child tasks
+PASS sidebar date filtering respects cycle status
+PASS period navigation clears stale day filter
+PASS closing task detail preserves review filter
+PASS repeated step toggles preserve final state
+PASS repeated step toggles persist final state
+PASS step toggle undo
+PASS step toggle redo
+STEP_TOGGLE_SAVE_MS me2026-09-28 11:06:30.347 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.357 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.366 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.372 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.377 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.381 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.388 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.393 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.398 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.405 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.410 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.415 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.421 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.426 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.430 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.435 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.438 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.441 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.445 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.449 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.454 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.457 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.461 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.464 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.467 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.471 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.474 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.478 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.481 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.486 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.490 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.493 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.496 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.499 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.503 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.507 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.510 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.514 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.520 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.523 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.527 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.530 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.534 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.537 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.540 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.543 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.547 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.550 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.554 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.557 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.560 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.563 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.567 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.570 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.573 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.576 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.580 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.583 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.587 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.590 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.594 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.597 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.600 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.605 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.608 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.611 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.615 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.620 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.623 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.627 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.630 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.634 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.637 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.640 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.644 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.647 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.651 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.657 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.660 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.664 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.668 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.671 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.675 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.679 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.682 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.687 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.691 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.694 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.698 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.703 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.707 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.711 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.714 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.720 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.723 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.727 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.731 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.735 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.738 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.742 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.748 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.748 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.748 Seqra[94685:9108155] [SeqraWindow] Reopen number=17865 visible=1
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+2026-09-28 11:06:30.753 Seqra[94685:9108155] [SeqraWindow] No registered main window; requesting scene
+an=1.09 max=1.22 count=40
+PASS context fits minimum width: today
+PASS context fits minimum width: cycle
+PASS context fits minimum width: task
+PASS context fits minimum width: data
+PASS opening sidebar history navigates to matching period and version
+PASS data page loads sidebar selected history without generating
+PASS history selection consumed after opening
+PASS right context sidebar is removed
+PASS detail keeps 720 by 400 size at window width 1040.0
+PASS detail stays centered in entire window at width 1040.0
+PASS detail keeps 720 by 400 size at window width 1248.0
+PASS detail stays centered in entire window at width 1248.0
+PASS detail keeps 720 by 400 size at window width 1600.0
+PASS detail stays centered in entire window at width 1600.0
+PASS detail keeps 720 by 400 size at window width 1040.0
+PASS detail stays centered in entire window at width 1040.0
+PASS closing detail removes the overlay
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS close/reopen cycle
+PASS visible auxiliary does not block main reopen
+PASS minimized main is restored
+PASS off-screen main returns to a display
+PASS missing registry allows system fallback
+PASS missing main requests one scene without duplicate reopen requests
+SEQRA_MAC_CORE_TESTS_PASSED
