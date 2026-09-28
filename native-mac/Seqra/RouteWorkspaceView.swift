@@ -36,6 +36,7 @@ struct RouteWorkspaceView: View {
             }
         )
         .modifier(GlassTaskPresentation())
+        .modifier(GlassPairingPresentation())
         .ignoresSafeArea(.container, edges: .top)
         .sheet(item: $appState.editingTask) { task in
             TaskEditSheet(task: task)

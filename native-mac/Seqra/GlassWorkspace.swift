@@ -220,9 +220,10 @@ struct GlassTaskPresentation: ViewModifier {
 
 /// Store the existing responder and restore it after the temporary detail surface closes.
 private struct CardFocusRestoration: NSViewRepresentable {
+    var identifier = "seqra-task-detail-card"
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        view.identifier = NSUserInterfaceItemIdentifier("seqra-task-detail-card")
+        view.identifier = NSUserInterfaceItemIdentifier(identifier)
         DispatchQueue.main.async {
             context.coordinator.window = view.window
             context.coordinator.responder = view.window?.firstResponder
@@ -288,5 +289,133 @@ struct GlassSheetSurface: ViewModifier {
             .background(.ultraThinMaterial)
             .onAppear { NotificationCenter.default.post(name: .glassSheetVisibility, object: 1) }
             .onDisappear { NotificationCenter.default.post(name: .glassSheetVisibility, object: -1) }
+    }
+}
+
+
+struct PairingPresentation: Identifiable {
+    let id = UUID()
+    let image: NSImage
+    let expiresAt: Date?
+
+    static func expirationDate(_ value: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: value) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: value)
+    }
+
+    func remainingSeconds(at date: Date) -> Int? {
+        expiresAt.map { max(0, Int(ceil($0.timeIntervalSince(date)))) }
+    }
+}
+
+/// Penpot board 31: a 500 × 530 card centered in the whole application window.
+struct GlassPairingPresentation: ViewModifier {
+    @EnvironmentObject private var appState: AppState
+
+    func body(content: Content) -> some View {
+        GeometryReader { proxy in
+            ZStack {
+                content
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .transaction { $0.animation = nil }
+                    .blur(radius: appState.pairingPresentation == nil ? 0 : 28)
+                    .allowsHitTesting(appState.pairingPresentation == nil)
+                    .accessibilityHidden(appState.pairingPresentation != nil)
+                if let presentation = appState.pairingPresentation {
+                    SeqraTheme.appBackground.opacity(0.70)
+                        .contentShape(Rectangle()).onTapGesture { dismiss() }
+                    pairingCard(presentation)
+                        .background(CardFocusRestoration(identifier: "seqra-pairing-card"))
+                        .accessibilityAddTraits(.isModal)
+                        .focusSection()
+                        .onExitCommand { dismiss() }
+                        .transition(.opacity.combined(with: .scale(scale: SeqraMotion.isReduced ? 1 : 0.97)))
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .animation(.easeOut(duration: SeqraMotion.isReduced ? 0.1 : 0.2), value: appState.pairingPresentation != nil)
+        }
+    }
+
+    private func dismiss() {
+        appState.pairingPresentation = nil
+        appState.pairingError = ""
+    }
+
+    private func pairingCard(_ presentation: PairingPresentation) -> some View {
+        ZStack(alignment: .top) {
+            HStack {
+                Text("连接手机").font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(SeqraTheme.textPrimary)
+                Spacer()
+                Button(action: dismiss) {
+                    LucideIcon(symbol: "xmark", size: 13)
+                        .foregroundStyle(SeqraTheme.textSecondary)
+                        .frame(width: 32, height: 32)
+                        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+                        .contentShape(RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("关闭连接手机")
+                .keyboardShortcut(.cancelAction)
+            }.padding(.horizontal, 28).padding(.top, 20)
+
+            Text("用手机端扫描配对码")
+                .font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
+                .padding(.top, 76)
+
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let remaining = presentation.remainingSeconds(at: context.date)
+                VStack(spacing: 24) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 18).fill(Color.white)
+                        if remaining == 0 {
+                            VStack(spacing: 12) {
+                                LucideIcon(symbol: "arrow.clockwise", size: 28)
+                                Text("配对码已过期").font(.system(size: 13, weight: .medium))
+                            }.foregroundStyle(Color(white: 0.4))
+                        } else {
+                            Image(nsImage: presentation.image).resizable().interpolation(.none)
+                                .scaledToFit().padding(10)
+                                .accessibilityLabel("手机配对二维码")
+                        }
+                    }.frame(width: 208, height: 208)
+                    Text(expiryText(remaining)).font(.system(size: 11)).monospacedDigit()
+                        .foregroundStyle(SeqraTheme.textTertiary)
+                }
+            }.padding(.top, 132)
+
+            Text("保持手机与 Mac 连接同一局域网")
+                .font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
+                .padding(.top, 402)
+
+            if !appState.pairingError.isEmpty {
+                Text(appState.pairingError).font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.danger).lineLimit(2)
+                    .frame(width: 440).padding(.top, 426)
+            }
+            Button {
+                appState.pairingRegenerationRequest += 1
+            } label: {
+                Text(appState.pairingIsGenerating ? "正在生成…" : "重新生成")
+                    .frame(width: 128)
+            }.buttonStyle(PrimaryButtonStyle())
+                .disabled(appState.pairingIsGenerating)
+                .padding(.top, 458)
+        }
+        .frame(width: 500, height: 530, alignment: .top)
+        .glassSurface(radius: 28)
+        .compositingGroup()
+        .shadow(color: .black.opacity(SeqraTheme.isDarkTheme ? 0.22 : 0.12), radius: 32, y: 16)
+    }
+
+    private func expiryText(_ remaining: Int?) -> String {
+        guard let remaining else { return "配对码有有效期；到期后可重新生成" }
+        if remaining == 0 { return "请重新生成配对码后扫描" }
+        return String(format: "有效期剩余 %d:%02d · 到期后可重新生成", remaining / 60, remaining % 60)
     }
 }

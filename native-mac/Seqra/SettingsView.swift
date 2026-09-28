@@ -29,6 +29,7 @@ private struct LocalLanAddress: Equatable {
 /// 数据与备份 / 手机同步 / 关于。已删除 1.x 失效项（任务密度、默认视图、默认排序、
 /// 旧外观系统等）；分组卡片 + 11 semibold secondary 组标题 + 统一行高。
 struct SettingsView: View {
+    @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var store: PlannerStore
 
@@ -50,11 +51,7 @@ struct SettingsView: View {
     @State private var syncServerStatus = ""
     @State private var syncServerStatusColor: Color = SeqraTheme.secondaryText
     @State private var isCheckingSyncServer = false
-    @State private var pairingCode = ""
-    @State private var pairingExpiresAt = ""
     @State private var qrPayload = ""
-    @State private var qrImage: NSImage?
-    @State private var showQRPopover = false
     @State private var pairedDevices: [ServerDeviceDTO] = []
     @State private var syncMessage = ""
     @State private var isSyncing = false
@@ -227,14 +224,13 @@ struct SettingsView: View {
         .tint(SeqraTheme.accent)
         .onAppear {
             detectNetwork()
+            #if DEBUG
+            if isPairingQAMode { category = .sync; generatePairing() }
+            #endif
             launchAtLogin = AppSettings.launchAtLoginToggleValue
             launchAtLoginMessage = AppSettings.launchAtLoginStatusText
         }
-        .overlay {
-            if showQRPopover {
-                qrPopover
-            }
-        }
+        .onChange(of: appState.pairingRegenerationRequest) { _, _ in generatePairing() }
     }
 
     private var mobileSyncSection: some View {
@@ -295,7 +291,7 @@ struct SettingsView: View {
                         .font(.caption)
                 }
                 .buttonStyle(SettingsActionButtonStyle(isPrimary: true))
-                .disabled(isStartingServer || localLanAddress == nil)
+                .disabled(isStartingServer || appState.pairingIsGenerating || localLanAddress == nil)
                 .fixedSize()
             }
 
@@ -444,7 +440,7 @@ struct SettingsView: View {
 
     private var pairingDetail: String {
         if !qrPayload.isEmpty {
-            return "配对码: \(pairingCode)，有效期至 \(pairingExpiresAt)。"
+            return "已生成配对码，可在连接手机窗口中扫描；到期后请重新生成。"
         }
         return "点击生成后，用 iPhone 扫码完成配对。"
     }
@@ -480,57 +476,6 @@ struct SettingsView: View {
         #else
         false
         #endif
-    }
-
-    // MARK: - QR Popover
-
-    @ViewBuilder
-    private var qrPopover: some View {
-        if let qrImage {
-            ZStack {
-                Color.black.opacity(0.35)
-                    .onTapGesture { showQRPopover = false }
-
-                VStack(spacing: 16) {
-                    Text("扫描二维码配对")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(SeqraTheme.textPrimary)
-
-                    Image(nsImage: qrImage)
-                        .resizable()
-                        .interpolation(.none)
-                        .scaledToFit()
-                        .frame(width: 200, height: 200)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-
-                    Text(pairingCode)
-                        .font(.title2.monospaced().weight(.bold))
-                        .foregroundStyle(SeqraTheme.accent)
-
-                    Text("有效期至 \(pairingExpiresAt)")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-
-                    Text("用 iPhone 扫描此二维码即可完成配对。")
-                        .font(.system(size: 11))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-
-                    Button {
-                        NSPasteboard.general.clearContents()
-                        NSPasteboard.general.setString(qrPayload, forType: .string)
-                    } label: {
-                        LucideLabel("复制二维码内容", symbol: "doc.on.doc")
-                            .font(.caption)
-                    }
-                    .buttonStyle(SettingsActionButtonStyle())
-                }
-                .padding(28)
-                .background(SeqraTheme.panelBackground, in: RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).stroke(SeqraTheme.controlStroke, lineWidth: 1))
-                .shadow(color: .black.opacity(0.2), radius: 24, y: 8)
-                .frame(maxWidth: 320)
-            }
-        }
     }
 
     // MARK: - Shared components
@@ -913,6 +858,9 @@ struct SettingsView: View {
     }
 
     private func ensureServerThenPair() {
+        #if DEBUG
+        if isPairingQAMode { generatePairing(); return }
+        #endif
         _ = ensureServerURL()
         if !isServerRunning {
             startServer { started in
@@ -954,30 +902,59 @@ struct SettingsView: View {
     }
 
     private func generatePairing() {
+        guard !appState.pairingIsGenerating else { return }
+        #if DEBUG
+        if isPairingQAMode {
+            let expiry = Date().addingTimeInterval(ProcessInfo.processInfo.arguments.contains("--seqra-pairing-expired") && appState.pairingPresentation == nil ? -1 : 120)
+            // Deliberately not a valid pairing credential; this fixture never contacts a server.
+            let payload: [String: Any] = ["app": "Seqra", "type": "seqra-pairing", "version": 3,
+                "server": "https://192.0.2.1:3101", "pairingCode": "000000",
+                "security": ["requestSigning": "p256-ecdsa-sha256", "transport": "tls-certificate-pinning",
+                    "certificateSHA256": String(repeating: "A", count: 44), "publicKeyFormats": ["p256-raw", "spki-der"]],
+                "expiresAt": ISO8601DateFormatter().string(from: expiry),
+                "qa": "Not a valid pairing credential / " + UUID().uuidString]
+            let encoded = (try? JSONSerialization.data(withJSONObject: payload)).flatMap { String(data: $0, encoding: .utf8) } ?? "Seqra UI QA"
+            if let image = Self.generateQRImage(from: encoded) {
+                appState.pairingPresentation = PairingPresentation(image: image, expiresAt: expiry)
+            }
+            return
+        }
+        #endif
         let lanURL = resolvedServerURL
-        let url = desktopServerURL
         guard !lanURL.isEmpty else { return }
+        let priorID = appState.pairingPresentation?.id
+        appState.pairingIsGenerating = true
+        appState.pairingError = ""
         let service = ServerConnectionService()
-        try? service.setServerBaseURL(url)
-        Task {
+        try? service.setServerBaseURL(desktopServerURL)
+        Task { @MainActor in
+            defer { appState.pairingIsGenerating = false }
             do {
                 let result = try await service.generatePairing(serverURL: lanURL)
-                let img = Self.generateQRImage(from: result.qrPayload)
-                await MainActor.run {
-                    pairingCode = result.pairingCode
-                    pairingExpiresAt = result.expiresAt
-                    qrPayload = result.qrPayload
-                    qrImage = img
-                    showQRPopover = true
-                    syncMessage = ""
+                guard let image = Self.generateQRImage(from: result.qrPayload) else {
+                    throw NSError(domain: "SeqraPairing", code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "配对码图像生成失败，请重试。"])
                 }
+                qrPayload = result.qrPayload
+                syncMessage = ""
+                // A regeneration finishing after dismissal must not reopen the dialog.
+                guard priorID == nil || appState.pairingPresentation?.id == priorID else { return }
+                appState.pairingPresentation = PairingPresentation(image: image,
+                    expiresAt: PairingPresentation.expirationDate(result.expiresAt))
             } catch {
-                await MainActor.run {
-                    syncMessage = generateErrorMessage(error)
-                }
+                let message = generateErrorMessage(error)
+                syncMessage = message
+                if appState.pairingPresentation != nil { appState.pairingError = message }
             }
         }
     }
+
+    #if DEBUG
+    private var isPairingQAMode: Bool {
+        ProcessInfo.processInfo.arguments.contains("--seqra-glass-qa") &&
+        ProcessInfo.processInfo.arguments.contains("--seqra-pairing-qa")
+    }
+    #endif
 
     static func generateQRImage(from string: String) -> NSImage? {
         guard let data = string.data(using: .utf8),

@@ -180,6 +180,7 @@ enum CoreReliabilityTests {
         try check(skipped.status == .skippedSQLiteAlreadyHasData, "existing SQLite is not blocked by obsolete legacy corruption")
         try await verifyContextActions()
         try await verifyContextPanel(store: store, task: rootTask)
+        try await verifyPairingPresentation()
         // Real AppKit windows, independent from the user's release process.
         let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 520, height: 320), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -578,6 +579,39 @@ enum CoreReliabilityTests {
         try check(reportEditor(reportHost)?.string == entry.saved.text, "data page loads sidebar selected history without generating")
         try check(state.requestedSummaryID == nil, "history selection consumed after opening")
         reportWindow.close()
+    }
+
+    static func verifyPairingPresentation() async throws {
+        let fraction = PairingPresentation.expirationDate("2026-09-28T04:40:34.342Z")
+        let whole = PairingPresentation.expirationDate("2026-09-28T04:40:34Z")
+        try check(fraction != nil && whole != nil, "pairing expiry accepts both server ISO formats")
+        try check(PairingPresentation.expirationDate("invalid") == nil, "invalid expiry is not displayed as a raw timestamp")
+        let state = AppState()
+        let presentation = PairingPresentation(image: NSImage(size: NSSize(width: 200, height: 200)), expiresAt: whole)
+        try check(presentation.remainingSeconds(at: whole!.addingTimeInterval(-90)) == 90, "pairing countdown uses server expiration")
+        try check(presentation.remainingSeconds(at: whole!.addingTimeInterval(1)) == 0, "expired QR cannot remain scannable")
+        let host = NSHostingView(rootView: HStack { Text("Sidebar").frame(width: 200); Text("Settings").frame(maxWidth: .infinity) }
+            .modifier(GlassPairingPresentation()).environmentObject(state).environmentObject(ThemeManager.shared))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.contentView = host; window.orderFront(nil)
+        defer { window.close() }
+        func card(in view: NSView) -> NSView? {
+            if view.identifier?.rawValue == "seqra-pairing-card" { return view }
+            return view.subviews.lazy.compactMap { card(in: $0) }.first
+        }
+        state.pairingPresentation = presentation
+        for width in [1040.0, 1248.0, 1600.0] {
+            window.setContentSize(NSSize(width: width, height: 620))
+            try await Task.sleep(for: .milliseconds(300))
+            guard let panel = card(in: host) else { throw NSError(domain: "Pairing panel missing", code: 1) }
+            let frame = panel.convert(panel.bounds, to: host)
+            try check(abs(frame.width - 500) < 1 && abs(frame.height - 530) < 1, "pairing matches design size at width \(width)")
+            try check(abs(frame.midX - host.bounds.midX) < 1 && abs(frame.midY - host.bounds.midY) < 1, "pairing centers over entire window at width \(width)")
+        }
+        state.pairingPresentation = nil
+        try await Task.sleep(for: .milliseconds(300))
+        try check(card(in: host) == nil, "pairing dismiss removes overlay")
     }
 
     static func verifyVerticalStepTargets() throws {
