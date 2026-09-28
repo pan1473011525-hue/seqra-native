@@ -46,7 +46,7 @@ struct TaskCreationSheet: View {
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Spacer()
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 28)
             .padding(.top, 20)
             .padding(.bottom, 12)
 
@@ -58,10 +58,10 @@ struct TaskCreationSheet: View {
                     noteField
                     spaceAndModuleFields
                     statusAndPriorityFields
-                    ownerAndColorFields
                     dateFields
+                    ownerAndColorFields
                 }
-                .padding(20)
+                .padding(28)
             }
             .seqraPlainScroll()
 
@@ -79,11 +79,12 @@ struct TaskCreationSheet: View {
                 .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .keyboardShortcut(.return, modifiers: [.command])
             }
-            .padding(.horizontal, 20)
+            .padding(.horizontal, 28)
             .padding(.vertical, 16)
         }
-        .frame(minWidth: 560, idealWidth: 560, maxWidth: 620, minHeight: 560, idealHeight: 660, maxHeight: 760)
-        .background(SeqraTheme.panelBackground)
+        .frame(minWidth: 680, idealWidth: 680, maxWidth: 680, minHeight: 620, idealHeight: 680, maxHeight: 720)
+        .background(SeqraTheme.panelBackground.opacity(0.88))
+        .modifier(GlassSheetSurface())
         // 截止 ≥ 开始：实时联动（创建时仍做最终钳制，双保险）
         .onChange(of: startDate) { _, newValue in
             if endDate < newValue { endDate = newValue }
@@ -230,22 +231,24 @@ struct TaskCreationSheet: View {
                     SeqraDotLabel(color: SeqraTheme.priorityColor(priority), text: priority.rawValue)
                 }
             }
+            SeqraSheetField("负责人") {
+                TextField("负责人", text: $owner).textFieldStyle(.plain).font(.system(size: 13)).seqraInputChrome()
+            }
         }
     }
 
     private var ownerAndColorFields: some View {
-        HStack(spacing: 16) {
-            SeqraSheetField("负责人") {
-                TextField("负责人", text: $owner)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 12))
-                    .seqraInputChrome()
-            }
-            SeqraSheetField("卡片颜色") {
-                SeqraMenuField(items: noteColorMenuItems) {
-                    SeqraDotLabel(color: noteColor.accent, text: noteColor.title)
+        SeqraSheetField("卡片颜色") {
+            HStack(spacing: 12) {
+                ForEach(NoteColor.allCases) { color in
+                    Button { noteColor = color } label: {
+                        Circle().fill(color.accent).frame(width: 24, height: 24)
+                            .overlay(Circle().strokeBorder(noteColor == color ? SeqraTheme.accentDeep : Color.clear, lineWidth: 2))
+                    }.buttonStyle(.plain).help(color.title)
+                        .accessibilityLabel(color.title).accessibilityAddTraits(noteColor == color ? .isSelected : [])
                 }
-            }
+                Spacer()
+            }.frame(height: 34)
         }
     }
 

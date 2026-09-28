@@ -192,19 +192,20 @@ struct ThemePalette {
         let backgroundRGB = ThemeRGB(hexString: backgroundHex) ?? ThemeRGB(hexString: fallback.backgroundHex)!
         let foregroundRGB = ThemeRGB(hexString: foregroundHex) ?? ThemeRGB(hexString: fallback.foregroundHex)!
 
+        let warmGlass = backgroundHex.uppercased() == "#FBF7F2"
         self.accentHex = accentRGB.hexString
         self.backgroundHex = backgroundRGB.hexString
         self.foregroundHex = foregroundRGB.hexString
         isDark = !backgroundRGB.isLight
 
         accent = accentRGB.color
-        accentDeep = accentRGB.darkened(by: 0.10).color
-        accentSoft = accentRGB.color.opacity(0.12)
+        accentDeep = warmGlass ? .hex(0x9E4B2E) : accentRGB.darkened(by: 0.10).color
+        accentSoft = warmGlass ? .hex(0xF6E5DA) : accentRGB.color.opacity(0.12)
 
         appBackground = backgroundRGB.color
         // 现代东方工作台使用同色族的微差区域，不以硬分栏割裂画面。
         let backgroundInk = backgroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
-        sidebarBackground = backgroundRGB.blended(toward: backgroundInk, by: 0.035).color
+        sidebarBackground = warmGlass ? .hex(0xF1EBE3) : backgroundRGB.blended(toward: backgroundInk, by: 0.035).color
         cardBackground = foregroundRGB.color
         // v4：右栏默认 = 前景色；自定义前景≈背景（亮度差 < 3%）时向墨色偏移 2.5%，
         // 保证右栏与工作区始终可辨识。
@@ -214,16 +215,16 @@ struct ThemePalette {
 
         // 亮表面 → 深文字 #20242F 系；暗表面 → 浅文字 #F2F3F7 系。
         let ink = foregroundRGB.isLight ? ThemeRGB(hexString: "#20242F")! : ThemeRGB(hexString: "#F2F3F7")!
-        textPrimary = ink.color
-        textSecondary = foregroundRGB.blended(toward: ink, by: 0.72).color
-        textTertiary = foregroundRGB.blended(toward: ink, by: 0.66).color
+        textPrimary = warmGlass ? .hex(0x282725) : ink.color
+        textSecondary = warmGlass ? .hex(0x676660) : foregroundRGB.blended(toward: ink, by: 0.72).color
+        textTertiary = warmGlass ? .hex(0x79756E) : foregroundRGB.blended(toward: ink, by: 0.66).color
 
-        divider = foregroundRGB.blended(toward: ink, by: 0.075).color
-        cardBorder = foregroundRGB.blended(toward: ink, by: 0.065).color
+        divider = warmGlass ? .hex(0xEAE4DC) : foregroundRGB.blended(toward: ink, by: 0.075).color
+        cardBorder = warmGlass ? .white.opacity(0.9) : foregroundRGB.blended(toward: ink, by: 0.065).color
         progressTrack = foregroundRGB.blended(toward: ink, by: 0.06).color
 
-        fieldBackground = foregroundRGB.blended(toward: ink, by: 0.045).color
-        fieldStroke = foregroundRGB.blended(toward: ink, by: 0.16).color
+        fieldBackground = warmGlass ? .white.opacity(0.76) : foregroundRGB.blended(toward: ink, by: 0.045).color
+        fieldStroke = warmGlass ? .hex(0xDDD6CD).opacity(0.55) : foregroundRGB.blended(toward: ink, by: 0.16).color
         controlFill = foregroundRGB.blended(toward: ink, by: 0.06).color
         controlStroke = foregroundRGB.blended(toward: ink, by: 0.14).color
     }
@@ -261,7 +262,7 @@ final class ThemeManager: ObservableObject {
     private let defaults = UserDefaults.standard
 
     private init() {
-        let fallback = ThemeOption.seqraPurple
+        let fallback = ThemeOption.ricePaper
         #if DEBUG
         let debugSelected = ProcessInfo.processInfo.arguments
             .first(where: { $0.hasPrefix("--seqra-theme=") })
@@ -282,6 +283,14 @@ final class ThemeManager: ObservableObject {
             defaults.removeObject(forKey: Keys.legacyBackground)
             defaults.removeObject(forKey: Keys.legacyForeground)
         }
+    }
+
+    /// UI 2.8 uses the approved warm paper surface. Canvas continues using palette.
+    var glassPalette: ThemePalette {
+        if presetID == ThemeOption.ricePaper.id {
+            return ThemePalette(accentHex: "#D9794F", backgroundHex: "#FBF7F2", foregroundHex: "#FFFDFA")
+        }
+        return palette
     }
 
     // MARK: - 公开 API（G4 设置页用）

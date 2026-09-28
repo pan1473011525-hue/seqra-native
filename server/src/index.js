@@ -59,13 +59,33 @@ app.use(errorHandler);
 
 readOrCreateDesktopToken();
 const tls = ensureTLSMaterial();
-writeServerPID();
-
-app.listen(PORT, HOST, () => {
-  console.log(`[server] desktop endpoint: http://${HOST}:${PORT}`);
-});
-
-https.createServer({ key: tls.key, cert: tls.cert }, app).listen(LAN_PORT, LAN_HOST, () => {
-  console.log(`[server] secure LAN endpoint: https://${LAN_HOST}:${LAN_PORT}`);
-  console.log(`[server] certificate sha256: ${tls.certificateSHA256}`);
+// Publish ownership only after BOTH endpoints are listening. A failed duplicate
+// must not overwrite or remove the PID of the healthy service.
+const desktopServer = require("node:http").createServer(app);
+const lanServer = https.createServer({ key: tls.key, cert: tls.cert }, app);
+let stopping = false;
+function shutdown(code) {
+  if (stopping) return;
+  stopping = true;
+  let pending = 2;
+  const closed = () => { if (--pending === 0) process.exit(code); };
+  desktopServer.close(closed);
+  lanServer.close(closed);
+  setTimeout(() => process.exit(code), 2000).unref();
+}
+for (const server of [desktopServer, lanServer]) {
+  server.on("error", error => {
+    console.error(`[SEQRA_START_FAILED] ${error.code || "ERROR"} port=${error.port || "unknown"}: ${error.message}`);
+    shutdown(1);
+  });
+}
+process.once("SIGTERM", () => shutdown(0));
+process.once("SIGINT", () => shutdown(0));
+desktopServer.listen(PORT, HOST, () => {
+  lanServer.listen(LAN_PORT, LAN_HOST, () => {
+    writeServerPID();
+    console.log(`[server] desktop endpoint: http://${HOST}:${PORT}`);
+    console.log(`[server] secure LAN endpoint: https://${LAN_HOST}:${LAN_PORT}`);
+    console.log(`[server] certificate sha256: ${tls.certificateSHA256}`);
+  });
 });

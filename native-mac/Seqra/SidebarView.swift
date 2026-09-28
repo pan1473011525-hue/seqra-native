@@ -11,8 +11,11 @@ struct SidebarView<Content: View>: View {
 
     var body: some View {
         content
-            .padding(.horizontal, 15)
-            .padding(.vertical, 22)
-            .background(SeqraTheme.sidebarBackground)
+            .padding(.horizontal, 12)
+            .padding(.top, 62)
+            .padding(.bottom, 26)
+            .background {
+                LinearGradient(colors: [SeqraTheme.sidebarBackground.opacity(0.94), SeqraTheme.appBackground.opacity(0.96)], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
     }
 }

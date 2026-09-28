@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Seqra 2.0 头部（spec §2.10）— 全页面共享。
 ///
-/// 左 = 当前页标题(17 semibold)；右 = 真搜索（输入即过滤全库执行任务，
+/// 左 = 当前页标题(22 semibold)；右 = 真搜索（输入即过滤全库执行任务，
 /// 下拉结果 = 标题 + Space 名，点击 → 任务页并选中，Esc/点击外部关闭，最多 10 条）
 /// + "＋ 新建任务" 主按钮（TaskCreationSheet）。
 struct WorkspaceHeaderView: View {
@@ -17,9 +17,9 @@ struct WorkspaceHeaderView: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            // 左：当前页标题(17 semibold)
-            Text(appState.route.title)
-                .font(SeqraTheme.editorialFont(size: 18, weight: .semibold))
+            // 左：当前页标题(22 semibold)
+            Text(appState.route == .space ? "我的空间" : appState.route.title)
+                .font(SeqraTheme.editorialFont(size: 22, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
                 .lineLimit(1)
 
@@ -31,15 +31,15 @@ struct WorkspaceHeaderView: View {
             Button {
                 showTaskSheet = true
             } label: {
-                Text("＋ 新建任务")
+                LucideLabel("新建任务", symbol: "plus", iconSize: 14).frame(width: 100)
             }
             .buttonStyle(PrimaryButtonStyle())
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 32)
         .padding(.vertical, 12)
-        // 固定为 64pt，与回收站等页面共用同一顶栏基线；路由切到设置时不再发生纵向跳动。
-        .frame(height: 64)
-        .background(theme.palette.appBackground)
+        // 固定为 80pt，与回收站等页面共用同一顶栏基线；路由切到设置时不再发生纵向跳动。
+        .frame(height: 80)
+        .background(GlassWorkspaceBackground())
         .sheet(isPresented: $showTaskSheet) {
             TaskCreationSheet(isPresented: $showTaskSheet)
                 .environmentObject(store)
@@ -62,14 +62,14 @@ struct WorkspaceHeaderView: View {
         HStack(spacing: 6) {
             LucideIcon(symbol: "magnifyingglass", size: 12)
                 .foregroundStyle(SeqraTheme.textSecondary)
-            TextField("搜索任务...", text: $query)
+            TextField("搜索任务...", text: $query, prompt: Text("搜索任务...").foregroundColor(SeqraTheme.textTertiary))
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
                 .foregroundStyle(SeqraTheme.textPrimary)
                 .focused($searchFocused)
         }
         .padding(.horizontal, 10)
-        .frame(width: 200, height: 28)
+        .frame(width: 182, height: 32)
         .background(SeqraTheme.fieldBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         .overlay(
             RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)

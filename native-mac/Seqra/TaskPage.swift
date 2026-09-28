@@ -22,13 +22,11 @@ struct TaskPage: View {
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                if appState.taskReviewFilter != .all {
-                    HStack {
-                        Text(appState.taskReviewFilter.rawValue).font(.system(size: 13, weight: .semibold))
-                        Spacer()
-                        Button("显示全部任务") { appState.taskReviewFilter = .all }
-                    }.padding(.horizontal, 24).padding(.top, 16)
-                }
+                HStack {
+                    SeqraSegmentedControl(Array(TaskReviewFilter.allCases), selection: $appState.taskReviewFilter, title: \.rawValue, itemWidth: 96)
+                    Spacer()
+                }.padding(.horizontal, 32).padding(.vertical, 20)
+
 
                 if visibleTasks.isEmpty {
                     EmptyStateView(
@@ -37,7 +35,7 @@ struct TaskPage: View {
                         detail: appState.taskReviewFilter == .all ? "点击右上角「＋ 新建任务」开始规划" : "可以切换筛选查看其他任务"
                     )
                 } else {
-                    VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                    VStack(alignment: .leading, spacing: 32) {
                         ForEach(openGroupOrder, id: \.self) { status in
                             statusGroup(status)
                                 .id(status.id)
@@ -45,13 +43,13 @@ struct TaskPage: View {
                         completedGroup
                             .id(TaskDisplayStatus.done.id)
                     }
-                    .frame(maxWidth: 860, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(maxWidth: .infinity)
-                    .padding(.horizontal, SeqraTheme.spacing24)
+                    .padding(.horizontal, 32)
                     .padding(.vertical, SeqraTheme.spacing20)
                 }
             }
-            .background(SeqraTheme.appBackground)
+            .background(GlassWorkspaceBackground())
             .seqraPlainScroll()
             .onAppear { focusRequestedGroup(using: proxy) }
             .onChange(of: appState.taskPageFocus) { _, _ in focusRequestedGroup(using: proxy) }

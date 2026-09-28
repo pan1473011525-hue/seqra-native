@@ -68,6 +68,11 @@ enum CycleReviewFilter: Equatable {
 
 @MainActor
 final class AppState: ObservableObject {
+    @Published var pairingPresentation: PairingPresentation?
+    @Published var pairingIsGenerating = false
+    @Published var pairingError = ""
+    @Published var pairingRegenerationRequest = 0
+
     @Published var taskReviewFilter: TaskReviewFilter = .all
     @Published var cycleStatusFilter: GanttStatusFilter = .all
     @Published var cycleReviewFilter: CycleReviewFilter = .all

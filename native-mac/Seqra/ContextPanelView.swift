@@ -22,9 +22,11 @@ struct ContextPanelView: View {
     @EnvironmentObject private var theme: ThemeManager
 
     let selectedTask: PlannerTask?
+    let compactCard: Bool
 
-    init(selectedTask: PlannerTask?, summaryHistory: SummaryHistory = .shared) {
+    init(selectedTask: PlannerTask?, compactCard: Bool = false, summaryHistory: SummaryHistory = .shared) {
         self.selectedTask = selectedTask
+        self.compactCard = compactCard
         _summaryHistory = ObservedObject(wrappedValue: summaryHistory)
     }
 
@@ -35,14 +37,18 @@ struct ContextPanelView: View {
     @State private var showTrashConfirm = false
     @State private var taskPendingCompletion: PlannerTask?
     @State private var stepPendingDelete: PlannerTask?
-    @State private var draggingStepID: UUID?
-    @State private var stepDropTarget: StepDropTarget?
+    @GestureState private var stepDrag: StepVerticalDrag?
+    @State private var stepFrames: [UUID: CGRect] = [:]
     @State private var isCreatingSpace = false
     @State private var hoveredActionTaskID: UUID?
     @State private var taskContentBottom: CGFloat = 0
     @State private var isFloatingActionsHovered = false
 
     var body: some View {
+        Group {
+            if compactCard, let selectedTask {
+                glassTaskDetail(selectedTask)
+            } else {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
                 ScrollView(.vertical) {
@@ -77,7 +83,7 @@ struct ContextPanelView: View {
                         overviewFooter
                             .padding(.horizontal, 16).padding(.vertical, 14)
                             .frame(maxWidth: .infinity)
-                            .background(theme.palette.panelBackground)
+                            .background(theme.glassPalette.panelBackground)
                             .overlay(alignment: .top) { Rectangle().fill(SeqraTheme.divider).frame(height: 0.75) }
                     }
                 }
@@ -109,9 +115,11 @@ struct ContextPanelView: View {
                 taskContentBottom = bottom
             }
         }
-        .background(theme.palette.panelBackground)
+        .background(theme.glassPalette.panelBackground)
+            }
+        }
         .foregroundStyle(SeqraTheme.textPrimary)
-        .environment(\.colorScheme, theme.palette.isDark ? .dark : .light)
+        .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
         .sheet(item: $editingStep) { step in
             TaskStepEditSheet(step: step)
                 .environmentObject(store)
@@ -123,6 +131,7 @@ struct ContextPanelView: View {
             }
             .environmentObject(store)
         }
+        .modifier(CompletionPrompt(pending: $taskPendingCompletion, store: store))
         .alert("移到回收站", isPresented: $showTrashConfirm, presenting: selectedTask) { task in
             Button("移到回收站", role: .destructive) {
                 store.moveToTrash(task)
@@ -143,6 +152,76 @@ struct ContextPanelView: View {
         } message: { step in
             Text("「\(step.title)」将移入回收站。")
         }
+    }
+
+
+    /// Fixed header/footer around two independently scrollable reading columns.
+    private func glassTaskDetail(_ task: PlannerTask) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 16) {
+                Text(task.title).font(.system(size: 18, weight: .semibold))
+                    .lineLimit(1).help(task.title).frame(width: 236, alignment: .leading)
+                GlassStatusPill(status: task.status)
+                Spacer(minLength: 0)
+                Button { appState.clearTaskSelection() } label: {
+                    LucideLabel("翻回", symbol: "arrow.triangle.2.circlepath", iconSize: 14)
+                }.buttonStyle(QuietActionButtonStyle())
+                .keyboardShortcut(store.noteDrafts[task.id] == nil ? KeyboardShortcut(.escape, modifiers: []) : nil)
+            }.padding(.bottom, 16)
+            HStack(spacing: 24) {
+                LucideLabel([spaceName(for: task), moduleName(for: task)].compactMap { $0 }.joined(separator: " / "), symbol: "folder", iconSize: 14)
+                LucideLabel(monthDayText(task.end) + "截止", symbol: "calendar", iconSize: 14)
+                Divider().frame(height: 14)
+                LucideLabel(task.priority.rawValue + "优先级", symbol: "flag", iconSize: 14)
+                    .foregroundStyle(SeqraTheme.priorityColor(task.priority))
+                Spacer(minLength: 0)
+            }
+            .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+            .padding(.bottom, 20)
+            Rectangle().fill(SeqraTheme.divider).frame(height: 0.5)
+            HStack(alignment: .top, spacing: 24) {
+                ScrollView {
+                    stepSection(task)
+                        .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
+                }.seqraPlainScroll().frame(maxWidth: .infinity)
+                Rectangle().fill(SeqraTheme.divider).frame(width: 0.5)
+                ScrollView {
+                    InlineTaskNote(taskID: task.id).id(task.id)
+                        .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
+                }.seqraPlainScroll().frame(maxWidth: .infinity)
+            }.padding(.vertical, 18)
+            Rectangle().fill(SeqraTheme.divider).frame(height: 0.5)
+            HStack(spacing: 12) {
+                Button { appState.requestEditTask(task) } label: {
+                    LucideLabel("编辑任务", symbol: "pencil-line", iconSize: 14)
+                }.buttonStyle(QuietActionButtonStyle())
+                TaskFolderButton(taskID: task.id)
+                Menu {
+                    Toggle("跟随子任务进度", isOn: Binding(get: { store.followsProgress(task.id) }, set: { store.setFollowsProgress($0, taskID: task.id) }))
+                    ForEach(TaskStatus.allCases) { status in
+                        Button(status.rawValue) {
+                            if status == .done { requestCompletion(task) }
+                            else { store.setTaskStatus(taskID: task.id, status: status) }
+                        }
+                    }
+                    Divider()
+                    Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
+                        store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                    }
+                    Button("移到回收站", role: .destructive) { showTrashConfirm = true }
+                } label: { Image(systemName: "ellipsis").frame(width: 24, height: 28) }
+                .menuStyle(.borderlessButton).fixedSize().help("任务更多操作")
+                Spacer()
+                Button(task.status == .done ? "重新打开" : "标记完成") {
+                    if task.status == .done { store.setTaskStatus(taskID: task.id, status: .todo) }
+                    else { requestCompletion(task) }
+                }.buttonStyle(PrimaryButtonStyle())
+            }.padding(.top, 18)
+        }
+        .padding(.horizontal, 28).padding(.vertical, 24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassSurface()
+        .shadow(color: Color.black.opacity(0.18), radius: 28, y: 18)
     }
 
     /// 空间页选中 Space（无选中任务）时进入空间详情态。
@@ -805,12 +884,13 @@ struct ContextPanelView: View {
                 Spacer()
             }
 
-            if progress.total > 0 {
+            if progress.total > 0 && !compactCard {
                 ProgressBar(value: Double(progress.completed) / Double(progress.total))
             }
 
             ForEach(steps) { step in
-                let isDragging = draggingStepID == step.id
+                let isDragging = stepDrag?.id == step.id
+                let stepDropTarget = stepDrag.flatMap { StepVerticalDrag.destination($0, frames: stepFrames) }
                 let isDropBefore = stepDropTarget == .init(stepID: step.id, placement: .before)
                 let isDropAfter = stepDropTarget == .init(stepID: step.id, placement: .after)
 
@@ -841,10 +921,18 @@ struct ContextPanelView: View {
                     }
                     .contentShape(Rectangle())
                     .onTapGesture(count: 2) { editingStep = step }
-                    .onDrag {
-                        draggingStepID = step.id
-                        return NSItemProvider(object: step.id.uuidString as NSString)
-                    }
+                    .gesture(
+                        DragGesture(minimumDistance: 6, coordinateSpace: .named("step-reorder"))
+                            .updating($stepDrag) { value, state, _ in
+                                state = StepVerticalDrag(id: step.id, translation: value.translation.height)
+                            }
+                            .onEnded { value in
+                                let drag = StepVerticalDrag(id: step.id, translation: value.translation.height)
+                                guard let target = StepVerticalDrag.destination(drag, frames: stepFrames) else { return }
+                                store.reorderSteps(parentID: task.id, dragging: step.id,
+                                    target: target.stepID, placingAfterTarget: target.placement == .after)
+                            }
+                    )
                 }
                 .padding(.vertical, 4)
                 .frame(minHeight: 30)
@@ -852,7 +940,7 @@ struct ContextPanelView: View {
                     isDragging ? SeqraTheme.accentSoft : Color.clear,
                     in: RoundedRectangle(cornerRadius: SeqraTheme.radiusChip)
                 )
-                .scaleEffect(isDragging ? 1.015 : 1)
+
                 .opacity(isDragging ? 0.72 : 1)
                 .shadow(color: isDragging ? SeqraTheme.accent.opacity(0.22) : .clear, radius: 5, y: 2)
                 .overlay(alignment: .top) {
@@ -862,23 +950,12 @@ struct ContextPanelView: View {
                     if isDropAfter { stepInsertionIndicator }
                 }
                 .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusChip))
-                .onDrop(
-                    of: [.text],
-                    delegate: StepReorderDropDelegate(
-                        targetStepID: step.id,
-                        parentID: task.id,
-                        draggingStepID: $draggingStepID,
-                        dropTarget: $stepDropTarget,
-                        onReorder: { parentID, draggedStepID, targetStepID, placingAfterTarget in
-                            store.reorderSteps(
-                                parentID: parentID,
-                                dragging: draggedStepID,
-                                target: targetStepID,
-                                placingAfterTarget: placingAfterTarget
-                            )
-                        }
-                    )
-                )
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: StepRowFrames.self,
+                        value: [step.id: proxy.frame(in: .named("step-reorder"))])
+                })
+                .offset(y: isDragging ? stepDrag?.translation ?? 0 : 0)
+                .zIndex(isDragging ? 1 : 0)
                 .contextMenu {
                     if step.status != .done && step.startedAt == nil {
                         Button("开始子任务") {
@@ -923,6 +1000,8 @@ struct ContextPanelView: View {
                     .strokeBorder(SeqraTheme.fieldStroke, lineWidth: 1)
             )
         }
+        .coordinateSpace(name: "step-reorder")
+        .onPreferenceChange(StepRowFrames.self) { if stepDrag == nil { stepFrames = $0 } }
     }
 
     private var stepInsertionIndicator: some View {
@@ -1324,65 +1403,39 @@ private func plannerDurationText(_ minutes: Int) -> String {
     return remainder == 0 ? "\(hours) 小时" : "\(hours) 小时 \(remainder) 分钟"
 }
 
-private struct StepDropTarget: Equatable {
+struct StepDropTarget: Equatable {
     enum Placement: Equatable { case before, after }
 
     let stepID: UUID
     let placement: Placement
 }
 
-/// 子任务行之间的局部拖拽代理。Drop 仅会重排同一个父任务的 stepOrder。
-private struct StepReorderDropDelegate: DropDelegate {
-    let targetStepID: UUID
-    let parentID: UUID
-    @Binding var draggingStepID: UUID?
-    @Binding var dropTarget: StepDropTarget?
-    let onReorder: (UUID, UUID, UUID, Bool) -> Void
+/// Only vertical displacement participates in ordering. GestureState resets on
+/// mouse-up and cancellation, so no selection can survive the drag session.
+struct StepVerticalDrag {
+    let id: UUID
+    let translation: CGFloat
 
-    func validateDrop(info: DropInfo) -> Bool {
-        draggingStepID != nil || !info.itemProviders(for: [.text]).isEmpty
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard let draggingStepID, draggingStepID != targetStepID else { return nil }
-        // 子任务行最低 30pt；上半区 = 插入前、下半区 = 插入后。
-        let placement: StepDropTarget.Placement = info.location.y >= 15 ? .after : .before
-        dropTarget = StepDropTarget(stepID: targetStepID, placement: placement)
-        return DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        let placement = dropTarget?.stepID == targetStepID
-            ? dropTarget?.placement ?? .after
-            : (info.location.y >= 15 ? StepDropTarget.Placement.after : .before)
-
-        if let draggingStepID, draggingStepID != targetStepID {
-            onReorder(parentID, draggingStepID, targetStepID, placement == .after)
-        } else if let provider = info.itemProviders(for: [.text]).first {
-            provider.loadItem(forTypeIdentifier: UTType.text.identifier, options: nil) { item, _ in
-                let raw: String?
-                if let data = item as? Data {
-                    raw = String(data: data, encoding: .utf8)
-                } else if let value = item as? NSString {
-                    raw = value as String
-                } else {
-                    raw = item as? String
-                }
-                guard let raw, let draggedID = UUID(uuidString: raw), draggedID != targetStepID else { return }
-                DispatchQueue.main.async {
-                    onReorder(parentID, draggedID, targetStepID, placement == .after)
-                }
-            }
+    static func destination(_ drag: Self, frames: [UUID: CGRect]) -> StepDropTarget? {
+        guard let source = frames[drag.id], abs(drag.translation) > 6 else { return nil }
+        let y = source.midY + drag.translation
+        let others = frames.filter { $0.key != drag.id }.sorted { $0.value.midY < $1.value.midY }
+        if drag.translation > 0,
+           let target = others.last(where: { $0.value.midY > source.midY && $0.value.midY <= y }) {
+            return StepDropTarget(stepID: target.key, placement: .after)
         }
-        draggingStepID = nil
-        dropTarget = nil
-        return true
-    }
-
-    func dropExited(info: DropInfo) {
-        if dropTarget?.stepID == targetStepID {
-            dropTarget = nil
+        if drag.translation < 0,
+           let target = others.first(where: { $0.value.midY < source.midY && $0.value.midY >= y }) {
+            return StepDropTarget(stepID: target.key, placement: .before)
         }
+        return nil
+    }
+}
+
+private struct StepRowFrames: PreferenceKey {
+    static let defaultValue: [UUID: CGRect] = [:]
+    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
 }
 
@@ -1548,7 +1601,7 @@ struct InlineTaskNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("备注").font(.system(size: 11, weight: .semibold)).foregroundStyle(SeqraTheme.textPrimary)
+            Text("备注").font(.system(size: 14, weight: .medium)).foregroundStyle(SeqraTheme.textPrimary)
             NoteTextSurface(text: draft, editing: editing, color: NSColor(SeqraTheme.textSecondary),
                             begin: beginEditing, save: save, cancel: cancel)
                 .frame(minHeight: 28)
@@ -1558,11 +1611,10 @@ struct InlineTaskNote: View {
                             .foregroundStyle(SeqraTheme.textTertiary).allowsHitTesting(false)
                     }
                 }
-                .background(editing ? (theme.palette.isDark ? Color.black : Color.white).opacity(0.18) : Color.clear)
+                .background(editing ? (theme.glassPalette.isDark ? Color.black : Color.white).opacity(0.18) : Color.clear)
                 .help("双击修改备注")
             if let error { Text(error).font(.system(size: 11)).foregroundStyle(SeqraTheme.danger) }
         }
-        .panelCard()
         .onHover { hovered = $0 }
         .onAppear { if store.noteDrafts[taskID] != nil { beginEditing() } }
         .onDisappear { if editing { save() }; removeMonitor() }

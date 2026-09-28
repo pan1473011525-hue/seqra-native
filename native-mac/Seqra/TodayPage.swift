@@ -14,6 +14,7 @@ struct TodayPage: View {
 
     /// 已完成折叠区默认折叠。
     @State private var showsCompleted = false
+    @State private var datePickerOpen = false
     /// 待确认移入回收站的任务（右键菜单触发）。
     @State private var taskPendingTrash: PlannerTask?
     /// 保留给历史统计明细的状态承载；今日页不再渲染本周推进模块。
@@ -25,17 +26,17 @@ struct TodayPage: View {
     @Namespace private var focusDropIndicatorNamespace
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
+            VStack(alignment: .leading, spacing: 20) {
                 titleRow
                 dailyContent
             }
             .frame(maxWidth: .infinity)
             // 与共享顶栏使用同一 20pt 右边距，使“继承重点”和“新建任务”共用右侧对齐线。
-            .padding(.horizontal, SeqraTheme.spacing20)
+            .padding(.horizontal, 32)
             .padding(.vertical, SeqraTheme.spacing12)
         }
         .seqraPlainScroll()
-        .background(SeqraTheme.appBackground)
+        .background(GlassWorkspaceBackground())
         .overlay(alignment: .bottom) {
             if let notice = focusInheritanceNotice {
                 focusInheritanceToast(notice)
@@ -66,56 +67,46 @@ struct TodayPage: View {
 
     /// 页面顶部主标题行只保留今日重点状态；日期信息由下方统一周期导航独占承载。
     private var titleRow: some View {
-        ZStack(alignment: .trailing) {
-            HStack(alignment: .center, spacing: SeqraTheme.spacing12) {
-                Text("今日重点 🔥")
-                    .font(SeqraTheme.editorialFont(size: 21, weight: .semibold))
-                    .foregroundStyle(SeqraTheme.textPrimary)
-
-                if focusTasks.contains(where: { $0.status == .active }) {
-                    Text("进行中")
-                        .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 3)
-                        .background(SeqraTheme.success, in: Capsule())
-                }
-            }
-            .frame(maxWidth: 860, alignment: .leading)
-            .frame(maxWidth: .infinity)
-
+        HStack(spacing: 16) {
+            Text("今日重点").font(.system(size: 14, weight: .medium))
+                .foregroundStyle(SeqraTheme.textPrimary)
+            Text("\(focusTasks.count) 项").font(.system(size: 12)).foregroundStyle(SeqraTheme.textTertiary)
+            Spacer(minLength: 8)
+            dayNavigationRow
+            Spacer(minLength: 8)
             Button(action: inheritPreviousDayFocus) {
-                LucideLabel("继承重点", symbol: "calendar-sync", iconSize: 12)
-            }
-            .buttonStyle(QuietActionButtonStyle())
-            .help("将前一天未完成的重点任务追加到当前日期")
-            .accessibilityLabel("继承前一天的重点任务")
-        }
+                LucideLabel("继承重点", symbol: "calendar-sync", iconSize: 14)
+            }.buttonStyle(QuietActionButtonStyle())
+                .help("将前一天未完成的重点任务追加到当前日期")
+        }.frame(height: 40)
     }
 
     /// 日期、重点卡片和今日任务继续使用居中的 860pt 内容网格；仅标题行操作延伸到页面右缘。
     private var dailyContent: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing16) {
-            dayNavigationRow
+        VStack(alignment: .leading, spacing: 36) {
             focusSection
             todayTasksSection
-        }
-        .frame(maxWidth: 860, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - 2. 按天日期导航行
 
     /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
-        PeriodNavigationControl(
-            title: dayNavigationText,
-            isCurrent: isViewingToday,
-            previous: appState.goToPreviousDay,
-            next: appState.goToNextDay,
-            returnToCurrent: appState.goToToday,
-            returnHelp: "回到今天"
-        )
+        HStack(spacing: 12) {
+            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousDay)
+            Button { datePickerOpen = true } label: {
+                LucideLabel(dayNavigationText, symbol: "calendar", iconSize: 14)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+                    .frame(minWidth: 264, minHeight: 32)
+            }.buttonStyle(.plain)
+                .popover(isPresented: $datePickerOpen) {
+                    SeqraCalendarPopover(selection: $appState.todayDate, onDone: { datePickerOpen = false })
+                }
+                .help("选择日期")
+            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextDay)
+        }.fixedSize()
     }
 
     private var isViewingToday: Bool {
@@ -140,8 +131,8 @@ struct TodayPage: View {
                 )
             } else {
                 // v5：取消头卡特权，所有重点任务同一规格大卡，纵向排列（卡间距 12）。
-                ForEach(focusTasks) { task in
-                    focusCard(task)
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], spacing: 24) {
+                    ForEach(focusTasks) { task in focusCard(task) }
                 }
             }
         }
@@ -208,74 +199,9 @@ struct TodayPage: View {
 
     /// 今日重点卡固定为 108pt 高，避免内容长度改变列表节奏；超出部分从末尾折叠。
     private func focusCard(_ task: PlannerTask) -> some View {
-        let steps = store.steps(for: task)
-        let isDone = task.status == .done
-        let isSelected = appState.selectedTask?.id == task.id
-        let isDragging = draggingFocusTaskID == task.id
-        let isLifted = isDragging
-        let isDropBefore = focusDropTarget == FocusDropTarget(taskID: task.id, placement: .before)
-        let isDropAfter = focusDropTarget == FocusDropTarget(taskID: task.id, placement: .after)
-        let note = task.note.trimmingCharacters(in: .whitespacesAndNewlines)
-
-        return HStack(alignment: .top, spacing: SeqraTheme.spacing16) {
-            // 左栏（flex）：checkbox + 标题 + Space chip + 备注
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
-                HStack(alignment: .top, spacing: 10) {
-                    TaskCheckbox(isDone: isDone, onToggle: { toggleCompletion(task) }, size: 22, priority: task.priority)
-                        .padding(.top, 1)
-                    Text(task.title)
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                        .strikethrough(isDone)
-                        .lineLimit(1)
-                    if let spaceName = spaceName(for: task) {
-                        TagChip(spaceName, key: spaceName)
-                    }
-                    Spacer(minLength: 0)
-                }
-
-                if !note.isEmpty {
-                    Text(note)
-                        .font(.system(size: 12))
-                        .foregroundStyle(SeqraTheme.textSecondary)
-                        .lineLimit(2)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .topLeading)
-
-            // 右栏：元信息竖排（固定宽 150，右对齐，与左栏顶对齐）
-            focusMetaColumn(task, steps: steps)
-                .frame(width: 150, alignment: .trailing)
-        }
-        .padding(.horizontal, SeqraTheme.spacing16)
-        .padding(.vertical, 10)
-        .frame(height: 108, alignment: .top)
-        .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusCard, isSelected: isSelected)
-        .overlay(
-            RoundedRectangle(cornerRadius: SeqraTheme.radiusCard)
-                .strokeBorder(isSelected ? SeqraTheme.accent : SeqraTheme.cardBorder, lineWidth: 1)
-        )
-        // 卡片本体与系统拖拽预览共用圆角裁剪，避免拖动时退化为直角矩形。
-        .clipShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        // 放置标记位于卡片右侧，尖角对准卡片上/下边界，避免与半透明拖动卡片重叠。
-        .overlay(alignment: .topTrailing) {
-            if isDropBefore || isDropAfter {
-                focusDropTriangle(isBefore: isDropBefore)
-                    .offset(x: 14, y: isDropBefore ? -9 : 99)
-                    .allowsHitTesting(false)
-                    .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
-            }
-        }
-        .scaleEffect(isLifted ? 1.012 : 1)
-        .opacity(isLifted ? 0.72 : 1)
-        .shadow(
-            color: isLifted ? SeqraTheme.accent.opacity(0.22) : .clear,
-            radius: isLifted ? 5 : 0,
-            y: isLifted ? 2 : 0
-        )
-        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))
-        .animation(SeqraMotion.listChange, value: isLifted)
-        .animation(SeqraMotion.hover, value: focusDropTarget)
+        GlassFocusCard(task: task, onSelect: { appState.selectTask(task) }, onToggle: { toggleCompletion(task) })
+        .taskPresentationSource(task.id)
+        .opacity(draggingFocusTaskID == task.id ? 0.72 : 1)
         .onDrag {
             draggingFocusTaskID = task.id
             focusDropTarget = nil
@@ -394,13 +320,16 @@ struct TodayPage: View {
     private var todayTasksSection: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
             HStack(spacing: 6) {
-                Text(isViewingToday ? "今日任务" : "当日任务")
+                Text("接下来")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
                 Text("\(activeTodayTasks.count + completedTodayTasks.count)")
                     .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textSecondary)
                 Spacer()
+                Button { appState.navigate(to: .task) } label: {
+                    LucideLabel("查看全部", symbol: "chevron.right", iconSize: 12)
+                }.buttonStyle(QuietActionButtonStyle())
             }
 
             if activeTodayTasks.isEmpty && completedTodayTasks.isEmpty {

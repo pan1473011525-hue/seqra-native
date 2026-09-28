@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F02800000000000000000004 = {isa = PBXBuildFile; fileRef = F02800000000000000000003; };
+		F02800000000000000000002 = {isa = PBXBuildFile; fileRef = F02800000000000000000001; };
 		C09110000000000000000004 = {isa = PBXBuildFile; fileRef = C09110000000000000000003; };
 		C09110000000000000000002 = {isa = PBXBuildFile; fileRef = C09110000000000000000001; };
 		C09050000000000000000001 = {isa = PBXBuildFile; fileRef = C09050000000000000000002; };
@@ -68,6 +70,8 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		F02800000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassWorkspace.swift; sourceTree = "<group>"; };
+		F02800000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasAppearance.swift; sourceTree = "<group>"; };
 		C09110000000000000000003 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkSummaryViews.swift; sourceTree = "<group>"; };
 		C09110000000000000000001 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkSummaryService.swift; sourceTree = "<group>"; };
 		C09050000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreReliabilityTests.swift; sourceTree = "<group>"; };
@@ -143,6 +147,8 @@
 			children = (
 				C09110000000000000000001 /* WorkSummaryService.swift */,
 				C09110000000000000000003 /* WorkSummaryViews.swift */,
+				F02800000000000000000001 /* CanvasAppearance.swift */,
+				F02800000000000000000003 /* GlassWorkspace.swift */,
 				B10000000000000000000011 /* SeqraApp.swift */,
 				B10000000000000000000023 /* AppBrand.swift */,
 				B10000000000000000000035 /* AppSettings.swift */,
@@ -282,6 +288,8 @@
 			files = (
 				C09110000000000000000004,
 				C09110000000000000000002,
+				F02800000000000000000002 /* CanvasAppearance.swift in Sources */,
+				F02800000000000000000004 /* GlassWorkspace.swift in Sources */,
 				B10000000000000000000001 /* SeqraApp.swift in Sources */,
 				B10000000000000000000002 /* PlannerModels.swift in Sources */,
 				B10000000000000000000003 /* PlannerStore.swift in Sources */,
@@ -341,7 +349,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 272;
+				CURRENT_PROJECT_VERSION = 284;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "序格";
@@ -354,7 +362,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.7.2;
+				MARKETING_VERSION = 2.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native.debug;
 				PRODUCT_NAME = Seqra;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -369,7 +377,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 272;
+				CURRENT_PROJECT_VERSION = 284;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "序格";
@@ -382,7 +390,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.7.2;
+				MARKETING_VERSION = 2.8.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_VERSION = 6.0;

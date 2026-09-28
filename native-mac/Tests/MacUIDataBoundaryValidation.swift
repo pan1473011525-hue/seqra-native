@@ -47,8 +47,8 @@ struct MacUIDataBoundaryValidation {
         require(serverService.contains("pushDailyFocusMutation"), "Daily Focus mutations must be pushed")
 
         require(sidebar.contains("private let primaryRoutes: [SeqraRoute] = [.today, .cycle, .task, .data]"), "sidebar primary routes must exclude Space")
-        require(sidebar.contains("sidebarCount(navCount(for: route)"), "primary navigation counts must be visible")
-        require(sidebar.contains("sidebarCount(store.executionTasks(inSpace: space.id).count"), "Space task counts must be visible")
+        require(sidebar.contains("navCount(for: route)"), "primary navigation counts must remain available to accessibility")
+        require(sidebar.contains("store.executionTasks(inSpace: space.id).count"), "Space task counts must remain available to accessibility")
         require(!block(in: sidebar, from: "private var bottomActions", to: "private func sidebarRowBackground").contains("sidebarCount"), "Settings and Trash must not show counts")
 
         let taskDetail = block(in: context, from: "private func taskDetail", to: "private func metaCard")
@@ -70,7 +70,7 @@ struct MacUIDataBoundaryValidation {
 
         let spaceList = block(in: space, from: "private func listView", to: "private func spaceListHeaderRow")
         require(!spaceList.contains(".background(SeqraTheme.cardBackground"), "Space list must not regain an intermediate white card")
-        require(space.contains("SeqraSegmentedControl(\n            Array(SpacePageViewMode.allCases)"), "Space view switch must use the shared segmented control")
+        require(space.contains("CanvasSegmentedControl(\n            Array(SpacePageViewMode.allCases)"), "Canvas view switch must preserve its original segmented appearance")
         require(cycle.components(separatedBy: "SeqraSegmentedControl(").count == 3, "Cycle filters must continue using the shared segmented control")
         require(components.contains("struct SeqraSegmentedControl"), "shared segmented control is missing")
 

@@ -120,13 +120,8 @@ struct StatCard: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(SeqraTheme.controlFill.opacity(0.42), in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .overlay(alignment: .leading) {
-            Capsule()
-                .fill(SeqraTheme.accent.opacity(0.48))
-                .frame(width: 2)
-                .padding(.vertical, 11)
-        }
+        .frame(minHeight: 112)
+
     }
 
     /// 迷你柱图：柱宽 8，radius 2，pastel 色（spec §1.4）。
@@ -234,7 +229,7 @@ struct TaskCheckbox: View {
 
     /// 未完成态圆环色 = 优先级色。
     private var ringColor: Color {
-        SeqraTheme.priorityColor(priority ?? .medium)
+        SeqraTheme.textSecondary
     }
 
     var body: some View {
@@ -320,62 +315,34 @@ struct TaskRow<ContextMenuContent: View>: View {
     }
 
     private var rowButton: some View {
-        HStack(spacing: 10) {
-            TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, priority: checkboxPriority ?? task.priority)
-                .animation(SeqraMotion.completion, value: task.status)
-
-            Text(task.title)
-                .font(.system(size: 12))
-                .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
-                .strikethrough(task.status == .done)
-                .lineLimit(1)
-
-            if let chipText {
-                TagChip(chipText, key: chipKey)
-            }
-
-            Spacer(minLength: 8)
-
-            HStack(spacing: 8) {
-                Text(dateText ?? Self.monthDay(task.end))
-                    .font(.system(size: 11))
-                    .foregroundStyle(SeqraTheme.textTertiary)
-                    .monospacedDigit()
-
-                if showsPriorityDot {
-                    Circle()
-                        .fill(SeqraTheme.priorityColor(task.priority))
-                        .frame(width: 6, height: 6)
-                }
-            }
-            .opacity(isHovered || isSelected ? 1 : 0.82)
-            .offset(x: isHovered || isSelected ? 0 : 2)
+        HStack(spacing: 16) {
+            TaskCheckbox(isDone: task.status == .done, onToggle: onToggle, size: 18, priority: checkboxPriority ?? task.priority)
+            Button(action: onSelect) {
+                HStack(spacing: 20) {
+                    Text(task.title).font(.system(size: 13))
+                        .foregroundStyle(task.status == .done ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
+                        .strikethrough(task.status == .done).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    if let chipText {
+                        LucideLabel(chipText, symbol: "folder", iconSize: 14)
+                            .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+                            .frame(width: 180, alignment: .leading).lineLimit(1)
+                    }
+                    Text(dateText ?? Self.monthDay(task.end))
+                        .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+                        .frame(width: 110, alignment: .trailing).monospacedDigit()
+                }.frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+            }.buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 38)
-        .taskCardColorSurface(task, cornerRadius: SeqraTheme.radiusControl, isSelected: isSelected, isHovered: isHovered)
-        .overlay {
-            if isSelected {
-                RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
-                    .strokeBorder(SeqraTheme.accent.opacity(0.58), lineWidth: 1)
-            }
-        }
+        .padding(.horizontal, 16)
+        .background(isHovered ? SeqraTheme.controlFill.opacity(0.45) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
         .overlay(alignment: .bottom) {
-            if !isSelected {
-                Rectangle()
-                    .fill(SeqraTheme.divider.opacity(0.62))
-                    .frame(height: 0.75)
-                    .padding(.horizontal, 8)
-            }
+            Rectangle().fill(SeqraTheme.divider.opacity(0.55)).frame(height: 0.5).padding(.leading, 50)
         }
-        .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-        .onTapGesture(perform: onSelect)
-        .onHover { hovering in
-            isHovered = hovering
-        }
+        .taskPresentationSource(task.id)
+        .onHover { isHovered = $0 }
         .animation(SeqraMotion.hover, value: isHovered)
-        .animation(SeqraMotion.selection, value: isSelected)
-        .animation(SeqraMotion.completion, value: task.status)
     }
 
     /// "M/d" 短日期。
@@ -535,20 +502,23 @@ extension View {
 /// v3：显式 `SeqraTheme.accent` 实底（不走 controlFill / 系统 tint）；
 /// 显式处理 disabled 态（自定义 ButtonStyle 默认不呈现禁用外观，易被误认为"灰色主按钮"）。
 struct PrimaryButtonStyle: ButtonStyle {
-    var height: CGFloat = 28
+    var height: CGFloat = 32
 
     @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(.white)
             .padding(.horizontal, 12)
             .frame(height: height)
             .background(
-                SeqraTheme.accent.opacity(configuration.isPressed ? 0.82 : 1),
+                (configuration.isPressed ? SeqraTheme.accentDeep : SeqraTheme.accent).opacity(hovered ? 0.93 : 1),
                 in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
             )
+            .shadow(color: SeqraTheme.accentDeep.opacity(0.12), radius: 3, y: 2)
+            .onHover { hovered = $0 }
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
             .scaleEffect(configuration.isPressed ? 0.985 : 1)
@@ -558,13 +528,13 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 /// 次按钮：白底 + cardBorder 描边 + textPrimary 文字，radius 8（spec §1.4）。
 struct SecondaryButtonStyle: ButtonStyle {
-    var height: CGFloat = 28
+    var height: CGFloat = 32
 
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 12, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(SeqraTheme.textPrimary)
             .padding(.horizontal, 12)
             .frame(height: height)
@@ -586,7 +556,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 /// 轻量辅助按钮：默认只保留次级文字，悬停/按下时才使用主题强调色和浅底。
 /// 适用于“继承重点”这类低频便捷操作，不与全局主操作争夺注意力。
 struct QuietActionButtonStyle: ButtonStyle {
-    var height: CGFloat = 28
+    var height: CGFloat = 32
 
     @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
@@ -613,7 +583,7 @@ struct QuietActionButtonStyle: ButtonStyle {
         guard isEnabled else { return .clear }
         if isPressed { return SeqraTheme.accentSoft }
         if isHovered { return SeqraTheme.accentSoft.opacity(0.72) }
-        return .clear
+        return SeqraTheme.cardBackground.opacity(0.55)
     }
 }
 
@@ -625,15 +595,18 @@ struct SeqraSegmentedControl<Option: Identifiable & Hashable>: View {
     let options: [Option]
     @Binding var selection: Option
     let title: (Option) -> String
+    var itemWidth: CGFloat? = nil
 
     init(
         _ options: [Option],
         selection: Binding<Option>,
-        title: @escaping (Option) -> String
+        title: @escaping (Option) -> String,
+        itemWidth: CGFloat? = nil
     ) {
         self.options = options
         _selection = selection
         self.title = title
+        self.itemWidth = itemWidth
     }
 
     var body: some View {
@@ -647,20 +620,21 @@ struct SeqraSegmentedControl<Option: Identifiable & Hashable>: View {
                 } label: {
                     Text(title(option))
                         .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(isSelected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
+                        .foregroundStyle(isSelected ? SeqraTheme.textPrimary : SeqraTheme.textSecondary)
+                        .frame(minWidth: itemWidth ?? 52)
+                        .padding(.horizontal, 10)
+                        .frame(minHeight: 28)
                         .background(
-                            isSelected ? SeqraTheme.accentSoft : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 6)
+                            isSelected ? SeqraTheme.cardBackground : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 9)
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 6))
+                        .contentShape(RoundedRectangle(cornerRadius: 9))
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
-        .padding(2)
+        .padding(3)
         .background(
             SeqraTheme.controlFill,
             in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl)
@@ -855,7 +829,7 @@ struct PeriodNavigationControl: View {
                 HStack(spacing: 6) {
                     LucideIcon(symbol: "calendar", size: 13)
                     Text(title)
-                        .font(SeqraTheme.editorialFont(size: 14, weight: .semibold))
+                        .font(SeqraTheme.editorialFont(size: 13, weight: .medium))
                         .lineLimit(1)
                 }
                 .foregroundStyle(isCurrent ? SeqraTheme.accentDeep : SeqraTheme.textPrimary)
@@ -1076,9 +1050,9 @@ private final class SeqraScrollActivityController {
         let newOrigin = scrollView.contentView.bounds.origin
         guard newOrigin != lastContentOrigin else { return }
         lastContentOrigin = newOrigin
-        // 窗口缩放导致的内容钳位不是滚动操作，不应闪出滚动条。
-        guard scrollView.window?.inLiveResize != true else { return }
-        revealAndScheduleHide()
+        // Layout, focus restoration and programmatic scrolling also change bounds.
+        // Only native live-scroll notifications reveal the scroller.
+        // Keep tracking the origin without treating a card click as scrolling.
     }
 
     private func revealAndScheduleHide() {
@@ -1112,7 +1086,7 @@ private final class SeqraScrollActivityController {
 }
 
 /// 无轨道、细圆角的原生滚动滑块，纵向与横向共用同一绘制逻辑。
-private final class SeqraLightScroller: NSScroller {
+final class SeqraLightScroller: NSScroller {
     override var isOpaque: Bool { false }
     private(set) var isActivityVisible = false
 
@@ -1129,6 +1103,7 @@ private final class SeqraLightScroller: NSScroller {
     func setActivityVisible(_ visible: Bool, animated: Bool) {
         guard isActivityVisible != visible else { return }
         isActivityVisible = visible
+        needsDisplay = true
         let targetAlpha: CGFloat = visible ? 1 : 0
         let shouldAnimate = animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
@@ -1148,11 +1123,12 @@ private final class SeqraLightScroller: NSScroller {
     }
 
     override func draw(_ dirtyRect: NSRect) {
+        guard isActivityVisible else { return }
         let knob = rect(for: .knob)
         guard !knob.isEmpty else { return }
 
         let isVertical = bounds.height > bounds.width
-        let shortSide: CGFloat = 5
+        let shortSide: CGFloat = 3
         let inset: CGFloat = 2
         let visibleKnob: NSRect
         if isVertical {

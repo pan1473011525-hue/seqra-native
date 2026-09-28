@@ -36,12 +36,12 @@ struct CyclePage: View {
 
             ScrollView {
                 ganttSection
-                    .padding(.horizontal, SeqraTheme.spacing24)
+                    .padding(.horizontal, 32)
                     .padding(.bottom, SeqraTheme.spacing24)
             }
             .seqraPlainScroll()
         }
-        .background(SeqraTheme.appBackground)
+        .background(GlassWorkspaceBackground())
         .confirmationDialog(
             "移到回收站",
             isPresented: trashConfirmPresented,
@@ -79,36 +79,25 @@ struct CyclePage: View {
     // MARK: - 顶部控制区
 
     private var controlArea: some View {
-        VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            modeSwitcher
-            rangeNavigation
-        }
-        .padding(.horizontal, SeqraTheme.spacing24)
-        .padding(.top, SeqraTheme.spacing20)
-        .padding(.bottom, SeqraTheme.spacing16)
-    }
-
-    /// 左侧为周期尺度，右侧为任务状态筛选；两组操作各自成组，避免与导航混杂。
-    private var modeSwitcher: some View {
-        HStack {
-            SeqraSegmentedControl(
-                Array(CycleMode.allCases),
-                selection: Binding(
-                    get: { appState.cycleMode },
-                    set: { selectCycleMode($0) }
-                ),
-                title: \.title
-            )
-
-            Spacer()
-
-            // 状态筛选：全部 / 未完成 / 已完成（同一 segmented 语言）。
-            SeqraSegmentedControl(
-                Array(GanttStatusFilter.allCases),
-                selection: $appState.cycleStatusFilter,
-                title: \.title
-            )
-        }
+        VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                SeqraSegmentedControl(Array(CycleMode.allCases), selection: $appState.cycleMode, title: \.title)
+                Spacer()
+                rangeNavigation.frame(maxWidth: 432)
+                Button("回到本期", action: appState.goToCurrentCycle).buttonStyle(QuietActionButtonStyle())
+            }
+            HStack(spacing: 16) {
+                SeqraSegmentedControl(Array(GanttStatusFilter.allCases), selection: $appState.cycleStatusFilter, title: \.title)
+                Button("跨期未完成") { appState.cycleReviewFilter = .carryover }.buttonStyle(QuietActionButtonStyle())
+                Menu("截止日期") {
+                    ForEach(Array(Set(rangeTasks.map { $0.end.startOfDay })).sorted(), id: \.self) { date in
+                        Button(monthDayShort(date)) { appState.cycleReviewFilter = .deadline(date) }
+                    }
+                }.menuStyle(.borderlessButton).fixedSize().font(.system(size: 12))
+                Spacer()
+                Button("显示全部日期") { appState.cycleReviewFilter = .all }.buttonStyle(QuietActionButtonStyle())
+            }
+        }.padding(.horizontal, 32).padding(.top, 12).padding(.bottom, 28)
     }
 
     /// §2.4-2 范围导航行：前/后按钮固定在居中范围文本两侧，点击范围文本回到本期。
@@ -357,10 +346,10 @@ struct CyclePage: View {
         let containsToday: Bool
     }
 
-    private static let taskColumnWidth: CGFloat = 200
-    private static let rowHeight: CGFloat = 30
-    private static let headerHeight: CGFloat = 38
-    private static let barHeight: CGFloat = 18
+    private static let taskColumnWidth: CGFloat = 246
+    private static let rowHeight: CGFloat = 64
+    private static let headerHeight: CGFloat = 44
+    private static let barHeight: CGFloat = 30
 
     /// 甘特列定义：周 = 7 天逐日列；月 = 含 1 日的自然周起、每列 7 天、末列
     /// 截断到月末的 4–6 个周格（与季度同构）；季度 = 13 个 7 天周格（末格截断到季度尾）。
@@ -480,6 +469,8 @@ struct CyclePage: View {
         // 时间轴直接融入工作区，以主题派生的网格与当前列强调建立层级，
         // 避免额外卡片容器和页面背景相互割裂。
         .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(20)
+        .glassSurface()
     }
 
     /// 左上角格：任务列表头。
@@ -534,12 +525,12 @@ struct CyclePage: View {
         HStack(spacing: 0) {
             ForEach(columns) { column in
                 Rectangle()
-                    .fill(column.containsToday ? SeqraTheme.accentSoft : Color.clear)
+                    .fill(Color.clear)
                     .frame(width: colWidth)
                     .overlay(alignment: .leading) {
                         Rectangle()
-                            .fill(SeqraTheme.divider)
-                            .frame(width: 1)
+                            .fill(column.containsToday ? SeqraTheme.accent.opacity(0.5) : SeqraTheme.divider)
+                            .frame(width: 0.5)
                     }
             }
         }
@@ -614,25 +605,19 @@ struct CyclePage: View {
 
     /// 甘特条以任务色直接表达时间跨度；状态仍保留在左侧任务列，避免与颜色含义冲突。
     private func ganttBar(_ task: PlannerTask, width: CGFloat) -> some View {
-        let selected = appState.selectedTask?.id == task.id
-
-        return Button {
-            withAnimation(SeqraMotion.detail) {
-                appState.selectTask(task)
+        Button { appState.selectTask(task) } label: {
+            HStack(spacing: 6) {
+                let progress = store.stepProgress(for: task)
+                if progress.total > 0 && width >= 140 { Text("\(progress.completed) / \(progress.total) ·") }
+                Text(task.status.rawValue)
+                Spacer(minLength: 0)
             }
-        } label: {
-            RoundedRectangle(cornerRadius: 4)
-                .fill(task.noteColor.accent.opacity(selected ? 1 : 0.86))
-            .frame(width: width, height: Self.barHeight)
-            .overlay {
-                RoundedRectangle(cornerRadius: 4)
-                    .stroke(task.noteColor.accent.opacity(selected ? 1 : 0.42), lineWidth: selected ? 1.5 : 0.75)
-            }
-            .shadow(color: selected ? task.noteColor.accent.opacity(0.30) : .clear, radius: 3, y: 1)
-            .contentShape(RoundedRectangle(cornerRadius: 4))
-            .animation(SeqraMotion.selection, value: selected)
-        }
-        .buttonStyle(PressableButtonStyle(pressedScale: 0.995, pressedOpacity: 0.96))
+            .font(.system(size: 11)).lineLimit(1).foregroundStyle(task.status == .active ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+            .padding(.horizontal, 12).frame(width: width, height: Self.barHeight)
+            .background((task.status == .done ? SeqraTheme.success : task.status == .active ? SeqraTheme.accent : SeqraTheme.textSecondary).opacity(0.1), in: Capsule())
+            .clipped()
+        }.buttonStyle(.plain).taskPresentationSource(task.id)
+            .contextMenu { taskContextMenu(task) }
     }
 
     /// 右键菜单：设为/取消今日重点 + 移到回收站（弹确认）。

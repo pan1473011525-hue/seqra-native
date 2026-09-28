@@ -40,6 +40,7 @@ rm -rf "$RESOURCES/sync-server" "$RESOURCES/node"
 mkdir -p "$RESOURCES/sync-server" "$RESOURCES/node/bin"
 rsync -a \
   --exclude data \
+  --exclude node_modules \
   --exclude ".DS_Store" \
   "$ROOT/server/" \
   "$RESOURCES/sync-server/"
@@ -53,6 +54,16 @@ fi
 NODE_REALPATH="$(realpath "$NODE_SOURCE")"
 ditto "$NODE_REALPATH" "$RESOURCES/node/bin/node"
 chmod +x "$RESOURCES/node/bin/node"
+
+# Install the lockfile's production dependencies with the very Node runtime we
+# ship. In particular, better-sqlite3 must match this runtime's native ABI.
+NPM_SOURCE="${NPM_SOURCE:-$(dirname "$NODE_SOURCE")/npm}"
+NPM_REALPATH="$(realpath "$NPM_SOURCE")"
+(cd "$RESOURCES/sync-server" && PATH="$RESOURCES/node/bin:$PATH" \
+  "$RESOURCES/node/bin/node" "$NPM_REALPATH" ci --omit=dev --no-audit --no-fund)
+"$RESOURCES/node/bin/node" "$ROOT/scripts/verify-packaged-sync.cjs" "$RESOURCES"
+"$RESOURCES/node/bin/node" "$ROOT/scripts/verify-sync-lifecycle.cjs" "$RESOURCES/sync-server" "$RESOURCES/node/bin/node"
+
 
 codesign \
   --force \

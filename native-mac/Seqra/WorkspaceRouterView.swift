@@ -26,6 +26,6 @@ struct WorkspaceRouterView: View {
             }
         }
         // 主题变更会由 AppShell 在区域边界刷新这里的静态 token 使用者。
-        .tint(theme.palette.accent)
+        .tint(theme.glassPalette.accent)
     }
 }

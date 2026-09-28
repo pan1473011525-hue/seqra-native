@@ -69,6 +69,10 @@ enum CoreReliabilityTests {
                 modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                 context: nil, eventNumber: 3, clickCount: 1, pressure: 1)!
             NSApp.postEvent(outside, atStart: false)
+            let outsideUp = NSEvent.mouseEvent(with: .leftMouseUp, location: outside.locationInWindow,
+                modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                context: nil, eventNumber: 4, clickCount: 1, pressure: 0)!
+            NSApp.postEvent(outsideUp, atStart: false)
             try await waitFor { store.noteDrafts[task.id] == nil }
             try check(store.noteDrafts[task.id] == nil && store.tasks.first { $0.id == task.id }?.note == "保存后",
                 "outside mouse click commits note")
@@ -98,6 +102,8 @@ enum CoreReliabilityTests {
     static func suite() async throws {
         try await verifySummaryAPI()
         try verifyProgressAutomation()
+        try verifyBranchColorPreferences()
+        try verifyVerticalStepTargets()
         try await verifyInlineNoteUI()
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seqra-tests-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -174,6 +180,7 @@ enum CoreReliabilityTests {
         try check(skipped.status == .skippedSQLiteAlreadyHasData, "existing SQLite is not blocked by obsolete legacy corruption")
         try await verifyContextActions()
         try await verifyContextPanel(store: store, task: rootTask)
+        try await verifyPairingPresentation()
         // Real AppKit windows, independent from the user's release process.
         let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 520, height: 320), styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -199,6 +206,11 @@ enum CoreReliabilityTests {
         window.setFrameOrigin(NSPoint(x: -50000, y: -50000))
         _ = delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
         try check(NSScreen.screens.contains { $0.visibleFrame.intersects(window.frame) }, "off-screen main returns to a display")
+        // SwiftUI may finish creating its launch scene while the async tests run.
+        // Exclude that test-process scene when exercising the missing-window case.
+        let launchWindows = NSApp.windows.filter { $0 !== window && $0.identifier?.rawValue == "seqra-main" }
+        launchWindows.forEach { $0.identifier = nil; $0.orderOut(nil) }
+        defer { launchWindows.forEach { $0.identifier = NSUserInterfaceItemIdentifier("seqra-main") } }
         window.identifier = nil; window.orderOut(nil)
         SeqraWindowRegistry.createMainWindow = nil
         try check(delegate.applicationShouldHandleReopen(NSApp, hasVisibleWindows: false), "missing registry allows system fallback")
@@ -569,50 +581,137 @@ enum CoreReliabilityTests {
         reportWindow.close()
     }
 
+    static func verifyPairingPresentation() async throws {
+        let fraction = PairingPresentation.expirationDate("2026-09-28T04:40:34.342Z")
+        let whole = PairingPresentation.expirationDate("2026-09-28T04:40:34Z")
+        try check(fraction != nil && whole != nil, "pairing expiry accepts both server ISO formats")
+        try check(PairingPresentation.expirationDate("invalid") == nil, "invalid expiry is not displayed as a raw timestamp")
+        let state = AppState()
+        let presentation = PairingPresentation(image: NSImage(size: NSSize(width: 200, height: 200)), expiresAt: whole)
+        try check(presentation.remainingSeconds(at: whole!.addingTimeInterval(-90)) == 90, "pairing countdown uses server expiration")
+        try check(presentation.remainingSeconds(at: whole!.addingTimeInterval(1)) == 0, "expired QR cannot remain scannable")
+        let host = NSHostingView(rootView: HStack { Text("Sidebar").frame(width: 200); Text("Settings").frame(maxWidth: .infinity) }
+            .modifier(GlassPairingPresentation()).environmentObject(state).environmentObject(ThemeManager.shared))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
+            styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false; window.contentView = host; window.orderFront(nil)
+        defer { window.close() }
+        func card(in view: NSView) -> NSView? {
+            if view.identifier?.rawValue == "seqra-pairing-card" { return view }
+            return view.subviews.lazy.compactMap { card(in: $0) }.first
+        }
+        state.pairingPresentation = presentation
+        for width in [1040.0, 1248.0, 1600.0] {
+            window.setContentSize(NSSize(width: width, height: 620))
+            try await Task.sleep(for: .milliseconds(300))
+            guard let panel = card(in: host) else { throw NSError(domain: "Pairing panel missing", code: 1) }
+            let frame = panel.convert(panel.bounds, to: host)
+            try check(abs(frame.width - 500) < 1 && abs(frame.height - 530) < 1, "pairing matches design size at width \(width)")
+            try check(abs(frame.midX - host.bounds.midX) < 1 && abs(frame.midY - host.bounds.midY) < 1, "pairing centers over entire window at width \(width)")
+        }
+        state.pairingPresentation = nil
+        try await Task.sleep(for: .milliseconds(300))
+        try check(card(in: host) == nil, "pairing dismiss removes overlay")
+    }
+
+    static func verifyVerticalStepTargets() throws {
+        let ids = (0..<4).map { _ in UUID() }
+        // Variable-height rows: do not infer ordering from a fixed 30-point height.
+        let frames = Dictionary(uniqueKeysWithValues: zip(ids, [
+            CGRect(x: 0, y: 0, width: 280, height: 30),
+            CGRect(x: 0, y: 38, width: 280, height: 46),
+            CGRect(x: 0, y: 92, width: 280, height: 30),
+            CGRect(x: 0, y: 130, width: 280, height: 30)]))
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 0), frames: frames) == nil,
+            "horizontal-only step drag does not reorder")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 100), frames: frames) == .init(stepID: ids[2], placement: .after),
+            "downward step drag crosses variable-height row centers")
+        try check(StepVerticalDrag.destination(.init(id: ids[3], translation: -100), frames: frames) == .init(stepID: ids[1], placement: .before),
+            "upward step drag inserts before target")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: 900), frames: frames) == .init(stepID: ids[3], placement: .after),
+            "step drag beyond bottom stays within its parent")
+        try check(StepVerticalDrag.destination(.init(id: ids[0], translation: -900), frames: frames) == nil,
+            "drag above first step leaves ordering unchanged")
+    }
+
+    static func verifyBranchColorPreferences() throws {
+        let first = UUID(), second = UUID()
+        let suiteName = "seqra-color-tests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        var data = BranchColorPreferences.setting(.sage, for: first, in: "{}")
+        data = BranchColorPreferences.setting(.rose, for: second, in: data)
+        defaults.set(data, forKey: BranchColorPreferences.key)
+        let reloaded = UserDefaults(suiteName: suiteName)!.string(forKey: BranchColorPreferences.key)!
+        try check(BranchColorPreferences.selection(for: first, in: reloaded) == .sage, "branch color persists by stable identity")
+        try check(BranchColorPreferences.selection(for: second, in: reloaded) == .rose, "branch colors remain independent")
+        let reset = BranchColorPreferences.setting(nil, for: first, in: reloaded)
+        try check(BranchColorPreferences.selection(for: first, in: reset) == nil, "branch color resets to automatic")
+        try check(BranchColorPreferences.selection(for: second, in: reset) == .rose, "reset preserves other branch colors")
+        try check(BranchColorPreferences.selection(for: first, in: "invalid") == nil, "damaged color preferences fall back safely")
+    }
+
     static func verifyContextPanel(store: PlannerStore, task: PlannerTask) async throws {
         let state = AppState()
         let host = NSHostingView(rootView: AppShell(
             sidebar: { Text("Sidebar") },
-            workspace: { Text("Workspace") },
-            contextPanel: { ContextPanelView(selectedTask: task).background(PanelPresenceProbe()) }
-        ).environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 720),
+            workspace: {
+                ScrollView { VStack { ForEach(0..<50) { Text("Background row \($0)").frame(height: 36) } }.frame(maxWidth: .infinity) }
+                    .seqraPlainScroll()
+            },
+            contextPanel: { PanelPresenceProbe() }
+        ).modifier(GlassTaskPresentation()).modifier(GlassPairingPresentation())
+            .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
             styleMask: [.titled, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         window.orderFront(nil)
         defer { window.close() }
-        func probe(in view: NSView) -> NSView? {
-            if view.identifier?.rawValue == "seqra-test-context-panel" { return view }
-            return view.subviews.lazy.compactMap { probe(in: $0) }.first
+        func probe(in view: NSView, id: String) -> NSView? {
+            if view.identifier?.rawValue == id { return view }
+            return view.subviews.lazy.compactMap { probe(in: $0, id: id) }.first
         }
-        for width in [860.0, 900.0, 1040.0, 1200.0, 900.0] {
-            window.setContentSize(NSSize(width: width, height: 720))
-            try await Task.sleep(for: .milliseconds(150))
-            host.layoutSubtreeIfNeeded()
-            guard let panel = probe(in: host) else { throw NSError(domain: "Context panel missing at width \(width)", code: 1) }
-            let frame = panel.convert(panel.bounds, to: host)
-            try check(frame.width >= 319 && frame.minX >= 0 && frame.maxX <= host.bounds.width + 1,
-                "detail panel remains mounted and visible at width \(width)")
+        try await Task.sleep(for: .milliseconds(200))
+        try check(probe(in: host, id: "seqra-test-context-panel") == nil, "right context sidebar is removed")
+        func scroll(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            return view.subviews.lazy.compactMap { scroll(in: $0) }.first
         }
-        var previewTask = store.tasks.first ?? task
-        previewTask.title = "秋冬形象与浴室柜互动拍摄任务"
-        _ = store.updateTask(previewTask)
-        state.selectTask(previewTask)
-        let complete = NSHostingView(rootView: ContentView()
-            .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared)
-            .frame(minWidth: 1040, minHeight: 620))
-        window.contentView = complete
-        window.setContentSize(NSSize(width: 1040, height: 760))
-        try await Task.sleep(for: .milliseconds(250))
-        complete.layoutSubtreeIfNeeded()
-        try check(complete.fittingSize.width >= 1040, "complete workspace preserves three-column minimum width")
-        if let bitmap = complete.bitmapImageRepForCachingDisplay(in: complete.bounds) {
-            complete.cacheDisplay(in: complete.bounds, to: bitmap)
-            if let png = bitmap.representation(using: .png, properties: [:]) {
-                try png.write(to: URL(fileURLWithPath: "/private/tmp/seqra-context-panel-regression.png"))
+        guard let backgroundScroll = scroll(in: host) else { throw NSError(domain: "Background scroll missing", code: 1) }
+        backgroundScroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
+        backgroundScroll.reflectScrolledClipView(backgroundScroll.contentView)
+        SeqraScrollAppearance.apply(to: window)
+        let backgroundBounds = backgroundScroll.contentView.bounds
+        var sawIntermediateAngle = false
+        state.selectTask(task)
+        for _ in 0..<8 {
+            try await Task.sleep(for: .milliseconds(60))
+            if let angle = probe(in: host, id: "seqra-flip-back-angle")?.accessibilityValue() as? Double {
+                sawIntermediateAngle = sawIntermediateAngle || (angle > 1 && angle < 179)
             }
+            try check(backgroundScroll.contentView.bounds == backgroundBounds,
+                "card flip leaves background scroll bounds unchanged")
+            try check((backgroundScroll.verticalScroller as? SeqraLightScroller)?.isActivityVisible == false,
+                "card flip does not reveal background scrollbar")
         }
+        try check(sawIntermediateAngle, "task flip interpolates under the pairing presentation wrapper")
+        for width in [1040.0, 1248.0, 1600.0, 1040.0] {
+            window.setContentSize(NSSize(width: width, height: 620))
+            try await Task.sleep(for: .milliseconds(600))
+            host.layoutSubtreeIfNeeded()
+            guard let card = probe(in: host, id: "seqra-task-detail-card") else {
+                throw NSError(domain: "Centered detail missing at width \(width)", code: 1)
+            }
+            let frame = card.convert(card.bounds, to: host)
+            try check(abs(frame.width - 720) < 1 && abs(frame.height - 400) < 1,
+                "detail keeps 720 by 400 size at window width \(width)")
+            try check(abs(frame.midX - host.bounds.midX) < 1 && abs(frame.midY - host.bounds.midY) < 1,
+                "detail stays centered in entire window at width \(width)")
+        }
+        state.clearTaskSelection()
+        try await Task.sleep(for: .milliseconds(400))
+        try check(probe(in: host, id: "seqra-task-detail-card") == nil, "closing detail removes the overlay")
     }
 
 }
