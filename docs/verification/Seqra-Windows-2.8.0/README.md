@@ -1,47 +1,47 @@
-# 序格 Windows 2.8.0 · 首轮对齐验收
+# 序格 Windows 2.8.0 · 实机验收交付
 
-日期：2026-10-12。基线：`main@250b312`。分支：`codex/windows-2.8-desktop-parity`。状态：**可运行候选版，完整Mac功能追平未完成，未合并主线**。
+基线：Mac `main@250b312`，2.8.0 / build 284。独立分支：`codex/windows-2.8-desktop-parity`，未合并、未推送。
 
-## 设计与实现
+本轮补齐任务进度与撤销、周期边界、空间操作、智能总结与历史、Windows 窗口偏好、备份恢复、新版安全配对和同步。外观以已确认的 Penpot 设计为依据，保留 Windows 原生标题栏、文件选择器、Ctrl 快捷键和系统凭据存储。
 
-依据Mac 2.8.0主线和已确认Penpot 41画板设计：两栏工作区、200px侧栏、米纸/陶橙、六种主题、紧凑今日卡片及居中720×400详情。保留Windows系统窗口边框和文件选择器，Ctrl快捷键映射至相同操作。空间画布结构、缩放、平移和小地图保留，连线使用SVG自身坐标系。
+[界面截图索引](index.html) · [41 画板覆盖矩阵](desktop-design-coverage.md) · [实现与数据边界](../../windows-2.8-desktop-parity.md) · [复现命令](../../../windows-tauri/README.md)
 
-[浏览9张界面截图](index.html)。截图使用Chrome和内存Tauri命令模拟，数据均为虚构；不是Windows实机截图，也不能证明所有系统集成功能可用。
+## 实施与回归证据
 
-## 已执行验证
+- 任务：备注与子任务自动推进、手动状态及恢复跟随、未完成子项确认、真实子项时间、队列保存、撤销/重做失败重试；逾期分组、复核筛选和定位。见 `progress-tests.json`、`task-progress-browser-tests.json`、`task-page-browser-tests.json`。
+- 今日与周期：重点继承/去重/排序、年月末切换、跨年与季度第 14 周、日期与字段键盘。见 `cycle-boundary-tests.json`、`cycle-today-browser-tests.json`、`fields-keyboard-tests.json`。
+- 空间与回收站：空间/分支的真实编辑、失败保留草稿、图标及颜色持久化、画布/列表/未分类、任务归属、父子恢复事务和永久删除保护。见 `space-parity-browser-tests.json`、`branch-color-browser-tests.json`、`trash-parity-browser-tests.json`。
+- 总结：本地摘要、模型配置、原生 HTTPS、取消/重试、来源校验、编辑及历史。生产网络客户端在临时 HTTPS 服务上验证重定向、不可信证书、状态错误、无效/过大响应；未使用用户密钥或调用付费模型。[总结验证](summary-validation.md)。
+- 同步：协议 5、TLS 证书固定、设备签名、DPAPI 身份保存、二维码期限和设备撤销、持久焦点队列、服务源切换、逐条确认、显式冲突与重试；同步失败或忙碌时不显示可用二维码。[网络验证](network-validation.md)。
+- 存储与备份：直接包含生产 Rust / SQLite 代码，在临时 APPDATA 验证旧库迁移、事务回滚、活动记录、焦点队列、备份保留、坏库拒绝、恢复前安全快照和恢复后的服务版本重建。见 `storage-tests.log`。
+- Windows 集成：目标平台原生代码检查、窗口几何测试、桌面偏好 UI、PowerShell 脚本解析；安装器和便携包由同一源码交叉构建。见 `windows-check.log`、`desktop-native-tests.log`、`desktop-preferences-tests.json`、`powershell-parser.json`。
+- 依赖审计：前端与共享服务当前均为零已知漏洞，记录于 `frontend-audit.json` / `server-audit.json`。共享服务必要修改已通过同步、迁移、安全、传输四项回归，见 `final-server-*.log`。
 
-| 项目 | 结果 | 证据 |
-| --- | --- | --- |
-| TypeScript / Vite生产构建 | 通过，保留原有混合静态/动态import警告 | frontend-build.log |
-| Windows x86_64 Rust检查 | 通过 | windows-check.log |
-| Windows Tauri release / NSIS | 见最终构建日志及包校验清单 | windows-build.log、package-verification.json |
-| 浏览器交互回归 | 22项通过、0个未捕获异常 | browser-tests.json |
-| 详情几何 | 1040/1248/1600宽度下均为720×400、整个窗口居中 | browser-tests.json |
-| 任务保存 | 备注保存、失败保留草稿、重试仅创建一条、连续编辑不互相覆盖 | browser-tests.json |
-| 父子任务 | 主任务移出空间，全部子任务同次提交继承归属 | browser-tests.json |
-| 键盘与焦点 | 文本撤销不触发应用历史，Escape关闭详情并返回来源 | browser-tests.json |
-| 今日重点 | 保留已有顺序，继承前一天重点时去重 | browser-tests.json |
-| SQLite生产存储代码 | 1个集成场景通过：损坏备份不改当前数据；恢复正确；恢复前安全快照保留原数据 | storage-tests.log |
-| 源码边界 | Mac、iOS、共享server无改动；真实用户数据库未使用 | 分支diff |
+浏览器测试使用 Chromium、虚构数据和 Tauri 命令模拟；不是 Windows 实机运行证据。原生测试另行直接调用生产代码。Mac / iOS 源码未改动，测试未打开真实用户工作库。
 
-测试命令与测试脚本入口见`windows-tauri/README.md`。SQL测试通过独立轻量Rust harness直接包含生产`v2_store.rs`，在临时APPDATA下运行。
+## Windows 实机验收顺序
 
-## 发布边界
+1. 安装器安装、升级覆盖、卸载；完整便携包解压启动。检查 WebView2、中文安装路径、版本和首次启动。
+2. 100/125/150/200% DPI、系统字体与中文输入法、最小窗口、多显示器断开后的窗口位置；托盘打开/退出、关闭行为、自启动、单实例。
+3. 创建空间/分支/任务/子任务，重点排序、周期与复核，退出再开；手动/自动备份、恢复与恢复前安全副本，文件夹选择和资源管理器。
+4. 在同一局域网将 Windows 与 Mac / 手机配对；校验证书、过期二维码、设备移除、断网恢复、双端修改冲突及今日重点顺序。检查 Windows 防火墙提示。
+5. 填写实际模型账户配置，验证 Windows 凭据管理器、服务商连通性、生成/取消/编辑/历史。此项可能产生所选服务商的 API 费用。
 
-1. 未在Windows安装/升级/卸载或实际运行；WebView2、系统字体、DPI、窗口行为与资源管理器仍待实机验收。安装器尚未签名。
-2. 智能总结模型、生成/取消/重试、总结历史、自动跟随子任务进度、部分窗口偏好尚未追平；当前数据页仍是本地文本汇总。
-3. LAN设置保留旧能力，未完成Mac最新版HTTPS/TLS固定、设备管理及真机同步联调，不应据此认定手机连接已追平。
-4. 打包时`npm audit`报告共享LAN服务`proxy-addr` critical（GHSA-jqcg-44mw-7w3h）及`qs` moderate；前端开发工具链另有3个high提示。此次未修改共享服务依赖，正式发布前需统一修复与回归。
-5. 备份列表面向当前v2工作数据，恢复会拒绝损坏或不含当前必需结构的数据库；这不构成跨平台数据库文件互换承诺。
-6. 本轮没有新增假模型按钮、假生成状态或演示数据业务兜底；未完成范围如实留在对齐记录。
+应用和安装器尚未正式签名。正式发布签名与合并主线属于后续发布动作；本交付用于实机验收。没有把构建成功等同于 Windows 安装成功，也没有宣称 41 画板全部主题/状态已逐像素验收。
 
-[完整对齐与剩余清单](../../windows-2.8-desktop-parity.md)。下一轮应先补齐总结与窗口偏好，同时在Windows环境验证当前候选包，再完成新版安全配对与多端数据联调。
+## 最终文件与统一回归
 
-## 最终候选包
+- **15 组浏览器回归，322 项通过，未捕获异常 0**；46 项编号逻辑检查及网络契约套件通过。
+- 生产 Rust 测试：存储 1 个集成场景、窗口几何 5 项、签名/TLS 1 项、模型 HTTPS 2 项通过；共享服务 4 组回归通过。
+- TypeScript/Vite 生产构建、Windows x64 原生构建和 NSIS 打包通过。保留的警告为混合静态/动态导入、旧库未使用方法，以及交叉打包/未签名提示。
+- [Windows x64 安装器](../../../安装包/Seqra-2.8.0-windows-installer.exe)：30,241,066 字节。
+- [完整便携 ZIP](../../../安装包/Seqra-2.8.0-windows-portable.zip)：44,239,796 字节。解压后运行 `Seqra.exe`，保留同目录下的 `resources`。
+- ZIP CRC 通过；957 个文件，包括 x64 主程序、Windows Node 和 SQLite 原生模块。未发现用户数据库、服务数据、证书或私钥文件。
+- 已实际解压 NSIS，资源与便携包逐文件 SHA-256 一致；两个主程序仅存在 Tauri 预期的包类型标记差异（`UNK` / `NSS`，3 字节），除此之外逐字节一致。
+- 57 个应用源码/配置与构建副本一致，14 个共享服务文件与包内文件一致，前端 dist 与本机通过回归的生产构建一致。
 
-- 安装器：`安装包/Seqra-2.8.0-windows-installer.exe`，28,664,484字节。
-- 完整便携包：`安装包/Seqra-2.8.0-windows-portable.zip`，45,585,979字节。
-- ZIP CRC检查通过，992个文件，包含AMD64主程序、Windows Node、SQLite原生模块和共享服务源码。未发现SQLite数据库、server/data、PEM或私钥文件。
-- 34个源码/配置文件与最终构建副本逐一SHA-256一致；前端dist与本地通过验证的构建一致。
-- 安装器是NSIS的32位引导程序，包内应用为x64。未在Windows运行安装器，未做NSIS包内文件解压检查；不将PE头检查当作安装成功。
-- 完整哈希与校验结果见`SHA256SUMS`及`package-verification.json`。
+可核对记录：[包内容和哈希](package-verification.json)、[SHA256SUMS](SHA256SUMS)、[统一测试统计](validation-summary.json)、[打包日志](windows-build.log)、[安装器解包日志](installer-extraction.log)。
+
+安装器 SHA-256：`ef164d601cb6a8f86e42cf6ef9bcaec2e73e82a3f5685c3da9f107103b43c992`
+
+便携 ZIP SHA-256：`4254eb29a4d549e927a653b4604363a30c46baf78057dabadbeb2ec3f976c5cc`

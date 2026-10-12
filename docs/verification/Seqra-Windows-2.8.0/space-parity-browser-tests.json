@@ -1,0 +1,194 @@
+{
+  "results": [
+    {
+      "name": "stale review includes local midnight minus 1ms",
+      "pass": true
+    },
+    {
+      "name": "stale review excludes local midnight plus 1min UTC timestamp",
+      "pass": true
+    },
+    {
+      "name": "overview uses canonical Mac icon",
+      "pass": true
+    },
+    {
+      "name": "overview uses saved color",
+      "pass": true
+    },
+    {
+      "name": "legacy Windows icon preserved",
+      "pass": true
+    },
+    {
+      "name": "picker has Mac 20 icons",
+      "pass": true
+    },
+    {
+      "name": "create space: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "create space: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "create draft retained",
+      "pass": true
+    },
+    {
+      "name": "retry creates one complete space",
+      "pass": true
+    },
+    {
+      "name": "canvas uses saved icon",
+      "pass": true
+    },
+    {
+      "name": "edit space: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "edit space: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "failed edit leaves persisted profile intact",
+      "pass": true
+    },
+    {
+      "name": "edit draft retained",
+      "pass": true
+    },
+    {
+      "name": "edit is one atomic write",
+      "pass": true
+    },
+    {
+      "name": "one undo restores all profile fields",
+      "pass": true
+    },
+    {
+      "name": "rename space: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "rename space: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "rename draft retained",
+      "pass": true
+    },
+    {
+      "name": "create branch: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "create branch: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "branch draft retained",
+      "pass": true
+    },
+    {
+      "name": "branch retry creates one",
+      "pass": true
+    },
+    {
+      "name": "rename branch: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "rename branch: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "picker matches Mac unclassified-only incl completed sorted order",
+      "pass": true
+    },
+    {
+      "name": "attach task: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "attach task: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "failed attach retains selected task",
+      "pass": true
+    },
+    {
+      "name": "failed attach leaves ownership intact",
+      "pass": true
+    },
+    {
+      "name": "retry attaches selected only",
+      "pass": true
+    },
+    {
+      "name": "branch quick create: failed save retains dialog",
+      "pass": true
+    },
+    {
+      "name": "branch quick create: double submit writes once",
+      "pass": true
+    },
+    {
+      "name": "failed quick create retains title/note",
+      "pass": true
+    },
+    {
+      "name": "pending save blocks dismissal",
+      "pass": true
+    },
+    {
+      "name": "quick create same-day default, correct branch, no duplicate",
+      "pass": true
+    },
+    {
+      "name": "canvas Enter opens detail",
+      "pass": true
+    },
+    {
+      "name": "dialog blocks background zoom",
+      "pass": true
+    },
+    {
+      "name": "detail returns focus to canvas task",
+      "pass": true
+    },
+    {
+      "name": "canvas keyboard menu toggles focus",
+      "pass": true
+    },
+    {
+      "name": "cancel trash preserves task",
+      "pass": true
+    },
+    {
+      "name": "list uses saved space name and description",
+      "pass": true
+    },
+    {
+      "name": "list task menu shares focus state",
+      "pass": true
+    },
+    {
+      "name": "unassigned list task menu trashes task",
+      "pass": true
+    },
+    {
+      "name": "Chinese branch labels stay on one line",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "In-memory Tauri mock; Asia/Shanghai timezone; no user data"
+}

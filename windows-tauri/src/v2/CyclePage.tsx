@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { TaskV2 } from "../domain/plannerV2";
 import { useApp } from "./store";
-import { addDays, cycleRange, endOfMonth, isCurrentCycle, isOverdue, monthDaySlash, parseDay, shiftCycle, startOfMonth, startOfWeek, todayStr, weekdayShort, type CycleMode } from "./dates";
-import { statusColor } from "./theme";
+import { cycleColumns, cycleRange, isCurrentCycle, isOverdue, monthDay, shiftCycle, todayStr, type CycleMode, type GanttColumn } from "./dates";
 import { ConfirmDialog, ContextMenu, Segmented, type MenuItem } from "./ui";
 
 const modeLabels: { value: CycleMode; label: string }[] = [
@@ -13,8 +12,6 @@ const modeLabels: { value: CycleMode; label: string }[] = [
 ];
 const backLabels: Record<CycleMode, string> = { week: "本周", month: "本月", quarter: "本季" };
 type StatusFilter = "all" | "pending" | "done";
-
-interface GanttColumn { start: string; end: string; label: string; sub?: string; isToday: boolean; }
 
 export function CyclePage() {
   const app = useApp();
@@ -38,10 +35,11 @@ export function CyclePage() {
 
   const allInRange = useMemo(() => app.executionTasks.filter(t => t.start <= range.end && t.end >= range.start), [app.executionTasks, range.start, range.end]);
 
-  const columns = useMemo(() => buildColumns(mode, anchor), [mode, anchor]);
+  const columns = useMemo(() => cycleColumns(mode, anchor), [mode, anchor]);
 
   const menuItems = (task: TaskV2): MenuItem[] => [
     { label: app.isFocus(task.id) ? "取消今日重点" : "设为今日重点", onSelect: () => app.toggleFocus(task.id) },
+    { label: "编辑", onSelect: () => window.dispatchEvent(new CustomEvent("seqra:edit-task", { detail: task.id })) },
     { label: "移到回收站", danger: true, onSelect: () => setPendingDelete(task) },
   ];
 
@@ -50,17 +48,21 @@ export function CyclePage() {
       <div className="v2-cycle-controls">
         <div className="v2-cycle-controls-row">
           <Segmented options={modeLabels} value={mode} onChange={app.setCycleMode} />
-          <Segmented options={[{ value: "all", label: "全部" }, { value: "pending", label: "未完成" }, { value: "done", label: "已完成" }]} value={filter} onChange={setFilter} />
+          <div className="v2-cycle-navigation">
+            <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, -1))} aria-label="上一期"><ChevronLeft size={14} /></button>
+            <button type="button" className={`v2-cycle-range${current ? " current" : ""}`} onClick={() => app.setCycleAnchor(todayStr())} title={`回到${backLabels[mode]}`}>{range.label}</button>
+            <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, 1))} aria-label="下一期"><ChevronRight size={14} /></button>
+          </div>
+          <button type="button" className="v2-back-today" onClick={() => app.setCycleAnchor(todayStr())}>回到本期</button>
         </div>
         <div className="v2-cycle-controls-row">
-          <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, -1))} aria-label="上一期"><ChevronLeft size={14} /></button>
-          <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, 1))} aria-label="下一期"><ChevronRight size={14} /></button>
-          <button className={`v2-btn v2-btn-secondary${carryover ? " selected" : ""}`} aria-pressed={carryover} onClick={() => setCarryover(v => !v)}>跨期未完成</button>
-          <input type="date" aria-label="按截止日筛选" className="v2-input v2-deadline-filter" value={deadline} onChange={event => setDeadline(event.target.value)} />
-          {deadline ? <button className="v2-btn" onClick={() => setDeadline("")}>清除日期</button> : null}
-          <CalendarDays size={14} className="v2-day-nav-icon" />
-          <span className="v2-cycle-range">{range.label}</span>
-          {!current ? <button type="button" className="v2-back-today" onClick={() => app.setCycleAnchor(todayStr())}>{backLabels[mode]}</button> : null}
+          <Segmented options={[{ value: "all", label: "全部" }, { value: "pending", label: "未完成" }, { value: "done", label: "已完成" }]} value={filter} onChange={setFilter} />
+          <button className={`v2-btn v2-btn-secondary${carryover ? " selected" : ""}`} aria-pressed={carryover} onClick={() => { setCarryover(v => !v); setDeadline(""); }}>跨期未完成</button>
+          <select aria-label="按截止日筛选" className="v2-input v2-deadline-filter" value={deadline} onChange={event => { setDeadline(event.target.value); setCarryover(false); }}>
+            <option value="">截止日期</option>
+            {[...new Set([...allInRange.map(task => task.end), ...(deadline ? [deadline] : [])])].sort().map(day => <option key={day} value={day}>{monthDay(day)}</option>)}
+          </select>
+          <button className="v2-btn v2-clear-date-filter" onClick={() => { setDeadline(""); setCarryover(false); }}>显示全部日期</button>
         </div>
       </div>
 
@@ -68,7 +70,7 @@ export function CyclePage() {
         {tasks.length === 0 ? (
           <div className="v2-gantt-empty">{allInRange.length === 0 ? "本周期暂无任务" : "当前筛选条件下暂无任务"}</div>
         ) : (
-          <div className="v2-gantt" style={{ gridTemplateColumns: `200px repeat(${columns.length}, 1fr)` }}>
+          <div className="v2-gantt" style={{ gridTemplateColumns: `200px repeat(${columns.length}, minmax(0, 1fr))` }}>
             <div className="v2-gantt-corner">任务</div>
             {columns.map((column, i) => (
               <div key={i} className={`v2-gantt-scale${column.isToday ? " today" : ""}`}>
@@ -77,7 +79,7 @@ export function CyclePage() {
               </div>
             ))}
             {tasks.map(task => (
-              <GanttRow key={task.id} task={task} columns={columns} rangeStart={range.start} rangeEnd={range.end}
+              <GanttRow key={task.id} task={task} steps={app.stepsOf(task.id)} relation={[app.spaceById(task.spaceId)?.name, app.branchById(task.spaceModuleId)?.name].filter(Boolean).join(" / ")} columns={columns} rangeStart={range.start} rangeEnd={range.end}
                 selected={app.selectedTaskId === task.id}
                 onClick={() => app.selectTask(task.id)}
                 onContextMenu={(x, y) => setMenu({ task, x, y })} />
@@ -91,7 +93,7 @@ export function CyclePage() {
   );
 }
 
-function GanttRow(props: { task: TaskV2; columns: GanttColumn[]; rangeStart: string; rangeEnd: string; selected: boolean; onClick: () => void; onContextMenu: (x: number, y: number) => void }) {
+function GanttRow(props: { task: TaskV2; steps: TaskV2[]; relation: string; columns: GanttColumn[]; rangeStart: string; rangeEnd: string; selected: boolean; onClick: () => void; onContextMenu: (x: number, y: number) => void }) {
   const { task, columns } = props;
   const start = task.start < props.rangeStart ? props.rangeStart : task.start;
   const end = task.end > props.rangeEnd ? props.rangeEnd : task.end;
@@ -103,62 +105,32 @@ function GanttRow(props: { task: TaskV2; columns: GanttColumn[]; rangeStart: str
   if (startCol === -1) startCol = 0;
   if (endCol === -1) endCol = columns.length - 1;
   const overdue = isOverdue(task.end, task.status);
-  const color = statusColor(task.status);
+  const color = task.status === "已完成" ? "var(--success)" : task.status === "推进中" ? "var(--accent)" : "var(--text-secondary)";
   const span = endCol - startCol + 1;
-  const showLabel = span >= 2 || (100 / columns.length) * span > 8;
+  const context = (event: React.MouseEvent<HTMLElement>) => { event.preventDefault(); props.onContextMenu(event.clientX, event.clientY); };
+  const keyboardContext = (event: React.KeyboardEvent<HTMLElement>) => {
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); props.onContextMenu(rect.x, rect.bottom);
+    }
+  };
 
   return (
     <>
-      <div className={`v2-gantt-task${props.selected ? " selected" : ""}`} onClick={props.onClick}
-        onContextMenu={event => { event.preventDefault(); props.onContextMenu(event.clientX, event.clientY); }}>
-        {overdue ? <span className="v2-gantt-overdue-dot" /> : null}
-        <span className={`v2-gantt-task-title${task.status === "已完成" ? " done" : ""}`}>{task.title}</span>
-      </div>
+      <button type="button" data-task-id={task.id} aria-label={`查看任务：${task.title}`} className={`v2-gantt-task${props.selected ? " selected" : ""}`} onClick={props.onClick} onKeyDown={keyboardContext} onContextMenu={context}>
+        <span className="v2-gantt-task-copy"><span className={`v2-gantt-task-title${task.status === "已完成" ? " done" : ""}`}>{task.title}</span>{props.relation ? <span className="v2-gantt-relation">{props.relation}</span> : null}</span>
+        {overdue ? <span className="v2-gantt-overdue-dot" aria-label="已逾期" /> : null}
+      </button>
       {columns.map((column, i) => (
-        <div key={i} className={`v2-gantt-cell${column.isToday ? " today" : ""}`} onClick={props.onClick}>
+        <div key={i} className={`v2-gantt-cell${column.isToday ? " today" : ""}`} onClick={props.onClick} onContextMenu={context}>
           {i === startCol ? (
-            <div className="v2-gantt-bar" style={{ background: color, gridColumn: undefined, width: `calc(${span * 100}% + ${span - 1}px)` }}>
-              {showLabel ? <span className="v2-gantt-bar-label">{task.title}</span> : null}
-            </div>
+            <button type="button" data-task-id={task.id} aria-label={`查看时间轴任务：${task.title}`} className="v2-gantt-bar" onKeyDown={keyboardContext} style={{ background: `color-mix(in srgb, ${color} 10%, transparent)`, color: task.status === "推进中" ? "var(--accent-deep)" : "var(--text-secondary)", width: `calc(${span * 100}% + ${span - 1}px - 4px)` }}>
+              <span className="v2-gantt-bar-label">{props.steps.length > 0 && span >= 3 ? `${props.steps.filter(step => step.status === "已完成").length} / ${props.steps.length} · ` : ""}{task.status}</span>
+            </button>
           ) : null}
         </div>
       ))}
     </>
   );
-}
-
-function buildColumns(mode: CycleMode, anchor: string): GanttColumn[] {
-  const today = todayStr();
-  if (mode === "week") {
-    const start = startOfWeek(anchor);
-    return Array.from({ length: 7 }, (_, i) => {
-      const day = addDays(start, i);
-      const d = parseDay(day);
-      return { start: day, end: day, label: `${d.getMonth() + 1}/${d.getDate()}`, sub: weekdayShort[(d.getDay() + 6) % 7], isToday: day === today };
-    });
-  }
-  if (mode === "month") {
-    const monthStart = startOfMonth(anchor);
-    const monthEnd = endOfMonth(anchor);
-    const firstWeek = startOfWeek(monthStart);
-    const columns: GanttColumn[] = [];
-    for (let cursor = firstWeek; cursor <= monthEnd; cursor = addDays(cursor, 7)) {
-      const weekEnd = addDays(cursor, 6);
-      const start = cursor < monthStart ? monthStart : cursor;
-      const end = weekEnd > monthEnd ? monthEnd : weekEnd;
-      columns.push({ start, end, label: monthDaySlash(start), isToday: today >= start && today <= end });
-    }
-    return columns;
-  }
-  const quarterStart = cycleRange("quarter", anchor).start;
-  const columns: GanttColumn[] = [];
-  let cursor = startOfWeek(quarterStart);
-  for (let i = 0; i < 13; i++) {
-    const end = addDays(cursor, 6);
-    columns.push({ start: cursor, end, label: monthDaySlash(cursor), isToday: today >= cursor && today <= end });
-    cursor = addDays(cursor, 7);
-  }
-  return columns;
 }
 
 function priorityWeight(task: TaskV2): number { return task.priority === "高" ? 0 : task.priority === "中" ? 1 : 2; }

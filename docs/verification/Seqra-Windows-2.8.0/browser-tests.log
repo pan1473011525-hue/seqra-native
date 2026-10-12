@@ -1,0 +1,19 @@
+
+> seqra-windows-tauri@2.8.0 test:browser
+> node scripts/run-checks.mjs browser
+
+{"passed":22,"errors":[]}
+{"passed":12,"errors":[]}
+{"passed":22,"errors":[]}
+{"passed":15,"errors":[]}
+{"passed":19,"errors":[]}
+{"passed":7,"errors":[]}
+{"passed":16,"errors":[]}
+{"passed":47,"errors":[]}
+{"passed":16,"errors":[]}
+{"passed":41,"errors":[]}
+{"passed":9,"errors":[]}
+{"passed":17,"errors":[]}
+{"passed":28,"errors":[]}
+{"passed":30,"errors":[]}
+{"passed":21,"errors":[]}

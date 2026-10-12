@@ -25,6 +25,12 @@ await page.addInitScript(() => {
     if(command==='load_daily_focus_v2') return window.__focus[args.date]||[];
     if(command==='save_daily_focus_v2') { window.__focus[args.date]=args.taskIds; return; }
     if(command==='list_backups') return [];
+    if(command==='load_desktop_preferences') return {launchAtLogin:false,closeAction:'hide',restoreWindowState:true};
+    if(command==='load_daily_focus_all_v2') return [];
+    if(command==='load_work_activities_v2') return [];
+    if(command==='summary_settings') return {provider:'deepseek',model:'deepseek-chat',endpoint:'https://api.deepseek.com',hasKey:false};
+    if(command==='summary_history') return [];
+    if(command==='open_seqra_data_directory') return;
     if(command==='lan_server_status') return {running:false,port:3100};
     if(command==='get_task_folder_link') return null;
     return null;

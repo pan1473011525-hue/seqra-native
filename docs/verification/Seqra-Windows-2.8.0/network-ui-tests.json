@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "name": "start waits for workspace bridge then generates TLS QR",
+      "pass": true
+    },
+    {
+      "name": "local immediate sync uses workspace bridge",
+      "pass": true
+    },
+    {
+      "name": "1040px sync form fits viewport",
+      "pass": true
+    },
+    {
+      "name": "device revocation confirmed and refreshed",
+      "pass": true
+    },
+    {
+      "name": "complete pairing payload stores bound cert and assigned identity",
+      "pass": true
+    },
+    {
+      "name": "health request uses pinned native transport",
+      "pass": true
+    },
+    {
+      "name": "no uncaught errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated Chromium/Tauri mock; production Rust TLS verified by network-harness"
+}

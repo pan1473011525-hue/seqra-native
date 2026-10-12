@@ -1,0 +1,90 @@
+{
+  "results": [
+    {
+      "name": "overview uses one Shell title matching Penpot12",
+      "pass": true
+    },
+    {
+      "name": "overview has two spacious cards and real task/branch counts",
+      "pass": true
+    },
+    {
+      "name": "overview menu edits the selected real space",
+      "pass": true
+    },
+    {
+      "name": "overview menu delete cancellation leaves space intact",
+      "pass": true
+    },
+    {
+      "name": "overview includes only unclassified execution tasks",
+      "pass": true
+    },
+    {
+      "name": "overview unclassified task opens real detail",
+      "pass": true
+    },
+    {
+      "name": "list has single space title and description toolbar",
+      "pass": true
+    },
+    {
+      "name": "list uses open sections instead of enclosing cards",
+      "pass": true
+    },
+    {
+      "name": "list toolbar opens real branch create",
+      "pass": true
+    },
+    {
+      "name": "list settings opens existing editable profile",
+      "pass": true
+    },
+    {
+      "name": "branch add task sits in branch heading",
+      "pass": true
+    },
+    {
+      "name": "branch heading opens existing attach/create flow",
+      "pass": true
+    },
+    {
+      "name": "branch collapse hides only its rows",
+      "pass": true
+    },
+    {
+      "name": "keyboard expands branch again",
+      "pass": true
+    },
+    {
+      "name": "list task relation matches selected space and branch",
+      "pass": true
+    },
+    {
+      "name": "unassigned header creates task in selected space without branch",
+      "pass": true
+    },
+    {
+      "name": "open space list fits 1040",
+      "pass": true
+    },
+    {
+      "name": "open space list fits 1248",
+      "pass": true
+    },
+    {
+      "name": "open space list fits 1600",
+      "pass": true
+    },
+    {
+      "name": "canvas graph remains available after list workflow",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Penpot12/13 structure and real mocked store actions; isolated data"
+}

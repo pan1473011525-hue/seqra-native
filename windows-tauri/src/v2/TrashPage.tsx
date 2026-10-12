@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { useApp } from "./store";
-import { parseDay } from "./dates";
 import { ConfirmDialog, EmptyState, SecondaryButton } from "./ui";
 
 export function TrashPage() {
@@ -10,7 +9,7 @@ export function TrashPage() {
   const deleted = useMemo(() => {
     const cutoff = Date.now() - 15 * 86400000;
     return app.data.tasks
-      .filter(t => t.deletedAt && !t.purgedAt && Date.parse(t.deletedAt) > cutoff && !t.parentTaskId)
+      .filter(t => t.deletedAt && !t.purgedAt && Date.parse(t.deletedAt) > cutoff)
       .sort((a, b) => (b.deletedAt ?? "").localeCompare(a.deletedAt ?? ""));
   }, [app.data.tasks]);
 
@@ -31,13 +30,12 @@ export function TrashPage() {
       <div className="v2-trash-list">
         {deleted.map(task => {
           const space = app.data.spaces.find(s => s.id === task.spaceId);
-          const deletedDay = task.deletedAt ? task.deletedAt.slice(0, 10) : "";
-          const d = deletedDay ? parseDay(deletedDay) : null;
+          const d = task.deletedAt ? new Date(task.deletedAt) : null;
           return (
             <div key={task.id} className="v2-trash-row">
               <div className="v2-trash-text">
                 <div className="v2-trash-title">{task.title}</div>
-                <div className="v2-trash-meta">删除于 {d ? `${d.getMonth() + 1}月${d.getDate()}日` : "—"}{space ? ` · ${space.name}` : ""}</div>
+                <div className="v2-trash-meta">删除于 {d ? `${d.getMonth() + 1}月${d.getDate()}日` : "—"} · 剩余 {d ? Math.max(0, Math.ceil(15 - (Date.now() - d.getTime()) / 86400000)) : 15} 天{space ? ` · ${space.name}` : ""}</div>
               </div>
               <SecondaryButton height={26} onClick={() => void app.restoreTask(task)}>恢复</SecondaryButton>
               <button type="button" className="v2-link-danger" onClick={() => setConfirm({ kind: "delete", taskId: task.id, title: task.title })}>彻底删除</button>

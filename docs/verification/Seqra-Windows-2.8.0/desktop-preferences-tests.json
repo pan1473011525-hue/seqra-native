@@ -1,0 +1,54 @@
+{
+  "results": [
+    {
+      "name": "startup defaults disabled",
+      "pass": true
+    },
+    {
+      "name": "window restoration defaults enabled",
+      "pass": true
+    },
+    {
+      "name": "close defaults hidden in tray",
+      "pass": true
+    },
+    {
+      "name": "native preference changes persist together",
+      "pass": true
+    },
+    {
+      "name": "rejected native write preserves enabled setting",
+      "pass": true
+    },
+    {
+      "name": "reduced motion affects live document and persists",
+      "pass": true
+    },
+    {
+      "name": "reopened settings reload native truth",
+      "pass": true
+    },
+    {
+      "name": "approved six themes exposed",
+      "pass": true
+    },
+    {
+      "name": "all four approved settings categories available",
+      "pass": true
+    },
+    {
+      "name": "settings no overflow at 1040",
+      "pass": true
+    },
+    {
+      "name": "settings no overflow at 1248",
+      "pass": true
+    },
+    {
+      "name": "no uncaught UI errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Native settings API mocked; actual registry/tray behavior requires Windows runtime"
+}

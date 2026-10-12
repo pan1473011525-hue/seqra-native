@@ -29,8 +29,13 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
   const card = useRef<HTMLDivElement>(null);
   const source = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
-  const [confirm, setConfirm] = useState<"delete" | "complete" | null>(null);
+  const [confirm, setConfirm] = useState<"delete" | null>(null);
   const [folderOpen, setFolderOpen] = useState(false);
+  const [stepMenu, setStepMenu] = useState<{step:TaskV2;x:number;y:number}|null>(null);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
   const [stepDelete, setStepDelete] = useState<TaskV2 | null>(null);
   const [stepAdding, setStepAdding] = useState(false);
   const [stepDraft, setStepDraft] = useState("");
@@ -54,7 +59,13 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
     setSaving(false);
     return saved;
   };
-  const close = async () => { if (await saveNote()) appRef.current.selectTask(null); };
+  const close = async () => {
+    if (closingRef.current) return;
+    if (!(await saveNote())) return;
+    closingRef.current = true;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) appRef.current.selectTask(null);
+    else { setClosing(true); closeTimer.current = setTimeout(() => appRef.current.selectTask(null), 180); }
+  };
   const closeRef = useRef(close); closeRef.current = close;
 
   useEffect(() => {
@@ -79,7 +90,8 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
     const sidebar = document.querySelector<HTMLElement>('.v2-sidebar');
     workspace?.setAttribute("inert", ""); sidebar?.setAttribute("inert", "");
     const onKey = (event: KeyboardEvent) => {
-      if (event.defaultPrevented) return;
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (event.defaultPrevented || dialogs[dialogs.length - 1] !== card.current) return;
       if (event.key === "Escape") { event.preventDefault(); if (menu) setMenu(null); else void closeRef.current(); }
       if (event.key === "Tab") {
         const nodes = card.current?.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, [tabindex="0"]');
@@ -99,12 +111,12 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
     setConfirm(null);
   };
   return <>
-    <div className="v2-detail-backdrop" style={hidden ? { visibility: "hidden" } : undefined}
+    <div className={`v2-detail-backdrop${closing ? " is-closing" : ""}`} style={hidden ? { visibility: "hidden" } : undefined}
       onMouseDown={event => { if (event.target === event.currentTarget && !nested) void close(); }}>
       <div ref={card} className="v2-detail-card" role="dialog" aria-modal={!nested} aria-label="任务详情" tabIndex={-1}>
         <header className="v2-detail-head">
           <h2 title={task.title}>{task.title}</h2>
-          <span className="v2-status-chip" style={{ color: statusColor(task.status) }}>{task.status}</span>
+          <span className="v2-status-chip" style={{ color: statusColor(task.status) }}>{task.status}{task.status !== "已完成" ? app.followsProgress(task.id) ? " · 自动" : " · 手动" : ""}</span>
           <button className="v2-btn v2-btn-secondary v2-flip-back" onClick={() => void close()} disabled={saving}><RotateCcw size={14} />翻回</button>
         </header>
         <div className="v2-detail-meta">
@@ -121,7 +133,7 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
                 onDragStart={event => event.dataTransfer.setData("application/seqra-step", step.id)}
                 onDragOver={event => { if (event.dataTransfer.types.includes("application/seqra-step")) event.preventDefault(); }}
                 onDrop={event => { event.preventDefault(); const sourceId = event.dataTransfer.getData("application/seqra-step"); if (sourceId) void app.reorderSteps(task.id, sourceId, step.id); }}
-                onContextMenu={event => { event.preventDefault(); setStepDelete(step); }}>
+                onContextMenu={event => { event.preventDefault(); setStepMenu({step,x:event.clientX,y:event.clientY}); }}>
                 <TaskCheckbox task={step} size={19} onToggle={() => void app.toggleStepDone(step)} />
                 <button className={`v2-step-title${step.status === "已完成" ? " done" : ""}`} onClick={() => window.dispatchEvent(new CustomEvent("seqra:edit-task", { detail: step.id }))}>{step.title}</button>
               </div>)}
@@ -144,18 +156,24 @@ function DetailCard({ task, hidden }: { task: TaskV2; hidden: boolean }) {
           <button className="v2-icon-btn" aria-label="工作文件夹" title="工作文件夹" onClick={() => setFolderOpen(true)}><Folder size={15} /></button>
           <button className="v2-icon-btn" aria-label="任务更多操作" onClick={event => { const r = event.currentTarget.getBoundingClientRect(); setMenu({ x: r.x, y: r.y + r.height }); }}><MoreHorizontal size={17} /></button>
           {dirty ? <button className="v2-btn" onClick={() => void saveNote()} disabled={saving}>保存备注</button> : null}
-          <button className="v2-btn v2-btn-primary v2-complete-task" onClick={() => { if (task.status !== "已完成" && done < steps.length) setConfirm("complete"); else void complete(); }}>{task.status === "已完成" ? "重新打开" : "标记完成"}</button>
+          <button className="v2-btn v2-btn-primary v2-complete-task" onClick={() => void complete()}>{task.status === "已完成" ? "重新打开" : "标记完成"}</button>
         </footer>
       </div>
     </div>
     {menu ? <ContextMenu {...menu} onClose={() => setMenu(null)} items={[
       { label: app.isFocus(task.id) ? "取消今日重点" : "设为今日重点", onSelect: () => app.toggleFocus(task.id) },
+      { label: app.followsProgress(task.id) ? "关闭跟随子任务进度" : "跟随子任务进度", onSelect: () => void app.setFollowsProgress(task.id, !app.followsProgress(task.id)) },
       { label: "移到回收站", danger: true, onSelect: () => setConfirm("delete") },
     ]} /> : null}
-    {confirm ? <ConfirmDialog title={confirm === "delete" ? "移到回收站" : "确认完成任务"}
-      message={confirm === "delete" ? `「${task.title}」将保留15天，可在回收站恢复。` : `还有 ${steps.length - done} 项子任务未完成，仍将主任务标记为已完成？`}
-      confirmLabel={confirm === "delete" ? "移入回收站" : "标记完成"} danger={confirm === "delete"}
-      onCancel={() => setConfirm(null)} onConfirm={() => { if (confirm === "delete") { void app.softDeleteTask(task); setConfirm(null); } else void complete(); }} /> : null}
+    {confirm ? <ConfirmDialog title="移到回收站" message={`「${task.title}」将保留15天，可在回收站恢复。`}
+      confirmLabel="移入回收站" danger onCancel={() => setConfirm(null)}
+      onConfirm={() => { void app.softDeleteTask(task); setConfirm(null); }} /> : null}
+    {stepMenu ? <ContextMenu x={stepMenu.x} y={stepMenu.y} onClose={() => setStepMenu(null)} items={[
+      {label:"编辑子任务",onSelect:() => window.dispatchEvent(new CustomEvent("seqra:edit-task",{detail:stepMenu.step.id}))},
+      ...(stepMenu.step.status === "待开始" || stepMenu.step.status === "规划中" ? [{label:"开始子任务",onSelect:() => {void app.updateTask({...stepMenu.step,status:"推进中"});}}] : []),
+      {label:stepMenu.step.status === "已完成" ? "重新打开子任务" : "完成子任务",onSelect:() => {void app.toggleStepDone(stepMenu.step);}},
+      {label:"删除子任务",danger:true,onSelect:() => setStepDelete(stepMenu.step)},
+    ]} /> : null}
     {stepDelete ? <ConfirmDialog title="删除子任务" message={`确认删除「${stepDelete.title}」？`} confirmLabel="删除" danger onCancel={() => setStepDelete(null)} onConfirm={() => { void app.deleteStep(stepDelete); setStepDelete(null); }} /> : null}
     {folderOpen ? <Sheet title="工作文件夹" onClose={() => setFolderOpen(false)} width={440}><WorkFolderLink taskId={task.id} /></Sheet> : null}
   </>;

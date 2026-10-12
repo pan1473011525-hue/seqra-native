@@ -35,11 +35,11 @@ export function Shell() {
       if (event.defaultPrevented) return;
       const modifier = event.metaKey || event.ctrlKey;
       const editing = event.target instanceof Element && !!event.target.closest('input, textarea, select, [contenteditable="true"]');
+      if (!app.loaded || sheet || document.querySelector('[role="dialog"], [role="menu"]')) return;
       if (modifier && event.key.toLowerCase() === "f") {
         event.preventDefault(); document.querySelector<HTMLInputElement>('.v2-search input')?.focus(); return;
       }
       if (modifier && event.key === "," && !sheet) { event.preventDefault(); app.navigate("settings"); return; }
-      if (!app.loaded || sheet || document.querySelector('[role="dialog"]')) return;
       if (modifier && event.key.toLowerCase() === "n") {
         event.preventDefault();
         setSheet({ kind: "task", spaceId: app.route === "space" ? app.selectedSpaceId : null, start: app.route === "today" ? app.todayDate : app.route === "cycle" ? app.cycleAnchor : undefined });
@@ -73,13 +73,13 @@ export function Shell() {
       <Sidebar onNewSpace={() => setSheet({ kind: "space" })} />
       <div className="v2-workspace">
         <header className="v2-header">
-          <h1 className="v2-header-title">{pageTitles[app.route]}</h1>
-          <div className="v2-header-controls">
+          <h1 className="v2-header-title">{app.route === "space" ? !app.selectedSpaceId ? "我的空间" : app.spaceViewMode === "list" ? app.spaceById(app.selectedSpaceId)?.name ?? "空间" : "空间" : pageTitles[app.route]}</h1>
+          {app.route !== "settings" ? <div className="v2-header-controls">
             <SearchBox />
-            <button type="button" className="v2-btn v2-btn-primary v2-new-task-btn" disabled={!app.loaded} onClick={() => setSheet({ kind: "task", spaceId: app.route === "space" ? app.selectedSpaceId : null, start: app.route === "today" ? app.todayDate : app.route === "cycle" ? app.cycleAnchor : undefined })}>
+            {app.route !== "trash" ? <button type="button" className="v2-btn v2-btn-primary v2-new-task-btn" disabled={!app.loaded} onClick={() => setSheet({ kind: "task", spaceId: app.route === "space" ? app.selectedSpaceId : null, start: app.route === "today" ? app.todayDate : app.route === "cycle" ? app.cycleAnchor : undefined })}>
               <Plus size={14} /> 新建任务
-            </button>
-          </div>
+            </button> : null}
+          </div> : null}
         </header>
         <div className="v2-divider" />
         <main className="v2-main">

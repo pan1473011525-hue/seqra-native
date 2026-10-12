@@ -47,3 +47,160 @@ body { font-family: "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Micr
 .v2-deadline-filter { width: 144px; height: 28px; }.v2-cycle-controls-row { flex-wrap: wrap; }.v2-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-deep); }
 .v2-task-row { box-shadow: none; border-left: 0; border-right: 0; border-top: 0; }.v2-today .v2-task-row { background: transparent !important; }
 .v2-checkbox:not(.done) { border-color: var(--text-secondary) !important; }.v2-day-nav .v2-input { width: 114px; }
+
+/* Native desktop settings: approved general/window rows, Windows wording. */
+.v2-settings-copy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 8px; }
+.v2-settings-copy .v2-settings-detail { line-height: 1.6; }
+.v2-desktop-settings .v2-settings-row { min-height: 76px; justify-content: space-between; gap: 24px; }
+.v2-settings-segmented { display: flex; padding: 3px; border-radius: 12px; background: var(--control-fill); flex-shrink: 0; }
+.v2-settings-segmented button { border: 0; border-radius: 9px; color: var(--text-secondary); background: transparent; min-width: 106px; padding: 7px 16px; font: inherit; font-size: 12px; cursor: pointer; }
+.v2-settings-segmented button[aria-pressed="true"] { color: var(--text-primary); background: var(--card-background); box-shadow: 0 1px 4px #0000000a; }
+.v2-settings-segmented button:disabled { cursor: wait; opacity: .55; }
+.v2-settings-native-error { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--danger); font-size: 12px; }
+.v2-settings-native-error button { color: var(--text-primary); border: 1px solid var(--control-stroke); background: var(--control-fill); border-radius: 8px; padding: 5px 10px; cursor: pointer; }
+.v2-toggle input:disabled + .v2-toggle-track { opacity: .45; cursor: wait; }
+.v2-settings-general { gap: 0; }
+.v2-settings-general > .v2-settings-tabs { margin-bottom: 28px; }
+.v2-settings-general .v2-settings-section { background: transparent; border: 0; padding: 0 8px; border-radius: 0; box-shadow: none; gap: 0; }
+.v2-settings-general .v2-context-heading:not(.v2-theme-heading) { display: none; }
+.v2-settings-general .v2-theme-heading { font-size: 14px; font-weight: 500; margin: 12px 0 18px; }
+.v2-settings-general .v2-settings-row { min-height: 84px; padding: 14px 0; border-bottom: 1px solid color-mix(in srgb,var(--divider) 45%,transparent); }
+.v2-settings-general .v2-settings-copy .v2-settings-label { width: auto; font-size: 13px; }
+.v2-settings-general .v2-settings-input { width: 272px; }
+.v2-settings-general .v2-preset-grid { display: grid; grid-template-columns: repeat(6,minmax(0,1fr)); gap: 18px; padding-bottom: 14px; }
+.v2-settings-general .v2-preset-card { width: auto; min-width: 0; min-height: 92px; padding: 14px; border-radius: 18px; border-width: 1px; align-items: stretch; gap: 18px; text-align: left; }
+.v2-settings-general .v2-preset-swatches { display: flex; flex-direction: column; gap: 10px; height: 27px; }
+.v2-settings-general .v2-preset-swatches span { flex: none; border: 0; height: 3px; border-radius: 2px; width: 100%; }
+.v2-settings-general .v2-preset-swatches span:first-child { width: 30%; height: 4px; }
+.v2-settings-general .v2-preset-name { font-size: 12px; color: inherit; }
+.v2-toggle input { inset: 0; width: 100%; height: 100%; margin: 0; z-index: 1; cursor: pointer; }
+.v2-toggle input:disabled { cursor: wait; }
+.v2-toggle input:focus-visible + .v2-toggle-track { outline: 2px solid var(--accent); outline-offset: 3px; }
+.v2-settings-tabs { align-self: flex-start; width: min(568px,100%); padding: 4px; gap: 0; border-radius: 13px; background: var(--control-fill); }
+.v2-settings-tabs button { flex: 1; min-width: 0; padding: 7px 12px; color: var(--text-secondary); border-radius: 9px; }
+.v2-settings-tabs button[aria-selected="true"] { color: var(--text-primary); background: var(--card-background); box-shadow: 0 1px 4px #0000000a; }
+
+/* Today relations and cycle timeline follow the approved desktop boards. */
+.v2-task-row-with-relation { display: grid; grid-template-columns: 20px minmax(160px,1fr) minmax(150px,1.2fr) auto; column-gap: 20px; }
+.v2-task-row-with-relation .v2-task-row-title { min-width: 0; }
+.v2-task-row-with-relation .v2-task-row-spacer, .v2-task-row-with-relation .v2-priority-dot { display: none; }
+.v2-task-row-relation { display: flex; align-items: center; gap: 12px; min-width: 0; color: var(--text-secondary); font-size: 11px; }
+.v2-task-row-relation svg { flex-shrink: 0; }
+.v2-task-row-relation > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-cycle-controls { padding: 12px 32px 28px; max-width: none; gap: 20px; }
+.v2-cycle-controls-row { gap: 16px; }
+.v2-cycle-navigation { display: flex; align-items: center; justify-content: space-between; flex: 1; max-width: 432px; margin-left: auto; }
+.v2-cycle-range { font-size: 13px; font-weight: 500; background: transparent; color: var(--text-secondary); border: 0; padding: 4px 8px; cursor: pointer; }
+.v2-cycle-range.current { color: var(--accent-deep); }
+.v2-cycle-controls .v2-back-today { margin-left: 0; }
+.v2-cycle-controls .v2-clear-date-filter { margin-left: auto; color: var(--text-secondary); }
+.v2-cycle-controls .v2-deadline-filter { width: 122px; border: 0; background: transparent; font-size: 12px; }
+.v2-gantt-card { margin: 0 32px 32px; padding: 20px; border-radius: 24px; background: color-mix(in srgb,var(--card-background) 76%,transparent); box-shadow: 0 10px 28px #37281808; }
+.v2-gantt-corner, .v2-gantt-scale { height: 44px; border-left: 0; }
+.v2-gantt-scale-label { font-size: 10px; font-weight: 500; }
+.v2-gantt-task { height: 64px; min-width: 0; width: 100%; text-align: left; padding: 0 10px; background: transparent; border: 0; border-radius: 0; cursor: pointer; }
+.v2-gantt-task-copy { display: flex; flex: 1; flex-direction: column; gap: 8px; min-width: 0; }
+.v2-gantt-relation { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--text-tertiary); }
+.v2-gantt-cell { height: 64px; border-bottom: 0; border-left-color: color-mix(in srgb,var(--divider) 70%,transparent); }
+.v2-gantt-cell.today, .v2-gantt-scale.today { background: transparent; border-left: 1px solid color-mix(in srgb,var(--accent) 50%,transparent); }
+.v2-gantt-bar { top: 17px; left: 2px; height: 30px; border: 0; border-radius: 999px; cursor: pointer; padding: 0; }
+.v2-gantt-bar-label { color: inherit; padding: 0 12px; font-size: 11px; }
+.v2-gantt-task:focus-visible, .v2-gantt-bar:focus-visible { outline-offset: -2px; }
+.v2-reorder-help { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+.v2-focus-card.drop-before { box-shadow: -4px 0 0 var(--accent), 0 10px 25px #3728180c; }
+.v2-focus-card.drop-after { box-shadow: 4px 0 0 var(--accent), 0 10px 25px #3728180c; }
+.v2-gantt-bar-label { display: block; max-width: 100%; }
+
+.v2-detail-backdrop.is-closing { pointer-events: none; animation: detail-mask-close 180ms ease forwards; }
+.v2-detail-backdrop.is-closing .v2-detail-card { animation: detail-close 180ms ease-in forwards; }
+@keyframes detail-close { to { opacity: 0; transform: translate(var(--flip-x,0),var(--flip-y,15px)) rotateY(85deg) scale(.74); } }
+@keyframes detail-mask-close { to { background: transparent; backdrop-filter: blur(0); } }
+
+/* Mac branch appearance preferences: stable-ID selections, six light/dark colors. */
+.v2-branch-color-name { margin: 0 0 16px; color: var(--text-secondary); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.v2-branch-color-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px 10px; }
+.v2-branch-color-option { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0; border-radius: 8px; color: var(--text-primary); font-size: 12px; }
+.v2-branch-color-circle { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: color-mix(in srgb,var(--branch-color) 16%,transparent); border: 1px solid color-mix(in srgb,var(--branch-color) 40%,transparent); color: var(--branch-color); }
+.v2-branch-color-option[aria-pressed="true"] .v2-branch-color-circle { border: 2px solid var(--branch-color); }
+.v2-branch-color-option:hover { background: var(--control-fill); }
+.v2-branch-color-reset { border-top: 1px solid var(--divider); margin-top: 16px; padding-top: 12px; }
+
+/* Task review follows the approved desktop grouping and compact filter bar. */
+.v2-task-page .v2-task-review { width: min(486px,100%); align-self: flex-start; }
+.v2-task-page .v2-task-review .v2-segmented { display: flex; width: 100%; }
+.v2-task-page .v2-task-review .v2-segmented button { flex: 1; white-space: nowrap; }
+.v2-task-page .v2-task-group-overdue .v2-group-head h2 { display: flex; align-items: center; gap: 6px; color: var(--danger); }
+.v2-task-page .v2-task-group-overdue .v2-group-head h2::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Penpot 18 / 31: local service, phone pairing, then device management. */
+.v2-sync-server { padding: 24px; min-height: 145px; border-radius: 24px; box-shadow: 0 10px 28px #37281808; }
+.v2-sync-state { align-self: flex-start; padding: 5px 20px; border-radius: 20px; color: var(--success); background: color-mix(in srgb,var(--success) 8%,transparent); font-size: 11px; }
+.v2-sync-server .v2-settings-detail,.v2-sync-connect .v2-settings-detail { flex: 1; }
+.v2-sync-connect,.v2-sync-devices { padding: 16px 8px 24px; border-bottom: 1px solid var(--divider); }
+.v2-sync-devices { display: flex; flex-direction: column; gap: 16px; }
+.v2-sync-footer { display: flex; gap: 20px; align-items: center; justify-content: space-between; padding: 8px; }
+.v2-sync-advanced { margin: 12px 8px; font-size: 12px; color: var(--text-secondary); }
+.v2-sync-advanced summary { cursor: pointer; padding: 12px 0; }
+.v2-sync-advanced-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 0; }
+.v2-sync-qr { display: flex; align-items: center; flex-direction: column; gap: 20px; padding: 12px; }
+.v2-sync-qr > svg { background: white; padding: 12px; box-sizing: content-box; }
+.v2-task-page .v2-task-row-with-relation { grid-template-columns: 20px minmax(160px,1fr) minmax(150px,1.2fr) 76px; }
+.v2-task-page .v2-task-row-date { text-align: right; }
+
+/* Penpot 20 keeps backup controls in quiet full-width rows. */
+.v2-settings-data > .v2-settings-section { background: transparent; border: 0; padding: 8px; box-shadow: none; gap: 18px; }
+.v2-settings-data .v2-settings-row { min-height: 64px; }
+.v2-settings-data .v2-settings-copy,.v2-settings-data-spacer { flex: 1; }
+.v2-retention-stepper { display: flex; align-items: center; gap: 6px; border-radius: 13px; padding: 4px; background: var(--control-fill); }
+.v2-retention-stepper button { width: 42px; height: 28px; }
+.v2-retention-stepper .v2-input { width: 56px; text-align: center; background: var(--card-background); border: 0; }
+.v2-settings-data > .v2-settings-section + .v2-settings-section { border-top: 1px solid var(--divider); border-radius: 0; padding-top: 28px; }
+
+/* Shared segmented controls and open trash rows from approved boards. */
+.v2-segmented { padding: 4px; border-radius: 13px; gap: 2px; }
+.v2-segmented button { border-radius: 10px; min-height: 26px; }
+.v2-segmented button.selected { color: var(--text-primary); background: var(--card-background); box-shadow: 0 1px 4px #0000000a; }
+.v2-trash-list { gap: 0; }
+.v2-trash-row { padding: 28px 8px; min-height: 112px; border: 0; border-bottom: 1px solid var(--divider); border-radius: 0; background: transparent; }
+.v2-trash-row .v2-btn-secondary { min-width: 90px; }
+.v2-trash-row .v2-link-danger { min-width: 108px; }
+.v2-task-page .v2-task-review-description { margin: 12px 8px 24px; color: var(--text-secondary); font-size: 12px; line-height: 1.6; }
+
+/* Approved Penpot 12–13: spacious overview cards and open branch lists. */
+.v2-space-overview { gap: 0; }
+.v2-space-overview-head { min-height: 34px; margin: 0 0 36px; gap: 20px; }
+.v2-space-description { margin: 0; min-width: 0; font-size: 13px; color: var(--text-secondary); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.v2-space-overview .v2-space-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 24px; }
+.v2-space-overview .v2-space-card { position: relative; min-width: 0; padding: 0; border-radius: 24px; border: 1px solid var(--card-border); box-shadow: 0 10px 25px #3728180c; overflow: hidden; }
+.v2-space-overview .v2-space-card-open { width: 100%; min-height: 260px; padding: 26px 28px 34px; display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
+.v2-space-overview .v2-space-icon { width: 28px; height: 28px; background: transparent; margin-bottom: 28px; }
+.v2-space-overview .v2-space-card-name { font-size: 19px; line-height: 26px; margin-bottom: 16px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-space-overview .v2-space-card-desc { display: block; font-size: 13px; line-height: 20px; max-width: 100%; margin-bottom: 34px; }
+.v2-space-overview .v2-space-card-counts { color: var(--text-tertiary); font-size: 12px; line-height: 18px; margin-top: auto; margin-bottom: 26px; }
+.v2-space-overview .v2-progress { width: 100%; }
+.v2-space-overview .v2-space-card-menu { position: absolute; right: 28px; top: 24px; }
+.v2-space-unclassified { margin-top: 50px; }
+.v2-space-unclassified h2 { margin: 0 8px 14px; font-size: 14px; font-weight: 600; }
+.v2-space-view-actions { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+.v2-space-view-actions .v2-segmented { display: inline-flex; min-width: 150px; }
+.v2-space-view-actions .v2-segmented button { flex: 1; }
+.v2-space-list-toolbar { min-height: 64px; padding: 16px 32px 16px; gap: 24px; }
+.v2-space-list-toolbar .v2-space-description { flex: 1; }
+.v2-space-list-scroll.v2-space-open-list { padding: 28px 32px 40px; gap: 36px; background: transparent; }
+.v2-space-open-list .v2-list-branch { gap: 12px; background: transparent; border: 0; padding: 0; }
+.v2-space-open-list .v2-list-branch-head { display: flex; align-items: center; min-height: 32px; gap: 26px; padding: 0 8px; }
+.v2-list-branch-toggle { min-width: 0; display: inline-flex; align-items: center; gap: 8px; padding: 0; text-align: left; }
+.v2-space-open-list .v2-list-branch-name { color: var(--text-primary); font-size: 13px; }
+.v2-space-open-list .v2-list-add { margin: 0 20px 0 auto; display: inline-flex; align-items: center; gap: 8px; width: auto; padding: 0; border: 0; background: transparent; color: var(--text-secondary); font-size: 12px; white-space: nowrap; }
+.v2-space-open-list .v2-list-branch-tasks { padding: 0; }
+.v2-space-open-list .v2-task-row-with-relation { grid-template-columns: 20px minmax(0,1fr) 180px 124px; column-gap: 14px; min-height: 50px; padding: 8px 16px; }
+.v2-space-open-list .v2-task-row-relation { font-size: 11px; }
+.v2-space-open-list .v2-task-row-relation svg { display: none; }
+.v2-space-open-list .v2-task-row-date { text-align: left; }
+.v2-space-list-empty { margin: 6px 28px; font-size: 11px; color: var(--text-tertiary); }
+@media (max-width: 1100px) {
+  .v2-space-list-toolbar { padding-left: 24px; padding-right: 24px; gap: 14px; }
+  .v2-space-view-actions { gap: 10px; }
+  .v2-space-list-scroll.v2-space-open-list { padding-left: 24px; padding-right: 24px; }
+  .v2-space-open-list .v2-task-row-with-relation { grid-template-columns: 20px minmax(0,1fr) 145px 100px; }
+}

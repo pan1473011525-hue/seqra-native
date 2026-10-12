@@ -11,6 +11,7 @@ export interface TaskV2 {
   ownerId?: string | null;
   start: string; end: string; order: number; spaceId?: string | null; spaceModuleId?: string | null; cycleId?: string | null;
   parentTaskId?: string | null; stepOrder: number; createdAt: string; updatedAt: string; deletedAt?: string | null; purgedAt?: string | null;
+  startedAt?: string | null; completedAt?: string | null;
   version: number; syncStatus: TaskSyncStatus; lastModifiedBy: string;
 }
 export interface PlannerV2Data { tasks: TaskV2[]; spaces: SpaceV2[]; spaceModules: SpaceModuleV2[]; cycles: CycleV2[]; }

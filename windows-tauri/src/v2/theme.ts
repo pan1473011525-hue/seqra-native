@@ -11,8 +11,10 @@ export const themePresets: ThemePreset[] = [
 ];
 const defaultPreset = themePresets[2];
 
-export const semanticColors = { success: "#34C08B", warning: "#F5A623", danger: "#F2635B", info: "#4C8DFF" };
-export const branchHeaderColors = ["#F7B733", "#8A63F6", "#4C8DFF", "#34C08B"];
+export const semanticColors = { success: "var(--success)", warning: "var(--warning)", danger: "var(--danger)", info: "var(--info)" };
+const semanticLight = { success: "#2F6659", warning: "#80540F", danger: "#923E30", info: "#315E73" };
+const semanticDark = { success: "#67C9A8", warning: "#E7BF79", danger: "#ED9280", info: "#82B7CC" };
+export const branchHeaderColors = ["#A87A35", "#725D78", "#3E6F85", "#3E7669"];
 export const spacePalette = ["#7C6CF0", "#4C8DFF", "#34C08B", "#F5A623", "#F2635B", "#E15A9B", "#1FA9A0", "#6B7288"];
 export const connectorColor = "#D8DAE6";
 
@@ -79,6 +81,7 @@ export function applyTheme(setting: ThemeSetting) {
   const { accent, background, foreground } = setting;
   const ink = luminance(foreground) > 0.5 ? "#20242F" : "#F2F3F7";
   const root = document.documentElement;
+  const semantic = luminance(background) < 0.5 ? semanticDark : semanticLight;
   root.style.colorScheme = luminance(background) < 0.5 ? "dark" : "light";
   root.dataset.theme = setting.presetId;
   root.dataset.dark = luminance(background) < 0.5 ? "true" : "false";
@@ -102,17 +105,17 @@ export function applyTheme(setting: ThemeSetting) {
     "--field-stroke": mix(foreground, ink, 0.16),
     "--control-fill": mix(foreground, ink, 0.06),
     "--control-stroke": mix(foreground, ink, 0.14),
-    "--success": semanticColors.success,
-    "--on-success": readableOn(semanticColors.success),
-    "--warning": semanticColors.warning,
-    "--on-warning": readableOn(semanticColors.warning),
-    "--danger": semanticColors.danger,
-    "--on-danger": readableOn(semanticColors.danger),
-    "--info": semanticColors.info,
-    "--on-info": readableOn(semanticColors.info),
+    "--success": semantic.success,
+    "--on-success": readableOn(semantic.success),
+    "--warning": semantic.warning,
+    "--on-warning": readableOn(semantic.warning),
+    "--danger": semantic.danger,
+    "--on-danger": readableOn(semantic.danger),
+    "--info": semantic.info,
+    "--on-info": readableOn(semantic.info),
   };
   if (setting.presetId === "paper") Object.assign(vars, {
-    "--accent-deep": "#9E4B2E", "--accent-soft": "#F6E5DA", "--sidebar-background": "#F1EBE3",
+    "--on-accent": "#FFFFFF", "--accent-deep": "#9E4B2E", "--accent-soft": "#F6E5DA", "--sidebar-background": "#F1EBE3",
     "--text-primary": "#282725", "--text-secondary": "#676660", "--text-tertiary": "#79756E",
     "--divider": "#EAE4DC", "--card-border": "rgba(255,255,255,.9)",
     "--field-background": "rgba(255,255,255,.76)", "--field-stroke": "rgba(221,214,205,.55)",

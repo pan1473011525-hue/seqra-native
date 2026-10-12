@@ -1,3 +1,107 @@
-    Checking rusqlite v0.32.1
     Checking seqra-windows-tauri v2.8.0 (/Users/monarch/Documents/工作快速排期/windows-tauri/src-tauri)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.40s
+warning: function `export_planner_json` is never used
+   --> src/lib.rs:389:4
+    |
+389 | fn export_planner_json(state: tauri::State<'_, Mutex<AppState>>) -> Result<String, String> {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `import_planner_json` is never used
+   --> src/lib.rs:403:4
+    |
+403 | fn import_planner_json(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `restore_sqlite_backup` is never used
+   --> src/lib.rs:436:4
+    |
+436 | fn restore_sqlite_backup(
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `export_planner_json_to_file` is never used
+   --> src/lib.rs:856:4
+    |
+856 | fn export_planner_json_to_file(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `import_planner_json_from_file` is never used
+   --> src/lib.rs:876:4
+    |
+876 | fn import_planner_json_from_file(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple methods are never used
+    --> src/db.rs:893:12
+     |
+  10 | impl Database {
+     | ------------- methods in this implementation
+...
+ 893 |     pub fn backup_to_path(&self, backup_path: &std::path::Path) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^
+...
+ 921 |     pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^^^^^^^
+...
+ 955 |     pub fn restore_sqlite_backup(&self, backup_path: &str) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^^^^^^^^
+...
+ 998 |     pub fn list_backups(&self) -> Result<Vec<BackupInfo>, String> {
+     |            ^^^^^^^^^^^^
+...
+1032 |     fn create_pre_restore_backup(&self) -> Result<BackupInfo, String> {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+1062 |     fn validate_backup_file(&self, path: &Path) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+...
+1079 |     fn validate_main_database(&self) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+1084 |     fn prune_backups(&self, keep: usize) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^
+
+warning: function `validate_connection` is never used
+    --> src/db.rs:1096:4
+     |
+1096 | fn validate_connection(conn: &Connection) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_extended_connection` is never used
+    --> src/db.rs:1110:4
+     |
+1110 | fn validate_extended_connection(conn: &Connection) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_backup_extended_tables` is never used
+    --> src/db.rs:1118:4
+     |
+1118 | fn validate_backup_extended_tables(path: &Path) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `require_table` is never used
+    --> src/db.rs:1127:4
+     |
+1127 | fn require_table(conn: &Connection, table: &str) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `sibling_with_suffix` is never used
+    --> src/db.rs:1141:4
+     |
+1141 | fn sibling_with_suffix(path: &Path, suffix: &str) -> PathBuf {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `format_system_time` is never used
+    --> src/db.rs:1147:4
+     |
+1147 | fn format_system_time(value: std::time::SystemTime) -> String {
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: struct `BackupInfo` is never constructed
+    --> src/db.rs:1153:12
+     |
+1153 | pub struct BackupInfo {
+     |            ^^^^^^^^^^
+
+warning: `seqra-windows-tauri` (lib) generated 13 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.79s

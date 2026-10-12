@@ -39,9 +39,36 @@ export function cycleRange(mode: CycleMode, anchor: string): CycleRange {
 export function shiftCycle(mode: CycleMode, anchor: string, dir: number): string {
   const d = parseDay(anchor);
   if (mode === "week") d.setDate(d.getDate() + dir * 7);
-  else if (mode === "month") d.setMonth(d.getMonth() + dir);
-  else d.setMonth(d.getMonth() + dir * 3);
+  else {
+    // Date.setMonth carries March 31 into March again when stepping to February.
+    // Calendar arithmetic clamps to the last day of the requested target month.
+    const day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() + dir * (mode === "quarter" ? 3 : 1));
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(day, lastDay));
+  }
   return toDayStr(d);
+}
+
+export interface GanttColumn { start: string; end: string; label: string; sub?: string; isToday: boolean; }
+
+/** Inclusive columns cover every date in the displayed period, including day 92 of a quarter. */
+export function cycleColumns(mode: CycleMode, anchor: string, today = todayStr()): GanttColumn[] {
+  const range = cycleRange(mode, anchor);
+  if (mode === "week") return Array.from({ length: 7 }, (_, i) => {
+    const day = addDays(range.start, i);
+    return { start: day, end: day, label: monthDaySlash(day), sub: weekdayShort[(weekdayOf(day) + 6) % 7], isToday: day === today };
+  });
+  const columns: GanttColumn[] = [];
+  // Months retain natural Monday weeks; quarters start on the first quarter day,
+  // matching the established desktop timeline. Neither uses a fixed week count.
+  for (let cursor = mode === "month" ? startOfWeek(range.start) : range.start; cursor <= range.end; cursor = addDays(cursor, 7)) {
+    const rawEnd = addDays(cursor, 6);
+    const end = rawEnd > range.end ? range.end : rawEnd;
+    columns.push({ start: cursor, end, label: monthDaySlash(cursor), isToday: today >= cursor && today <= end });
+  }
+  return columns;
 }
 
 export function isCurrentCycle(mode: CycleMode, anchor: string): boolean {

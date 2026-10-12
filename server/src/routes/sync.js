@@ -51,8 +51,8 @@ function upsertSpace(db, space, { userId, deviceId, now }) {
   if (!space?.id) return { rejected: { id: null, reason: "space missing id" } };
   const existing = db.prepare("SELECT * FROM projects WHERE id = ?").get(space.id);
   const clientVersion = typeof space.version === "number" ? space.version : undefined;
-  if (existing && clientVersion !== undefined && clientVersion !== existing.version) {
-    return { rejected: { id: space.id, reason: "version_conflict", clientVersion, serverVersion: existing.version } };
+  if (existing && (clientVersion === undefined || clientVersion !== existing.version)) {
+    return { rejected: { id: space.id, reason: "version_conflict", clientVersion, serverVersion: existing.version, entity: existing } };
   }
   const name = space.name !== undefined ? String(space.name).trim() : existing?.name;
   if (!name) return { rejected: { id: space.id, reason: "space name required" } };
@@ -78,7 +78,7 @@ function upsertSpaceModule(db, module, { userId, deviceId, now }) {
   if (!space) return { rejected: { id: module.id, reason: "SPACE_NOT_FOUND" } };
   const existing = db.prepare("SELECT * FROM space_modules WHERE id = ?").get(module.id);
   const clientVersion = typeof module.version === "number" ? module.version : undefined;
-  if (existing && clientVersion !== undefined && clientVersion !== existing.version) return { rejected: { id: module.id, reason: "version_conflict", clientVersion, serverVersion: existing.version } };
+  if (existing && (clientVersion === undefined || clientVersion !== existing.version)) return { rejected: { id: module.id, reason: "version_conflict", clientVersion, serverVersion: existing.version, entity: existing } };
   const name = module.name !== undefined ? String(module.name).trim() : existing?.name;
   if (!name) return { rejected: { id: module.id, reason: "space module name required" } };
   const sortOrder = typeof module.sort_order === "number" ? module.sort_order : (typeof module.sortOrder === "number" ? module.sortOrder : existing?.sort_order || 0);
@@ -281,6 +281,7 @@ router.post("/api/v1/sync/push", (req, res) => {
             reason: "version_conflict",
             clientVersion,
             serverVersion: existing.version,
+            task: existing,
           });
           continue;
         }

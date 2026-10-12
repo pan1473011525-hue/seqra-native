@@ -116,6 +116,8 @@ export interface LanSyncConfig {
   port: string;
   /** Device id assigned by the paired remote server (set after pairing). */
   deviceId?: string;
+  /** SHA-256 of the trusted server certificate, from its pairing QR payload. */
+  certificateSHA256?: string;
 }
 
 export interface LocalNetworkInfo {
@@ -147,6 +149,7 @@ export interface LanSyncHealth {
   serverId?: string | null;
   schemaVersion?: string | null;
   time?: string;
+  protocol?: { minimum: number; maximum: number; capabilities?: string[] };
 }
 
 export interface LanSyncPullResult {

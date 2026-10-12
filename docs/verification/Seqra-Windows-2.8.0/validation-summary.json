@@ -1,0 +1,15 @@
+{
+  "browser_suites": 15,
+  "browser_checks": 322,
+  "browser_errors": 0,
+  "logic_checks": 46,
+  "network_contract_suite": "PASS",
+  "native_tests": {
+    "storage_integration": 1,
+    "desktop_geometry": 5,
+    "signed_tls_transport": 1,
+    "model_https_transport": 2
+  },
+  "server_regression_suites": 4,
+  "environment": "macOS host; isolated Chromium mocks and direct production Rust harnesses; no Windows execution"
+}

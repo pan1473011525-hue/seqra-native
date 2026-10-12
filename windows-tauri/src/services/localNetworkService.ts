@@ -1,6 +1,6 @@
 import type { LocalLanServerStatus, LocalNetworkInfo } from "../types";
 
-const defaultPort = 3100;
+const defaultPort = 3101;
 
 export const localNetworkService = {
   async discover(port = defaultPort): Promise<LocalNetworkInfo> {

@@ -12,6 +12,11 @@ mod identity;
 mod local_network;
 mod schema;
 mod v2_store;
+mod backups;
+mod summary;
+mod secure_network;
+mod desktop_preferences;
+mod desktop_preferences_core;
 
 use db::{BackupInfo, CanvasItemRow, DailyPlacementRow, Database, ModuleRow, TaskRow};
 use identity::DeviceIdentity;
@@ -413,79 +418,19 @@ fn import_planner_json(
 }
 
 #[tauri::command]
-fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<BackupInfo, String> {
-    // Backup both databases: the legacy planner db and the Seqra 2.0 v2 db.
-    let legacy = state.lock().map_err(|e| format!("State lock: {}", e))?.db.create_manual_backup()?;
-    let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let v2_path = backups_dir()?.join(format!("seqra-v2-manual-{}.sqlite", timestamp));
-    v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
-    prune_backup_dir("seqra-v2-manual-", retention.unwrap_or(14).clamp(1, 60))?;
-    Ok(legacy)
+fn create_manual_backup(v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<backups::BackupInfo, String> {
+    backups::create(&v2_state.lock().map_err(|e|e.to_string())?.db, false, retention.unwrap_or(14))
 }
-
-/// Startup / manual trigger: one automatic backup per calendar day for both
-/// databases, pruned by retention. Mirrors macOS createDailyBackupIfNeeded.
-fn run_daily_backup_internal(app_state: &Mutex<AppState>, v2_state: &Mutex<V2State>, retention: usize) -> Result<BackupInfo, String> {
-    let dir = backups_dir()?;
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create backup dir: {}", e))?;
-    let today = chrono::Local::now().format("%Y%m%d").to_string();
-    let has_auto = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read backup dir: {}", e))?
-        .flatten()
-        .any(|entry| entry.file_name().to_string_lossy().starts_with(&format!("seqra-auto-{}", today)));
-    if has_auto {
-        return Err("今日已自动备份".into());
-    }
-    let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let legacy_path = dir.join(format!("seqra-auto-{}.sqlite", timestamp));
-    let legacy = app_state.lock().map_err(|e| format!("State lock: {}", e))?.db.backup_to_path(&legacy_path)?;
-    let v2_path = dir.join(format!("seqra-v2-auto-{}.sqlite", timestamp));
-    v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
-    prune_backup_dir("seqra-auto-", retention.clamp(1, 60))?;
-    prune_backup_dir("seqra-v2-auto-", retention.clamp(1, 60))?;
-    Ok(legacy)
-}
-
 #[tauri::command]
-fn run_daily_backup_if_needed(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<BackupInfo, String> {
-    run_daily_backup_internal(&state, &v2_state, retention.unwrap_or(14))
+fn run_daily_backup_if_needed(v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<backups::BackupInfo, String> {
+    backups::create(&v2_state.lock().map_err(|e|e.to_string())?.db, true, retention.unwrap_or(14))
 }
-
 #[tauri::command]
 fn restore_v2_backup(v2_state: tauri::State<'_, Mutex<V2State>>, backup_path: String) -> Result<(), String> {
-    let v2_state = v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?;
-    v2_state.db.restore_from(std::path::Path::new(&backup_path))
+    v2_state.lock().map_err(|e|e.to_string())?.db.restore_from(std::path::Path::new(&backup_path))
 }
-
-fn backups_dir() -> Result<std::path::PathBuf, String> {
-    let base = std::env::var("APPDATA").map(std::path::PathBuf::from).map_err(|_| "APPDATA not set".to_string())?;
-    Ok(base.join("Seqra").join("backups"))
-}
-
-fn prune_backup_dir(prefix: &str, keep: usize) -> Result<(), String> {
-    let dir = backups_dir()?;
-    if !dir.exists() {
-        return Ok(());
-    }
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir).map_err(|e| format!("Failed to read backup dir: {}", e))?
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| {
-            path.extension().map_or(false, |ext| ext == "sqlite")
-                && path.file_name().and_then(|name| name.to_str()).map_or(false, |name| name.starts_with(prefix))
-        })
-        .collect();
-    files.sort_by(|a, b| b.file_name().cmp(&a.file_name()));
-    for file in files.iter().skip(keep) {
-        let _ = std::fs::remove_file(file);
-    }
-    Ok(())
-}
-
 #[tauri::command]
-fn list_backups(state: tauri::State<'_, Mutex<AppState>>) -> Result<Vec<BackupInfo>, String> {
-    let state = state.lock().map_err(|e| format!("State lock: {}", e))?;
-    state.db.list_backups()
-}
+fn list_backups() -> Result<Vec<backups::BackupInfo>, String> { backups::list() }
 
 #[tauri::command]
 fn restore_sqlite_backup(
@@ -689,112 +634,101 @@ fn lan_server_paths(app: &tauri::AppHandle) -> Result<(std::path::PathBuf, std::
 }
 
 fn server_status(state: &LanServerState) -> Result<LanServerStatus, String> {
-    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
+    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {e}"))?;
     let running = match child.as_mut() {
-        Some(process) => process.try_wait().map_err(|e| format!("读取 LAN 服务状态失败: {}", e))?.is_none(),
+        Some(process) => process.try_wait().map_err(|e| format!("读取 LAN 服务状态失败: {e}"))?.is_none(),
         None => false,
     };
-    if !running {
-        *child = None;
-    }
-    Ok(LanServerStatus {
-        running,
-        port: 3100,
-        message: if running { "局域网同步服务运行中".into() } else { "局域网同步服务未启动".into() },
-    })
+    if !running { *child = None; }
+    Ok(LanServerStatus { running, port: 3101, message: if running { "局域网安全同步服务运行中".into() } else { "局域网同步服务未启动".into() } })
 }
 
 fn stop_lan_server_process(state: &LanServerState) -> Result<(), String> {
-    let mut child = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
-    if let Some(mut process) = child.take() {
-        process.kill().map_err(|_| "无法停止同步服务".to_string())?;
-        let _ = process.wait();
+    let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {e}"))?;
+    if let Some(mut process) = guard.take() {
+        if process.try_wait().map_err(|e| e.to_string())?.is_none() {
+            process.kill().map_err(|e| format!("无法停止同步服务: {e}"))?;
+            let _ = process.wait();
+        }
     }
     Ok(())
 }
 
+fn capture_server_log(reader: impl Read + Send + 'static, output: std::sync::Arc<Mutex<String>>) {
+    std::thread::spawn(move || {
+        let mut reader = reader;
+        let mut bytes = [0u8; 2048];
+        loop {
+            match reader.read(&mut bytes) {
+                Ok(0) | Err(_) => break,
+                Ok(count) => if let Ok(mut text) = output.lock() {
+                    text.push_str(&String::from_utf8_lossy(&bytes[..count]));
+                    // Drain by characters so UTF-8 diagnostic text stays valid.
+                    if text.len() > 32768 { *text = text.chars().rev().take(16000).collect::<String>().chars().rev().collect(); }
+                },
+            }
+        }
+    });
+}
+
+fn local_server_health_ready() -> bool {
+    use std::io::Write;
+    let address = std::net::SocketAddr::from(([127, 0, 0, 1], 3100));
+    let Ok(mut stream) = std::net::TcpStream::connect_timeout(&address, Duration::from_millis(150)) else { return false };
+    let _ = stream.set_read_timeout(Some(Duration::from_millis(300)));
+    let _ = stream.set_write_timeout(Some(Duration::from_millis(150)));
+    if stream.write_all(b"GET /health HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n").is_err() { return false; }
+    let mut response = String::new();
+    if stream.take(16384).read_to_string(&mut response).is_err() { return false; }
+    response.starts_with("HTTP/1.1 200") && response.contains("seqra-lan-server")
+}
+
 #[tauri::command]
 fn start_lan_server(app: tauri::AppHandle, state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
-    eprintln!("[LAN] start requested");
-    if server_status(&state)?.running {
-        return server_status(&state);
+    // Serialize the full startup, not only assignment of the child handle.
+    let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {e}"))?;
+    if let Some(child) = guard.as_mut() {
+        if child.try_wait().map_err(|e| e.to_string())?.is_none() { return Ok(LanServerStatus { running: true, port: 3101, message: "局域网安全同步服务运行中".into() }); }
     }
+    *guard = None;
     let (node, server) = lan_server_paths(&app)?;
-    let home = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")).unwrap_or_default();
-    eprintln!("[LAN] spawning node.exe");
-    eprintln!("[LAN]   node path    : {}", node.display());
-    eprintln!("[LAN]   working dir  : {}", server.display());
-    eprintln!("[LAN]   argument     : src/index.js");
-    eprintln!("[LAN]   PORT=3100 HOST=0.0.0.0");
-    let mut child = Command::new(&node)
-        .arg("src/index.js")
-        .current_dir(&server)
-        .env("PORT", "3100")
-        .env("HOST", "0.0.0.0")
-        .env("HOME", &home)
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .creation_flags(0x08000000)
-        .spawn()
-        .map_err(|e| format!("无法启动同步服务: {} (node={}, cwd={})", e, node.display(), server.display()))?;
-    std::thread::sleep(Duration::from_millis(450));
-    if let Some(status) = child
-        .try_wait()
-        .map_err(|e| format!("无法读取同步服务启动状态: {}", e))?
-    {
-        let mut detail = String::new();
-        if let Some(mut stdout) = child.stdout.take() {
-            let _ = stdout.read_to_string(&mut detail);
+    let data_dir = std::path::PathBuf::from(std::env::var("APPDATA").map_err(|_| "无法定位 Seqra 本地数据目录")?).join("Seqra");
+    let mut child = Command::new(&node).arg("src/index.js").current_dir(&server)
+        .env("PORT", "3100").env("LAN_PORT", "3101").env("SEQRA_DATA_DIR", &data_dir)
+        .stdout(Stdio::piped()).stderr(Stdio::piped()).creation_flags(0x08000000).spawn()
+        .map_err(|e| format!("无法启动同步服务: {e}"))?;
+    let output = std::sync::Arc::new(Mutex::new(String::new()));
+    if let Some(stdout) = child.stdout.take() { capture_server_log(stdout, output.clone()); }
+    if let Some(stderr) = child.stderr.take() { capture_server_log(stderr, output.clone()); }
+    let pid = child.id().to_string();
+    let deadline = std::time::Instant::now() + Duration::from_secs(15);
+    loop {
+        if let Some(exit) = child.try_wait().map_err(|e| e.to_string())? {
+            let detail = output.lock().map(|s| s.clone()).unwrap_or_default();
+            return Err(format!("同步服务启动失败（{exit}）：{detail}"));
         }
-        if let Some(mut stderr) = child.stderr.take() {
-            let mut stderr_detail = String::new();
-            let _ = stderr.read_to_string(&mut stderr_detail);
-            if !stderr_detail.trim().is_empty() {
-                if !detail.trim().is_empty() {
-                    detail.push('\n');
-                }
-                detail.push_str(&stderr_detail);
-            }
+        let owned = fs::read_to_string(data_dir.join("security/server.pid")).map(|value| value.trim() == pid).unwrap_or(false);
+        if owned && local_server_health_ready() {
+            *guard = Some(child);
+            return Ok(LanServerStatus { running: true, port: 3101, message: "局域网安全同步服务已就绪".into() });
         }
-        let detail = detail.trim();
-        return Err(if detail.is_empty() {
-            format!("同步服务启动后立即退出（{}）", status)
-        } else {
-            format!("同步服务启动后立即退出（{}）：{}", status, detail)
-        });
+        if std::time::Instant::now() >= deadline {
+            let _ = child.kill(); let _ = child.wait();
+            let detail = output.lock().map(|s| s.clone()).unwrap_or_default();
+            return Err(format!("同步服务启动超时，请检查 3100/3101 端口或防火墙：{detail}"));
+        }
+        std::thread::sleep(Duration::from_millis(100));
     }
-    if let Some(mut stdout) = child.stdout.take() {
-        std::thread::spawn(move || {
-            let mut detail = String::new();
-            if stdout.read_to_string(&mut detail).is_ok() && !detail.trim().is_empty() {
-                eprintln!("[SeqraLAN] node stdout: {}", detail.trim());
-            }
-        });
-    }
-    if let Some(mut stderr) = child.stderr.take() {
-        std::thread::spawn(move || {
-            let mut detail = String::new();
-            if stderr.read_to_string(&mut detail).is_ok() && !detail.trim().is_empty() {
-                eprintln!("[SeqraLAN] node stderr: {}", detail.trim());
-            }
-        });
-    }
-    eprintln!("[LAN] node.exe spawned, pid={}", child.id());
-    let mut guard = state.child.lock().map_err(|e| format!("LAN 服务状态锁定失败: {}", e))?;
-    *guard = Some(child);
-    Ok(LanServerStatus { running: true, port: 3100, message: "局域网同步服务正在启动".into() })
 }
 
 #[tauri::command]
 fn stop_lan_server(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
     stop_lan_server_process(&state)?;
-    Ok(LanServerStatus { running: false, port: 3100, message: "局域网同步服务已停止".into() })
+    Ok(LanServerStatus { running: false, port: 3101, message: "局域网同步服务已停止".into() })
 }
 
 #[tauri::command]
-fn lan_server_status(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> {
-    server_status(&state)
-}
+fn lan_server_status(state: tauri::State<'_, LanServerState>) -> Result<LanServerStatus, String> { server_status(&state) }
 
 // ── Device identity + request signing (server/src/security.js contract) ──
 
@@ -806,6 +740,23 @@ fn get_or_create_device_identity() -> Result<DeviceIdentity, String> {
 #[tauri::command]
 fn sign_seqra_request(method: String, path: String, body: String) -> Result<identity::SeqraSignature, String> {
     identity::sign_request(&method, &path, &body)
+}
+
+#[tauri::command]
+fn load_work_activities_v2(state: tauri::State<'_, Mutex<V2State>>) -> Result<Vec<v2_store::WorkActivity>, String> {
+    state.lock().map_err(|e|e.to_string())?.db.summary_activities()
+}
+#[tauri::command]
+fn prepare_sync_authority_v2(state: tauri::State<'_, Mutex<V2State>>, server_id: String) -> Result<bool,String> {
+    state.lock().map_err(|e|e.to_string())?.db.prepare_sync_authority(&server_id)
+}
+#[tauri::command]
+fn load_daily_focus_outbox_v2(state: tauri::State<'_, Mutex<V2State>>) -> Result<Vec<v2_store::FocusMutation>, String> {
+    state.lock().map_err(|e|e.to_string())?.db.load_focus_outbox()
+}
+#[tauri::command]
+fn acknowledge_daily_focus_outbox_v2(state: tauri::State<'_, Mutex<V2State>>, ids: Vec<String>) -> Result<(), String> {
+    state.lock().map_err(|e|e.to_string())?.db.acknowledge_focus_outbox(&ids)
 }
 
 pub fn run() {
@@ -828,11 +779,31 @@ pub fn run() {
     let lan_server_state = LanServerState { child: Mutex::new(None) };
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| desktop_preferences::show_main_window(app)))
+        .setup(desktop_preferences::setup)
+        .manage(summary::SummaryState::default())
         .plugin(tauri_plugin_dialog::init())
         .manage(app_state)
         .manage(v2_state)
         .manage(lan_server_state)
         .invoke_handler(tauri::generate_handler![
+            load_work_activities_v2,
+            load_daily_focus_outbox_v2,
+            prepare_sync_authority_v2,
+            acknowledge_daily_focus_outbox_v2,
+            desktop_preferences::open_seqra_data_directory,
+            desktop_preferences::load_desktop_preferences,
+            desktop_preferences::save_desktop_preferences,
+            summary::summary_settings,
+            summary::summary_save_settings,
+            summary::summary_delete_key,
+            summary::summary_completion,
+            summary::summary_cancel,
+            summary::summary_history,
+            summary::summary_history_add,
+            summary::summary_history_edit,
+            summary::summary_history_delete,
+            secure_network::seqra_http_request,
             load_planner_data,
             save_planner_data,
             load_planner_v2_data,
@@ -845,11 +816,8 @@ pub fn run() {
             open_task_folder,
             set_task_folder_link,
             remove_task_folder_link,
-            export_planner_json,
-            import_planner_json,
             create_manual_backup,
             list_backups,
-            restore_sqlite_backup,
             restore_v2_backup,
             run_daily_backup_if_needed,
             load_daily_placements,
@@ -870,13 +838,12 @@ pub fn run() {
             lan_server_status,
             get_or_create_device_identity,
             sign_seqra_request,
-            export_planner_json_to_file,
-            import_planner_json_from_file
         ])
         .build(tauri::generate_context!())
         .expect("error while building Seqra Windows Tauri app")
         .run(|app_handle: &tauri::AppHandle, event| {
             if matches!(event, tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit) {
+                desktop_preferences::persist_desktop_state(app_handle);
                 let state = app_handle.state::<LanServerState>();
                 let _ = stop_lan_server_process(&state);
             }

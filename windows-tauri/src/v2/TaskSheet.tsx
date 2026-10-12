@@ -31,7 +31,7 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
 
   const spaceOptions = [
     { value: null, label: "暂不关联" },
-    ...spaces.map(space => ({ value: space.id as string | null, label: space.name, color: spaceColor(app.spaceIndex(space.id)) })),
+    ...spaces.map(space => ({ value: space.id as string | null, label: space.name, color: space.color || spaceColor(app.spaceIndex(space.id)) })),
   ];
   const branchOptions = [
     { value: null, label: "暂不分配" },

@@ -1,5 +1,5 @@
 import type { DailyTaskPlacement, LanPairingInfo, LanSyncConfig, LanSyncHealth, LanSyncPullResult, LanSyncPushResult, NoteColor, PlannerData, PlannerModule, PlannerTask, SyncRejectedTask, TaskPriority, TaskStatus } from "../types";
-import { getDeviceIdentity, seqraFetch } from "./seqraRequest";
+import { buildSyncOrigin, getDeviceIdentity, seqraFetch, validCertificatePin } from "./seqraRequest";
 
 const configStorageKey = "seqra.lanSync.config";
 const expectedService = "seqra-lan-server";
@@ -89,39 +89,41 @@ interface PairingResponse {
 export const lanSyncService = {
   readConfig(): LanSyncConfig {
     const saved = window.localStorage.getItem(configStorageKey);
-    if (!saved) return { host: "", port: "3100" };
+    if (!saved) return { host: "", port: "3101" };
     try {
       const parsed = JSON.parse(saved) as Partial<LanSyncConfig>;
       return {
         host: typeof parsed.host === "string" ? parsed.host : "",
-        port: typeof parsed.port === "string" ? parsed.port : "3100",
+        port: typeof parsed.port === "string" ? parsed.port : "3101",
+        certificateSHA256: typeof parsed.certificateSHA256 === "string" ? parsed.certificateSHA256 : undefined,
         deviceId: typeof parsed.deviceId === "string" && parsed.deviceId ? parsed.deviceId : undefined,
       };
     } catch {
-      return { host: "", port: "3100" };
+      return { host: "", port: "3101" };
     }
   },
 
   saveConfig(config: LanSyncConfig): LanSyncConfig {
     const normalized = normalizeConfig(config);
-    const stored: LanSyncConfig = { ...normalized, deviceId: config.deviceId };
+    const stored: LanSyncConfig = normalized;
     window.localStorage.setItem(configStorageKey, JSON.stringify(stored));
     return stored;
   },
 
   async checkHealth(config: LanSyncConfig): Promise<LanSyncHealth> {
     const baseUrl = buildBaseUrl(config);
-    const health = await requestJson<LanSyncHealth>(`${baseUrl}/health`, undefined, config.deviceId);
+    const health = await requestJson<LanSyncHealth>(`${baseUrl}/health`, undefined, config.deviceId, config.certificateSHA256);
     if (!health.ok) throw new Error("健康检查响应 ok 不为 true");
-    if (health.service && health.service !== expectedService) {
+    if (health.service !== expectedService) {
       throw new Error(`服务不匹配: ${health.service}`);
     }
+    if (!health.protocol || !Number.isInteger(health.protocol.minimum) || !Number.isInteger(health.protocol.maximum) || health.protocol.minimum > 5 || health.protocol.maximum < 5) throw new Error("服务器同步协议不兼容，请更新至当前桌面版");
     return health;
   },
 
   async pullPlannerData(config: LanSyncConfig): Promise<LanSyncPullResult> {
     const baseUrl = buildBaseUrl(config);
-    const response = await requestJson<ApiResponse<ServerTaskDTO[]>>(`${baseUrl}/api/v1/tasks?includeDeleted=1`, undefined, config.deviceId);
+    const response = await requestJson<ApiResponse<ServerTaskDTO[]>>(`${baseUrl}/api/v1/tasks?includeDeleted=1`, undefined, config.deviceId, config.certificateSHA256);
     if (!response.ok || !Array.isArray(response.data)) {
       throw new Error(response.error?.message ?? "任务响应结构不匹配");
     }
@@ -159,7 +161,7 @@ export const lanSyncService = {
         // synced tasks would make the server advance versions without a user change.
         tasks: data.tasks.filter((task) => task.syncStatus === "syncing").map(toServerTask),
       }),
-    }, config.deviceId);
+    }, config.deviceId, config.certificateSHA256);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "推送响应结构不匹配");
     }
@@ -183,7 +185,7 @@ export const lanSyncService = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date, task_id: taskId }),
-    }, config.deviceId);
+    }, config.deviceId, config.certificateSHA256);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "今日任务同步响应结构不匹配");
     }
@@ -194,7 +196,7 @@ export const lanSyncService = {
     const baseUrl = buildBaseUrl(config);
     const response = await requestJson<ApiResponse<ServerDailyPlacementDTO>>(`${baseUrl}/api/v1/daily-task-placements/${encodeURIComponent(placementId)}`, {
       method: "DELETE",
-    }, config.deviceId);
+    }, config.deviceId, config.certificateSHA256);
     if (!response.ok || !response.data) {
       throw new Error(response.error?.message ?? "今日任务移除同步响应结构不匹配");
     }
@@ -239,7 +241,7 @@ export const lanSyncService = {
           publicKey,
           publicKeyFormat: "p256-raw",
         }),
-      },
+      }, undefined, config.certificateSHA256,
     );
     if (!response.ok || !response.data?.deviceId) {
       throw new Error(response.error?.message ?? "配对失败");
@@ -249,26 +251,13 @@ export const lanSyncService = {
 };
 
 function normalizeConfig(config: LanSyncConfig): LanSyncConfig {
-  const host = config.host.trim().replace(/\/+$/, "");
-  const port = (config.port.trim() || "3100").replace(/[^\d]/g, "") || "3100";
-  return { host, port };
+  const url = new URL(buildSyncOrigin(config));
+  const pin = config.certificateSHA256?.trim();
+  if (pin && !validCertificatePin(pin)) throw new Error("证书指纹格式无效");
+  return { host: `${url.protocol}//${url.hostname}`, port: url.port, certificateSHA256: pin || undefined, deviceId: config.deviceId };
 }
 
-function buildBaseUrl(config: LanSyncConfig): string {
-  const normalized = normalizeConfig(config);
-  if (!normalized.host) throw new Error("请先输入服务器地址");
-  const candidate = /^https?:\/\//i.test(normalized.host)
-    ? normalized.host
-    : `http://${normalized.host}`;
-  try {
-    const url = new URL(candidate);
-    if (!url.port) url.port = normalized.port;
-    // Server addresses are origins; discard a pasted path and avoid duplicated ports.
-    return url.origin;
-  } catch {
-    throw new Error("服务器地址无效");
-  }
-}
+const buildBaseUrl = buildSyncOrigin;
 
 function normalizeServerUrl(value: string): string {
   try {
@@ -279,11 +268,11 @@ function normalizeServerUrl(value: string): string {
   }
 }
 
-async function requestJson<T>(url: string, init?: RequestInit, deviceId?: string): Promise<T> {
+async function requestJson<T>(url: string, init?: RequestInit, deviceId?: string, certificateSHA256?: string): Promise<T> {
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), 7000);
   try {
-    const response = await seqraFetch(url, { ...init, signal: controller.signal, deviceId });
+    const response = await seqraFetch(url, { ...init, signal: controller.signal, deviceId, certificateSHA256 });
     const text = await response.text();
     const body = text ? JSON.parse(text) as T : ({} as T);
     if (!response.ok) {
