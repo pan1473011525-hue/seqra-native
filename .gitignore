@@ -42,3 +42,7 @@ android/signing.properties
 /docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-install.json
 /docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-launch.json
 /docs/verification/Seqra-iOS-Unified-2026-09-26/Seqra-iOS-界面截图.zip
+
+# Local AI tools and critiques are archived outside the product repository.
+/.agents/skills/impeccable/
+/.impeccable/

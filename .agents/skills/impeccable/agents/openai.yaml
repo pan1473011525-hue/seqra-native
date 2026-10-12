@@ -1,4 +1,0 @@
-interface:
-  display_name: "Impeccable"
-  short_description: "Design and refine frontend UI and UX"
-  default_prompt: "Use $impeccable to design, review, or refine this interface."
