@@ -9,6 +9,7 @@ PACKAGE_WORK="$IOS_ROOT/build/ipa-package"
 APP_PATH="$DERIVED_DATA/Build/Products/Release-iphoneos/Seqra-iOS.app"
 OUTPUT_DIR="$ROOT/安装包"
 VERSION="$(awk -F' = ' '/MARKETING_VERSION =/ { gsub(";", "", $2); print $2; exit }' "$PROJECT/project.pbxproj")"
+BUILD="$(awk -F' = ' '/CURRENT_PROJECT_VERSION =/ { gsub(";", "", $2); print $2; exit }' "$PROJECT/project.pbxproj")"
 IPA_PATH="$OUTPUT_DIR/Seqra-iOS-$VERSION.ipa"
 
 rm -rf "$DERIVED_DATA" "$PACKAGE_WORK" "$IPA_PATH"
@@ -30,8 +31,8 @@ fi
 
 ACTUAL_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP_PATH/Info.plist")"
 ACTUAL_BUILD="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP_PATH/Info.plist")"
-if [[ "$ACTUAL_VERSION" != "$VERSION" || "$ACTUAL_BUILD" != "240" ]]; then
-  echo "Unexpected iOS version: $ACTUAL_VERSION ($ACTUAL_BUILD), expected $VERSION (240)." >&2
+if [[ "$ACTUAL_VERSION" != "$VERSION" || "$ACTUAL_BUILD" != "$BUILD" ]]; then
+  echo "Unexpected iOS version: $ACTUAL_VERSION ($ACTUAL_BUILD), expected $VERSION ($BUILD)." >&2
   exit 1
 fi
 
@@ -45,4 +46,4 @@ ditto "$APP_PATH" "$PACKAGE_WORK/Payload/Seqra-iOS.app"
 rm -rf "$PACKAGE_WORK"
 
 echo "$IPA_PATH"
-echo "Signing: unsigned (no valid local Apple code-signing identity was available)"
+echo "Signing: unsigned (CODE_SIGNING_ALLOWED=NO; requires provisioning/signing before device installation)"
