@@ -158,17 +158,35 @@ struct GlassTaskPresentation: ViewModifier {
                 }
                 if let presented {
                     SeqraTheme.appBackground.opacity(expanded ? 0.70 : 0)
-                        .contentShape(Rectangle()).onTapGesture { close() }
+                        .contentShape(Rectangle()).onTapGesture {
+                            if appState.editingTask == nil { close() }
+                        }
                     let width = min(720, proxy.size.width - 48)
-                    let height = min(400, proxy.size.height - 48)
+                    let isEditing = appState.editingTask?.id == presented.id
+                    let height = min(isEditing ? 680 : 400, proxy.size.height - 48)
                     let live = store.tasks.first { $0.id == presented.id } ?? presented
                     ZStack {
                         if !SeqraMotion.isReduced {
                             GlassFocusCard(task: live, onSelect: {}, onToggle: {})
                                 .allowsHitTesting(false)
                                 .modifier(CardFace(angle: turn, front: true))
+                                .accessibilityHidden(true)
                         }
-                        ContextPanelView(selectedTask: live, compactCard: true)
+                        ZStack {
+                            if let editingTask = appState.editingTask, isEditing {
+                                TaskEditSheet(task: editingTask) {
+                                    NSApp.keyWindow?.makeFirstResponder(nil)
+                                    appState.editingTask = nil
+                                }
+                                .id(editingTask.id)
+                                .transition(.opacity)
+                            } else {
+                                ContextPanelView(selectedTask: live, compactCard: true)
+                                    .transition(.opacity)
+                            }
+                        }
+                            .glassSurface()
+                            .shadow(color: Color.black.opacity(0.18), radius: 28, y: 18)
                             .modifier(CardFace(angle: SeqraMotion.isReduced ? 180 : turn, front: false))
                             .allowsHitTesting(expanded && !closing)
                     }
@@ -177,10 +195,14 @@ struct GlassTaskPresentation: ViewModifier {
                     .background(CardFocusRestoration())
                     .position(x: expanded || SeqraMotion.isReduced ? proxy.size.width / 2 : source.midX,
                               y: expanded || SeqraMotion.isReduced ? proxy.size.height / 2 : source.midY)
+                    .animation(SeqraMotion.isReduced ? nil : .easeInOut(duration: 0.22), value: isEditing)
                     .opacity(SeqraMotion.isReduced && !expanded ? 0 : 1)
                     .accessibilityAddTraits(.isModal)
                     .focusSection()
-                    .onExitCommand { if store.noteDrafts[live.id] == nil { close() } }
+                    .onExitCommand {
+                        if isEditing { appState.editingTask = nil }
+                        else if store.noteDrafts[live.id] == nil { close() }
+                    }
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
@@ -210,6 +232,11 @@ struct GlassTaskPresentation: ViewModifier {
     }
     private func close() {
         guard presented != nil, !closing else { return }
+        if let id = presented?.id, let draft = store.noteDrafts[id],
+           store.tasks.contains(where: { $0.id == id && !$0.isDeleted }) {
+            guard store.updateNote(taskID: id, note: draft) else { return }
+            store.noteDrafts.removeValue(forKey: id)
+        }
         closing = true
         NSApp.keyWindow?.makeFirstResponder(nil)
         withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.28), completionCriteria: .logicallyComplete) {

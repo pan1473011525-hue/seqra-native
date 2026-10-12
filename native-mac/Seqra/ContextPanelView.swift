@@ -163,10 +163,10 @@ struct ContextPanelView: View {
                     .lineLimit(1).help(task.title).frame(width: 236, alignment: .leading)
                 GlassStatusPill(status: task.status)
                 Spacer(minLength: 0)
-                Button { appState.clearTaskSelection() } label: {
-                    LucideLabel("翻回", symbol: "arrow.triangle.2.circlepath", iconSize: 14)
+                Button(task.status == .done ? "重新打开" : "标记完成") {
+                    if task.status == .done { store.setTaskStatus(taskID: task.id, status: .todo) }
+                    else { requestCompletion(task) }
                 }.buttonStyle(QuietActionButtonStyle())
-                .keyboardShortcut(store.noteDrafts[task.id] == nil ? KeyboardShortcut(.escape, modifiers: []) : nil)
             }.padding(.bottom, 16)
             HStack(spacing: 24) {
                 LucideLabel([spaceName(for: task), moduleName(for: task)].compactMap { $0 }.joined(separator: " / "), symbol: "folder", iconSize: 14)
@@ -185,14 +185,20 @@ struct ContextPanelView: View {
                         .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
                 }.seqraPlainScroll().frame(maxWidth: .infinity)
                 Rectangle().fill(SeqraTheme.divider).frame(width: 0.5)
-                ScrollView {
-                    InlineTaskNote(taskID: task.id).id(task.id)
-                        .frame(maxWidth: .infinity, alignment: .topLeading).padding(.trailing, 5)
-                }.seqraPlainScroll().frame(maxWidth: .infinity)
+                GeometryReader { noteColumn in
+                    ScrollView {
+                        InlineTaskNote(taskID: task.id).id(task.id)
+                            .frame(width: max(0, noteColumn.size.width - 5), alignment: .topLeading)
+                            .padding(.trailing, 5)
+                    }.seqraPlainScroll()
+                }.frame(maxWidth: .infinity)
             }.padding(.vertical, 18)
             Rectangle().fill(SeqraTheme.divider).frame(height: 0.5)
             HStack(spacing: 12) {
-                Button { appState.requestEditTask(task) } label: {
+                Button {
+                    guard commitNoteDraft(task.id) else { return }
+                    appState.requestEditTask(store.tasks.first { $0.id == task.id } ?? task)
+                } label: {
                     LucideLabel("编辑任务", symbol: "pencil-line", iconSize: 14)
                 }.buttonStyle(QuietActionButtonStyle())
                 TaskFolderButton(taskID: task.id)
@@ -212,16 +218,23 @@ struct ContextPanelView: View {
                 } label: { Image(systemName: "ellipsis").frame(width: 24, height: 28) }
                 .menuStyle(.borderlessButton).fixedSize().help("任务更多操作")
                 Spacer()
-                Button(task.status == .done ? "重新打开" : "标记完成") {
-                    if task.status == .done { store.setTaskStatus(taskID: task.id, status: .todo) }
-                    else { requestCompletion(task) }
+                Button("完成编辑") {
+                    guard commitNoteDraft(task.id) else { return }
+                    appState.clearTaskSelection()
                 }.buttonStyle(PrimaryButtonStyle())
+                .help("保存备注并收起任务详情")
+                .keyboardShortcut(store.noteDrafts[task.id] == nil ? KeyboardShortcut(.escape, modifiers: []) : nil)
             }.padding(.top, 18)
         }
         .padding(.horizontal, 28).padding(.vertical, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassSurface()
-        .shadow(color: Color.black.opacity(0.18), radius: 28, y: 18)
+    }
+
+    private func commitNoteDraft(_ taskID: UUID) -> Bool {
+        guard let draft = store.noteDrafts[taskID] else { return true }
+        guard store.updateNote(taskID: taskID, note: draft) else { return false }
+        store.noteDrafts.removeValue(forKey: taskID)
+        return true
     }
 
     /// 空间页选中 Space（无选中任务）时进入空间详情态。
@@ -1605,6 +1618,7 @@ struct InlineTaskNote: View {
             NoteTextSurface(text: draft, editing: editing, color: NSColor(SeqraTheme.textSecondary),
                             begin: beginEditing, save: save, cancel: cancel)
                 .frame(minHeight: 28)
+                .transaction { $0.animation = nil }
                 .overlay(alignment: .topLeading) {
                     if !editing && currentNote.isEmpty {
                         Text("双击添加备注").font(.system(size: 11.5))
@@ -1649,11 +1663,35 @@ struct InlineTaskNote: View {
 }
 
 final class InlineNoteTextView: NSTextView {
+    static let noteFont = NSFont.systemFont(ofSize: 11.5)
+    static var noteParagraph: NSParagraphStyle {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byWordWrapping
+        paragraph.lineSpacing = 0
+        paragraph.paragraphSpacing = 0
+        paragraph.paragraphSpacingBefore = 0
+        return paragraph
+    }
+    static var noteAttributes: [NSAttributedString.Key: Any] {
+        [.font: noteFont, .paragraphStyle: noteParagraph, .kern: 0]
+    }
     var beginEditing: (() -> Void)?
     var saveEditing: (() -> Void)?
     var cancelEditing: (() -> Void)?
     private let noteUndoManager = UndoManager()
     override var undoManager: UndoManager? { noteUndoManager }
+
+    // Focusing the note must not scroll its outer reading column to an old caret.
+    // Subsequent typing still uses AppKit's normal caret visibility behavior.
+    private var acquiringFocus = false
+    override func becomeFirstResponder() -> Bool {
+        acquiringFocus = true
+        defer { acquiringFocus = false }
+        return super.becomeFirstResponder()
+    }
+    override func scrollRangeToVisible(_ range: NSRange) {
+        if !acquiringFocus { super.scrollRangeToVisible(range) }
+    }
 
     override func mouseDown(with event: NSEvent) {
         if !isEditable {
@@ -1696,7 +1734,12 @@ private struct NoteTextSurface: NSViewRepresentable {
         view.isHorizontallyResizable = false
         view.isVerticallyResizable = true
         view.allowsUndo = true
-        view.font = .systemFont(ofSize: 11.5)
+        view.minSize = .zero
+        view.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        view.font = InlineNoteTextView.noteFont
+        view.defaultParagraphStyle = InlineNoteTextView.noteParagraph
+        view.typingAttributes = InlineNoteTextView.noteAttributes
+        view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         view.delegate = context.coordinator
         view.setAccessibilityLabel("备注")
         return view
@@ -1704,17 +1747,26 @@ private struct NoteTextSurface: NSViewRepresentable {
     func updateNSView(_ view: InlineNoteTextView, context: Context) {
         context.coordinator.parent = self
         let wasEditing = view.isEditable
-        if view.string != text { view.string = text }
+        if view.string != text {
+            view.textStorage?.setAttributedString(NSAttributedString(string: text, attributes: InlineNoteTextView.noteAttributes))
+        }
         view.textColor = color
         view.insertionPointColor = color
         view.isEditable = editing
         view.isSelectable = editing
+        view.typingAttributes = InlineNoteTextView.noteAttributes.merging([.foregroundColor: color]) { _, new in new }
         view.beginEditing = begin
         view.saveEditing = save
         view.cancelEditing = cancel
         if editing && !wasEditing {
             view.undoManager?.removeAllActions()
-            DispatchQueue.main.async { view.window?.makeFirstResponder(view) }
+            DispatchQueue.main.async {
+                guard view.isEditable else { return }
+                let clip = view.enclosingScrollView?.contentView
+                let origin = clip?.bounds.origin
+                view.window?.makeFirstResponder(view)
+                if let clip, let origin { clip.scroll(to: origin) }
+            }
         } else if !editing && wasEditing {
             view.undoManager?.removeAllActions()
             if view.window?.firstResponder === view { view.window?.makeFirstResponder(nil) }
@@ -1722,15 +1774,13 @@ private struct NoteTextSurface: NSViewRepresentable {
     }
     func sizeThatFits(_ proposal: ProposedViewSize, nsView: InlineNoteTextView, context: Context) -> CGSize? {
         let width = max(1, proposal.width ?? 280)
-        let storage = NSTextStorage(string: text.isEmpty ? " " : text,
-                                    attributes: [.font: NSFont.systemFont(ofSize: 11.5)])
-        let layout = NSLayoutManager()
-        let container = NSTextContainer(size: NSSize(width: width, height: .greatestFiniteMagnitude))
-        container.lineFragmentPadding = 0
-        layout.addTextContainer(container); storage.addLayoutManager(layout)
+        guard let layout = nsView.layoutManager, let container = nsView.textContainer else { return nil }
+        // Measure the actual renderer, including its paragraph style and fallback
+        // glyph metrics, rather than a second layout with different defaults.
+        container.size = NSSize(width: width, height: .greatestFiniteMagnitude)
         layout.ensureLayout(for: container)
-        let extra = text.hasSuffix("\n") ? layout.defaultLineHeight(for: .systemFont(ofSize: 11.5)) : 0
-        return CGSize(width: width, height: max(28, ceil(layout.usedRect(for: container).height + extra)))
+        let height = max(layout.usedRect(for: container).maxY, layout.extraLineFragmentRect.maxY)
+        return CGSize(width: width, height: max(28, ceil(height)))
     }
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: NoteTextSurface

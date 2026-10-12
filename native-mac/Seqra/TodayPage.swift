@@ -95,16 +95,28 @@ struct TodayPage: View {
     private var dayNavigationRow: some View {
         HStack(spacing: 12) {
             CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousDay)
-            Button { datePickerOpen = true } label: {
-                LucideLabel(dayNavigationText, symbol: "calendar", iconSize: 14)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                    .frame(minWidth: 264, minHeight: 32)
-            }.buttonStyle(.plain)
+            HStack(spacing: 4) {
+                Button { datePickerOpen = true } label: {
+                    LucideIcon(symbol: "calendar", size: 14).frame(width: 32, height: 32)
+                }
+                .buttonStyle(.plain)
+                .help("选择日期")
+                .accessibilityLabel("选择日期")
                 .popover(isPresented: $datePickerOpen) {
                     SeqraCalendarPopover(selection: $appState.todayDate, onDone: { datePickerOpen = false })
                 }
-                .help("选择日期")
+                Button(action: appState.goToToday) {
+                    Text(dayNavigationText)
+                    .font(.system(size: 13, weight: .medium))
+                    .frame(minHeight: 32)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("回到今天")
+                .accessibilityLabel("回到今天，当前查看" + dayNavigationText)
+            }
+            .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
+            .frame(minWidth: 264)
             CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextDay)
         }.fixedSize()
     }

@@ -355,7 +355,8 @@ enum CoreReliabilityTests {
         defer { defaults.removePersistentDomain(forName: domain) }
         let store = PlannerStore(repository: repo, writeFailureReporter: { _ in }, statusPreferences: defaults)
         let task = PlannerTask(id: UUID(), title: "备注交互", owner: "我", start: Date(), end: Date(), order: 0,
-            priority: .medium, status: .todo, noteColor: .paper, note: "原备注", deletedAt: nil)
+            priority: .medium, status: .todo, noteColor: .paper,
+            note: Array(repeating: "中英文混排 Seqra 2026 — 长行自动换行，检查字距和行距。\n第二行与空行\n\n", count: 8).joined(), deletedAt: nil)
         try check(store.addTask(task), "note UI fixture created")
         let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 360, height: 320),
             styleMask: [.titled], backing: .buffered, defer: false)
@@ -366,7 +367,9 @@ enum CoreReliabilityTests {
             return view.subviews.lazy.compactMap { editor(in: $0) }.first
         }
         func mount() async throws -> NSHostingView<some View> {
-            let host = NSHostingView(rootView: InlineTaskNote(taskID: task.id).environmentObject(store).environmentObject(ThemeManager.shared).padding(16).background(SeqraTheme.panelBackground))
+            let host = NSHostingView(rootView: ScrollView {
+                InlineTaskNote(taskID: task.id).padding(16)
+            }.environmentObject(store).environmentObject(ThemeManager.shared).background(SeqraTheme.panelBackground))
             window.contentView = host
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
@@ -378,12 +381,28 @@ enum CoreReliabilityTests {
         let preview = editor(in: host)!
         let originalFrame = preview.frame
         let originalFont = preview.font
+        func glyphPositions(_ view: NSTextView) -> [CGPoint] {
+            guard let layout = view.layoutManager, let container = view.textContainer else { return [] }
+            layout.ensureLayout(for: container)
+            return (0..<layout.numberOfGlyphs).map { index in
+                let line = layout.lineFragmentRect(forGlyphAt: index, effectiveRange: nil)
+                let glyph = layout.location(forGlyphAt: index)
+                return CGPoint(x: line.minX + glyph.x, y: line.minY + glyph.y)
+            }
+        }
+        let originalGlyphs = glyphPositions(preview)
+        try check(originalGlyphs.count > 100, "note metrics cover multiline Chinese and Latin wrapped text")
+        let noteScroll = preview.enclosingScrollView
+        noteScroll?.contentView.scroll(to: NSPoint(x: 0, y: 80))
+        let originalScroll = noteScroll?.contentView.bounds.origin
         let doubleClick = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 2, pressure: 1)!
         preview.mouseDown(with: doubleClick)
         try await Task.sleep(for: .milliseconds(150))
         try check(editor(in: host) === preview && preview.isEditable, "double click activates same note surface")
         try check(preview.frame == originalFrame && preview.font == originalFont, "editing preserves note frame and font")
+        try check(glyphPositions(preview) == originalGlyphs, "editing preserves every glyph position and line baseline")
+        try check(noteScroll?.contentView.bounds.origin == originalScroll, "editing preserves the note reading scroll position")
         preview.cancelOperation(nil)
         try await Task.sleep(for: .milliseconds(80))
 
@@ -678,6 +697,10 @@ enum CoreReliabilityTests {
             if let scroll = view as? NSScrollView { return scroll }
             return view.subviews.lazy.compactMap { scroll(in: $0) }.first
         }
+        func noteEditor(in view: NSView) -> InlineNoteTextView? {
+            if let note = view as? InlineNoteTextView { return note }
+            return view.subviews.lazy.compactMap { noteEditor(in: $0) }.first
+        }
         guard let backgroundScroll = scroll(in: host) else { throw NSError(domain: "Background scroll missing", code: 1) }
         backgroundScroll.contentView.scroll(to: NSPoint(x: 0, y: 120))
         backgroundScroll.reflectScrolledClipView(backgroundScroll.contentView)
@@ -708,10 +731,52 @@ enum CoreReliabilityTests {
                 "detail keeps 720 by 400 size at window width \(width)")
             try check(abs(frame.midX - host.bounds.midX) < 1 && abs(frame.midY - host.bounds.midY) < 1,
                 "detail stays centered in entire window at width \(width)")
+            guard let note = noteEditor(in: host), let clip = note.enclosingScrollView?.contentView else {
+                throw NSError(domain: "Detail note column missing", code: 1)
+            }
+            let noteFrame = note.convert(note.bounds, to: clip)
+            try check(noteFrame.minX >= clip.bounds.minX - 0.5 && noteFrame.maxX <= clip.bounds.maxX + 0.5,
+                "detail note stays inside its reading column at width \(width)")
         }
+        window.setContentSize(NSSize(width: 1248, height: 800))
+        try await Task.sleep(for: .milliseconds(150))
+        let detailProbe = probe(in: host, id: "seqra-task-detail-card")!
+        let detailFrame = detailProbe.convert(detailProbe.bounds, to: host)
+        state.requestEditTask(task)
+        try await Task.sleep(for: .milliseconds(100))
+        let midFrame = detailProbe.convert(detailProbe.bounds, to: host)
+        if !SeqraMotion.isReduced {
+            try check(midFrame.height > 400 && midFrame.height < 680, "detail expands continuously into the editor")
+        }
+        try await Task.sleep(for: .milliseconds(300))
+        let editorProbe = probe(in: host, id: "seqra-task-detail-card")!
+        let editorFrame = editorProbe.convert(editorProbe.bounds, to: host)
+        try check(detailProbe === editorProbe && window.sheets.isEmpty, "editing reuses detail container without a sheet")
+        try check(editorFrame.width == detailFrame.width && abs(editorFrame.height - 680) < 1,
+            "editor expands vertically at the same width")
+        try check(abs(editorFrame.midY - detailFrame.midY) < 1 && abs(editorFrame.midX - detailFrame.midX) < 1,
+            "editor expands equally above and below detail center")
+        window.setContentSize(NSSize(width: 1040, height: 620))
+        try await Task.sleep(for: .milliseconds(200))
+        try check(abs(editorProbe.frame.height - 572) < 1, "editor fits short windows with scrollable fields")
+        state.editingTask = nil
+        try await Task.sleep(for: .milliseconds(350))
+        try check(abs(detailProbe.frame.height - 400) < 1 && state.selectedTask?.id == task.id,
+            "leaving editor returns to the selected detail")
         state.clearTaskSelection()
         try await Task.sleep(for: .milliseconds(400))
         try check(probe(in: host, id: "seqra-task-detail-card") == nil, "closing detail removes the overlay")
+        store.noteDrafts[task.id] = "保留中的备注草稿"
+        state.selectTask(task)
+        try await Task.sleep(for: .milliseconds(500))
+        // Simulate the published result of an external deletion. This checks
+        // presentation teardown independently of the backup suite's database.
+        if let index = store.tasks.firstIndex(where: { $0.id == task.id }) {
+            store.tasks[index].deletedAt = Date()
+        }
+        try await Task.sleep(for: .milliseconds(450))
+        try check(probe(in: host, id: "seqra-task-detail-card") == nil,
+            "deleting an open task closes detail even when it has a note draft")
     }
 
 }
