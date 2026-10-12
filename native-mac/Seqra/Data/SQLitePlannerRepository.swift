@@ -14,7 +14,6 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private let database: SQLiteDatabase
-    private let timestampFormatter = ISO8601DateFormatter()
 
     init(database: SQLiteDatabase = SQLiteDatabase()) throws {
         self.database = database
@@ -32,7 +31,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             let code = sqlite3_step(statement)
             if code == SQLITE_DONE { break }
             guard code == SQLITE_ROW else { throw RepositoryError.stepFailed("读取工作变化记录失败") }
-            result.append(WorkActivity(taskID: requiredText(statement, 0), occurredAt: decodeDate(requiredText(statement, 1)),
+            result.append(WorkActivity(taskID: requiredText(statement, 0), occurredAt: try decodeDate(requiredText(statement, 1)),
                 kind: requiredText(statement, 2), title: requiredText(statement, 3), beforeStatus: requiredText(statement, 4), status: requiredText(statement, 5)))
         }
         return result
@@ -58,16 +57,16 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
                 owner: requiredText(statement, 7),
-                start: decodeDate(requiredText(statement, 12)),
-                end: decodeDate(requiredText(statement, 13)),
-                createdAt: decodeDate(requiredText(statement, 14)),
+                start: try decodeDate(requiredText(statement, 12)),
+                end: try decodeDate(requiredText(statement, 13)),
+                createdAt: try decodeDate(requiredText(statement, 14)),
                 order: sqlite3_column_double(statement, 20),
                 priority: TaskPriority(rawValue: requiredText(statement, 4)) ?? .medium,
                 status: TaskStatus(rawValue: requiredText(statement, 3)) ?? .todo,
                 noteColor: NoteColor(rawValue: requiredText(statement, 5)) ?? .paper,
                 note: requiredText(statement, 2),
-                deletedAt: optionalText(statement, 16).map(decodeDate),
-                updatedAt: decodeDate(requiredText(statement, 15)),
+                deletedAt: try optionalText(statement, 16).map(decodeDate),
+                updatedAt: try decodeDate(requiredText(statement, 15)),
                 version: Int(sqlite3_column_int(statement, 17)),
                 syncStatus: SyncStatus(rawValue: requiredText(statement, 19)) ?? .synced,
                 lastModifiedBy: requiredText(statement, 18),
@@ -76,8 +75,8 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 cycleID: optionalText(statement, 11).flatMap(UUID.init(uuidString:)),
                 parentTaskID: optionalText(statement, 21).flatMap(UUID.init(uuidString:)),
                 stepOrder: sqlite3_column_double(statement, 22),
-                startedAt: optionalText(statement, 23).map(decodeDate),
-                completedAt: optionalText(statement, 24).map(decodeDate)
+                startedAt: try optionalText(statement, 23).map(decodeDate),
+                completedAt: try optionalText(statement, 24).map(decodeDate)
             )
             tasks.append(task)
         }
@@ -129,9 +128,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 description: optionalText(statement, 2),
                 color: optionalText(statement, 3),
                 icon: optionalText(statement, 4) ?? "folder",
-                createdAt: decodeDate(requiredText(statement, 5)),
-                updatedAt: decodeDate(requiredText(statement, 6)),
-                deletedAt: optionalText(statement, 7).map(decodeDate),
+                createdAt: try decodeDate(requiredText(statement, 5)),
+                updatedAt: try decodeDate(requiredText(statement, 6)),
+                deletedAt: try optionalText(statement, 7).map(decodeDate),
                 version: Int(sqlite3_column_int(statement, 8))
             ))
         }
@@ -161,9 +160,9 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 spaceID: parentID,
                 name: requiredText(statement, 2),
                 sortOrder: sqlite3_column_double(statement, 3),
-                createdAt: decodeDate(requiredText(statement, 4)),
-                updatedAt: decodeDate(requiredText(statement, 5)),
-                deletedAt: optionalText(statement, 6).map(decodeDate),
+                createdAt: try decodeDate(requiredText(statement, 4)),
+                updatedAt: try decodeDate(requiredText(statement, 5)),
+                deletedAt: try optionalText(statement, 6).map(decodeDate),
                 version: Int(sqlite3_column_int(statement, 7))
             ))
         }
@@ -192,10 +191,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 id: id,
                 spaceID: sid,
                 type: requiredText(statement, 2),
-                startDate: decodeDate(requiredText(statement, 3)),
-                endDate: decodeDate(requiredText(statement, 4)),
-                createdAt: decodeDate(requiredText(statement, 5)),
-                updatedAt: decodeDate(requiredText(statement, 6))
+                startDate: try decodeDate(requiredText(statement, 3)),
+                endDate: try decodeDate(requiredText(statement, 4)),
+                createdAt: try decodeDate(requiredText(statement, 5)),
+                updatedAt: try decodeDate(requiredText(statement, 6))
             ))
         }
         return cycles
@@ -698,7 +697,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     }
 
     private func bind(date: Date?, to statement: OpaquePointer, at index: Int32) throws {
-        try bind(date.map(timestampFormatter.string(from:)), to: statement, at: index)
+        try bind(date.map(SyncTimestamp.string(from:)), to: statement, at: index)
     }
 
     private func requiredText(_ statement: OpaquePointer, _ index: Int32) -> String {
@@ -713,10 +712,8 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         return String(cString: text)
     }
 
-    private func decodeDate(_ value: String) -> Date {
-        DateFormatter.plannerDay.date(from: value)
-            ?? timestampFormatter.date(from: value)
-            ?? Date()
+    private func decodeDate(_ value: String) throws -> Date {
+        try SyncTimestamp.dayOrTimestamp(from: value, field: "SQLite.date")
     }
 
     private var lastErrorMessage: String {

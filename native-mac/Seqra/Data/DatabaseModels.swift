@@ -1,5 +1,50 @@
 import Foundation
 
+/// One immutable, thread-safe wire format for Node, iOS and SQLite. Parse both
+/// historical whole-second values and server timestamps containing milliseconds.
+@MainActor
+enum SyncTimestamp {
+    enum ParseError: LocalizedError, Sendable {
+        case invalid(String)
+
+        nonisolated var errorDescription: String? {
+            switch self {
+            case .invalid(let field): return "同步数据中的日期格式无效（\(field)），已停止导入，请检查来源数据。"
+            }
+        }
+    }
+
+    nonisolated private static let fractional = Date.ISO8601FormatStyle(timeZoneSeparator: .colon, includingFractionalSeconds: true)
+    nonisolated private static let whole = Date.ISO8601FormatStyle(timeZoneSeparator: .colon)
+
+    nonisolated static func string(from date: Date) -> String {
+        fractional.format(date)
+    }
+
+    nonisolated static func date(from value: String, field: String) throws -> Date {
+        do { return try fractional.parse(value) }
+        catch {
+            do { return try whole.parse(value) }
+            catch {
+                NSLog("[Timestamp] Invalid timestamp for %@", field)
+                throw ParseError.invalid(field)
+            }
+        }
+    }
+
+    nonisolated static func optionalDate(from value: String?, field: String) throws -> Date? {
+        try value.map { try date(from: $0, field: field) }
+    }
+
+    nonisolated static func dayOrTimestamp(from value: String, field: String) throws -> Date {
+        if value.count == 10, let day = DateFormatter.plannerDay.date(from: value),
+           DateFormatter.plannerDay.string(from: day) == value {
+            return day
+        }
+        return try date(from: value, field: field)
+    }
+}
+
 // MARK: - Daily Board Models
 
 struct DailyTaskPlacement: Codable, Identifiable, Equatable {
@@ -320,11 +365,10 @@ struct ServerDailyPlacementDTO: Codable {
     var updated_at: String
     var deleted_at: String?
 
-    func toDailyTaskPlacement() -> DailyTaskPlacement? {
-        let formatter = ISO8601DateFormatter()
-        guard !id.isEmpty, !date.isEmpty, !task_id.isEmpty,
-              let createdAt = formatter.date(from: created_at),
-              let updatedAt = formatter.date(from: updated_at) else { return nil }
+    func toDailyTaskPlacement() throws -> DailyTaskPlacement? {
+        guard !id.isEmpty, !date.isEmpty, !task_id.isEmpty else { return nil }
+        let createdAt = try SyncTimestamp.date(from: created_at, field: "dailyPlacement.created_at")
+        let updatedAt = try SyncTimestamp.date(from: updated_at, field: "dailyPlacement.updated_at")
         return DailyTaskPlacement(
             id: id,
             date: date,
@@ -332,7 +376,7 @@ struct ServerDailyPlacementDTO: Codable {
             sortOrder: sort_order,
             createdAt: createdAt,
             updatedAt: updatedAt,
-            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
+            deletedAt: try SyncTimestamp.optionalDate(from: deleted_at, field: "dailyPlacement.deleted_at")
         )
     }
 }
@@ -348,15 +392,14 @@ struct ServerSpaceDTO: Codable {
     var version: Int?
 
     static func from(_ space: ProjectRecord) -> ServerSpaceDTO {
-        let formatter = ISO8601DateFormatter()
         return ServerSpaceDTO(
             id: space.id.uuidString,
             name: space.name,
             description: space.description,
             icon: space.icon,
-            created_at: formatter.string(from: space.createdAt),
-            updated_at: formatter.string(from: space.updatedAt),
-            deleted_at: space.deletedAt.map { formatter.string(from: $0) },
+            created_at: SyncTimestamp.string(from: space.createdAt),
+            updated_at: SyncTimestamp.string(from: space.updatedAt),
+            deleted_at: space.deletedAt.map { SyncTimestamp.string(from: $0) },
             version: space.version
         )
     }
@@ -373,15 +416,14 @@ struct ServerSpaceModuleDTO: Codable {
     var version: Int?
 
     static func from(_ module: SpaceModuleRecord) -> ServerSpaceModuleDTO {
-        let formatter = ISO8601DateFormatter()
         return ServerSpaceModuleDTO(
             id: module.id.uuidString,
             project_id: module.spaceID.uuidString,
             name: module.name,
             sort_order: module.sortOrder,
-            created_at: formatter.string(from: module.createdAt),
-            updated_at: formatter.string(from: module.updatedAt),
-            deleted_at: module.deletedAt.map { formatter.string(from: $0) },
+            created_at: SyncTimestamp.string(from: module.createdAt),
+            updated_at: SyncTimestamp.string(from: module.updatedAt),
+            deleted_at: module.deletedAt.map { SyncTimestamp.string(from: $0) },
             version: module.version
         )
     }
@@ -466,39 +508,28 @@ struct APIResponse<T: Codable>: Codable {
 }
 
 extension ServerTaskDTO {
-    private static func makeTimestampFormatter() -> ISO8601DateFormatter {
-        ISO8601DateFormatter()
-    }
-
-    private static func parseDay(_ value: String) -> Date? {
-        if let day = DateFormatter.plannerDay.date(from: value) {
-            return day
-        }
-        return makeTimestampFormatter().date(from: value)
-    }
-
     private static func dayString(from date: Date) -> String {
         DateFormatter.plannerDay.string(from: date)
     }
 
-    func toPlannerTask() -> PlannerTask {
-        let timestampFormatter = Self.makeTimestampFormatter()
+    func toPlannerTask() throws -> PlannerTask {
+        let updatedAt = try SyncTimestamp.date(from: updated_at, field: "task.updated_at")
         let resolvedSpaceID = project_id ?? projectId ?? space_id ?? spaceId
         let resolvedModuleID = space_module_id ?? spaceModuleId
         return PlannerTask(
             id: UUID(uuidString: id) ?? UUID(),
             title: title,
             owner: owner_name,
-            start: Self.parseDay(start_date) ?? Date(),
-            end: Self.parseDay(due_date) ?? Date(),
-            createdAt: created_at.flatMap { timestampFormatter.date(from: $0) } ?? Date(),
+            start: try SyncTimestamp.dayOrTimestamp(from: start_date, field: "task.start_date"),
+            end: try SyncTimestamp.dayOrTimestamp(from: due_date, field: "task.due_date"),
+            createdAt: try SyncTimestamp.optionalDate(from: created_at, field: "task.created_at") ?? updatedAt,
             order: sort_order,
             priority: TaskPriority(rawValue: priority) ?? .medium,
             status: TaskStatus(rawValue: status) ?? .todo,
             noteColor: NoteColor(rawValue: note_color) ?? .paper,
             note: description ?? "",
-            deletedAt: deleted_at.flatMap { timestampFormatter.date(from: $0) },
-            updatedAt: timestampFormatter.date(from: updated_at) ?? Date(),
+            deletedAt: try SyncTimestamp.optionalDate(from: deleted_at, field: "task.deleted_at"),
+            updatedAt: updatedAt,
             version: version,
             syncStatus: SyncStatus(rawValue: sync_status) ?? .synced,
             lastModifiedBy: last_modified_by ?? "local_user",
@@ -507,13 +538,12 @@ extension ServerTaskDTO {
             cycleID: cycle_id.flatMap(UUID.init(uuidString:)),
             parentTaskID: parent_task_id.flatMap(UUID.init(uuidString:)),
             stepOrder: step_order ?? 0,
-            startedAt: started_at.flatMap { timestampFormatter.date(from: $0) },
-            completedAt: completed_at.flatMap { timestampFormatter.date(from: $0) }
+            startedAt: try SyncTimestamp.optionalDate(from: started_at, field: "task.started_at"),
+            completedAt: try SyncTimestamp.optionalDate(from: completed_at, field: "task.completed_at")
         )
     }
 
     static func from(_ task: PlannerTask) -> ServerTaskDTO {
-        let timestampFormatter = makeTimestampFormatter()
         return ServerTaskDTO(
             id: task.id.uuidString,
             title: task.title,
@@ -532,13 +562,13 @@ extension ServerTaskDTO {
             cycle_id: task.cycleID?.uuidString,
             parent_task_id: task.parentTaskID?.uuidString,
             step_order: task.stepOrder,
-            started_at: task.startedAt.map { timestampFormatter.string(from: $0) },
-            completed_at: task.completedAt.map { timestampFormatter.string(from: $0) },
+            started_at: task.startedAt.map { SyncTimestamp.string(from: $0) },
+            completed_at: task.completedAt.map { SyncTimestamp.string(from: $0) },
             start_date: dayString(from: task.start),
             due_date: dayString(from: task.end),
-            created_at: timestampFormatter.string(from: task.createdAt),
-            updated_at: timestampFormatter.string(from: task.updatedAt),
-            deleted_at: task.deletedAt.map { timestampFormatter.string(from: $0) },
+            created_at: SyncTimestamp.string(from: task.createdAt),
+            updated_at: SyncTimestamp.string(from: task.updatedAt),
+            deleted_at: task.deletedAt.map { SyncTimestamp.string(from: $0) },
             version: task.version,
             last_modified_by: task.lastModifiedBy,
             sync_status: task.syncStatus.rawValue,
@@ -548,34 +578,34 @@ extension ServerTaskDTO {
 }
 
 extension ServerSpaceDTO {
-    func toProjectRecord() -> ProjectRecord? {
+    func toProjectRecord() throws -> ProjectRecord? {
         guard let uuid = UUID(uuidString: id) else { return nil }
-        let formatter = ISO8601DateFormatter()
+        let updatedAt = try SyncTimestamp.date(from: updated_at ?? "", field: "space.updated_at")
         return ProjectRecord(
             id: uuid,
             name: name,
             description: description,
             icon: icon ?? "folder",
-            createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            deletedAt: deleted_at.flatMap { formatter.date(from: $0) },
+            createdAt: try SyncTimestamp.optionalDate(from: created_at, field: "space.created_at") ?? updatedAt,
+            updatedAt: updatedAt,
+            deletedAt: try SyncTimestamp.optionalDate(from: deleted_at, field: "space.deleted_at"),
             version: version ?? 1
         )
     }
 }
 
 extension ServerSpaceModuleDTO {
-    func toSpaceModuleRecord() -> SpaceModuleRecord? {
+    func toSpaceModuleRecord() throws -> SpaceModuleRecord? {
         guard let uuid = UUID(uuidString: id), let parent = UUID(uuidString: project_id) else { return nil }
-        let formatter = ISO8601DateFormatter()
+        let updatedAt = try SyncTimestamp.date(from: updated_at ?? "", field: "spaceModule.updated_at")
         return SpaceModuleRecord(
             id: uuid,
             spaceID: parent,
             name: name,
             sortOrder: sort_order,
-            createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            deletedAt: deleted_at.flatMap { formatter.date(from: $0) },
+            createdAt: try SyncTimestamp.optionalDate(from: created_at, field: "spaceModule.created_at") ?? updatedAt,
+            updatedAt: updatedAt,
+            deletedAt: try SyncTimestamp.optionalDate(from: deleted_at, field: "spaceModule.deleted_at"),
             version: version ?? 1
         )
     }

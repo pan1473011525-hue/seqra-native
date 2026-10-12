@@ -14,7 +14,6 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private let database: SQLiteDatabase
-    private let timestampFormatter = ISO8601DateFormatter()
 
     init(database: SQLiteDatabase = SQLiteDatabase()) throws {
         self.database = database
@@ -38,7 +37,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
 
         var placements: [DailyTaskPlacement] = []
         while sqlite3_step(statement) == SQLITE_ROW {
-            placements.append(decodePlacement(statement))
+            placements.append(try decodePlacement(statement))
         }
         return placements
     }
@@ -66,7 +65,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
                     try bind(placement.sortOrder, to: statement, at: 4)
                     try bind(date: placement.createdAt, to: statement, at: 5)
                     try bind(date: placement.updatedAt, to: statement, at: 6)
-                    try bind(placement.deletedAt.map { timestampFormatter.string(from: $0) }, to: statement, at: 7)
+                    try bind(placement.deletedAt.map { SyncTimestamp.string(from: $0) }, to: statement, at: 7)
                     try stepDone(statement)
                     continue
                 }
@@ -213,7 +212,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         try bind(taskId, to: statement, at: 2)
 
         guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
-        return decodePlacement(statement)
+        return try decodePlacement(statement)
     }
 
     private func fetchTasks(ids: [String]) throws -> [String: PlannerTask] {
@@ -241,16 +240,16 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
                 owner: requiredText(statement, 7),
-                start: decodeDate(requiredText(statement, 9)),
-                end: decodeDate(requiredText(statement, 10)),
-                createdAt: decodeDate(requiredText(statement, 11)),
+                start: try decodeDate(requiredText(statement, 9)),
+                end: try decodeDate(requiredText(statement, 10)),
+                createdAt: try decodeDate(requiredText(statement, 11)),
                 order: sqlite3_column_double(statement, 17),
                 priority: TaskPriority(rawValue: requiredText(statement, 4)) ?? .medium,
                 status: TaskStatus(rawValue: requiredText(statement, 3)) ?? .todo,
                 noteColor: NoteColor(rawValue: requiredText(statement, 5)) ?? .paper,
                 note: requiredText(statement, 2),
-                deletedAt: optionalText(statement, 13).map(decodeDate),
-                updatedAt: decodeDate(requiredText(statement, 12)),
+                deletedAt: try optionalText(statement, 13).map(decodeDate),
+                updatedAt: try decodeDate(requiredText(statement, 12)),
                 version: Int(sqlite3_column_int(statement, 14)),
                 syncStatus: SyncStatus(rawValue: requiredText(statement, 16)) ?? .synced,
                 lastModifiedBy: requiredText(statement, 15)
@@ -330,15 +329,15 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         return true
     }
 
-    private func decodePlacement(_ statement: OpaquePointer) -> DailyTaskPlacement {
+    private func decodePlacement(_ statement: OpaquePointer) throws -> DailyTaskPlacement {
         DailyTaskPlacement(
             id: requiredText(statement, 0),
             date: requiredText(statement, 1),
             taskId: requiredText(statement, 2),
             sortOrder: Int(sqlite3_column_int(statement, 3)),
-            createdAt: decodeTimestamp(requiredText(statement, 4)),
-            updatedAt: decodeTimestamp(requiredText(statement, 5)),
-            deletedAt: optionalText(statement, 6).map(decodeTimestamp)
+            createdAt: try decodeTimestamp(requiredText(statement, 4)),
+            updatedAt: try decodeTimestamp(requiredText(statement, 5)),
+            deletedAt: try optionalText(statement, 6).map(decodeTimestamp)
         )
     }
 
@@ -401,7 +400,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
     }
 
     private func bind(date: Date, to statement: OpaquePointer, at index: Int32) throws {
-        try bind(timestampFormatter.string(from: date), to: statement, at: index)
+        try bind(SyncTimestamp.string(from: date), to: statement, at: index)
     }
 
     private func requiredText(_ statement: OpaquePointer, _ index: Int32) -> String {
@@ -416,14 +415,12 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         return String(cString: text)
     }
 
-    private func decodeDate(_ value: String) -> Date {
-        DateFormatter.plannerDay.date(from: value)
-            ?? timestampFormatter.date(from: value)
-            ?? Date()
+    private func decodeDate(_ value: String) throws -> Date {
+        try SyncTimestamp.dayOrTimestamp(from: value, field: "SQLite.date")
     }
 
-    private func decodeTimestamp(_ value: String) -> Date {
-        timestampFormatter.date(from: value) ?? Date()
+    private func decodeTimestamp(_ value: String) throws -> Date {
+        try SyncTimestamp.date(from: value, field: "SQLite.timestamp")
     }
 
     private var lastErrorMessage: String {

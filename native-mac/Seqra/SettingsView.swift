@@ -979,7 +979,7 @@ struct SettingsView: View {
                 "server": "https://192.0.2.1:3101", "pairingCode": "000000",
                 "security": ["requestSigning": "p256-ecdsa-sha256", "transport": "tls-certificate-pinning",
                     "certificateSHA256": String(repeating: "A", count: 44), "publicKeyFormats": ["p256-raw", "spki-der"]],
-                "expiresAt": ISO8601DateFormatter().string(from: expiry),
+                "expiresAt": SyncTimestamp.string(from: expiry),
                 "qa": "Not a valid pairing credential / " + UUID().uuidString]
             let encoded = (try? JSONSerialization.data(withJSONObject: payload)).flatMap { String(data: $0, encoding: .utf8) } ?? "Seqra UI QA"
             if let image = Self.generateQRImage(from: encoded) {
@@ -1102,11 +1102,11 @@ struct SettingsView: View {
                 // so ordinary syncs do not manufacture server revisions.
                 let before = try await service.fetchWorkspaceSnapshot()
                 let remoteTaskIDs = Set(before.tasks.compactMap { UUID(uuidString: $0.id) })
-                let remoteSpaces = Dictionary(uniqueKeysWithValues: before.spaces.compactMap { dto in
-                    dto.toProjectRecord().map { ($0.id, $0) }
+                let remoteSpaces = Dictionary(uniqueKeysWithValues: try before.spaces.compactMap { dto in
+                    try dto.toProjectRecord().map { ($0.id, $0) }
                 })
-                let remoteModules = Dictionary(uniqueKeysWithValues: before.spaceModules.compactMap { dto in
-                    dto.toSpaceModuleRecord().map { ($0.id, $0) }
+                let remoteModules = Dictionary(uniqueKeysWithValues: try before.spaceModules.compactMap { dto in
+                    try dto.toSpaceModuleRecord().map { ($0.id, $0) }
                 })
                 let isServerEmpty = before.tasks.isEmpty && before.spaces.isEmpty && before.spaceModules.isEmpty
                 let tasksToPush = isServerEmpty
@@ -1128,12 +1128,16 @@ struct SettingsView: View {
                 )
                 let flushedDailyMutations = try await service.flushPendingDailyFocusMutations()
                 let after = try await service.fetchWorkspaceSnapshot()
+                // Validate every semantic timestamp before applying any remote records.
+                let decodedSpaces = try after.spaces.compactMap { try $0.toProjectRecord() }
+                let decodedModules = try after.spaceModules.compactMap { try $0.toSpaceModuleRecord() }
+                let decodedTasks = try after.tasks.map { try $0.toPlannerTask() }
                 await MainActor.run {
                     store.mergeRemoteWorkspace(
-                        spaces: after.spaces.compactMap { $0.toProjectRecord() },
-                        spaceModules: after.spaceModules.compactMap { $0.toSpaceModuleRecord() }
+                        spaces: decodedSpaces,
+                        spaceModules: decodedModules
                     )
-                    store.mergeRemoteTasks(after.tasks.map { $0.toPlannerTask() })
+                    store.mergeRemoteTasks(decodedTasks)
                     store.mergeRemoteDailyFocus(after.dailyFocusPlacements)
                     isSyncing = false
                     syncMessage = push.rejectionSummary ?? store.unresolvedWorkspaceSyncMessage

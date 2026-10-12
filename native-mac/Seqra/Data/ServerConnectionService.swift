@@ -215,7 +215,7 @@ struct ServerConnectionService: @unchecked Sendable {
 
     func fetchDailyFocusPlacements() async throws -> [DailyTaskPlacement] {
         try await getList("/api/v1/daily-task-placements")
-            .compactMap { (dto: ServerDailyPlacementDTO) in dto.toDailyTaskPlacement() }
+            .compactMap { (dto: ServerDailyPlacementDTO) in try dto.toDailyTaskPlacement() }
     }
 
     func fetchWorkspaceSnapshot() async throws -> ServerWorkspaceSnapshot {
@@ -360,7 +360,7 @@ struct ServerConnectionService: @unchecked Sendable {
     }
 
     func fetchChanges(since: Date) async throws -> [ServerTaskDTO] {
-        let iso = ISO8601DateFormatter().string(from: since)
+        let iso = SyncTimestamp.string(from: since)
         let result: APIResponse<SyncChangesResultDTO> = try await syncGet(
             "/api/v1/sync/changes?since=\(iso)&syncProtocolVersion=\(Self.syncProtocolVersion)"
         )

@@ -13,7 +13,6 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private let database: SQLiteDatabase
-    private let timestampFormatter = ISO8601DateFormatter()
 
     init(database: SQLiteDatabase = SQLiteDatabase()) throws {
         self.database = database
@@ -60,9 +59,9 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
                 textItalic: sqlite3_column_int(statement, 14) != 0,
                 textAlignment: requiredText(statement, 15),
                 groupId: optionalText(statement, 16).flatMap(UUID.init(uuidString:)),
-                createdAt: decodeDate(requiredText(statement, 17)),
-                updatedAt: decodeDate(requiredText(statement, 18)),
-                deletedAt: optionalText(statement, 19).map(decodeDate)
+                createdAt: try decodeDate(requiredText(statement, 17)),
+                updatedAt: try decodeDate(requiredText(statement, 18)),
+                deletedAt: try optionalText(statement, 19).map(decodeDate)
             ))
         }
 
@@ -210,7 +209,7 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
     }
 
     private func bind(date: Date?, to statement: OpaquePointer?, at index: Int32) throws {
-        try bind(date.map { timestampFormatter.string(from: $0) }, to: statement, at: index)
+        try bind(date.map { SyncTimestamp.string(from: $0) }, to: statement, at: index)
     }
 
     private func requiredText(_ statement: OpaquePointer?, _ index: Int32) -> String {
@@ -223,8 +222,8 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
         return requiredText(statement, index)
     }
 
-    private func decodeDate(_ text: String) -> Date {
-        timestampFormatter.date(from: text) ?? Date()
+    private func decodeDate(_ text: String) throws -> Date {
+        try SyncTimestamp.date(from: text, field: "SQLite.canvas.timestamp")
     }
 
     private var lastErrorMessage: String {

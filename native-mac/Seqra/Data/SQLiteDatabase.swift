@@ -240,7 +240,7 @@ final class SQLiteDatabase {
     }
 
     private func setSchemaVersion(_ version: Int) throws {
-        let now = ISO8601DateFormatter().string(from: Date())
+        let now = SyncTimestamp.string(from: Date())
         try execute(
             "INSERT INTO server_meta (key, value, updated_at) VALUES ('schema_version', '\(version)', '\(now)') " +
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at " +

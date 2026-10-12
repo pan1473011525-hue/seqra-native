@@ -887,13 +887,13 @@ final class PlannerStore: ObservableObject {
         var changed: [PlannerTask] = []
         var acceptedSpaces: [ProjectRecord] = []
         var acceptedModules: [SpaceModuleRecord] = []
-        let acceptedByID = Dictionary(result.accepted.compactMap { item -> (UUID, PlannerTask)? in
-            guard let task = item.task?.toPlannerTask() else { return nil }
+        let acceptedByID = Dictionary(try result.accepted.compactMap { item -> (UUID, PlannerTask)? in
+            guard let task = try item.task?.toPlannerTask() else { return nil }
             return (task.id, task)
         }, uniquingKeysWith: { _, latest in latest })
 
         for item in result.accepted {
-            guard let remote = item.task?.toPlannerTask(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
+            guard let remote = try item.task?.toPlannerTask(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
             let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: local)
             changed.append(normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })
@@ -1355,16 +1355,18 @@ final class PlannerStore: ObservableObject {
 
     private func load() {
         do {
-            tasks = try repository.loadTasks()
-            spaces = try repository.loadSpaces()
-            spaceModules = try repository.loadSpaceModules(spaceID: nil)
-            cycles = try repository.loadCycles(spaceID: nil)
+            let loadedTasks = try repository.loadTasks()
+            let loadedSpaces = try repository.loadSpaces()
+            let loadedModules = try repository.loadSpaceModules(spaceID: nil)
+            let loadedCycles = try repository.loadCycles(spaceID: nil)
+            tasks = loadedTasks
+            spaces = loadedSpaces
+            spaceModules = loadedModules
+            cycles = loadedCycles
         } catch {
-            NSLog("Failed to load planner data: \(error.localizedDescription)")
-            tasks = []
-            spaces = []
-            spaceModules = []
-            cycles = []
+            // A malformed date must not publish a partial or empty snapshot.
+            reportWriteFailure("无法读取排期数据，已保留现有内容：" + error.localizedDescription)
+            return
         }
         repairInvertedDates()
         repairOrphanedSteps()

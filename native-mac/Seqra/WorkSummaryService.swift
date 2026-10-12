@@ -93,7 +93,6 @@ struct WorkSummary: Codable {
 enum SummaryFacts {
     static func build(tasks: [PlannerTask], spaces: [ProjectRecord], activities: [WorkActivity], start: Date, end: Date) -> [SummaryFact] {
         let live = tasks.filter { !$0.isDeleted }
-        let formatter = ISO8601DateFormatter()
         return live.filter { $0.parentTaskID == nil }.compactMap { task in
             let children = live.filter { $0.parentTaskID == task.id }
             let ids = Set(([task] + children).map { $0.id.uuidString })
@@ -103,14 +102,14 @@ enum SummaryFacts {
             }
             let scheduled = task.start < end && task.end.startOfDay >= start
             guard !relevant.isEmpty || !timedChildren.isEmpty || scheduled else { return nil }
-            let events = relevant.map { "\(formatter.string(from: $0.occurredAt)) \($0.title)：\($0.kind)（\($0.beforeStatus) → \($0.status)）" }
+            let events = relevant.map { "\(SyncTimestamp.string(from: $0.occurredAt)) \($0.title)：\($0.kind)（\($0.beforeStatus) → \($0.status)）" }
             let evidence = events + timedChildren.flatMap { child -> [String] in
                 var result: [String] = []
                 if let date = child.completedAt, date >= start && date < end {
-                    result.append("\(formatter.string(from: date)) \(child.title)：记录的完成时间；当前\(child.status.rawValue)")
+                    result.append("\(SyncTimestamp.string(from: date)) \(child.title)：记录的完成时间；当前\(child.status.rawValue)")
                 }
                 if let date = child.startedAt, date >= start && date < end {
-                    result.append("\(formatter.string(from: date)) \(child.title)：记录的开始时间")
+                    result.append("\(SyncTimestamp.string(from: date)) \(child.title)：记录的开始时间")
                 }
                 return result
             }
