@@ -10,6 +10,7 @@ const pairingRoutes = require("./routes/pairing");
 const syncRoutes = require("./routes/sync");
 const errorHandler = require("./middleware/errorHandler");
 const securityGuard = require("./middleware/securityGuard");
+const requireJSONBody = require("./middleware/requireJSONBody");
 const { ensureTLSMaterial, readOrCreateDesktopToken, writeServerPID } = require("./securityMaterial");
 
 console.log(`[${SERVICE_NAME}] v${VERSION} starting...`);
@@ -52,6 +53,7 @@ app.use((req, res, next) => {
 });
 
 app.use(securityGuard);
+app.use(requireJSONBody);
 
 app.use("/", healthRoutes);
 app.use("/", apiRoutes);

@@ -55,4 +55,21 @@ const macSync = fs.readFileSync(path.join(root, "native-mac/Seqra/Data/ServerCon
 assert.match(macSync, /syncProtocolVersion = 5/);
 const server = fs.readFileSync(path.join(root, "server/src/index.js"), "utf8");
 assert.match(server, /limit: "1mb"/);
+// C8 keeps the iOS wire contract: JSON object mutations and bodyless DELETE,
+// protocol v5, and the existing signed request/certificate-pinning code paths.
+const placementDelete = section(iosSync, "func deleteDailyTaskPlacement(id: String)", "func flushPendingDailyMutations()");
+assert.match(placementDelete, /request.httpMethod = "DELETE"/);
+assert.doesNotMatch(placementDelete, /request.httpBody =/);
+const requireJSONBody = require(path.join(root, "server/src/middleware/requireJSONBody"));
+let bodyError;
+requireJSONBody({ method: "DELETE" }, {}, error => { bodyError = error; });
+assert.equal(bodyError, undefined);
+requireJSONBody({ method: "POST", body: { date: "2026-10-12", task_id: "ios-task" } }, {}, error => { bodyError = error; });
+assert.equal(bodyError, undefined);
+requireJSONBody({ method: "POST" }, {}, error => { bodyError = error; });
+assert.equal(bodyError.status, 400);
+const syncConfig = require(path.join(root, "server/src/config"));
+assert.equal(syncConfig.MIN_SYNC_PROTOCOL_VERSION, 5);
+assert.equal(syncConfig.MAX_SYNC_PROTOCOL_VERSION, 5);
+console.log("PASS iOS object bodies and empty DELETE remain valid; sync protocol remains v5");
 console.log("Seqra iOS sync and recovery contract verification passed.");

@@ -111,6 +111,13 @@ async function run() {
       body: JSON.stringify({ padding: "x".repeat(1024 * 1024) }),
     });
     assert.equal(oversized.status, 413);
+    assert.equal((await oversized.json()).error.code, "PAYLOAD_TOO_LARGE");
+    const emptyBody = await fetch(`http://127.0.0.1:${desktopPort}/api/v1/pairing/generate`, {
+      method: "POST", headers: { "X-Seqra-Desktop-Token": token },
+    });
+    assert.equal(emptyBody.status, 400);
+    assert.equal((await emptyBody.json()).error.code, "INVALID_JSON_BODY");
+    console.log("PASS production parser returns safe 400/413 responses");
     console.log("PASS production body limit: 351 tasks accepted in 3 batches above 100 KiB; over 1 MiB rejected with 413");
 
     const generated = await fetch(`http://127.0.0.1:${desktopPort}/api/v1/pairing/generate`, {

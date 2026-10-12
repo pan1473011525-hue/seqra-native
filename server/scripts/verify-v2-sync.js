@@ -16,11 +16,13 @@ const { openDatabase } = require("../src/db");
 const apiRoutes = require("../src/routes/api");
 const syncRoutes = require("../src/routes/sync");
 const errorHandler = require("../src/middleware/errorHandler");
+const requireJSONBody = require("../src/middleware/requireJSONBody");
 
 async function run() {
   const db = openDatabase();
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ verify(req, _res, buffer) { req.rawBody = Buffer.from(buffer); } }));
+  app.use(requireJSONBody);
   app.use(apiRoutes);
   app.use(syncRoutes);
   app.use(errorHandler);
@@ -30,6 +32,18 @@ async function run() {
 
   try {
     const baseURL = `http://127.0.0.1:${server.address().port}`;
+    for (const [method, endpoint] of [["POST", "/api/v1/tasks"], ["PUT", "/api/v1/tasks/unknown"],
+      ["PATCH", "/api/v1/daily-task-placements/reorder"], ["POST", "/api/v1/sync/push"]]) {
+      for (const body of [undefined, "[]", "null", "malformed JSON"]) {
+        const response = await fetch(baseURL + endpoint, { method,
+          headers: { "Content-Type": "application/json" }, ...(body === undefined ? {} : { body }) });
+        assert.equal(response.status, 400, `${method} ${endpoint} invalid JSON body`);
+        const payload = await response.json();
+        assert.equal(payload.error.code, "INVALID_JSON_BODY");
+        assert.doesNotMatch(JSON.stringify(payload), /SyntaxError|Unexpected token| at /);
+      }
+    }
+    console.log("PASS POST/PUT/PATCH missing, array, null and malformed bodies return safe 400 errors");
     const ids = {
       space: crypto.randomUUID(),
       module: crypto.randomUUID(),
@@ -355,6 +369,44 @@ async function run() {
     ).pluck().get();
     assert.equal(/folder|bookmark|file:\/\//i.test(latestTaskPayload), false);
 
+    // query_only proves both GET paths perform no hidden UPDATE, even if a
+    // future fixture has no rows requiring repair. Read results stay unchanged.
+    const beforeRead = db.prepare("SELECT id, project_id, space_module_id, updated_at, version FROM tasks ORDER BY id").all();
+    db.pragma("query_only = ON");
+    try {
+      assert.equal((await fetch(`${baseURL}/api/v1/tasks?includeDeleted=1`)).status, 200);
+      assert.equal((await fetch(`${baseURL}/api/v1/sync/changes?since=1970-01-01T00:00:00.000Z&syncProtocolVersion=5`)).status, 200);
+    } finally { db.pragma("query_only = OFF"); }
+    assert.deepEqual(db.prepare("SELECT id, project_id, space_module_id, updated_at, version FROM tasks ORDER BY id").all(), beforeRead);
+    console.log("PASS task and sync GETs succeed with SQLite query_only and preserve timestamps/versions");
+
+    // Force an actual SQLite failure in both the ordinary API and the sync
+    // per-item rejection path. Details must stay in internal logs only.
+    db.exec("CREATE TRIGGER verification_private_error BEFORE UPDATE OF title ON tasks BEGIN SELECT RAISE(ABORT, 'private SQLite diagnostic verification_secret'); END;");
+    try {
+      const ordinaryFailure = await fetch(`${baseURL}/api/v1/tasks/${ids.task}`, { method: "PUT",
+        headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: "must fail safely" }) });
+      assert.equal(ordinaryFailure.status, 500);
+      const ordinaryError = await ordinaryFailure.json();
+      assert.equal(ordinaryError.error.code, "INTERNAL_ERROR");
+      assert.doesNotMatch(JSON.stringify(ordinaryError), /SQLite|SQLITE|verification_secret|constraint| at /);
+      const version = db.prepare("SELECT version FROM tasks WHERE id = ?").pluck().get(ids.task);
+      const syncFailure = await fetch(`${baseURL}/api/v1/sync/push`, { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ syncProtocolVersion: 5, tasks: [{ id: ids.task, title: "must fail safely", version }] }) });
+      assert.equal(syncFailure.status, 200);
+      const rejection = (await syncFailure.json()).data.rejected[0];
+      assert.ok(rejection);
+      assert.doesNotMatch(JSON.stringify(rejection), /SQLite|SQLITE|verification_secret|constraint| at /);
+      assert.match(rejection.reason, /服务器日志/);
+    } finally { db.exec("DROP TRIGGER verification_private_error"); }
+    console.log("PASS actual SQLite failures are redacted in API errors and sync item rejections");
+
+    // iOS deliberately signs DELETE with an empty payload.
+    const removedFocus = await fetch(`${baseURL}/api/v1/daily-task-placements/${localFocusID}`, { method: "DELETE" });
+    assert.equal(removedFocus.status, 200);
+    assert.notEqual((await removedFocus.json()).data.deleted_at, null);
+    console.log("PASS empty-body iOS-style DELETE remains compatible with protocol v5");
     console.log("Seqra v2 sync verification passed.");
   } finally {
     await new Promise((resolve) => server.close(resolve));

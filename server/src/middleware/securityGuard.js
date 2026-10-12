@@ -40,6 +40,7 @@ function securityGuard(req, _res, next) {
       if (!desktopTokenMatches(req.get("x-seqra-desktop-token"))) {
         fail("SEQRA_DESKTOP_TOKEN_REQUIRED", "本机请求缺少 Seqra 桌面实例授权", 401);
       }
+      req.seqraIdentity = { kind: "desktop" };
       next();
       return;
     }
@@ -70,6 +71,7 @@ function securityGuard(req, _res, next) {
     const verified = verifyDeviceSignature({ req, bodyBuffer: req.rawBody || Buffer.alloc(0), device });
     consumeDeviceNonce(db, deviceId, verified.nonce, verified.timestamp);
     db.prepare("UPDATE devices SET last_seen_at = ? WHERE id = ?").run(new Date().toISOString(), deviceId);
+    req.seqraIdentity = { kind: "device", deviceId };
     next();
   } catch (err) {
     next(err);

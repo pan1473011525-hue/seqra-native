@@ -1,6 +1,7 @@
 const { Router } = require("express");
 const crypto = require("node:crypto");
 const { getDatabase } = require("../db");
+const { clientError } = require("../middleware/errorHandler");
 const { MIN_SYNC_PROTOCOL_VERSION, MAX_SYNC_PROTOCOL_VERSION } = require("../config");
 
 const router = Router();
@@ -354,7 +355,8 @@ router.post("/api/v1/sync/push", (req, res) => {
         accepted.push(toPushAccepted(updated, deletedAt ? "deleted" : "updated"));
       }
     } catch (err) {
-      rejected.push({ id: task.id || null, reason: err.message });
+      console.error("[sync task rejected]", err.stack || err.message || err);
+      rejected.push({ id: task.id || null, reason: clientError(err).message });
     }
   }
 
@@ -372,8 +374,6 @@ router.get("/api/v1/sync/changes", (req, res) => {
   if (!since || isNaN(Date.parse(since))) {
     fail("INVALID_QUERY_PARAM", "since 必须是有效的 ISO 日期", 400);
   }
-
-  repairTaskProjectsFromModules(db, new Date().toISOString());
 
   const rows = db.prepare(`
     SELECT * FROM tasks WHERE updated_at >= ?

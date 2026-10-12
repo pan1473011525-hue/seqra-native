@@ -149,13 +149,16 @@ router.post("/api/v1/pairing/verify", (req, res) => {
 
 // ── GET /api/v1/devices ──────────────────────────────────
 
-router.get("/api/v1/devices", (_req, res) => {
+router.get("/api/v1/devices", (req, res) => {
   const db = getDatabase();
+  const identity = req.seqraIdentity;
+  if (!identity) fail("SEQRA_DEVICE_UNAUTHORIZED", "设备未获授权", 401);
   const rows = db.prepare(`
     SELECT id, user_id, device_name, platform, last_seen_at, created_at
     FROM devices
+    ${identity.kind === "desktop" ? "" : "WHERE id = ?"}
     ORDER BY created_at DESC
-  `).all();
+  `).all(...(identity.kind === "desktop" ? [] : [identity.deviceId]));
   res.json({ ok: true, data: rows, count: rows.length });
 });
 
@@ -164,6 +167,11 @@ router.get("/api/v1/devices", (_req, res) => {
 router.delete("/api/v1/devices/:id", (req, res) => {
   const db = getDatabase();
   const id = req.params.id;
+  const identity = req.seqraIdentity;
+  if (!identity) fail("SEQRA_DEVICE_UNAUTHORIZED", "设备未获授权", 401);
+  if (identity.kind !== "desktop" && identity.deviceId !== id) {
+    fail("SEQRA_DEVICE_FORBIDDEN", "设备只能移除自己的配对", 403);
+  }
 
   const existing = db.prepare("SELECT id FROM devices WHERE id = ?").get(id);
   if (!existing) {
