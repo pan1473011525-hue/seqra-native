@@ -13,13 +13,9 @@ struct TaskPage: View {
     @State private var showCompleted = false
     @State private var taskPendingTrash: PlannerTask?
 
-    /// 逾期有内容才占据首屏最高优先级；空逾期不打断日常工作流。
-    private var openGroupOrder: [TaskDisplayStatus] {
-        let workflow: [TaskDisplayStatus] = [.todo, .planning, .active]
-        return tasksWith(.overdue).isEmpty ? workflow + [.overdue] : [.overdue] + workflow
-    }
-
     var body: some View {
+        let snapshot = TaskPageSnapshot(executionTasks: store.executionTasks(), allTasks: store.tasks,
+                                        filter: appState.taskReviewFilter, today: Date())
         ScrollViewReader { proxy in
             ScrollView {
                 HStack {
@@ -28,7 +24,7 @@ struct TaskPage: View {
                 }.padding(.horizontal, 32).padding(.vertical, 20)
 
 
-                if visibleTasks.isEmpty {
+                if snapshot.isEmpty {
                     EmptyStateView(
                         icon: "checklist",
                         text: appState.taskReviewFilter == .all ? "还没有任务" : "没有符合条件的任务",
@@ -36,11 +32,11 @@ struct TaskPage: View {
                     )
                 } else {
                     VStack(alignment: .leading, spacing: 32) {
-                        ForEach(openGroupOrder, id: \.self) { status in
-                            statusGroup(status)
+                        ForEach(snapshot.openGroupOrder, id: \.self) { status in
+                            statusGroup(status, tasks: snapshot.groups[status, default: []])
                                 .id(status.id)
                         }
-                        completedGroup
+                        completedGroup(tasks: snapshot.groups[.done, default: []])
                             .id(TaskDisplayStatus.done.id)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -75,8 +71,7 @@ struct TaskPage: View {
 
     // MARK: - 分组
 
-    private func statusGroup(_ status: TaskDisplayStatus) -> some View {
-        let tasks = tasksWith(status)
+    private func statusGroup(_ status: TaskDisplayStatus, tasks: [PlannerTask]) -> some View {
         return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
             groupHeader(title: status.rawValue, count: tasks.count)
 
@@ -96,8 +91,7 @@ struct TaskPage: View {
     }
 
     /// 已完成组：默认折叠，标题 "已完成 n ▾"。
-    private var completedGroup: some View {
-        let tasks = tasksWith(.done)
+    private func completedGroup(tasks: [PlannerTask]) -> some View {
         return VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
             Button {
                 withAnimation(SeqraMotion.selection) {
@@ -191,32 +185,6 @@ struct TaskPage: View {
 
     // MARK: - 数据
 
-    /// 全部未删除执行任务（过滤子任务）。
-    private var visibleTasks: [PlannerTask] {
-        store.executionTasks().filter { !$0.isDeleted && appState.taskReviewFilter.includes($0, store: store, today: Date()) }
-    }
-
-    /// 组内排序：优先级 高→中→低，同级按截止日期（再按标题稳定排序）。
-    private func tasksWith(_ status: TaskDisplayStatus) -> [PlannerTask] {
-        visibleTasks
-            .filter { $0.displayStatus == status }
-            .sorted { lhs, rhs in
-                let lp = priorityRank(lhs.priority)
-                let rp = priorityRank(rhs.priority)
-                if lp != rp { return lp < rp }
-                if lhs.end != rhs.end { return lhs.end < rhs.end }
-                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
-            }
-    }
-
-    private func priorityRank(_ priority: TaskPriority) -> Int {
-        switch priority {
-        case .high: return 0
-        case .medium: return 1
-        case .low: return 2
-        }
-    }
-
     private func spaceName(for task: PlannerTask) -> String? {
         guard let spaceID = task.spaceID else { return nil }
         return store.spaces.first { $0.id == spaceID }?.name
@@ -238,6 +206,78 @@ struct TaskPage: View {
             withAnimation(SeqraMotion.selection) {
                 proxy.scrollTo(target.id, anchor: .top)
             }
+        }
+    }
+}
+
+
+/// One data derivation per Task page body. Child activity/progress is aggregated
+/// once, so stale/ready filters never scan the entire store for each parent.
+@MainActor
+struct TaskPageSnapshot {
+    let groups: [TaskDisplayStatus: [PlannerTask]]
+
+    var isEmpty: Bool { groups.isEmpty }
+    var openGroupOrder: [TaskDisplayStatus] {
+        let workflow: [TaskDisplayStatus] = [.todo, .planning, .active]
+        return groups[.overdue, default: []].isEmpty ? workflow + [.overdue] : [.overdue] + workflow
+    }
+
+    init(executionTasks: [PlannerTask], allTasks: [PlannerTask], filter: TaskReviewFilter, today: Date) {
+        let day = today.startOfDay
+        let cutoff = Calendar.planner.date(byAdding: .day, value: -14, to: day) ?? today
+        var children: [UUID: (latest: Date, total: Int, completed: Int)] = [:]
+        if filter == .stale || filter == .ready {
+            for task in allTasks where !task.isDeleted {
+                guard let parentID = task.parentTaskID else { continue }
+                let old = children[parentID]
+                children[parentID] = (max(old?.latest ?? task.updatedAt, task.updatedAt),
+                                      (old?.total ?? 0) + 1, (old?.completed ?? 0) + (task.status == .done ? 1 : 0))
+            }
+        }
+        var result: [TaskDisplayStatus: [PlannerTask]] = [:]
+        for task in executionTasks where !task.isDeleted {
+            let child = children[task.id]
+            let include: Bool
+            switch filter {
+            case .all: include = true
+            case .planning: include = task.status == .todo
+            case .stale:
+                include = task.status != .done && task.status != .todo
+                    && max(task.updatedAt, child?.latest ?? task.updatedAt) < cutoff
+            case .ready:
+                include = task.status != .done && (child?.total ?? 0) > 0 && child?.completed == child?.total
+            }
+            guard include else { continue }
+            let status: TaskDisplayStatus
+            if task.status != .done && task.end.startOfDay < day { status = .overdue }
+            else {
+                switch task.status {
+                case .todo: status = .todo
+                case .planning: status = .planning
+                case .active: status = .active
+                case .done: status = .done
+                }
+            }
+            result[status, default: []].append(task)
+        }
+        for key in Array(result.keys) {
+            result[key]?.sort { lhs, rhs in
+                let lp = Self.priorityRank(lhs.priority)
+                let rp = Self.priorityRank(rhs.priority)
+                if lp != rp { return lp < rp }
+                if lhs.end != rhs.end { return lhs.end < rhs.end }
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+        }
+        groups = result
+    }
+
+    private static func priorityRank(_ priority: TaskPriority) -> Int {
+        switch priority {
+        case .high: return 0
+        case .medium: return 1
+        case .low: return 2
         }
     }
 }
