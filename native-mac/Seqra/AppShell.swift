@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// The 2.8 shell has two columns, including when the preserved canvas is visible.
-struct AppShell<SidebarContent: View, WorkspaceContent: View, ContextContent: View>: View {
+struct AppShell<SidebarContent: View, WorkspaceContent: View>: View {
     @EnvironmentObject private var theme: ThemeManager
     private let sidebar: SidebarContent
     private let workspace: WorkspaceContent
-    init(@ViewBuilder sidebar: () -> SidebarContent, @ViewBuilder workspace: () -> WorkspaceContent,
-         @ViewBuilder contextPanel: () -> ContextContent) {
+    init(@ViewBuilder sidebar: () -> SidebarContent, @ViewBuilder workspace: () -> WorkspaceContent) {
         self.sidebar = sidebar(); self.workspace = workspace()
     }
     var body: some View {

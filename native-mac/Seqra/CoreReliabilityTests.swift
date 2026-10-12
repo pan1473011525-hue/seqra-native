@@ -677,8 +677,8 @@ enum CoreReliabilityTests {
             workspace: {
                 ScrollView { VStack { ForEach(0..<50) { Text("Background row \($0)").frame(height: 36) } }.frame(maxWidth: .infinity) }
                     .seqraPlainScroll()
-            },
-            contextPanel: { PanelPresenceProbe() }
+                    .background(WorkspacePresenceProbe())
+            }
         ).modifier(GlassTaskPresentation()).modifier(GlassPairingPresentation())
             .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1248, height: 760),
@@ -692,7 +692,11 @@ enum CoreReliabilityTests {
             return view.subviews.lazy.compactMap { probe(in: $0, id: id) }.first
         }
         try await Task.sleep(for: .milliseconds(200))
-        try check(probe(in: host, id: "seqra-test-context-panel") == nil, "right context sidebar is removed")
+        guard let workspaceProbe = probe(in: host, id: "seqra-test-workspace") else {
+            throw NSError(domain: "Workspace layout probe missing", code: 1)
+        }
+        try check(abs(workspaceProbe.frame.width - (host.bounds.width - SeqraTheme.sidebarWidth - 0.5)) < 1,
+            "workspace fills remaining width without a right context sidebar")
         func scroll(in view: NSView) -> NSScrollView? {
             if let scroll = view as? NSScrollView { return scroll }
             return view.subviews.lazy.compactMap { scroll(in: $0) }.first
@@ -780,9 +784,9 @@ enum CoreReliabilityTests {
     }
 
 }
-private struct PanelPresenceProbe: NSViewRepresentable {
+private struct WorkspacePresenceProbe: NSViewRepresentable {
     func makeNSView(context: Context) -> NSView {
-        let view = NSView(); view.identifier = NSUserInterfaceItemIdentifier("seqra-test-context-panel"); return view
+        let view = NSView(); view.identifier = NSUserInterfaceItemIdentifier("seqra-test-workspace"); return view
     }
     func updateNSView(_ nsView: NSView, context: Context) {}
 }

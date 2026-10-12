@@ -37,9 +37,6 @@ struct RouteWorkspaceView: View {
                     WorkspaceHeaderView()
                     WorkspaceRouterView()
                 }
-            },
-            contextPanel: {
-                EmptyView()
             }
         )
         .modifier(GlassTaskPresentation())
@@ -53,12 +50,6 @@ struct RouteWorkspaceView: View {
         SeqraSidebarView(
             onNavigate: { self.navigate(to: $0) }
         )
-    }
-
-    /// Context Panel 数据源：优先取 store 中的实时任务（编辑后联动刷新）。
-    private var selectedTaskForContext: PlannerTask? {
-        guard let selectedTask = appState.selectedTask else { return nil }
-        return store.tasks.first(where: { $0.id == selectedTask.id }) ?? selectedTask
     }
 
     private func navigate(to route: SeqraRoute) {
