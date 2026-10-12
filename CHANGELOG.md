@@ -7,7 +7,7 @@
 - 备注共用实际 TextKit 排版和段落样式，锁定阅读列宽，进入编辑保留字形位置、行基线和滚动位置。
 - 编辑任务在同一详情卡内向上下展开，保存或取消后收回详情；小窗口滚动展示字段，减少动态效果时不伸缩。
 - 空间画布增加“显示已完成”开关，本机记忆；不影响列表、空间统计或分支完成进度。
-- 本次仅调整 macOS，独立分支 `codex/mac-interaction-refinements`，验收记录见 `docs/verification/Seqra-2.8.1-Mac-Interactions/README.md`。
+- 本次仅调整 macOS，已按用户要求合入本地 `main`；验收记录见 `docs/verification/Seqra-2.8.1-Mac-Interactions/README.md`。
 
 ## 双端 2.8.0 版本整理 — 2026-10-12
 
