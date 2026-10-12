@@ -1,0 +1,248 @@
+[
+  {
+    "key": "today",
+    "title": "今日 / 默认",
+    "id": "d6276b06-2339-4919-bf91-1dd9cc0539f0",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b425d9cf6ccc"
+  },
+  {
+    "key": "detail",
+    "title": "详情 / 居中 · 静止",
+    "id": "ac8efacb-af3a-4f32-b9fd-19feeffdda40",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4272e55b76c"
+  },
+  {
+    "key": "detail-scroll",
+    "title": "详情 / 滚动中示意",
+    "id": "8c39c5af-13a2-416c-ab0a-23c9482f4d24",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4272f2533cd"
+  },
+  {
+    "key": "components",
+    "title": "组件 / 可复用主组件",
+    "id": "177052e7-6298-4a55-8bbb-7d8384659afb",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b427616fcf47"
+  },
+  {
+    "key": "specification",
+    "title": "规范 / 范围与动效",
+    "id": "eab70b55-35c8-4178-abe3-81c41b2c9ad9",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4276329d38c"
+  },
+  {
+    "key": "motion",
+    "title": "微交互 / 状态参照",
+    "id": "941effcb-3272-42fc-825f-b7d6f5b74211",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4ad5a987a89"
+  },
+  {
+    "key": "cycle-week",
+    "title": "周期 / 周视图",
+    "id": "f5f69409-6575-4954-8eb2-0fcba0dd6c4a",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2067dfa16"
+  },
+  {
+    "key": "cycle-month",
+    "title": "周期 / 月视图",
+    "id": "4984fc65-8aab-4a51-adfb-c270298974cf",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b214cd15ca"
+  },
+  {
+    "key": "cycle-quarter",
+    "title": "周期 / 季度视图",
+    "id": "ff2595c4-c9b0-41f6-99e5-d1851f687324",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b227bab363"
+  },
+  {
+    "key": "tasks",
+    "title": "任务 / 分组清单",
+    "id": "4e152fe7-d9f3-4091-9e87-381c845bd20f",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b23f0aba61"
+  },
+  {
+    "key": "task-filter",
+    "title": "任务 / 筛选与待确认",
+    "id": "a66485ea-c2a0-4473-bbd9-95c0aaa3ef27",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2568fe9c6"
+  },
+  {
+    "key": "spaces",
+    "title": "我的空间 / 项目总览",
+    "id": "9a5b2c43-cd0c-461e-a889-f05747a223bb",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b26a87713e"
+  },
+  {
+    "key": "space-list",
+    "title": "工作 / 列表视图",
+    "id": "dd44e878-5f55-4051-84fe-f0ffb756d87d",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b275eaadfa"
+  },
+  {
+    "key": "data",
+    "title": "数据 / 周期概览",
+    "id": "78c15055-147e-4c1c-b856-e745fdbe2721",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2b5cb1c64"
+  },
+  {
+    "key": "summary",
+    "title": "数据 / 工作总结",
+    "id": "7d6b42bd-ea8b-44da-9dae-be7fe8af6180",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2b9fee140"
+  },
+  {
+    "key": "history",
+    "title": "数据 / 总结历史",
+    "id": "d4a3ca3d-9722-40d0-b0c5-6e0f02317fed",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2c2bbbcd9"
+  },
+  {
+    "key": "settings",
+    "title": "设置 / 外观与通用",
+    "id": "854f8465-6903-4938-bcb1-e3dc49a22878",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2c621cc86"
+  },
+  {
+    "key": "settings-sync",
+    "title": "设置 / 手机同步",
+    "id": "8999eea1-8183-46b5-89d5-213fafa36d9d",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2cb249a08"
+  },
+  {
+    "key": "settings-model",
+    "title": "设置 / 工作总结模型",
+    "id": "42660586-4fbc-4489-be82-f2f7a9cb1572",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2cf7afb5f"
+  },
+  {
+    "key": "settings-backup",
+    "title": "设置 / 数据与关于",
+    "id": "82211fa2-ce60-444a-9662-50f4ff5b5483",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2d3dbbb4a"
+  },
+  {
+    "key": "trash",
+    "title": "回收站",
+    "id": "2d7623e8-3df1-4e80-b560-5478f19ece55",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2d941ea35"
+  },
+  {
+    "key": "create-task",
+    "title": "新建任务",
+    "id": "37d0b71a-1280-42a7-bee9-416c71ee8409",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2e3514ee3"
+  },
+  {
+    "key": "edit-task",
+    "title": "编辑任务",
+    "id": "26004008-4a83-4554-b3a9-7dfe2609ed2d",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2e7a48f26"
+  },
+  {
+    "key": "edit-subtask",
+    "title": "编辑子任务",
+    "id": "a58a2edc-f62e-43ce-8563-dd881ace12d5",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2ec9b7d2b"
+  },
+  {
+    "key": "create-space",
+    "title": "新建空间",
+    "id": "543260cc-ff18-4f2b-a783-08c40bd4583d",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2f00c2a69"
+  },
+  {
+    "key": "edit-space",
+    "title": "编辑空间",
+    "id": "85008a73-bc85-4448-8d3d-85d96e6b7de2",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b2f4ed3ad9"
+  },
+  {
+    "key": "date-picker",
+    "title": "日期 / 选择与范围",
+    "id": "5c8a9488-687f-4d6e-abd0-6d391b1e8217",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b3328c68a0"
+  },
+  {
+    "key": "selectors",
+    "title": "选择器 / 状态、优先级与空间",
+    "id": "f5891593-44a0-497f-bd0f-ca97af37fb0d",
+    "sourceId": "60ed9ebe-cac8-80ef-8008-b4b35efaf016"
+  },
+  {
+    "key": "branch",
+    "title": "分支 / 创建与重命名",
+    "id": "1133a43b-49d9-4476-bc12-5f5a4274add1",
+    "description": "分支是轻量分类；删除分支后，任务保留并归入“未分配分支”。"
+  },
+  {
+    "key": "branch-add",
+    "title": "添加任务到「设计」",
+    "id": "ba49ca68-5bf1-4cbc-8274-d86a269fd550",
+    "description": ""
+  },
+  {
+    "key": "pairing",
+    "title": "连接手机",
+    "id": "12f06365-0a22-4811-aa2e-e16c10ead9ed",
+    "description": ""
+  },
+  {
+    "key": "search",
+    "title": "搜索 / 结果与无匹配",
+    "id": "ddde03e0-66bb-4e65-a15d-17eddc52cab0",
+    "description": "按标题、备注与负责人搜索；结果最多10项，支持键盘选择。"
+  },
+  {
+    "key": "confirmations",
+    "title": "确认 / 删除与完成",
+    "id": "384bb24c-a343-49f1-8603-b1b211779d89",
+    "description": "破坏性操作说明结果与任务去向；取消按钮保持清晰可见。"
+  },
+  {
+    "key": "confirmations-more",
+    "title": "确认 / 分支、设备与清空",
+    "id": "6df52a64-2fb4-4549-8500-a3f92e716b36",
+    "description": "破坏性操作说明结果与任务去向；取消按钮保持清晰可见。"
+  },
+  {
+    "key": "empty-states",
+    "title": "空状态 / 今日、任务、空间与回收站",
+    "id": "e79fdc4f-0b7d-48bc-b679-e52224db19bb",
+    "description": "空白页保留实际可用的下一步，通过留白提供呼吸感。"
+  },
+  {
+    "key": "feedback",
+    "title": "反馈 / 加载、成功与失败",
+    "id": "28ea5420-2747-443d-a974-a41fa3ad1463",
+    "description": "此页只展示反馈外观；不会实际执行同步、备份或模型调用。"
+  },
+  {
+    "key": "summary-loading",
+    "title": "工作总结 / 生成与异常",
+    "id": "b01c926d-50a9-4334-a3f4-6f2d9dd6cb9e",
+    "description": "生成中可取消；失败时保留已有总结，并提供重试。"
+  },
+  {
+    "key": "metric-detail",
+    "title": "任务操作 / 指标明细与更多",
+    "id": "b2105f38-b9a2-4b10-a628-90ada07a85ec",
+    "description": "保留次要操作入口，任务详情始终在软件中心展开。"
+  },
+  {
+    "key": "edit-note",
+    "title": "编辑备注",
+    "id": "7dd8a68d-288d-4817-806c-f6e22e996837",
+    "description": ""
+  },
+  {
+    "key": "canvas-reference",
+    "title": "空间画布 / 保留现有外观",
+    "id": "fe5db7e6-9d67-447c-b1ea-e370cc3d4e9a",
+    "description": "原有画布的节点、连线、工具与小地图全部保留。此页为现状截图参照，不是新的画布设计。"
+  },
+  {
+    "key": "coverage",
+    "title": "设计目录 / 页面、弹窗与状态",
+    "id": "8ea7374f-aa06-4106-bf6b-20c2e1821645",
+    "description": "所有主入口与关键状态已列入本套设计；点击条目查看对应画板。"
+  }
+]

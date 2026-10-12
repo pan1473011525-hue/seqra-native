@@ -1,0 +1,38 @@
+{
+  "result": {
+    "detailSize": true,
+    "wholeWindowCentered": true,
+    "backgroundBlur": 28,
+    "idleScrollbarCount": 0,
+    "scrollingScrollbarCount": 2,
+    "fontFamilies": [
+      "Noto Sans SC"
+    ],
+    "textNodeCount": 273,
+    "colorTokenSet": [
+      {
+        "name": "seqra-mac",
+        "count": 38
+      }
+    ],
+    "libraryComponents": 12,
+    "typography": 8,
+    "openInteraction": [
+      {
+        "trigger": "click",
+        "type": "navigate-to",
+        "destination": "60ed9ebe-cac8-80ef-8008-b4272e55b76c"
+      }
+    ],
+    "returnInteraction": [
+      {
+        "trigger": "click",
+        "type": "navigate-to",
+        "destination": "60ed9ebe-cac8-80ef-8008-b425d9cf6ccc"
+      }
+    ],
+    "appCodeChanged": false,
+    "scope": "Space canvas appearance remains unchanged; this file contains no replacement canvas design."
+  },
+  "log": ""
+}

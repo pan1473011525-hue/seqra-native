@@ -1,0 +1,546 @@
+{
+  "result": {
+    "revision": "UI refinement 2",
+    "boards": [
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b425d9cf6ccc",
+        "name": "01 · 今日 / 默认",
+        "width": 1248,
+        "height": 760
+      },
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e55b76c",
+        "name": "02 · 详情 / 居中 · 静止",
+        "width": 1248,
+        "height": 760
+      },
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533cd",
+        "name": "03 · 详情 / 滚动中示意",
+        "width": 1248,
+        "height": 760
+      },
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b427616fcf47",
+        "name": "04 · 组件 / 可复用主组件",
+        "width": 1248,
+        "height": 1112
+      },
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b4276329d38c",
+        "name": "05 · 规范 / 范围与动效",
+        "width": 1248,
+        "height": 1112
+      },
+      {
+        "id": "60ed9ebe-cac8-80ef-8008-b4ad5a987a89",
+        "name": "06 · 微交互 / 状态参照",
+        "width": 1248,
+        "height": 560
+      }
+    ],
+    "centered": true,
+    "detailSize": [
+      720,
+      400
+    ],
+    "backgroundBlur": 28,
+    "idleScrollbarCount": 0,
+    "activeScrollbarCount": 2,
+    "fonts": [
+      "Noto Sans SC"
+    ],
+    "textCount": 294,
+    "bodyLineHeight": true,
+    "alignment": [
+      {
+        "name": "Navigation / 今日",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761d6e14a",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 周期",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761e2bae6",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b425d9fd0af0",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 数据",
+        "id": "60ed9ebe-cac8-80ef-8008-b425da04ba81",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 工作",
+        "id": "60ed9ebe-cac8-80ef-8008-b425da13ca03",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 生活",
+        "id": "60ed9ebe-cac8-80ef-8008-b425da18af43",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 设置",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761ae79b3",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 回收站",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761b7e459",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 新建任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b427618ec47c",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 继承重点",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761a4ac3d",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4276203b0f3",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4276203b10b",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 待开始",
+        "id": "60ed9ebe-cac8-80ef-8008-b42762141ac8",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b42762141ade",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 今日",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e37",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 周期",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e38",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e39",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 数据",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e3a",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 工作",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e3d",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 生活",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e3e",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 设置",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e78",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 回收站",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e77",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 新建任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e27",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 继承重点",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596e2b",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596eab",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596eb6",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 待开始",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596ec8",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272e596ed1",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b427623319f4",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 翻回",
+        "id": "60ed9ebe-cac8-80ef-8008-b427623319f7",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 编辑任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b42762337ddb",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 今日",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533e5",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 周期",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533e6",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533e7",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / 数据",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533e8",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 工作",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533eb",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Space / 生活",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533ec",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 设置",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f253426",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 回收站",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f253425",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 新建任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533d5",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / 继承重点",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2533d9",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f253459",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f253464",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 待开始",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f253476",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f25347f",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2534bc",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 翻回",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2534bd",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 编辑任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4272f2534cf",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Primary / Default",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761893ab0",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Primary / Hover",
+        "id": "60ed9ebe-cac8-80ef-8008-b4276193e913",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Primary / Pressed",
+        "id": "60ed9ebe-cac8-80ef-8008-b4276198d520",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Secondary / Default",
+        "id": "60ed9ebe-cac8-80ef-8008-b427619e0805",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Settings",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761a90385",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Button / Trash",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761b1d0ce",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / Selected",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761d0ed19",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Navigation / Default",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761dc06cf",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761f97ba2",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b42761f97bad",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 待开始",
+        "id": "60ed9ebe-cac8-80ef-8008-b427620b448a",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b427620b4493",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b42762211068",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 翻回",
+        "id": "60ed9ebe-cac8-80ef-8008-b42762211069",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 编辑任务",
+        "id": "60ed9ebe-cac8-80ef-8008-b4276221107b",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4ad5b2a49e4",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4ad5b2aec18",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Status / 进行中",
+        "id": "60ed9ebe-cac8-80ef-8008-b4ad5b6a210d",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      },
+      {
+        "name": "Action / 查看详情",
+        "id": "60ed9ebe-cac8-80ef-8008-b4ad5b6aaa24",
+        "centerDelta": 0,
+        "direction": "row-reverse",
+        "verticalAlign": "center"
+      }
+    ],
+    "alignmentPass": true,
+    "components": 12,
+    "tokens": 39,
+    "typography": 8,
+    "navigation": [
+      "Navigation / 今日",
+      "Navigation / 周期",
+      "Navigation / 任务",
+      "Navigation / 数据"
+    ],
+    "open": [
+      {
+        "trigger": "click",
+        "destination": "60ed9ebe-cac8-80ef-8008-b4272e55b76c"
+      }
+    ],
+    "noSpaceCanvasRedesign": true,
+    "noAppCodeChanges": true
+  },
+  "log": ""
+}

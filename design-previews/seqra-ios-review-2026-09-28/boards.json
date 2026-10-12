@@ -1,0 +1,73 @@
+[
+  {
+    "id": "522c832e-54d0-40b3-9a45-d4dc0b38bd73",
+    "key": "review-spec",
+    "title": "本轮修改说明"
+  },
+  {
+    "id": "49692421-a788-42f3-8a08-9f2c93993eef",
+    "key": "mine",
+    "title": "我的",
+    "dark": false
+  },
+  {
+    "id": "0d144d0b-848e-42db-a74a-48f9ba92880b",
+    "key": "dark-mine",
+    "title": "我的",
+    "dark": true
+  },
+  {
+    "id": "fdf20521-896a-4ed3-9dc3-eb8f0e6ba99b",
+    "key": "date",
+    "title": "日期选择 · 完整弹层",
+    "dark": false
+  },
+  {
+    "id": "73896f88-1e7a-4fbc-bac5-7f7b7c9ee0bb",
+    "key": "date-six",
+    "title": "日期选择 · 六行月份",
+    "dark": false
+  },
+  {
+    "id": "8d619bf0-1e21-4396-a490-253bb3102985",
+    "key": "dark-date",
+    "title": "日期选择 · 完整弹层",
+    "dark": true
+  },
+  {
+    "id": "ca71dfee-1730-4c8c-8a18-ba81c069d708",
+    "key": "detail",
+    "title": "任务详情 · 子任务",
+    "dark": false
+  },
+  {
+    "id": "dfbdcefc-6ef2-45c5-b6f2-9b04a4bcb70e",
+    "key": "dark-detail",
+    "title": "任务详情 · 子任务",
+    "dark": true
+  },
+  {
+    "id": "82708ecd-b454-4b18-913e-bb7a46be0ab8",
+    "key": "sync",
+    "title": "连接 Mac",
+    "dark": false
+  },
+  {
+    "id": "099e02fc-5891-4239-8773-758ff5d852ed",
+    "key": "synced",
+    "title": "我的",
+    "dark": false
+  },
+  {
+    "id": "b8aa8c66-855e-4175-b6ea-667585efcf40",
+    "key": "note",
+    "title": "任务详情 · 备注",
+    "dark": false
+  },
+  {
+    "id": "05beb5ab-7314-4f17-b9c7-6b568077e6ee",
+    "key": "dark-note",
+    "title": "任务详情 · 备注",
+    "dark": true
+  }
+]

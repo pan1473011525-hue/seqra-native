@@ -1,0 +1,43 @@
+# Seqra Mac 毛玻璃 UI 概念预览
+
+生成方式：内置 imagegen。静态概念图，尚未实现为应用界面或动效。
+
+深色图局部修正：将生成时误用的跑步图标替换为项目实际 Seqra 应用图标，其他界面保持原设计。
+
+最终预览：`01-rice-paper-today.png`、`02-night-blue-task-detail.png`，均为 1586 × 992。已检查整体构图、中文可读性、主题延续及浮动详情状态。图标、间距与文字以未来实际实现为准；这些是生图概念稿。
+
+局部修正完整提示词：
+
+Edit image 1, the existing dark Seqra macOS UI concept. Make ONE localized correction only: in the upper left sidebar, the square app logo immediately left of the Chinese brand name 序格 currently contains an incorrect running-person symbol. Replace ONLY that square logo with the actual Seqra app icon from reference image 2: a white rounded square with blue calendar top, two pale binding slots, green middle-left bar, orange middle-right short bar, red lower-left short bar, blue lower-right bar. Match the existing on-screen logo bounding box and keep it crisp. Preserve absolutely all other pixels, all Chinese texts, window layout, glass texture, cursor, wallpaper, colors, task cards and inspector unchanged. Do not put the reference icon anywhere else. Final output same landscape aspect ratio and size as image 1.
+
+参考依据：2026-09-27 iOS 验证截图及当前 SeqraIOSTheme.swift 主题色。
+
+设计取向：降低首屏信息密度；重点任务突出；次要字段进入按需展开的详情；毛玻璃用于导航、工具条与浮动详情，内容区域保持阅读对比度。
+
+动效意图：导航选中胶囊平滑移动；卡片悬停轻抬；点击任务展开浮动详情；按钮按压轻缩；完成任务后行项目柔和收拢。静态图仅表达交互状态，不代表动效已验证。
+
+## 浅色今日页提示词
+
+Use case: ui-mockup
+Create a beautiful high fidelity Seqra macOS app redesign preview, a single straight-on desktop app window filling 94% of a wide landscape 16:10 image, at least 2400 pixels wide if possible. This is a real Chinese personal work planning app, NOT a website, presentation or dashboard.
+Reference images: Image 1 is the existing iOS Today screen: preserve its warm rice-paper ivory, terracotta orange, spacious rounded cards, circular controls and Chinese typography character. Image 2 is iOS glass tab bar material reference. Translate their visual language into a sophisticated Mac desktop app. References are style and product DNA, NOT layout to copy. User explicitly wants a substantial redesign favoring glass material, beautiful interactions and reduced information density.
+Palette: #FBF7F2 warm ivory, #FFFDFA milky surfaces, #D9794F terracotta orange accent, warm charcoal readable text. Tiny subdued sage accents only. Wallpaper outside and softly bleeding through glass is an abstract muted warm sand and clay curved landscape. Avoid purple/blue generic gradients.
+Composition: app window has a 30px continuous rounded outer contour, fine rim highlight, soft diffuse contact shadow. Top native macOS traffic lights. Slim airy left sidebar 190px visually, main content 950px visually. No permanently visible right inspector. Natural generous padding, strong optical alignment. Window title '序格 Seqra' top left. No external titles or captions.
+Glass design: unmistakable high-quality frosted/translucent glass sidebar with background blur, layered floating milky toolbar, low-opacity white rim on glass, subtle thickness at edges. Rounded primary buttons have soft warm tinted glass body, crisp darker terracotta type, delicate light edge and slight translucent depth. Moderate glass blur with HIGH CONTRAST, sharply rendered text. Main content background is quieter and more opaque. Avoid chrome blobs, acrylic toy thickness, neumorphic pits or overly glossy reflections.
+Sidebar: small original-like square white app icon containing 3 blue green orange horizontal blocks, '序格'. Navigation '今日' selected inside translucent peach pill, then '周期', '任务', '空间', '数据', each elegant thin line icon. Below '我的空间', two understated entries '工作' and '生活'. At bottom small '设置' and cloud check '已同步'. Keep sidebar spacious.
+Top right: compact glass search pill with search icon and '搜索任务', warm orange rounded pill '+ 新建任务'.
+Main: editorial large Chinese heading '今日', date '9月27日 周日' smaller next to it, subtitle '把注意力留给重要的事'. Under header a slim floating weekly date strip 21 22 23 24 25 26 27 with small Chinese weekdays and 27 selected in pale terracotta glass circle.
+Hero section '今日重点' with tiny '1 / 3' and circular previous next buttons on the right. Show one large elegant focused card 2/3 width, a narrower secondary preview card on right suggesting horizontal carousel, not three equal dashboard cards. Main focus card warm milky frosted glass, small orange '进行中' label, title '完成新一轮界面设计', second line '先确定方向，再打磨细节', small '工作 / 设计' tag, restrained orange progress line and '2 / 3' at lower left, rounded orange glass '继续推进 →' control lower right. Secondary card '准备下周计划', tiny '明日' and understated circular unchecked control. Delicate hover state: main card subtly lifted with brighter rim and small black Mac cursor near its action. No motion blur.
+Below: heading '接下来' and subtle '查看全部 →'. Exactly three loose task rows in a unified softly frosted rounded sheet, generous row heights with thin separators, round status circles, titles '整理参考资料', '确认沟通提纲', '归档本周文件', muted small category, small date aligned right. Keep secondary metadata minimal. Bottom discreet collapsed label '已完成 2 项' with chevron.
+Typography: precise legible Simplified Chinese, tasteful large title, native macOS sans-serif for UI, coherent weight hierarchy, no random Latin filler. Every label intentionally placed. Balance beauty, breathing room and actual usable desktop scale. Finished professional product screenshot, not wireframe. No device mockup, no camera perspective, no watermarks, no explanatory arrows, no giant art illustration, no charts, no fake AI assistant.
+
+## 深色任务展开页提示词
+
+Use case: ui-mockup
+Generate a second high fidelity Seqra macOS redesign concept screenshot, wide landscape 16:10, at least 2400px wide if possible, single straight-on desktop window filling 94% of image. This screen demonstrates opening a task in a beautiful floating frosted glass inspector. Use exactly the same product structure and spacious rounded glass visual system as the accompanying warm Today preview, but adapt to the existing iOS '夜青' dark theme.
+References: Image 1 is iOS night theme, authoritative palette and frosted bar reference; Image 2 is iOS Today, core task concept and rounded control language reference. Do not reproduce a mobile screen.
+Palette faithful to Seqra: #171D1F dark blue-green charcoal background, #20282A surface, #739AAA mist blue accent, ivory light text, secondary cool gray. Desaturated deep teal wallpaper gently visible behind the glass. No purple, electric cyan, neon glow, sci-fi dashboard or bright saturation.
+One continuous Mac window with 30px corner, traffic lights, airy narrow translucent sidebar, generous central Today workspace and a 340px floating inspector at right INSET 22px from all window edges below the top toolbar; inspector is a lifted smoked glass panel with luminous fine rim and diffuse shadow. Inspector is not a hard attached third column. Blurred content faintly shows through its dark glass, all foreground text remains sharp and readable. Slim sidebar uses same thin line icons, '序格' brand, '今日' selected in mist blue translucent capsule, '周期', '任务', '空间', '数据'; below '我的空间', '工作', '生活'; bottom '设置', '已同步'. Top-right toolbar has glass search and '+ 新建任务'.
+Center heading '今日' with '9月27日 周日', subtitle '把注意力留给重要的事'. Compact floating week strip 21 to 27, 27 highlighted. Section '今日重点'. A selected card titled '完成新一轮界面设计' has subtle mist blue rim, small '进行中', body '先确定方向，再打磨细节', '工作 / 设计', thin progress bar, '2 / 3'. Below a sparse '接下来' list of three tasks: '整理参考资料', '确认沟通提纲', '归档本周文件'. Use generous line spacing, minimum metadata.
+Floating inspector demonstrates expanded selected task. Top row small '任务详情', a compact ellipsis and circular close button. A large two-line heading '完成新一轮界面设计', pale blue glass status capsule '进行中'. Tiny metadata line '工作 / 设计 · 9月29日'. Section '子任务' followed by three clear rows, two checked '确定配色与材质', '整理交互方向', one unchecked '确认界面预览'. Short section '备注' with body '减少首屏信息，让重点更清楚。'. Lots of deliberate calm breathing room. At bottom an elegant wide mist-blue tinted frosted glass button with white check icon and label '标记完成', beneath a very small quiet '编辑任务' text button. A Mac arrow cursor is over the complete button; depict its hover brightening and slight elevation. This is ONE clear static interaction state, no ghost trails or motion blur.
+All surfaces have realistic refined translucent frosted depth, delicate edge reflections, subtle layering and soft shadow, never excessive extrusion or metallic chrome. Sophisticated quiet native Mac aesthetic. Main workspace more opaque than navigation and inspector. Chinese text accurate and crisp, app usable at normal desktop size. No external captions, no device photograph, no marketing headings, no charts, no decorative 3D objects, no invented collaboration avatars, no watermark.

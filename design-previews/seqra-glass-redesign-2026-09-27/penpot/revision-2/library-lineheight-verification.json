@@ -1,0 +1,45 @@
+{
+  "revision": 16,
+  "typography": [
+    {
+      "name": "pageTitle",
+      "fontSize": "22",
+      "lineHeight": "1.4545454545454546"
+    },
+    {
+      "name": "caption",
+      "fontSize": "11",
+      "lineHeight": "1.4545454545454546"
+    },
+    {
+      "name": "section",
+      "fontSize": "14",
+      "lineHeight": "1.5714285714285714"
+    },
+    {
+      "name": "detailTitle",
+      "fontSize": "18",
+      "lineHeight": "1.5555555555555556"
+    },
+    {
+      "name": "cardTitle",
+      "fontSize": "16",
+      "lineHeight": "1.5"
+    },
+    {
+      "name": "meta",
+      "fontSize": "12",
+      "lineHeight": "1.5"
+    },
+    {
+      "name": "body",
+      "fontSize": "13",
+      "lineHeight": "1.5384615384615385"
+    },
+    {
+      "name": "bodyStrong",
+      "fontSize": "13",
+      "lineHeight": "1.5384615384615385"
+    }
+  ]
+}

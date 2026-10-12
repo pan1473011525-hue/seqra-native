@@ -1,0 +1,40 @@
+{
+  "createdNodeIds": [],
+  "styles": {
+    "Caption": "S:bbc10c64aa2b3117b4c956d66f68cbd680edaa6e,",
+    "Meta": "S:7b7bc7f16bc6d72376aa64d17f09672383926952,",
+    "Body": "S:08dffcddbbe431da3fec832804217d875650d2ee,",
+    "Body Strong": "S:2e29f42f2879dab7cdb476439a826ff20b6b0c5a,",
+    "Section": "S:7311b00125a82857593369411d63044b176ac66f,",
+    "Card Title": "S:dd1ee8672957fb8609bba2c3f4e3a0c4324e1b11,",
+    "Detail Title": "S:3c8bed6ceac0aeadf7a171ac254487567b12ca34,",
+    "Page Title": "S:ca76d6bb12b38db20bfa5f8832767623a0bd8d9b,"
+  },
+  "pages": [
+    {
+      "id": "0:1",
+      "name": "Page 1"
+    }
+  ],
+  "collections": [
+    {
+      "id": "VariableCollectionId:2:2",
+      "name": "Seqra / Primitives",
+      "count": 19
+    },
+    {
+      "id": "VariableCollectionId:2:3",
+      "name": "Seqra / Color",
+      "count": 18
+    },
+    {
+      "id": "VariableCollectionId:2:4",
+      "name": "Seqra / Dimensions",
+      "count": 22
+    }
+  ],
+  "font": "Noto Sans SC",
+  "modifiedVariables": [
+    "VariableID:2:57"
+  ]
+}

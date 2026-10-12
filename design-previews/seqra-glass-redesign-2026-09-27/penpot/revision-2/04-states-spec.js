@@ -1,0 +1,34 @@
+const S=storage.seq;
+const all=penpotUtils.findShapes(()=>true);
+for(const b of all.filter(s=>s.type==='board'&&s.flex&&(s.name.startsWith('Navigation /')||s.name.startsWith('Space /')||s.name==='Action / 编辑任务')))b.flex.justifyContent='start';
+const ts=penpot.library.local.tokens.sets.find(s=>s.name==='seqra-mac');
+for(const t of ts.tokens){if(t.name==='seqra.radius.control')t.value='11';if(t.name==='seqra.radius.card')t.value='24';if(t.name==='seqra.radius.chip')t.value='13';}
+let nt=ts.tokens.find(t=>t.name==='seqra.radius.navigation')||ts.addToken({name:'seqra.radius.navigation',type:'borderRadius',value:'14'});
+for(const b of all.filter(s=>s.type==='board'&&(s.name.startsWith('Navigation /')||s.name.startsWith('Space /'))))b.applyToken(nt,['borderRadiusTopLeft','borderRadiusTopRight','borderRadiusBottomLeft','borderRadiusBottomRight']);
+const spec=penpotUtils.findShape(s=>s.name==='05 · 规范 / 范围与动效');
+const f=n=>penpotUtils.findShape(s=>s.name===n,spec);
+f('Subtitle').characters='米纸暖白 / 陶土橙 / 思源黑体 · 第二轮细化';
+f('Scope').characters='今日页、任务卡、侧边栏和相关控件采用新材质。\n空间内画布的外观完整保留，不应用这套新样式。\n保留日期选择、继承重点及设置 / 回收站入口。';
+f('Typography heading').characters='排版 · 真实行高、视觉居中与分组留白';
+f('Motion specification').characters='打开 · 420 ms：源卡片向整个窗口中心移动，轻微前移；绕 Y 轴翻转 180°，展开至 720 × 400。\n背景 · 同步虚化至 28 px，叠加暖白遮罩；背景文字应完全不可读。\n关闭 · 沿原路径收回；返回后恢复原始列表位置和键盘焦点。\n减少动态效果 · 改为约 160 ms 淡入淡出，避免三维运动。';
+f('Prototype note').characters='组件使用居中布局；正文 13 / 20，按钮圆角 11，卡片圆角 24。右侧新增微交互状态参照。';
+const existing=penpotUtils.findShape(s=>s.name==='06 · 微交互 / 状态参照');
+if(existing)return {existing:existing.id};
+const b=S.board(null,'06 · 微交互 / 状态参照',2688,896,1248,560,'paper',24);b.showInViewMode=false;
+function text(name,value,x,y,w,style='body',color='ink',h=null){const t=S.text(b,name,value,x,y,w,style,color,h);t.lineHeight=String(S.type[style][1]/S.type[style][0]);t.verticalAlign=value.includes('\n')?'top':'center';return t;}
+text('Heading','轻轻浮起，明确回应',2720,928,1000,'pageTitle');
+text('Description','保持信息位置稳定，通过距离、阴影和光泽传递交互；以下为状态参照。',2720,974,1120,'body','secondary');
+const source=penpot.library.local.components.find(c=>c.path==='Task / Front'&&c.name==='In progress');
+const hover=source.instance();b.appendChild(hover);hover.x=2720;hover.y=1030;hover.name='Task state / Hover · 上浮 2 px';
+hover.shadows=[{style:'drop-shadow',offsetX:0,offsetY:10,blur:28,spread:0,color:{color:S.c.shade,opacity:.085}}];
+hover.strokes=[{strokeColor:'#FFFFFF',strokeOpacity:1,strokeWidth:1.2,strokeAlignment:'inner',strokeStyle:'solid'}];
+const action=penpotUtils.findShape(s=>s.name==='Action / 查看详情',hover);action.fills=[{fillColor:S.c.accentSoft,fillOpacity:.6}];
+const press=source.instance();b.appendChild(press);press.x=3272;press.y=1033;press.name='Task state / Pressed · 轻压';
+press.shadows=[{style:'drop-shadow',offsetX:0,offsetY:2,blur:10,spread:0,color:{color:S.c.shade,opacity:.045}}];
+text('Hover label','悬停 · 上浮 2 px',2720,1274,480,'section');
+text('Hover spec','160 ms 平滑过渡，阴影轻微展开；\n“查看详情”浮现柔和底色，文字与内容不位移。',2720,1310,480,'body','secondary',52);
+text('Press label','按下 · 回落 1 px',3272,1274,480,'section');
+text('Press spec','90 ms 轻压反馈，阴影收近；\n随后进入居中翻卡，避免额外弹跳。',3272,1310,480,'body','secondary',52);
+text('State boundary','状态图用于视觉验收；真实翻转、悬停和滚动需在 Mac 实现。减少动态效果时不做位移。',2720,1400,1160,'meta','secondary');
+penpot.viewport.zoomIntoView([S.main]);
+return {statesBoard:b.id,tokens:ts.tokens.length};

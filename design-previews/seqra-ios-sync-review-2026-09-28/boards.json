@@ -1,0 +1,91 @@
+[
+  {
+    "id": "27494743-efe0-4306-a840-9c657e0480a2",
+    "key": "sync-spec",
+    "title": "设计说明"
+  },
+  {
+    "id": "c2df7b39-6bdc-4cb8-a388-4bea594a0f18",
+    "key": "mine-idle",
+    "title": "我的 · 连接概览",
+    "dark": false
+  },
+  {
+    "id": "bade23e0-65f2-4394-8dae-91441248c939",
+    "key": "mine-conflict",
+    "title": "我的 · 连接概览",
+    "dark": false
+  },
+  {
+    "id": "1f8fc6aa-3c40-4a84-844d-bd7ab0f4d4f4",
+    "key": "hub",
+    "title": "连接 Mac · 同步入口",
+    "dark": false
+  },
+  {
+    "id": "1f9e432e-e10f-4231-9db9-0859548628b5",
+    "key": "hub-conflict",
+    "title": "连接 Mac · 冲突待处理",
+    "dark": false
+  },
+  {
+    "id": "b719156a-2bd6-4298-ab8e-c46bb84a38e7",
+    "key": "hub-busy",
+    "title": "连接 Mac · 同步到 Mac 中",
+    "dark": false
+  },
+  {
+    "id": "cb05d9e4-eaa6-4043-9f4a-611c9e26b848",
+    "key": "hub-pulling",
+    "title": "连接 Mac · 获取更新中",
+    "dark": false
+  },
+  {
+    "id": "ac5e6bd8-9fc0-423f-9f59-a0a4760bd180",
+    "key": "hub-failure",
+    "title": "连接 Mac · 失败与重试",
+    "dark": false
+  },
+  {
+    "id": "2aaf985b-8967-441e-b291-32bc26bb2c65",
+    "key": "hub-done",
+    "title": "连接 Mac · 处理完成",
+    "dark": false
+  },
+  {
+    "id": "3f0c4a05-18bb-4d6c-b753-26c8e9bbac12",
+    "key": "conflicts",
+    "title": "连接管理内 · 处理冲突",
+    "dark": false
+  },
+  {
+    "id": "944b263e-11a8-4da0-a2b3-468615f62264",
+    "key": "confirm-phone",
+    "title": "确认保留手机版本",
+    "dark": false
+  },
+  {
+    "id": "10beffd4-0826-4ba3-90a1-34abce7108f4",
+    "key": "confirm-mac",
+    "title": "确认保留Mac版本",
+    "dark": false
+  },
+  {
+    "id": "3a71e573-fd5c-4716-837b-028a5b7e0a69",
+    "key": "dark-hub-conflict",
+    "title": "连接 Mac · 冲突待处理 / 深色",
+    "dark": true
+  },
+  {
+    "id": "a9a25e93-2abd-44f7-bc52-1330c44bb120",
+    "key": "dark-mine-idle",
+    "title": "我的 · 连接概览 / 深色",
+    "dark": true
+  },
+  {
+    "id": "b3ce4ac8-f01f-4acb-aa28-6fd3a6324aeb",
+    "key": "dark-conflicts",
+    "title": "连接管理内 · 处理冲突",
+    "dark": true
+  }
+]

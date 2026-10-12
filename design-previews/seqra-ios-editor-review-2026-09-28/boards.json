@@ -1,0 +1,67 @@
+[
+  {
+    "id": "4550e6e5-4b48-4fc7-878a-999525cba9e7",
+    "key": "editor-spec",
+    "title": "修改说明"
+  },
+  {
+    "id": "9b0fc401-6f2f-45f9-a18e-5ce5e1a7d53a",
+    "key": "editor",
+    "title": "编辑任务 · 统一表单",
+    "dark": false
+  },
+  {
+    "id": "45b46971-1d0f-41c5-b040-ae9ac07c24dc",
+    "key": "editor-more",
+    "title": "编辑任务 · 更多选项展开",
+    "dark": false
+  },
+  {
+    "id": "197c2435-7cd1-4720-bef1-46dd1269044d",
+    "key": "editor-date",
+    "title": "选择截止日期",
+    "dark": false
+  },
+  {
+    "id": "1243daec-748a-46f7-a2ee-db75d735caad",
+    "key": "editor-start-date",
+    "title": "选择开始日期",
+    "dark": false
+  },
+  {
+    "id": "90b2b5b9-8fd4-4e28-bdc9-4ea80d88a69d",
+    "key": "priority",
+    "title": "选择优先级",
+    "dark": false
+  },
+  {
+    "id": "7dcee85f-62d2-4e2f-8b23-34b30bc07dfd",
+    "key": "dark-editor",
+    "title": "编辑任务 · 统一表单",
+    "dark": true
+  },
+  {
+    "id": "31d30bf7-c72a-4432-8c57-25e46ce42317",
+    "key": "dark-editor-more",
+    "title": "编辑任务 · 更多选项展开",
+    "dark": true
+  },
+  {
+    "id": "7258d7d7-1649-4041-98ab-693822d0788e",
+    "key": "dark-editor-date",
+    "title": "选择截止日期",
+    "dark": true
+  },
+  {
+    "id": "0f513193-9775-48b3-a192-d84552bc396f",
+    "key": "dark-editor-start-date",
+    "title": "选择开始日期",
+    "dark": true
+  },
+  {
+    "id": "fac7b1cd-b25e-4ad9-8d04-9fc4850bdc8d",
+    "key": "dark-priority",
+    "title": "选择优先级",
+    "dark": true
+  }
+]

@@ -1,0 +1,204 @@
+[
+  {
+    "id": "d9688d94-7de9-4bc9-bc26-e533241db599",
+    "key": "overview",
+    "title": "双端一致 / iOS 关键界面",
+    "dark": false,
+    "spec": true
+  },
+  {
+    "id": "bd623afb-0c0d-4c93-96a3-9edcc6d404c6",
+    "key": "today",
+    "title": "今日",
+    "dark": false
+  },
+  {
+    "id": "c29588f9-4d64-4899-90c5-6f5be587b8fd",
+    "key": "detail",
+    "title": "详情 / 子任务",
+    "dark": false
+  },
+  {
+    "id": "73c12bc2-89b0-4e84-b62e-8355b2aa1a5f",
+    "key": "note",
+    "title": "详情 / 备注",
+    "dark": false
+  },
+  {
+    "id": "8ba6538f-77e0-4483-9cf7-4e634b66ffd9",
+    "key": "cycle",
+    "title": "周期 / 本周",
+    "dark": false
+  },
+  {
+    "id": "b4b910e6-ecc7-481a-a2f4-79b1f705ce1c",
+    "key": "month",
+    "title": "周期 / 本月",
+    "dark": false
+  },
+  {
+    "id": "8061305f-b95a-49b1-be1d-2ee1252ef959",
+    "key": "tasks",
+    "title": "任务",
+    "dark": false
+  },
+  {
+    "id": "5c65700c-1d3c-41d4-bcb0-8ecb7f80ec72",
+    "key": "spaces",
+    "title": "我的空间",
+    "dark": false
+  },
+  {
+    "id": "b288e384-9b45-4fd6-b7b7-3e7de93d3b29",
+    "key": "canvas",
+    "title": "空间 / 画布",
+    "dark": false
+  },
+  {
+    "id": "71b74dd4-373a-4820-ae8e-525d3d9fc3e6",
+    "key": "space-list",
+    "title": "空间 / 列表",
+    "dark": false
+  },
+  {
+    "id": "4cbfed12-3280-47c6-92fa-2588365f9876",
+    "key": "mine",
+    "title": "我的",
+    "dark": false
+  },
+  {
+    "id": "8f45f47e-96b6-419e-9fd8-90ae07a7827b",
+    "key": "data",
+    "title": "数据",
+    "dark": false
+  },
+  {
+    "id": "c03639c4-663f-41c4-b66c-0c422f451e91",
+    "key": "summary",
+    "title": "任务总结",
+    "dark": false
+  },
+  {
+    "id": "0cf7c6f5-3097-48e5-8714-dd0af7570620",
+    "key": "sync",
+    "title": "连接 Mac",
+    "dark": false
+  },
+  {
+    "id": "21954504-d4b8-46d5-bbdc-b5aa46909dc9",
+    "key": "scanner",
+    "title": "扫描配对码",
+    "dark": true
+  },
+  {
+    "id": "3acdc5de-845f-4918-9c4d-1366e3eb758f",
+    "key": "create",
+    "title": "新建任务",
+    "dark": false
+  },
+  {
+    "id": "ce01d13c-e0bd-42e0-8433-a8f529043cf9",
+    "key": "edit",
+    "title": "编辑任务",
+    "dark": false
+  },
+  {
+    "id": "bbb27ecf-d86f-4281-be64-fac5deea0901",
+    "key": "date",
+    "title": "日期选择",
+    "dark": false
+  },
+  {
+    "id": "33d3538c-95ec-4b7f-ab8a-86693e92f719",
+    "key": "filter",
+    "title": "任务筛选",
+    "dark": false
+  },
+  {
+    "id": "062bd3f8-7210-436b-80c5-afc323228662",
+    "key": "appearance",
+    "title": "外观与动效",
+    "dark": false
+  },
+  {
+    "id": "173a4066-13d4-48d9-9474-7418daac26d1",
+    "key": "dark-today",
+    "title": "夜青 / 今日",
+    "dark": true
+  },
+  {
+    "id": "c5f2f0e2-a504-4c72-a574-b380755e569a",
+    "key": "dark-detail",
+    "title": "夜青 / 详情",
+    "dark": true
+  },
+  {
+    "id": "cdb14d98-c493-4240-a790-79524dd72bcb",
+    "key": "dark-note",
+    "title": "夜青 / 备注",
+    "dark": true
+  },
+  {
+    "id": "b169637f-76b2-4afb-8dee-bacffe93d072",
+    "key": "empty",
+    "title": "今日 / 空状态",
+    "dark": false
+  },
+  {
+    "id": "4da4d1e0-f1d2-42bd-868c-472db9ab5b1c",
+    "key": "conflict",
+    "title": "同步冲突",
+    "dark": false
+  },
+  {
+    "id": "db186e95-4064-407b-a9a1-276b378dcfec",
+    "key": "history",
+    "title": "历史总结",
+    "dark": false
+  },
+  {
+    "id": "bb5cdf40-61ba-40ab-8e2d-b01ddc9bb495",
+    "key": "trash",
+    "title": "回收站",
+    "dark": false
+  },
+  {
+    "id": "faa33d0d-eafa-4411-9239-2f89945a1f01",
+    "key": "notifications",
+    "title": "通知设置",
+    "dark": false
+  },
+  {
+    "id": "243e6315-3b5e-48af-b838-b60ac38de961",
+    "key": "model",
+    "title": "总结模型",
+    "dark": false
+  },
+  {
+    "id": "88b6348d-3d26-4640-b0e2-0894aa3a090b",
+    "key": "quarter",
+    "title": "周期 / 本季度",
+    "dark": false
+  },
+  {
+    "id": "4e8eec66-8160-4b5a-98e1-bd926545b276",
+    "key": "components",
+    "title": "双端组件 · 同一套序格",
+    "dark": false,
+    "spec": true
+  },
+  {
+    "id": "997023a6-eb60-4aa6-98ad-f956c63fc9fb",
+    "key": "motion-spec",
+    "title": "交互规范 · 翻面到视野中央",
+    "dark": false,
+    "spec": true
+  },
+  {
+    "id": "cb0cacc4-f917-4ef8-9cae-37ff367c1c8a",
+    "key": "parity",
+    "title": "双端对应 · 看得出是同一个应用",
+    "dark": false,
+    "spec": true
+  }
+]

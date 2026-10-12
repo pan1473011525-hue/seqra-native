@@ -1,0 +1,28 @@
+{
+  "savedRevision": 22,
+  "pageId": "309a82b2-c91e-4e56-a82c-28a6afc15298",
+  "pageCount": 2,
+  "completeBoards": 41,
+  "editableTextNodes": 1507,
+  "prototypeLinks": 599,
+  "invalidPrototypeDestinations": [],
+  "controlsCheckedForVerticalCenter": 324,
+  "controlAlignmentErrors": [],
+  "pngExports": 41,
+  "nativeArchiveEntries": 7245,
+  "nativeArchiveIntegrity": "passed",
+  "nativeImportVerified": true,
+  "retainedLibraryComponents": 12,
+  "retainedTypographies": 8,
+  "canvasReference": {
+    "mediaId": "79fdeb41-a9be-8103-8008-b4b8ee2cfb3b",
+    "sourceSha256": "ce8c769a4652531e2d3d04bab8be4a5a5345dc31e6fea8cfcd11c83d4310743e",
+    "preservedWithoutEditing": true
+  },
+  "visualReview": "Main screens, form families, selectors, confirmations, detail blur and retained canvas checked from Penpot PNG exports.",
+  "limitations": [
+    "Prototype navigation only; native 3D flip and independently scrolling regions remain implementation requirements.",
+    "Six theme choices preserved; full detailed page set uses approved warm ricepaper theme.",
+    "Canvas reference is an unmodified historical demo screenshot; canvas internal design excluded."
+  ]
+}
