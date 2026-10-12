@@ -363,21 +363,26 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     }
 
     func permanentlyDeleteTask(id: UUID) throws {
-        let statement = try prepare("DELETE FROM tasks WHERE id = ?;")
-        defer { sqlite3_finalize(statement) }
-        try bind(id.uuidString, to: statement, at: 1)
-        try stepDone(statement)
+        try permanentlyDeleteTasks(ids: [id])
     }
 
     func permanentlyDeleteTasks(ids: Set<UUID>) throws {
         guard !ids.isEmpty else { return }
         try transaction {
-            let statement = try prepare("DELETE FROM tasks WHERE id = ?;")
+            try deleteTaskRows(ids: ids.map(\.uuidString))
+        }
+    }
+
+    /// Call only inside a transaction. These two relation tables predate foreign
+    /// keys, so delete their rows before tasks; any failure rolls the unit back.
+    private func deleteTaskRows(ids: [String]) throws {
+        for (table, column) in [("daily_task_placements", "task_id"), ("task_canvas_items", "task_id"), ("tasks", "id")] {
+            let statement = try prepare("DELETE FROM \(table) WHERE \(column) = ?;")
             defer { sqlite3_finalize(statement) }
             for id in ids {
                 sqlite3_reset(statement)
                 sqlite3_clear_bindings(statement)
-                try bind(id.uuidString, to: statement, at: 1)
+                try bind(id, to: statement, at: 1)
                 try stepDone(statement)
             }
         }
