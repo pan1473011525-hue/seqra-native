@@ -39,3 +39,17 @@ B、C均实际跑了完整命令：V-server、V-build、V-pkg通过，V-core分�
 D最终完整回归：V-core + V-server + V-pkg全部通过，XCTest 43/0。真实iPhone同步、真正Release服务共存、所有README手工外观行仍未验证，因此当前报告不是发布批准。
 
 Protected artifact check: `PROTECTED_ARTIFACTS_UNCHANGED files=1067`（路径/大小/纳秒mtime与开工快照一致）。安装包与签名/公证/Node来源逻辑未改。`git diff main --unified=0 -- native-mac/Seqra`新增行检索无try!/try?/fatalError/强制解包。未修改seqra-ios/ios/android/windows-tauri，未做历史重写。
+
+## Follow-up incorporated before final handoff
+
+The A–D branch additionally contains `cb0288e` (in-flight sync edits), `ead228f` (stable measurement baseline), `6a5dc97` (cross-process regression) and `9a666cd` (custom overlay scroller compatibility). E/F/G cleanup and performance changes remain exclusively on `codex/mac-native-audit-debt`.
+
+[B1/B2 follow-up] 完成 | PlannerStore、SettingsView、SyncInFlightEditTests、scripts/verify-mac-sync-restart.sh | X；bash scripts/verify-mac-sync-restart.sh | 旧行为2 tests/7 failures：旧回执/后拉取覆盖在途新编辑；修复后任务保留pending、新空间/分支名跨两个进程仍保留，下次version2→3才清pending；HTTP第二批503时第一批已持久化，重试只发剩余2条 | 不自动解决整份回执丢失后的version conflict；保持可见并保留本地值，未新增冲突决策UI。B1真实iPhone联机仍未验证。
+
+[A1 follow-up] 完成 | CoreReliabilityTests、ScrollOverlayMetricsTests、SeqraComponents、PBX | X + V-core | 独立反证旧自绘滚动条把内容360×320变为343×303、overlay=false，1 test/2 failures；兼容性修复后360×320保持、overlay=true；未删尺寸/字体/字形/滚动断言 | AppKit SDK明确要求自绘子类声明overlay兼容并用drawKnob/drawKnobSlot；仅此小修复回补，未带入E6节流。滚动中滑块绘制/淡出长期体验未做人工验证。
+
+A–D final independent worktree command `npm run verify:mac-tests` → **47 tests, 0 failures / SEQRA_XCTEST_PASSED**, `/tmp/seqra-native-audit-p1/P1-final-xctest-overlay.log`, `/tmp/seqra-mac-tests.E7H9fW/SeqraTests.xcresult`. Then `CFFIXED_USER_HOME=/tmp/seqra-native-audit-p1/P1-final-home SEQRA_DATA_DIR=/tmp/seqra-native-audit-p1/P1-final-data bash scripts/verify-mac-core-reliability.sh` → **SEQRA_MAC_CORE_TESTS_PASSED / SEQRA_MENU_UNDO_TESTS_PASSED**, `P1-final-core-overlay.log`.
+
+Failures retained: initial follow-up core captured note width328→311 (`P1-final-core.log`); waiting alone did not remove the issue. Deterministic scroller regression identified the AppKit fallback; final overlay fix and representative test window pass. See `AuditDebtReport.md` on `codex/mac-native-audit-debt` for the full failure chain. Earlier B/C failed window runs and D green run remain in this report; no failure was silently erased.
+
+Final verification evidence is mirrored to `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence`; `AuditEvidence.md` records its manifest hash. This is a reviewable patch branch, not a release/device acceptance claim.

@@ -34,3 +34,5 @@ Use an isolated Debug fixture (`--seqra-glass-qa`) and record pass/fail, app bui
 - Backup row: retention count → data directory → backup directory → backup now, in that order.
 - Server-connection row: start service, stop service and refresh service remain together. Sync-security row keeps the shield and “立即同步” together.
 - Themes: all six built-in themes remain selectable and usable: seqraPurple, nightBlue, ricePaper, inkGreen, sakuraPink, graphite. The automated check covers enumeration/valid color data, not rendered appearance.
+
+Run `bash scripts/verify-mac-sync-restart.sh` for the additional cross-process pending-edit regression. It builds once, then runs separate writer/reader XCTest processes against a newly created disposable home/database. Run all native window/Core/menu experiments serially; competing windows can change focus and invalidate keyboard evidence.
