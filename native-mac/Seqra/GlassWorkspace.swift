@@ -181,7 +181,7 @@ struct GlassTaskPresentation: ViewModifier {
                                 .id(editingTask.id)
                                 .transition(.opacity)
                             } else {
-                                ContextPanelView(selectedTask: live, compactCard: true)
+                                ContextPanelView(selectedTask: live)
                                     .transition(.opacity)
                             }
                         }

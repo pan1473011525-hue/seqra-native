@@ -569,23 +569,33 @@ enum CoreReliabilityTests {
         store.redoLastOperation()
         try check(store.tasks.first { $0.id == child.id }?.status == .done, "step toggle redo")
         print(String(format: "STEP_TOGGLE_SAVE_MS mean=%.2f max=%.2f count=%d", toggleDurations.reduce(0, +) / Double(toggleDurations.count) * 1000, (toggleDurations.max() ?? 0) * 1000, toggleDurations.count))
+        func compactNote(in view: NSView) -> InlineNoteTextView? {
+            if let note = view as? InlineNoteTextView { return note }
+            return view.subviews.lazy.compactMap { compactNote(in: $0) }.first
+        }
+        func compactScrollCount(in view: NSView) -> Int {
+            (view is NSScrollView ? 1 : 0) + view.subviews.reduce(0) { $0 + compactScrollCount(in: $1) }
+        }
         for route in [SeqraRoute.today, .cycle, .task, .data] {
             state.route = route
-            let host = NSHostingView(rootView: ContextPanelView(selectedTask: nil, summaryHistory: archive)
+            let host = NSHostingView(rootView: ContextPanelView(selectedTask: ready)
                 .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 720), styleMask: [.titled], backing: .buffered, defer: false)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 400), styleMask: [.titled], backing: .buffered, defer: false)
             window.isReleasedWhenClosed = false; window.contentView = host; window.orderFront(nil)
             try await Task.sleep(for: .milliseconds(150)); host.layoutSubtreeIfNeeded()
             if let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) {
                 host.cacheDisplay(in: host.bounds, to: bitmap)
-                try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/tmp/seqra-context-" + route.rawValue + ".png"))
+                try bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "/tmp/seqra-compact-context-" + route.rawValue + ".png"))
             }
-            try check(host.bounds.width == 320, "context fits minimum width: " + route.rawValue)
+            try check(host.bounds.width == 720, "compact task detail fits production card width: " + route.rawValue)
+            try check(compactNote(in: host)?.string == ready.note, "compact task detail renders persisted note: " + route.rawValue)
+            try check(compactScrollCount(in: host) >= 2, "compact task detail keeps separate step/note scrolling: " + route.rawValue)
+            try check(state.route == route, "compact task detail preserves route: " + route.rawValue)
             window.close()
         }
         state.openSummary(entry)
         try check(state.route == .data && state.cycleMode == .month && state.requestedSummaryID == entry.id,
-            "opening sidebar history navigates to matching period and version")
+            "opening saved history navigates to matching period and version")
         let reportHost = NSHostingView(rootView: DataPage(summaryHistory: archive)
             .environmentObject(store).environmentObject(state).environmentObject(ThemeManager.shared))
         let reportWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
@@ -595,7 +605,7 @@ enum CoreReliabilityTests {
             if let text = view as? NSTextView { return text }
             return view.subviews.lazy.compactMap { reportEditor($0) }.first
         }
-        try check(reportEditor(reportHost)?.string == entry.saved.text, "data page loads sidebar selected history without generating")
+        try check(reportEditor(reportHost)?.string == entry.saved.text, "data page loads selected history without generating")
         try check(state.requestedSummaryID == nil, "history selection consumed after opening")
         reportWindow.close()
     }
