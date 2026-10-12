@@ -123,3 +123,52 @@ enum CycleDerivation {
         return "\(month)月\(day)日"
     }
 }
+
+/// Inclusive start/end days shared by the rendered Gantt chart and its tests.
+@MainActor
+struct CycleGanttColumn: Identifiable, Equatable {
+    let id: Int
+    let start: Date
+    let end: Date
+    let containsToday: Bool
+}
+
+@MainActor
+enum CycleGanttLayout {
+    static func columns(for cycle: DerivedCycle, today: Date) -> [CycleGanttColumn] {
+        let calendar = Calendar.planner
+        let rangeStart = cycle.interval.start.startOfDay
+        let rangeEnd = cycle.interval.end.startOfDay
+        let today = today.startOfDay
+        var columns: [CycleGanttColumn] = []
+        var start = cycle.mode == .month ? calendar.startOfPlannerWeek(for: rangeStart) : rangeStart
+        let daysPerColumn = cycle.mode == .week ? 1 : 7
+        while start <= rangeEnd {
+            let rawEnd = calendar.date(byAdding: .day, value: daysPerColumn - 1, to: start) ?? start
+            let end = min(rawEnd, rangeEnd)
+            columns.append(CycleGanttColumn(id: columns.count, start: start, end: end,
+                                           containsToday: today >= start && today <= end))
+            guard let next = calendar.date(byAdding: .day, value: daysPerColumn, to: start), next > start else { break }
+            start = next
+        }
+        return columns
+    }
+
+    static func barSpan(for task: PlannerTask, in columns: [CycleGanttColumn]) -> (first: Int, last: Int)? {
+        let taskStart = task.start.startOfDay
+        let taskEnd = task.end.startOfDay
+        guard let first = columns.firstIndex(where: { $0.end >= taskStart }),
+              let last = columns.lastIndex(where: { $0.start <= taskEnd }), first <= last
+        else { return nil }
+        return (first, last)
+    }
+}
+
+extension Calendar {
+    /// 含 date 的自然周起始日（planner 历法 firstWeekday = 周一，startOfDay）。
+    func startOfPlannerWeek(for date: Date) -> Date {
+        let day = date.startOfDay
+        let leading = (component(.weekday, from: day) - firstWeekday + 7) % 7
+        return self.date(byAdding: .day, value: -leading, to: day) ?? day
+    }
+}

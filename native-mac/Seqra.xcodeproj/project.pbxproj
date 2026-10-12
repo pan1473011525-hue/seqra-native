@@ -133,6 +133,7 @@
 		16C8620AF65124C09C2404BF /* LegacyMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C63E3D0894FAD009DD0AE868; };
 		E0FDFC33D033AAC9CCA2C37D /* PermanentDeletionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FB98B215407EB44B41F5362; };
 		5F88E8DFF9DFD756F365D0B6 /* JSONImportSideDataTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7752C4E5E590EC77F016D0BF; };
+		88A6C814FCED30D47B4D3B2E /* QuarterGanttBoundaryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E55489FED3F78E316F7E8C7; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -214,6 +215,7 @@
 		C63E3D0894FAD009DD0AE868 /* LegacyMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LegacyMigrationTests.swift; sourceTree = "<group>"; };
 		2FB98B215407EB44B41F5362 /* PermanentDeletionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermanentDeletionTests.swift; sourceTree = "<group>"; };
 		7752C4E5E590EC77F016D0BF /* JSONImportSideDataTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JSONImportSideDataTests.swift; sourceTree = "<group>"; };
+		9E55489FED3F78E316F7E8C7 /* QuarterGanttBoundaryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuarterGanttBoundaryTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -305,6 +307,7 @@
 		A10000000000000000000002 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				9E55489FED3F78E316F7E8C7,
 				7752C4E5E590EC77F016D0BF,
 				2FB98B215407EB44B41F5362,
 				C63E3D0894FAD009DD0AE868,
@@ -463,6 +466,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				88A6C814FCED30D47B4D3B2E,
 				5F88E8DFF9DFD756F365D0B6,
 				E0FDFC33D033AAC9CCA2C37D,
 				16C8620AF65124C09C2404BF,

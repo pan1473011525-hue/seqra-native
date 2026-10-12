@@ -5,7 +5,7 @@ import SwiftUI
 /// 顶部控制区固定（周期尺度 + 状态筛选 + 范围导航），中段始终使用
 /// 时间轴比较任务重叠与持续时间。
 /// 左侧固定任务列 + 右侧按可用宽度均分的时间轴（周=7 天逐日列 /
-/// 月=含 1 日的周起 4–6 个周格 / 季度=13 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
+/// 月=含 1 日的周起 4–6 个周格 / 季度=13–14 周列）。任务与派生周期范围有任意时间重叠即展示（store.tasks(in:)
 /// 已是重叠语义），bar 从 max(start, 范围起) 画到 min(end, 范围尾) 按格子取整。
 /// 数据统一走 AppState 派生周期（cycleMode + cycleAnchorDate）+ PlannerStore
 /// 的 tasks(in:) / cycleStats(mode:anchor:)（已过滤已删任务与子任务）。
@@ -338,72 +338,16 @@ struct CyclePage: View {
 
     // MARK: - 甘特视图（v2 第 1 条）
 
-    /// 甘特时间轴列：start/end 均为 startOfDay，end 为含当天闭区间。
-    private struct GanttColumn: Identifiable {
-        let id: Int
-        let start: Date
-        let end: Date
-        let containsToday: Bool
-    }
+    private typealias GanttColumn = CycleGanttColumn
 
     private static let taskColumnWidth: CGFloat = 246
     private static let rowHeight: CGFloat = 64
     private static let headerHeight: CGFloat = 44
     private static let barHeight: CGFloat = 30
 
-    /// 甘特列定义：周 = 7 天逐日列；月 = 含 1 日的自然周起、每列 7 天、末列
-    /// 截断到月末的 4–6 个周格（与季度同构）；季度 = 13 个 7 天周格（末格截断到季度尾）。
+    /// 列和任务跨度由同一可测试的布局规则生成；季度包含尾部不足一周的列。
     private var ganttColumns: [GanttColumn] {
-        let rangeStart = derived.interval.start.startOfDay
-        let rangeEnd = derived.interval.end.startOfDay
-        var columns: [GanttColumn] = []
-
-        switch appState.cycleMode {
-        case .week:
-            var day = rangeStart
-            var index = 0
-            while day <= rangeEnd {
-                columns.append(GanttColumn(id: index, start: day, end: day, containsToday: day == today))
-                index += 1
-                guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
-                day = next
-            }
-        case .month:
-            // 与季度同一语言的周格：首列 = 含 1 日的自然周（周一为一周之始，
-            // 可能含上月尾几天），之后每 7 天一列，末列截断到月末，共 4–6 列。
-            var weekStart = calendar.startOfPlannerWeek(for: rangeStart)
-            var index = 0
-            while weekStart <= rangeEnd {
-                let rawEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-                let weekEnd = min(rawEnd, rangeEnd)
-                columns.append(GanttColumn(
-                    id: index,
-                    start: weekStart,
-                    end: weekEnd,
-                    containsToday: today >= weekStart && today <= weekEnd
-                ))
-                index += 1
-                guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
-                weekStart = next
-            }
-        case .quarter:
-            var weekStart = rangeStart
-            var index = 0
-            while weekStart <= rangeEnd, index < 13 {
-                let rawEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-                let weekEnd = min(rawEnd, rangeEnd)
-                columns.append(GanttColumn(
-                    id: index,
-                    start: weekStart,
-                    end: weekEnd,
-                    containsToday: today >= weekStart && today <= weekEnd
-                ))
-                index += 1
-                guard let next = calendar.date(byAdding: .day, value: 7, to: weekStart) else { break }
-                weekStart = next
-            }
-        }
-        return columns
+        CycleGanttLayout.columns(for: derived, today: today)
     }
 
     /// 甘特任务行排序：start 升序，同 start 按优先级 高→低。按状态筛选（全部/未完成/已完成）。
@@ -418,12 +362,7 @@ struct CyclePage: View {
 
     /// 任务 bar 覆盖的列区间（含端点列下标）。tasks(in:) 已保证与范围重叠，正常必有值。
     private func barSpan(for task: PlannerTask, in columns: [GanttColumn]) -> (first: Int, last: Int)? {
-        let taskStart = task.start.startOfDay
-        let taskEnd = task.end.startOfDay
-        guard let first = columns.firstIndex(where: { $0.end >= taskStart }),
-              let last = columns.lastIndex(where: { $0.start <= taskEnd })
-        else { return nil }
-        return (first, last)
+        CycleGanttLayout.barSpan(for: task, in: columns)
     }
 
     /// 未完成且截止日早于今天。
@@ -656,16 +595,5 @@ struct CyclePage: View {
         case .medium: return 1
         case .low: return 2
         }
-    }
-}
-
-// MARK: - Cycle 页专用 Store 辅助（带 cycle 前缀，避免与并行工程师的扩展冲突）
-
-private extension Calendar {
-    /// 含 date 的自然周起始日（planner 历法 firstWeekday = 周一，startOfDay）。
-    func startOfPlannerWeek(for date: Date) -> Date {
-        let day = date.startOfDay
-        let leading = (component(.weekday, from: day) - firstWeekday + 7) % 7
-        return self.date(byAdding: .day, value: -leading, to: day) ?? day
     }
 }
