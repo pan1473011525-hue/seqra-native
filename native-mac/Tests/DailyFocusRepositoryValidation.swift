@@ -1,23 +1,20 @@
 import Foundation
+import XCTest
 
-@main
-struct DailyFocusRepositoryValidation {
-    static func main() throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("seqra-daily-focus-\(UUID().uuidString)", isDirectory: true)
-        let databaseURL = root.appendingPathComponent("validation.sqlite")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: root) }
-
+@MainActor
+final class DailyFocusRepositoryValidation: XCTestCase {
+    func testRepositoryBehavior() async throws {
+        let workspace = try TestWorkspace()
+        defer { workspace.cleanUp() }
+        let database = workspace.database
         UserDefaults.standard.removeObject(forKey: "seqra.dailyFocus.mutations")
         defer { UserDefaults.standard.removeObject(forKey: "seqra.dailyFocus.mutations") }
 
         let firstTaskID = UUID()
         let secondTaskID = UUID()
-        let firstDate = date(2026, 8, 24)
-        let secondDate = date(2026, 8, 25)
+        let firstDate = try TestWorkspace.date(2026, 8, 24)
+        let secondDate = try TestWorkspace.date(2026, 8, 25)
 
-        let database = SQLiteDatabase(databaseURL: databaseURL)
         try database.open()
         try database.execute("""
         INSERT INTO users (id, display_name, created_at, updated_at)
@@ -55,10 +52,9 @@ struct DailyFocusRepositoryValidation {
                 "Daily Focus mutations were not queued for LAN sync")
 
         try database.close()
-        print("Daily Focus repository validation passed: add, remove, reorder, date isolation and sync mutation queue")
     }
 
-    private static func insertTask(_ id: UUID, into database: SQLiteDatabase) throws {
+    private func insertTask(_ id: UUID, into database: SQLiteDatabase) throws {
         let day = "2026-08-24"
         let timestamp = "2026-08-24T00:00:00Z"
         try database.execute("""
@@ -74,17 +70,7 @@ struct DailyFocusRepositoryValidation {
         """)
     }
 
-    private static func date(_ year: Int, _ month: Int, _ day: Int) -> Date {
-        Calendar.planner.date(from: DateComponents(year: year, month: month, day: day))!
-    }
-
-    private static func require(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
-        guard try condition() else {
-            throw ValidationError.failed(message)
-        }
-    }
-
-    private enum ValidationError: Error {
-        case failed(String)
+    private func require(_ condition: @autoclosure () throws -> Bool, _ message: String) throws {
+        XCTAssertTrue(try condition(), message)
     }
 }

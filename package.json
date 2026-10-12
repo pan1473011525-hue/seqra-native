@@ -6,6 +6,7 @@
   "scripts": {
     "build:mac": "./scripts/build-native-mac.sh",
     "verify:contrast": "node scripts/verify-theme-contrast.js",
+    "verify:mac-tests": "bash scripts/verify-mac-tests.sh",
     "verify:ios-sync": "node scripts/verify-ios-sync-contract.js",
     "dist:mac": "./scripts/package-native-mac.sh",
     "dist:ios": "./scripts/package-ios-ipa.sh",

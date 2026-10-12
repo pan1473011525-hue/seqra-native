@@ -1,0 +1,36 @@
+# Native macOS tests
+
+Run `npm run verify:mac-tests` (or `bash scripts/verify-mac-tests.sh`). Requires Xcode with macOS 14+ SDK and command-line tools selected. The script creates a disposable home/data directory, builds the shared `SeqraTests` scheme, runs XCTest, and retains its console log and `.xcresult` under the printed `/tmp/seqra-mac-tests.*` path. No app, delivered package, user database, server, or login item is launched/modified.
+
+`SeqraTests` is an **unhosted XCTest bundle**: its Sources reference the production files themselves, including the app's declarations, but XCTest loads the bundle without invoking `SeqraApp.main`. There is no copied implementation and no `TEST_HOST`. Swift 6 remains enabled. `CFFIXED_USER_HOME` isolates legacy `UserDefaults.standard` calls; `SEQRA_DATA_DIR` and explicit per-test database URLs isolate storage. `TestWorkspace` checks the disposable home before any persistent test mutation. Tests run serially because the old mutation queue uses `UserDefaults.standard`.
+
+## Former standalone validations
+
+| Former executable | Executable replacement |
+| --- | --- |
+| CycleCalculatorBoundaryValidation | `testCycleBoundaries`: actual natural week/month/quarter start/end dates |
+| DailyFocusRepositoryValidation | `testRepositoryBehavior`: SQLite add/remove/reorder, date separation, queued sync intent |
+| TaskFolderLinkRepositoryValidation | `testRepositoryBehavior`: SQLite folder bind/rebind/missing directory/payload isolation/update preservation/remove |
+| MacUIDataBoundaryValidation | `testTaskEncodingExcludesDeviceLocalFolderMetadata`, `testRemoteDailyFocusMergeUsesDateAndTaskIdentity`, `testAllBuiltInThemesProduceValidPalettes`; folder/date behavior also covered by the preceding two suites |
+
+The former source-string assertions about visual composition have been moved to the explicit manual checklist below with user approval. They are **not automatically verified** and removing a text match does not imply that its visual expectation changed. Production visuals are unchanged by the test migration. LAN transport and accessibility interactions need the separate behavioral/interactive checks described below; source spelling was never proof of them.
+
+## Preserved manual and integration checklist
+
+Use an isolated Debug fixture (`--seqra-glass-qa`) and record pass/fail, app build, and screenshots/interaction evidence for each row. Until such evidence is recorded, every row is **unverified**.
+
+- Data sharing: sync an updated task while a local folder is linked; verify the local mapping survives, and no folder path/bookmark, canvas image path, backup or UI preference appears in the outbound workspace payload.
+- Daily Focus LAN: add, reorder, remove and receive focus placements over LAN; the task must remain independently assignable on two dates, and replay must deduplicate by date + task identity.
+- Sidebar: primary routes are Today → Cycle → Task → Data; Space is separate. VoiceOver exposes primary-route and Space execution-task counts; Settings and Trash have no count badge.
+- Task detail: actions remain folder → focus → close. VoiceOver labels distinguish folder bound/unbound and focus selected/unselected; close says “关闭任务详情”.
+- Motion: macOS Reduce Motion reduces the app's animation rather than merely changing a stored preference.
+- Space canvas geometry: unscaled column width 240, column gap 16, root width 300, connector height 48; zoom range 0.5–1.6. The canvas has no glass/ultra-thin material.
+- Space list: no intermediate white card behind the list. Canvas mode switch retains its original segmented appearance.
+- Cycle: both filters use the shared segmented-control appearance and behavior.
+- Task grouping: workflow remains todo → planning → active; a nonempty overdue group appears first, and an empty overdue group follows the workflow.
+- Today: inheritance uses the `calendar-sync` Lucide icon and its resource renders correctly.
+- Data page: content width comes from the stable outer viewport, remains independent of report/scroll state, and the scroll-content canvas keeps the viewport width.
+- Settings controls: custom shared toggle style, custom stepper and action-button style; no mixed system switches or system steppers. Close action uses the shared segmented control, not a menu picker.
+- Backup row: retention count → data directory → backup directory → backup now, in that order.
+- Server-connection row: start service, stop service and refresh service remain together. Sync-security row keeps the shield and “立即同步” together.
+- Themes: all six built-in themes remain selectable and usable: seqraPurple, nightBlue, ricePaper, inkGreen, sakuraPink, graphite. The automated check covers enumeration/valid color data, not rendered appearance.
