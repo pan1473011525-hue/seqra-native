@@ -12,6 +12,7 @@ function openDatabase() {
   const wasPresentAtOpen = fs.existsSync(DB_PATH);
 
   db = new Database(DB_PATH);
+  db.pragma("busy_timeout = 5000");
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
 

@@ -457,11 +457,11 @@ struct SettingsView: View {
             return "https://192.168.0.42:3101"
         }
         guard let localLanAddress else { return "" }
-        return "https://\(localLanAddress.address):3101"
+        return "https://\(localLanAddress.address):\(AppBrand.lanSyncPort)"
     }
 
     private var desktopServerURL: String {
-        "http://127.0.0.1:3100"
+        "http://127.0.0.1:\(AppBrand.desktopSyncPort)"
     }
 
     private var displayLanAddress: String {
@@ -724,7 +724,7 @@ struct SettingsView: View {
                 return
             }
             let occupied = await Task.detached {
-                [3100, 3101].filter { !Self.listeningPIDs(onPort: $0).isEmpty }
+                [AppBrand.desktopSyncPort, AppBrand.lanSyncPort].filter { !Self.listeningPIDs(onPort: $0).isEmpty }
             }.value
             guard occupied.isEmpty else {
                 isServerRunning = false
@@ -761,12 +761,10 @@ struct SettingsView: View {
         process.executableURL = URL(fileURLWithPath: nodePath)
         process.arguments = [URL(fileURLWithPath: serverDir).appendingPathComponent("src/index.js").path]
         process.currentDirectoryURL = URL(fileURLWithPath: serverDir)
-        process.environment = ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
-            "HOME": NSHomeDirectory(), "PORT": "3100", "LAN_PORT": "3101"]
+        process.environment = AppBrand.syncServerEnvironment
         do {
             // A persistent log avoids an undrained Pipe blocking a long-running server.
-            let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-                .appendingPathComponent("Seqra/logs", isDirectory: true)
+            let directory = AppBrand.syncLogDirectoryURL
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
             let logURL = directory.appendingPathComponent("sync-server.log")
             if !FileManager.default.fileExists(atPath: logURL.path) {
@@ -794,7 +792,7 @@ struct SettingsView: View {
         if output.contains("EACCES") || output.contains("EPERM") { return "同步服务没有所需的文件或端口访问权限，请检查系统权限。" }
         if output.contains("MODULE_NOT_FOUND") || output.contains("NODE_MODULE_VERSION") { return "内置同步组件不完整，请使用完整安装包更新应用。" }
         let detail = output.components(separatedBy: .newlines).last { $0.contains("Error:") || $0.contains("SEQRA_START_FAILED") }
-        return "同步服务启动失败：" + (detail.map { String($0.prefix(200)) } ?? "请查看 Seqra/logs/sync-server.log 获取完整日志。")
+        return "同步服务启动失败：" + (detail.map { String($0.prefix(200)) } ?? "请查看数据目录下 logs/sync-server.log 获取完整日志。")
     }
 
     nonisolated private static func syncServerDirectoryPath() -> String {
@@ -873,28 +871,35 @@ struct SettingsView: View {
     }
 
     nonisolated private static func activeOwnedServerPID() -> Int32? {
-        let desktop = Set(listeningPIDs(onPort: 3100).compactMap(Int32.init))
-        let lan = Set(listeningPIDs(onPort: 3101).compactMap(Int32.init))
+        let desktop = Set(listeningPIDs(onPort: AppBrand.desktopSyncPort).compactMap(Int32.init))
+        let lan = Set(listeningPIDs(onPort: AppBrand.lanSyncPort).compactMap(Int32.init))
         return desktop.intersection(lan).first { isOwnedSeqraServer(pid: $0) }
     }
 
     nonisolated private static func ownedServerPIDs() -> [Int32] {
-        let listening = [3100, 3101].flatMap { listeningPIDs(onPort: $0).compactMap(Int32.init) }
+        let listening = [AppBrand.desktopSyncPort, AppBrand.lanSyncPort].flatMap { listeningPIDs(onPort: $0).compactMap(Int32.init) }
         return Array(Set(listening + [persistedSeqraServerPID()].compactMap { $0 }))
             .filter { isOwnedSeqraServer(pid: $0) }
     }
 
     nonisolated private static func persistedSeqraServerPID() -> Int32? {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let url = base.appendingPathComponent("Seqra/security/server.pid")
-        guard let raw = try? String(contentsOf: url, encoding: .utf8) else { return nil }
-        return Int32(raw.trimmingCharacters(in: .whitespacesAndNewlines))
+        let url = AppBrand.supportDirectoryURL.appendingPathComponent("security/server.pid")
+        do {
+            return Int32(try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines))
+        } catch {
+            if (error as NSError).code != NSFileReadNoSuchFileError { NSLog("[SyncServer] PID read failed: %@", error.localizedDescription) }
+            return nil
+        }
     }
 
     nonisolated private static func isOwnedSeqraServer(pid: Int32) -> Bool {
-        guard pid > 1 else { return false }
-        let result = runProcess(executable: "/bin/ps", arguments: ["-p", String(pid), "-o", "command="])
+        // Ownership is scoped to this build's data directory. Debug must never
+        // adopt or stop the Release service, even when both use the same script.
+        guard pid > 1, persistedSeqraServerPID() == pid else { return false }
+        let result = runProcess(executable: "/bin/ps", arguments: ["eww", "-p", String(pid), "-o", "command="])
         guard result.status == 0 else { return false }
+        let environment = " " + result.output.trimmingCharacters(in: .whitespacesAndNewlines) + " "
+        guard environment.contains(" SEQRA_DATA_DIR=" + AppBrand.supportDirectoryURL.path + " ") else { return false }
         let command = result.output.lowercased()
         return command.contains("node")
             && command.contains("src/index.js")
@@ -1162,7 +1167,7 @@ struct SettingsView: View {
             return "无法连接服务器。请确认已点击「生成配对码」开启服务，且 iPhone 连接同一 Wi-Fi。"
         }
         if msg.contains("timed out") || msg.contains("timeout") {
-            return "连接超时。请检查防火墙设置，确保端口 3100 未被阻止。"
+            return "连接超时。请检查防火墙设置，确保端口 \(AppBrand.desktopSyncPort) 未被阻止。"
         }
         if msg.contains("not configured") {
             return "未配置服务器。请先确认本机已连接 Wi-Fi。"

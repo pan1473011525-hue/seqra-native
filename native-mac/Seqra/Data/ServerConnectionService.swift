@@ -473,14 +473,15 @@ struct ServerConnectionService: @unchecked Sendable {
         request.setValue(token, forHTTPHeaderField: "X-Seqra-Desktop-Token")
     }
 
-    private static func desktopInstanceToken() -> String? {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let url = base
-            .appendingPathComponent(AppBrand.nameEN, isDirectory: true)
+    static func desktopInstanceToken() -> String? {
+        let url = AppBrand.supportDirectoryURL
             .appendingPathComponent("security", isDirectory: true)
             .appendingPathComponent("desktop-token")
-        return try? String(contentsOf: url, encoding: .utf8)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        do { return try String(contentsOf: url, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines) }
+        catch {
+            if (error as NSError).code != NSFileReadNoSuchFileError { NSLog("[SyncServer] Desktop token read failed: %@", error.localizedDescription) }
+            return nil
+        }
     }
 }
 

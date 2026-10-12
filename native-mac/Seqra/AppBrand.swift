@@ -9,8 +9,12 @@ enum AppBrand {
     // from mutating the Release user's database and its sync tombstones.
     #if DEBUG
     static let applicationSupportDirectoryName = "\(nameEN)-Debug"
+    static let desktopSyncPort = 13100
+    static let lanSyncPort = 13101
     #else
     static let applicationSupportDirectoryName = nameEN
+    static let desktopSyncPort = 3100
+    static let lanSyncPort = 3101
     #endif
     // Legacy compatibility: keep old product paths and keys readable for safe in-place upgrades.
     static let legacyApplicationSupportDirectoryName = "小马排期"
@@ -27,6 +31,16 @@ enum AppBrand {
     static var supportDirectoryURL: URL {
         applicationSupportBaseURL
             .appendingPathComponent(applicationSupportDirectoryName, isDirectory: true)
+    }
+
+    static var syncLogDirectoryURL: URL {
+        supportDirectoryURL.appendingPathComponent("logs", isDirectory: true)
+    }
+
+    static var syncServerEnvironment: [String: String] {
+        ["PATH": "/usr/bin:/bin:/usr/sbin:/sbin:\(NSHomeDirectory())/.local/bin",
+         "HOME": NSHomeDirectory(), "PORT": String(desktopSyncPort), "LAN_PORT": String(lanSyncPort),
+         "SEQRA_DATA_DIR": supportDirectoryURL.path]
     }
 
     static var legacySupportDirectoryURL: URL {
