@@ -435,6 +435,19 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try rowCount(in: "tasks") > 0
     }
 
+    func hasCompletedLegacyJSONMigration() throws -> Bool {
+        let statement = try prepare("SELECT 1 FROM server_meta WHERE key = 'legacy_json_migration_completed';")
+        defer { sqlite3_finalize(statement) }
+        return try nextRow(statement)
+    }
+
+    func markLegacyJSONMigrationCompleted() throws {
+        let statement = try prepare("INSERT INTO server_meta (key, value, updated_at) VALUES ('legacy_json_migration_completed', '1', ?) ON CONFLICT(key) DO NOTHING;")
+        defer { sqlite3_finalize(statement) }
+        try bind(date: Date(), to: statement, at: 1)
+        try stepDone(statement)
+    }
+
     func importLegacyJSON(_ data: PlannerData) throws {
         try importLegacyJSON(data, beforeCommit: nil)
     }

@@ -177,7 +177,7 @@ enum CoreReliabilityTests {
         try check(migration.status == .migrated && migration.backupURL != nil, "legitimate legacy migration retains backup")
         try Data("broken old legacy".utf8).write(to: legacy.dataFileURL)
         let skipped = try PlannerMigration.migrateIfNeeded(legacyRepository: legacy, sqliteRepositoryProvider: { migrationDB })
-        try check(skipped.status == .skippedSQLiteAlreadyHasData, "existing SQLite is not blocked by obsolete legacy corruption")
+        try check(skipped.status == .skippedMigrationAlreadyCompleted, "existing SQLite is not blocked by obsolete legacy corruption")
         try await verifyContextActions()
         try await verifyContextPanel(store: store, task: rootTask)
         try await verifyPairingPresentation()
