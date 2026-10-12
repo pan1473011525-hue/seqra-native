@@ -1,8 +1,8 @@
 import Foundation
 import XCTest
 
-/// Unhosted XCTest uses a disposable home, so even legacy UserDefaults.standard
-/// calls cannot touch the app's preferences. Refuse to run without isolation.
+/// Unhosted XCTest never runs in the product preference domain. A disposable
+/// home isolates filesystem paths, but cfprefsd can still use account preferences.
 @MainActor
 final class TestWorkspace {
     let root: URL
@@ -10,7 +10,10 @@ final class TestWorkspace {
 
     init() throws {
         let environment = ProcessInfo.processInfo.environment
-        let testHome = try XCTUnwrap(environment["CFFIXED_USER_HOME"], "Run scripts/verify-mac-tests.sh to isolate preferences")
+        let testHome = try XCTUnwrap(environment["CFFIXED_USER_HOME"], "Run scripts/verify-mac-tests.sh to isolate filesystem paths")
+        guard !["com.local.xiaomaplan.native", "com.local.xiaomaplan.native.debug"].contains(Bundle.main.bundleIdentifier ?? "") else {
+            throw NSError(domain: "SeqraTests.Isolation", code: 2, userInfo: [NSLocalizedDescriptionKey: "Refused product preference domain"])
+        }
         let dataDirectory = try XCTUnwrap(environment["SEQRA_DATA_DIR"])
         guard (testHome.hasPrefix("/tmp/seqra-mac-tests.") || testHome.hasPrefix("/private/tmp/seqra-mac-tests.")),
               (dataDirectory.hasPrefix("/tmp/seqra-mac-tests.") || dataDirectory.hasPrefix("/private/tmp/seqra-mac-tests.")),

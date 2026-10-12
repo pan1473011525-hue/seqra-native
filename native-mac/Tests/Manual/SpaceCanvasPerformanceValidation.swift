@@ -27,6 +27,13 @@ enum SpaceCanvasPerformanceProbe {
     static var zoomOut: (() -> Void)?
     static var resetZoom: (() -> Void)?
     static var setMode: ((Bool) -> Void)?
+    static var nativeOffset = CGSize.zero
+    static var nativeScale: CGFloat = 1
+    static var nativeMapFrame = CGRect.zero
+    static var nativeScrollDelta = CGSize.zero
+    static var nativeMiddleDelta = CGSize.zero
+    static var nativeScrollCount = 0
+    static var nativeMiddleCount = 0
     static var camera = ""
     static var connectors = ""
     static func recordBody() { if active { bodies += 1 } }
@@ -199,6 +206,10 @@ enum SpaceCanvasPerformanceValidation {
         try dumpFrames("canvas_return", root: root)
         try require(SpaceCanvasPerformanceProbe.frames[tasks[0].id]?.width == frameBeforeList?.width,
             "canvas/list navigation preserves the current zoom")
+        if ProcessInfo.processInfo.arguments.contains("--exercise-native-canvas-input") {
+            try repository.saveWorkspaceChanges(spaces: store.spaces, spaceModules: store.spaceModules, tasks: store.tasks)
+            try await NativeCanvasInputValidation.run(window: window, host: host, store: store, repository: repository)
+        }
         print("SEQRA_SPACE_PERFORMANCE_TESTS_PASSED")
     }
 

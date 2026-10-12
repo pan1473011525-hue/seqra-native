@@ -86,6 +86,7 @@ xcodebuild -project "$WORK/source/native-mac/Seqra.xcodeproj" -scheme Seqra -con
     tail -n 100 "$WORK/build.log"
     exit 1
   }
+[[ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$WORK/DerivedData/Build/Products/Debug/Seqra.app/Contents/Info.plist")" == "$AUDIT_BUNDLE_ID" ]]
 open -n -W "$WORK/DerivedData/Build/Products/Debug/Seqra.app" \
   --env "CFFIXED_USER_HOME=$WORK/home" --env "SEQRA_DATA_DIR=$WORK/data" \
   --env "SEQRA_FRAME_AUDIT_MODE=$MODE" \

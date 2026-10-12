@@ -328,6 +328,7 @@ enum CoreReliabilityTests {
             reportWindow.makeFirstResponder(editor)
             editor.selectAll(nil); editor.insertText("修改后的总结", replacementRange: editor.selectedRange())
             try await Task.sleep(for: .milliseconds(150))
+            print("CORE_WINDOW_STATE active=\(NSApp.isActive) keyIsReport=\(NSApp.keyWindow === reportWindow) firstResponderIsEditor=\(reportWindow.firstResponder === editor) canUndo=\(editor.undoManager?.canUndo ?? false)")
             panelStore.undoFromInterface()
             try await Task.sleep(for: .milliseconds(150))
             try check(editor.string == item.plainText, "summary text edits use native text undo")

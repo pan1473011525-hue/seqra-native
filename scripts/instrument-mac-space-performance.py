@@ -102,6 +102,14 @@ enum SpaceCanvasControllerValidation {
 }
 #endif
 """
+s=s.replace('                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))', '                SpaceCanvasPerformanceProbe.nativeScrollCount += 1\n                SpaceCanvasPerformanceProbe.nativeScrollDelta = CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY)\n                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))',1)
+s=s.replace('                onPan?(CGSize(width: event.deltaX, height: event.deltaY))', '                SpaceCanvasPerformanceProbe.nativeMiddleCount += 1\n                SpaceCanvasPerformanceProbe.nativeMiddleDelta = CGSize(width: event.deltaX, height: event.deltaY)\n                onPan?(CGSize(width: event.deltaX, height: event.deltaY))',1)
+# Native input instrumentation is separate from the measured callback benchmark.
+s=s.replace('SpaceCanvasPerformanceProbe.camera = "offset=\\(offset)', 'SpaceCanvasPerformanceProbe.nativeOffset = offset; SpaceCanvasPerformanceProbe.nativeScale = scale; SpaceCanvasPerformanceProbe.camera = "offset=\\(offset)')
+s=s.replace('SpaceCanvasPerformanceProbe.camera = "offset=\\(canvasOffset)', 'SpaceCanvasPerformanceProbe.nativeOffset = canvasOffset; SpaceCanvasPerformanceProbe.nativeScale = canvasScale; SpaceCanvasPerformanceProbe.camera = "offset=\\(canvasOffset)')
+a=s.index('private struct CanvasOverviewMap:'); b=s.index('            let size = proxy.size',a)
+s=s[:b]+'''            let _ = { if ProcessInfo.processInfo.arguments.contains("--exercise-native-canvas-input") { SpaceCanvasPerformanceProbe.nativeMapFrame = proxy.frame(in: .named("glass-window")) } }()
+'''+s[b:]
 p.write_text(s)
 # This file is appended only to the temporary app target; no project/resource changes are needed.
 p=root/'native-mac/Seqra/CoreReliabilityTests.swift';s=p.read_text()
@@ -112,7 +120,7 @@ s=s.replace(anchor,anchor+r"""        if ProcessInfo.processInfo.arguments.conta
             catch { print("SEQRA_SPACE_PERFORMANCE_TESTS_FAILED: \(error)"); exit(1) }
         }
 """,1)
-fixture=(root/'native-mac/Tests/Manual/SpaceCanvasPerformanceValidation.swift').read_text()
+fixture=(root/'native-mac/Tests/Manual/SpaceCanvasPerformanceValidation.swift').read_text() + '\n' + (root/'native-mac/Tests/Manual/NativeCanvasInputValidation.swift').read_text()
 if 'CanvasVisibilityController' in (root/'native-mac/Seqra/SpacePage.swift').read_text():
  fixture=fixture.replace('        print("SEQRA_SPACE_PERFORMANCE_TESTS_PASSED")', '        try await SpaceCanvasControllerValidation.run()\n        print("SEQRA_SPACE_PERFORMANCE_TESTS_PASSED")')
 # Read both pre-E5 CGRect sources and E5 anchors for the same geometry comparison.
