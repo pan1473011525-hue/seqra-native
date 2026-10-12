@@ -85,6 +85,18 @@ async function run() {
     const token = fs.readFileSync(path.join(dataDirectory, "security/desktop-token"), "utf8").trim();
     const health = await fetch(`http://127.0.0.1:${desktopPort}/health`);
     assert.equal(health.status, 200);
+    const healthMetadata = await health.json();
+    assert.equal(healthMetadata.version, require("../package.json").version);
+    assert.equal(healthMetadata.protocol.minimum, 5);
+    assert.equal(healthMetadata.protocol.maximum, 5);
+    const versionResponse = await fetch(`http://127.0.0.1:${desktopPort}/version`, { headers: { "X-Seqra-Desktop-Token": token } });
+    assert.equal(versionResponse.status, 200);
+    const versionMetadata = await versionResponse.json();
+    assert.equal(versionMetadata.version, healthMetadata.version);
+    assert.equal(versionMetadata.apiVersion, "v1");
+    assert.equal(versionMetadata.minimumSyncProtocolVersion, 5);
+    assert.equal(versionMetadata.maximumSyncProtocolVersion, 5);
+    console.log(`PASS health/version display ${healthMetadata.version}; API v1 and sync protocol v5 unchanged`);
 
     // Exercise the actual production parser, above the former 100 KiB limit.
     const bulkTasks = Array.from({ length: 351 }, (_, index) => ({

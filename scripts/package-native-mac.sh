@@ -18,6 +18,7 @@ STAGING="$PACKAGE_WORK/dmg-staging"
 OUTPUT_DIR="$ROOT/安装包"
 DMG_PATH="$OUTPUT_DIR/$INSTALL_APP_NAME-$VERSION-arm64.dmg"
 NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
+"$NODE_SOURCE" "$ROOT/scripts/verify-version.cjs"
 
 rm -rf "$PACKAGE_WORK" "$DMG_PATH"
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"

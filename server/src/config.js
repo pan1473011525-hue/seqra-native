@@ -18,7 +18,7 @@ const DATA_DIR = (() => {
 const DB_PATH = path.join(DATA_DIR, "seqra.sqlite");
 
 const SERVICE_NAME = "seqra-lan-server";
-const VERSION = "2.4.0";
+const VERSION = require("../package.json").version;
 const API_VERSION = "v1";
 const SYNC_GUARD_VERSION = "seqra-2.4-secure-sync-2026-08-31";
 const MIN_SYNC_PROTOCOL_VERSION = 5;

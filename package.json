@@ -5,6 +5,9 @@
   "description": "序格 Seqra，本地 SwiftUI macOS 工作排期应用。",
   "scripts": {
     "build:mac": "./scripts/build-native-mac.sh",
+    "verify:version": "node scripts/verify-version.cjs",
+    "sync:version": "node scripts/verify-version.cjs --write",
+    "verify:version-tools": "node scripts/verify-version-tools.cjs",
     "verify:contrast": "node scripts/verify-theme-contrast.js",
     "verify:mac-tests": "bash scripts/verify-mac-tests.sh",
     "verify:ios-sync": "node scripts/verify-ios-sync-contract.js",

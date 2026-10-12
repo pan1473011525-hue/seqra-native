@@ -21,6 +21,10 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 最新构建验收见 [2.8.1 交互验证](./docs/verification/Seqra-2.8.1-Mac-Interactions/README.md)。
 
+版本与 build 的权威来源为 `native-mac/version.json`。修改后运行 `npm run sync:version` 同步源码元数据，并为新发布添加 CHANGELOG 标题；`npm run verify:version` 校验各配置，打包前也会自动执行。历史版本记录与已交付安装包不会由同步命令改写。
+
+未来交付请将校验清单与被校验文件放在同一交付根目录，运行 `node scripts/package-manifest.cjs create <交付根目录> <相对文件名...>`；接收方运行 `node scripts/package-manifest.cjs verify <交付根目录>`。清单不允许 `..`、绝对路径或符号链接，生成命令也不会覆盖已有清单。
+
 ## 设计与历史资料
 
 - [双端设计源与预览索引](design-previews/README.md)

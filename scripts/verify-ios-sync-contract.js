@@ -71,5 +71,8 @@ assert.equal(bodyError.status, 400);
 const syncConfig = require(path.join(root, "server/src/config"));
 assert.equal(syncConfig.MIN_SYNC_PROTOCOL_VERSION, 5);
 assert.equal(syncConfig.MAX_SYNC_PROTOCOL_VERSION, 5);
+assert.equal(syncConfig.VERSION, require(path.join(root, "native-mac/version.json")).version);
+assert.equal(syncConfig.SYNC_GUARD_VERSION, "seqra-2.4-secure-sync-2026-08-31");
+console.log("PASS server product version follows macOS metadata; iOS protocol and sync guard unchanged");
 console.log("PASS iOS object bodies and empty DELETE remain valid; sync protocol remains v5");
 console.log("Seqra iOS sync and recovery contract verification passed.");
