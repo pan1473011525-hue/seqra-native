@@ -55,3 +55,8 @@ android/signing.properties
 /design-previews/**/*.webp
 /design-previews/**/*.penpot
 /design-previews/**/*.zip
+
+# Retired Electron widget sources live in the approved external archive.
+/native/WorkPlannerWidget/
+/scripts/build-widget.sh
+/scripts/check-widget-swift.sh

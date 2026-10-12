@@ -1,0 +1,41 @@
+{
+  "destination": "/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12",
+  "files": [
+    {
+      "path": "native/WorkPlannerWidget/Info.plist",
+      "group": "legacy-widget",
+      "bytes": 862,
+      "sha256": "a8bff88d1d7bdb13db4e4b9ffb6b116286f1c5ce70adcaff3ca677a6701aa5db"
+    },
+    {
+      "path": "native/WorkPlannerWidget/README.md",
+      "group": "legacy-widget",
+      "bytes": 1424,
+      "sha256": "e060d8ca8c804274ecbfae0128cd59208cf1c88f986e7a84c2bfa133d105a4f2"
+    },
+    {
+      "path": "native/WorkPlannerWidget/WorkPlannerWidget.entitlements",
+      "group": "legacy-widget",
+      "bytes": 402,
+      "sha256": "9dc3942542b8c7c430c5a28f60621ce37e7d1b818cc4a2afe3e6c253f3457b68"
+    },
+    {
+      "path": "native/WorkPlannerWidget/WorkPlannerWidget.swift",
+      "group": "legacy-widget",
+      "bytes": 10437,
+      "sha256": "e11119609e1c564bb757bf46c45d6a9b789289ca217d0956d07ef518d038dcc8"
+    },
+    {
+      "path": "scripts/build-widget.sh",
+      "group": "legacy-widget",
+      "bytes": 768,
+      "sha256": "66325dbede7263ca2616d840506209f1478a43e1cea7ad6dccb6312bdf9f9b26"
+    },
+    {
+      "path": "scripts/check-widget-swift.sh",
+      "group": "legacy-widget",
+      "bytes": 403,
+      "sha256": "c1a3e1b33c967fdf8e1ba8f08cdfba5387c32f088e60f662cffebd59cbad2b31"
+    }
+  ]
+}
