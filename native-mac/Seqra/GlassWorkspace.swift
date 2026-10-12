@@ -2,19 +2,16 @@ import AppKit
 import SwiftUI
 
 /// Coordinates belong to the entire application content area, never to a column.
-struct TaskSourceFrames: PreferenceKey {
-    static let defaultValue: [UUID: CGRect] = [:]
-    static func reduce(value: inout [UUID: CGRect], nextValue: () -> [UUID: CGRect]) {
+struct TaskSourceAnchors: PreferenceKey {
+    static let defaultValue: [UUID: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [UUID: Anchor<CGRect>], nextValue: () -> [UUID: Anchor<CGRect>]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
 }
 
 extension View {
     func taskPresentationSource(_ id: UUID) -> some View {
-        background(GeometryReader { proxy in
-            Color.clear.preference(key: TaskSourceFrames.self,
-                                   value: [id: proxy.frame(in: .named("glass-window"))])
-        })
+        anchorPreference(key: TaskSourceAnchors.self, value: .bounds) { [id: $0] }
     }
     func glassSurface(radius: CGFloat = 24) -> some View {
         background {
@@ -136,7 +133,6 @@ private struct CardFace: AnimatableModifier {
 struct GlassTaskPresentation: ViewModifier {
     @EnvironmentObject private var appState: AppState
     @EnvironmentObject private var store: PlannerStore
-    @State private var frames: [UUID: CGRect] = [:]
     @State private var presented: PlannerTask?
     @State private var source = CGRect.zero
     @State private var expanded = false
@@ -211,19 +207,24 @@ struct GlassTaskPresentation: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: .glassSheetVisibility)) { notification in
                 withAnimation(.easeOut(duration: 0.16)) { sheetDepth = max(0, sheetDepth + (notification.object as? Int ?? 0)) }
             }
-            .onPreferenceChange(TaskSourceFrames.self) { frames = $0 }
-            .onChange(of: appState.selectedTask?.id, initial: true) { _, id in
-                if let id, let task = store.tasks.first(where: { $0.id == id }) {
-                    closing = false
-                    presented = task
-                    source = frames[id] ?? CGRect(x: proxy.size.width / 2 - 240, y: proxy.size.height / 2 - 108, width: 480, height: 216)
-                    expanded = false; turn = 0
-                    DispatchQueue.main.async {
-                        withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .spring(duration: 0.42, bounce: 0.04)) {
-                            expanded = true; turn = 180
-                        }
+            // Resolve just the selected bounds when opening. Anchors follow layout,
+            // panning and scaling without publishing every card's CGRect into State.
+            .overlayPreferenceValue(TaskSourceAnchors.self) { anchors in
+                Color.clear
+                    .allowsHitTesting(false)
+                    .onChange(of: appState.selectedTask?.id, initial: true) { _, id in
+                        if let id, let task = store.tasks.first(where: { $0.id == id }) {
+                            closing = false
+                            presented = task
+                            source = anchors[id].map { proxy[$0] } ?? CGRect(x: proxy.size.width / 2 - 240, y: proxy.size.height / 2 - 108, width: 480, height: 216)
+                            expanded = false; turn = 0
+                            DispatchQueue.main.async {
+                                withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .spring(duration: 0.42, bounce: 0.04)) {
+                                    expanded = true; turn = 180
+                                }
+                            }
+                        } else { close() }
                     }
-                } else { close() }
             }
             .onChange(of: store.tasks) { _, tasks in
                 if let presented, !tasks.contains(where: { $0.id == presented.id && !$0.isDeleted }) { close() }
