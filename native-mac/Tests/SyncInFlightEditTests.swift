@@ -33,6 +33,10 @@ final class SyncInFlightEditTests: XCTestCase {
     }
 
     func testSpaceAndModuleRenameDuringPushSurvivePullAndRestart() async throws {
+        if let phase = ProcessInfo.processInfo.environment["SEQRA_SYNC_RESTART_PHASE"] {
+            try verifyWorkspacePendingAcrossProcesses(phase: phase)
+            return
+        }
         let workspace = try TestWorkspace()
         defer { workspace.cleanUp() }
         let repository = try SQLitePlannerRepository(database: workspace.database)
@@ -135,6 +139,53 @@ final class SyncInFlightEditTests: XCTestCase {
             onBatchAccepted: { receipt in try store.applySyncPushResult(receipt, sent: retrySent) })
         XCTAssertTrue(try repository.loadTasks().allSatisfy { $0.version == 2 && $0.syncStatus == .synced })
         print("PASS HTTP batch 1 persisted before batch 2 failed; retry sent exactly the 2 unacknowledged tasks and retained all 3 rows")
+    }
+
+    private func verifyWorkspacePendingAcrossProcesses(phase: String) throws {
+        let isolation = try TestWorkspace()
+        defer { isolation.cleanUp() }
+        let base = try XCTUnwrap(ProcessInfo.processInfo.environment["SEQRA_DATA_DIR"])
+        let database = SQLiteDatabase(databaseURL: URL(fileURLWithPath: base).appendingPathComponent("inflight-restart.sqlite"))
+        let repository = try SQLitePlannerRepository(database: database)
+        defer {
+            do { try database.close() }
+            catch { XCTFail("Restart database close failed: \(error)") }
+        }
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "seqra.inflight.process-restart"))
+        let spaceID = try XCTUnwrap(UUID(uuidString: "00000000-0000-0000-0000-000000000001"))
+        let moduleID = try XCTUnwrap(UUID(uuidString: "00000000-0000-0000-0000-000000000002"))
+        let now = Date()
+        var space = ProjectRecord(id: spaceID, name: "Sent space", description: nil, createdAt: now, updatedAt: now, deletedAt: nil)
+        var module = SpaceModuleRecord(id: moduleID, spaceID: spaceID, name: "Sent module", sortOrder: 1,
+                                      createdAt: now, updatedAt: now, deletedAt: nil)
+        if phase == "write" {
+            defaults.removePersistentDomain(forName: "seqra.inflight.process-restart")
+            try repository.saveWorkspaceChanges(spaces: [space], spaceModules: [module], tasks: [])
+            let store = PlannerStore(repository: repository, writeFailureReporter: { XCTFail($0) }, statusPreferences: defaults)
+            let sent = WorkspacePushSnapshot(tasks: [], spaces: store.spaces, spaceModules: store.spaceModules)
+            store.renameSpace(spaceID, name: "Unsent space rename")
+            store.renameSpaceModule(moduleID, name: "Unsent module rename")
+            try store.applySyncPushResult(SyncPushResultDTO(accepted: [], rejected: [],
+                spaceAccepted: [.init(id: spaceID.uuidString, version: 2)],
+                moduleAccepted: [.init(id: moduleID.uuidString, version: 2)]), sent: sent)
+            XCTAssertTrue(defaults.synchronize(), "Flush fixture preferences before terminating this test process")
+            print("PASS restart writer pid=\(ProcessInfo.processInfo.processIdentifier) persisted pending Space/Module IDs and version 2 content")
+        } else {
+            XCTAssertEqual(phase, "read")
+            let store = PlannerStore(repository: repository, writeFailureReporter: { XCTFail($0) }, statusPreferences: defaults)
+            XCTAssertTrue(store.hasPendingSpaceSync(spaceID))
+            XCTAssertTrue(store.hasPendingModuleSync(moduleID))
+            space.version = 2
+            space.updatedAt = now.addingTimeInterval(60)
+            module.version = 2
+            module.updatedAt = space.updatedAt
+            store.mergeRemoteWorkspace(spaces: [space], spaceModules: [module])
+            XCTAssertEqual(try repository.loadSpaces().first?.name, "Unsent space rename")
+            XCTAssertEqual(try repository.loadSpaceModules(spaceID: spaceID).first?.name, "Unsent module rename")
+            XCTAssertEqual(store.spaces.first?.version, 2)
+            XCTAssertEqual(store.spaceModules.first?.version, 2)
+            print("PASS restart reader pid=\(ProcessInfo.processInfo.processIdentifier) reloaded pending IDs from disk, preserved both names against a later remote timestamp, and retained version 2 for retry")
+        }
     }
 
     private func acceptedResponse(_ task: PlannerTask) throws -> Data {
