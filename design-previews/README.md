@@ -29,8 +29,10 @@
 
 [Mac 当前版本](../README.md) · [iOS 当前版本](https://github.com/pan1473011525-hue/seqra-ios) · [历史验收资料索引](../docs/verification/README.md)
 
-## 仅保留在本地的内容
+## 清理与本地保留资料
 
-`.gitignore` 精确列出本次未入库的文件：重复交付 ZIP、导入前/调整中快照、API 响应、联网保存与修补脚本、Python 缓存及原始交付校验清单。文件未删除；正式 `.penpot`、图片和最终原生对象均保留。历史 revision-1 的 ZIP 含额外旧 PNG，仍本地保留；对应 `.penpot` 已入库，可重新导出。
+2026-10-12 已按清单移除重复交付 ZIP、导入前/调整中快照、API 响应、联网保存与修补脚本和 Python 缓存。正式 `.penpot`、图片、离线生成器与最终原生对象均保留。
 
-Penpot `localhost` 链接和本机部署说明仅用于原制作环境；其他电脑请导入源文件，不依赖这些本地地址。
+历史 revision-1 的 ZIP 含独有旧 PNG，继续本地保留；5 份原始交付校验清单和两张设计包回导验收截图也保留。精确忽略规则继续生效，防止会话中间文件再次误入库。
+
+[清理记录](../docs/verification/Workspace-Cleanup-2026-10-12/README.md)列出执行范围和保护校验结果。Penpot `localhost` 链接和本机部署说明仅用于原制作环境；其他电脑请导入源文件，不依赖这些本地地址。

@@ -1,5 +1,5 @@
-2a84d0023c4f339b9c08afdcfc7244eaca08f5e5dc97880923de0e0bc1a9a7e6  design-previews/.gitignore
-de4df70400062741e8e06dff91b63a9fa54a0576c6eb3223c4b04b7da764bf38  design-previews/README.md
+35c4be1575ecdccc437f5f1589ee80f8584bac2a79617d5164cf977d0f5a43bc  design-previews/.gitignore
+0e8bd18435b28d8828b35af9d3df13d13da004e420e228758676c89f124ebabd  design-previews/README.md
 fdfa167130b2d8f463ccd7064030f087fec279873399cc7dca87cef73ef37608  design-previews/seqra-glass-redesign-2026-09-27/01-rice-paper-today.png
 e8768e914be9093a56f52aa596d8ce4724bd131fd17b3170c90225138d549332  design-previews/seqra-glass-redesign-2026-09-27/02-night-blue-task-detail.png
 2df6b428f2ef5f174e3e981db0716bca8fe28339c654f3c5aef6cac2404542f5  design-previews/seqra-glass-redesign-2026-09-27/03-v2-card-front.png
@@ -24,8 +24,8 @@ cd9d10b47dc815bb527ec6c817111cf0904103fbd08104b7b567bf1591ac3b38  design-preview
 fb38fd239c2211a11e670e93975b84127b8e8a687852f2f62b0f495876a108a9  design-previews/seqra-glass-redesign-2026-09-27/penpot/05-specs.js
 1e0902c36ede39b5e4d5d1d953ec9418cca57f3d61052af0511b3c12208d9c39  design-previews/seqra-glass-redesign-2026-09-27/penpot/06-verify.js
 2de9518bfd25999cb014603271a2342395aea7171665209b6870b9f38da9e2e0  design-previews/seqra-glass-redesign-2026-09-27/penpot/INTERACTION-SPEC.md
-0c38631d08964c659fc47085729c894195f402eda80114a8ad0a13e603084e71  design-previews/seqra-glass-redesign-2026-09-27/penpot/README.md
-0720a983516e1ba130d8c1c312f7c8b2566248ce4c3e724c92f19e6e3bd5b32c  design-previews/seqra-glass-redesign-2026-09-27/penpot/SHA256SUMS
+c44de8b2b016f540228fc0026d35a03542ddf9f51d3df02132c30c93f52c7585  design-previews/seqra-glass-redesign-2026-09-27/penpot/README.md
+178194a74872b8896c9fc48867e034c4056a41e3c1e832bbf06b102612530db8  design-previews/seqra-glass-redesign-2026-09-27/penpot/SHA256SUMS
 d4e5b6c5d2d52eeff076afaab865182f6e1a1bff12e308c95059d535ce914d18  design-previews/seqra-glass-redesign-2026-09-27/penpot/Seqra-Mac-Glass-UI.penpot
 0cbd420ea84c9e0404aff2489b0b1506e33a40dbf0537ab1433c6b7cf401c9af  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/00-kit.js
 5d75ea97bae978c75c3d3af3502345a05bcf63b7ffcf2258f7e44c6fec96872b  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/01-routes.js
@@ -75,8 +75,8 @@ da3b5a9fe1df1c74f3aab404ca94e91e532af620e1ec8f282266436953a4925e  design-preview
 682bb054acb75e446c8ee158189fcafcd78cee36db82a39917953fab8c88f333  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/39-edit-note.png
 d4ce601c2442609485fa7394a6276b6753938ecfede3018487e108809fbe38c4  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/40-canvas-reference.png
 ba0a910cbfd8ff8f42b603e6c3dd837b5a3cfcd10fb8f8d44fda8d482ba8b423  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/41-coverage.png
-f8eca22b0df2f4047c50ab7899e570486bd1b8d00880b686714b4c0f0f71f4e1  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/README.md
-58670a36a734264146d3bc417589fbcb3acb3b08d46025a1706c4310d4585ad2  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/SHA256SUMS
+200f3291add1150573818c7e75f7ee08206c04d194638b1b269e61733e817c25  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/README.md
+e1ba1090fcc01b2888ca7094834083545d53cfb40ad97db04f19988103ab4a49  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/SHA256SUMS
 bc26094a0e8906c9aea51a58f25e66c5d4f3bb6cd5210f1ba8370eada308ce40  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/Seqra-Mac-Glass-UI-全套.penpot
 8942bd021f326ac0aeecae0201076be57e1975ebe64639a7f267a506b6414e99  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/boards.json
 9a568e933e436d851089732941a14ca341cd04724fd85dca6e16c05f1c9f0ed1  design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/canvas-media.json
@@ -97,8 +97,8 @@ b2f51ce58291e3f2b0f63219fdbcdd7551c41182bd8ae7af6006085b84d6f6f6  design-preview
 6129dbb414b9ccdcd6c8c6fea050ec4e1e792545a9049c8cd526e064149529bc  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/05-specifications.png
 05599bf21cf91a57e15c96fc79fcac4ae4a52937f466aef0860bff2f7bf99809  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/06-states.png
 c09495568b2f24e23af7e467e81dfaa443572e1d7f2c10869e5055643c92f1b4  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/06-verify.js
-42df0c7e6d61aaf95b3f8d775df9230b8b6b0766e075d2f7f88667223eef6e31  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/README.md
-54aa548507834e84480d9012f5018125878b1af9bbbb5ecc725fe5182a7da8cf  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/SHA256SUMS
+335f3d5bd83d1a7bf5d1c27900afc10f93026ee8fe937514c9a6629ef07aff28  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/README.md
+18fc61cb76670f1c8e437dc30e8d5152490999383e390f24d90a3e4a127848db  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/SHA256SUMS
 5fd5336fec4ddb0ba0d3bbe04acf1a8a0a6799f63451987f742f54044311b03f  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/Seqra-Mac-Glass-UI.penpot
 f66424fe59a3d146341e83910a22348af258e029b6ade8b65d7e0b3dbc44b6cd  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/library-lineheight-verification.json
 d35e91fd84f15ec0f6e48f97d85238003b7fed8abe523e7164a0b231aa663352  design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/verification.json
@@ -108,7 +108,7 @@ e1e0b2847c8a3e62946580bde0a8cd5921c5b9b33b01bdd881d812ac18ca8d24  design-preview
 7be8576b5722b2505791107d2b1ff1bd4d30245b6a94fec40fd98958ee196975  design-previews/seqra-glass-redesign-2026-09-27/v2-notes-and-prompts.md
 4101db92e5746cbeff1d663861898da3dae671e3f5d7cfb3da0b59f4d8b8a5f9  design-previews/seqra-glass-redesign-2026-09-27/v3-centered-card.md
 3ecb660f8aced8e833d0970d3e9cd963bfab044da619310e5c191343c79780c3  design-previews/seqra-glass-redesign-2026-09-27/v4-current-navigation-and-focus.md
-2cafbb555e3a5f516d7f83e6ac842c9aebc58ff1f8821607992beebd489069e7  design-previews/seqra-ios-editor-review-2026-09-28/README.md
+22aadfc2a62f08a1d117df056212cda05c4ed030b5cb3162ec88ff6aa1c72641  design-previews/seqra-ios-editor-review-2026-09-28/README.md
 1506ef1e7b1c55ef78ed42c1c23dce3418af9c8b4d73524f3ebf6c1057feb3cb  design-previews/seqra-ios-editor-review-2026-09-28/boards.json
 c7a6b1e9163395377dac4e65d6d1d5912d71a24671152e873bb75be85b420065  design-previews/seqra-ios-editor-review-2026-09-28/build_editor.py
 835c6bdda5e27a0460f678bc4f38b91bb6fb1edb99bfa23c1e3e3f13f18f25c1  design-previews/seqra-ios-editor-review-2026-09-28/dark-editor-date.png
@@ -120,7 +120,7 @@ e305dbb80d0f5748055103b71f159797598436244907d459ac309cb442794adf  design-preview
 cd7f043c769823230992e710096ed70f73dcab9f8dc91679760e247ad567796d  design-previews/seqra-ios-editor-review-2026-09-28/native-objects.json
 92c1f771f0a02aa44e23d8153e837f7238913df8a0ef27029e0280078a16beca  design-previews/seqra-ios-editor-review-2026-09-28/penpot-file.json
 34ae9edf43ef9c52394dbda81a99e3e1fb55d33bafac374164c09a3e08cbb24c  design-previews/seqra-ios-editor-review-2026-09-28/priority.png
-630659d8c2d22989444b2fc2fcbc2657330062e86e3df8a7faabdcd8edd44ab3  design-previews/seqra-ios-glass-2026-09-28/README.md
+aa66c1ac74abe0dd6cb26b070423c47114edb7037c92d8b9c7a7802fc0c1147e  design-previews/seqra-ios-glass-2026-09-28/README.md
 a27d541bf2f11c40be70c2086e55d05f9c6df1111153a5dd071e6d1669e6b959  design-previews/seqra-ios-glass-2026-09-28/SHA256SUMS
 fdbec7350d44308329ee29543cc94bf6fcd02d8270eb29a96aaf76adfd4abca5  design-previews/seqra-ios-glass-2026-09-28/Seqra-iOS-双端一致设计.penpot
 62d6e7078d1073ceaaea220edf0160d65c3407689feb7f0eb8cefee3b2cf5937  design-previews/seqra-ios-glass-2026-09-28/appearance.png
@@ -178,7 +178,7 @@ ffd3343b0f9a7caad27e63320a162340377d04eeb128ec213536352634802cf5  design-preview
 1833256733b099be9fe24b96bcdff6993cbc88a9adc64e36526f53c34fa41b69  design-previews/seqra-ios-glass-2026-09-28/penpot-file.json
 d7e687b3af3806b26975828e376b138b05f449999e87ae9fd03022e4be87a353  design-previews/seqra-ios-glass-2026-09-28/quarter.png
 86af1278557df3a006b9e3b30bbde75ba2c02f9390f8593587624a5f0ef72473  design-previews/seqra-ios-glass-2026-09-28/quarter.svg
-b0f25f24d15ffc467de04384e77ab106a79d8c8c3f227fd7624ee064c8b5c6de  design-previews/seqra-ios-glass-2026-09-28/revision-1/README.md
+807fd617344ae12732f234059cf87ef075e3e6a4a9d47581d84c15f8a63b7d7c  design-previews/seqra-ios-glass-2026-09-28/revision-1/README.md
 bd60787b06a51f4cadbee827bde61d28b38d4689e3eee98a380324d9081bdfe4  design-previews/seqra-ios-glass-2026-09-28/revision-1/SHA256SUMS
 401d29e3d1fb4e1e6658d1e7b27c0afd9b60fb127ca37e694c090f86e39d23bf  design-previews/seqra-ios-glass-2026-09-28/revision-1/Seqra-iOS-双端一致设计.penpot
 9589665aeb80a19d8e6283ae63b068bc32f222476cfc0ec43c8ebd3e679e8b58  design-previews/seqra-ios-glass-2026-09-28/revision-1/boards.json
@@ -207,7 +207,7 @@ a115b7a513eaa18fe4c1dda2992d6866b1e37a24d6ee3c0381e191e3ef796dcf  design-preview
 a5f13b40c4782848c0682e82f78516066b8f2ffd541801be88b1ff41ce8fdbed  design-previews/seqra-ios-glass-2026-09-28/trash.png
 96e7839d7245d6a7f2f5a1ef7ca6830282d470c360a68abcd9c2288657827154  design-previews/seqra-ios-glass-2026-09-28/trash.svg
 e40dca628bc318f4e21ded9a3b10168bdcb0746d5c571e65a459c34ca1b25d0a  design-previews/seqra-ios-glass-2026-09-28/verification.json
-dffa4fbf5e1a85ef16729cdcb1fef2a78447601a4ed750c82bd0959ebb53cf58  design-previews/seqra-ios-review-2026-09-28/README.md
+1cca1e871801289efc6cc700c6eb834a332ad72fe7f7aa52ad6b083d65f0fb6e  design-previews/seqra-ios-review-2026-09-28/README.md
 8731b4863a6c16e8c178066b7d1fbe3a9baa6d46a9ac073994109d8613a92823  design-previews/seqra-ios-review-2026-09-28/boards.json
 c1cd918582225b6f9ea225d3af107343f0126a059a855a3fc939151eaba7b58d  design-previews/seqra-ios-review-2026-09-28/build_review.py
 c84f7c4d07968a3b5b3b8e4a46bc031432124d5b961b558ba17be44d73b6a95f  design-previews/seqra-ios-review-2026-09-28/dark-date.png
@@ -228,7 +228,7 @@ bb687f36242636523adeb3dd4ca6a7f3e6c215eb24a363c9cb1bad2525ba444c  design-preview
 dba16ab16dd67338fdde9344aa19a00fd450236a11a7d8dd3cdf87b5c6a52152  design-previews/seqra-ios-review-2026-09-28/review-spec.png
 c1645967da2e63f0c3bcbf38263660fdc32f10e793ad30042be0e4121d0f4783  design-previews/seqra-ios-review-2026-09-28/sync.png
 40c873fb177adf592e492c8ffa028f301108ce1f76cbd9e8b475b42f0de5e95a  design-previews/seqra-ios-review-2026-09-28/synced.png
-11631c8000d1346f448619248c793404be995e989710ebca9e70cbf45e153381  design-previews/seqra-ios-sync-review-2026-09-28/README.md
+f667bad8fee18834f0982efb0505e5c07583fb37d998bba84dc667cf2b9ffebd  design-previews/seqra-ios-sync-review-2026-09-28/README.md
 f4afb83cfc7f4912da951c29cc46f3d693bc88a40054c22930ff6d42af445b01  design-previews/seqra-ios-sync-review-2026-09-28/boards.json
 b6b69200f1042bb5d7df3be86fb2de2dfa46bfc64c26aee3608d92939db8155d  design-previews/seqra-ios-sync-review-2026-09-28/build_sync.py
 3330fd5bf56cac29365dfe05651e91876d0969dc5d22e4cdc8a6f991f6b5c347  design-previews/seqra-ios-sync-review-2026-09-28/conflicts.png

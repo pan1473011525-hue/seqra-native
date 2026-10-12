@@ -1,0 +1,370 @@
+{
+  "date": "2026-10-12",
+  "scope": "Previously ignored duplicate and intermediate artifacts only",
+  "deleted": [
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/Seqra-Mac-Glass-UI-最终交付.zip",
+      "reason": "local delivery ZIP; editable sources and previews retained",
+      "bytes": 3054340,
+      "sha256": "c988e361341e7eb5faef061649cfa8a57bc3ac3f25aeea876c23b9cc5f7134ac"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/backup.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2035,
+      "sha256": "16f6373af0fa18aea8e125ab7bc4a21f2622697304b03563d2372d818cccc648"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/design-data-backup.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 3819752,
+      "sha256": "c1f4e29de0e3938b29b31f8e36f09ee44485e779a72120c58290c922352b3c03"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/Seqra-Mac-全套设计交付.zip",
+      "reason": "local delivery ZIP; editable sources and previews retained",
+      "bytes": 26614476,
+      "sha256": "28adf086ac29ccd730f12dc10f805e4e661f09db2e86410a8a80eeaeae76b089"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/__pycache__/export-api.cpython-314.pyc",
+      "reason": "Python cache",
+      "bytes": 4282,
+      "sha256": "9159dde821ec241a74af93754d24f9f118a43e94441616f1f50071bf03c11d0b"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/backup-final.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1823,
+      "sha256": "41f7c78bebde3fb81930a7a79e58db30a4ecdfd06cb18c92ac4ae297a4869874"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/before-complete-page.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 19142432,
+      "sha256": "54884a14c29af97482a9c399c7975c575db11303372e206a966acd966cf927fd"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/commit-native.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1601,
+      "sha256": "fc826e2fd4081591692ff0d44804eeb246cfc8bc7292c891bb3c688c77709517"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/complete-native.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 18308,
+      "sha256": "528bfed19e52096783e1664354b43a9e78eea6f1e72e306f9bd5756bf04d2237"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/design-data-backup.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 23207911,
+      "sha256": "977de52f9abf134b9f3cb2c756f5f3a191c7346f092f122600189d8e6221ce64"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/export-all.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1500,
+      "sha256": "b6ae6d9559b712276953c7a751179ae9807f0405e13a647ffe6afcb031d57775"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/export-api.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1563,
+      "sha256": "0452a80df611d8ab15d76c5b178eca51211935c4a81e31d60ec5d8c6acfdbc16"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/export-cycle.json",
+      "reason": "local API response",
+      "bytes": 268,
+      "sha256": "101ec8883a6f4f10a7bfc518a54480b0fa95b6ab6ecbb28cc549851c18bcba4a"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/export-individual.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 952,
+      "sha256": "5807d8fe727ea1620066466b4cc41a6d129d2f367aa667ad0b97fb3ff42ff9d9"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/finalize-api.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2578,
+      "sha256": "2ee35ace612e42f39e9a42e2f30197985b23e487fe746cb692c2b02a484042e0"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/native-export-response.txt",
+      "reason": "local API response",
+      "bytes": 13915,
+      "sha256": "e0aa43cae061ea023edba9a42c7f37bcb373d07d559733fb55910e0c48bc0a08"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/native-suite.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 4886,
+      "sha256": "a926632cec573bb8ac69ec2ac37344412447ae570eb406a76fa49b35342a8bef"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/native-text-test.png",
+      "reason": "temporary import checks; final exported boards retained",
+      "bytes": 13716,
+      "sha256": "41324d2534bd136fbc9cca9ea10f17a5bdd33a7624be23351496e020f4bae35c"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/package.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 6676,
+      "sha256": "5c454be9e3d5120ba88ebdd2f94c5b2a710df5581bcdf5cdf4c1e6d5b623832e"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/qa-fixes.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1724,
+      "sha256": "ef0968eec10298d2e98023994885f4d7b366ceeb4b2de7dd855fdc83de185321"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/restore-clean-file.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 3307,
+      "sha256": "bed01a86d4cf01f4285c9fabc4c9915ce720ce605de2949c1009271934fa86bb"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/restore-response.txt",
+      "reason": "local API response",
+      "bytes": 11267,
+      "sha256": "11999fd0eae2373d7d819a715e8b78a2cc5adc9d3f66bfdbf4875f1b129d66c7"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/restore-source.penpot",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 9504624,
+      "sha256": "eeb50fa471a3cc29cc0cd23192cd398d0c77879fdcc06528450d2e269bfd295c"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/upload-reference.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1383,
+      "sha256": "ca99b737022f6d2a7d58b1ca7609e1d6e75aaf3ab1281914d0a52da34f96d026"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/全套界面-PNG.zip",
+      "reason": "local delivery ZIP; editable sources and previews retained",
+      "bytes": 8100052,
+      "sha256": "6b4450f74ea3f1af0201f60e43ef5173a171c2e1b7ba3b6b0af430fb4b3123a0"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/native-export-response.txt",
+      "reason": "local API response",
+      "bytes": 12644,
+      "sha256": "110c43018deec8e0b09a4bd4423783f421af7f3ab332657917b46c87b3994c8b"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/Seqra-Mac-Glass-UI-第二轮细化.zip",
+      "reason": "local delivery ZIP; editable sources and previews retained",
+      "bytes": 5251477,
+      "sha256": "f206e782e5ccbfa83f7cc313f59b0805f0ff312ed968e15ae0af9109bf595a37"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/before-library-repair.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 1940012,
+      "sha256": "987de3ca1a6a53681edfa79b52537609488b8e7dce0dc1e2016806cd5cdcfeae"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/before-revision.penpot",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 2435834,
+      "sha256": "d4e5b6c5d2d52eeff076afaab865182f6e1a1bff12e308c95059d535ce914d18"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/design-data-backup.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4135842,
+      "sha256": "86ee841700ad909d5bcd028e55f48d858a219abbe749b803d3a2c5e5ecdad389"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/native-export-response.txt",
+      "reason": "local API response",
+      "bytes": 13449,
+      "sha256": "00074ec655ba1d1f0d845e89c4cefb264a59b4aec828402c8686bffed99ec80a"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/repair-library-lineheight.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1924,
+      "sha256": "82496526670faa843351053908f9471a04809c24e7445bf63a75775d57349977"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/run.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 1570,
+      "sha256": "9dcc47efb9aab5405305aab81b91c663fff4fabe8bdcf3da0d37efd02acdf814"
+    },
+    {
+      "path": "design-previews/seqra-ios-editor-review-2026-09-28/live-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 6001281,
+      "sha256": "c6a82239cac6793a1cf61f298545ff561b81b3e7a8e782fbb41b59b6d0703f78"
+    },
+    {
+      "path": "design-previews/seqra-ios-editor-review-2026-09-28/refine_calendar.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2498,
+      "sha256": "7c7a224e0183148d7e8d34e18e34d8e2a000e3c896ab5855cce8a008c11355a4"
+    },
+    {
+      "path": "design-previews/seqra-ios-editor-review-2026-09-28/save_editor.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2687,
+      "sha256": "22b7a45c5b3e626758bdcf508183cf500d80b3f272cbbd8c1a19814e13fa18b3"
+    },
+    {
+      "path": "design-previews/seqra-ios-editor-review-2026-09-28/saved-review.json",
+      "reason": "superseded by final four-page iOS snapshot",
+      "bytes": 7288335,
+      "sha256": "038759444fce399bff0a22458ee5d72be49bb4b4246711130aae677f82f49684"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/Seqra-iOS-界面PNG.zip",
+      "reason": "local delivery ZIP; editable sources and previews retained",
+      "bytes": 1918293,
+      "sha256": "ab2dd0f0e69b12786a3a4dca53a2e0ebaaeb15f8a2ec9f8c3a552944a3efc7de"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/date-alignment-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4048191,
+      "sha256": "8e6b5e8e4acdbc4af0f2662c2eac27568fbd00062547765f245dfbdde38d247f"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/date-alignment-pass1.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4048965,
+      "sha256": "7df33306a975c4f84f6b77d60323dd965baae60444e1cd0ada3bef8794d2bce5"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/export_delivery.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2420,
+      "sha256": "d06e07c8a95848afa2db8b60b5d30e1f9b08a9886dd1301f8d2a3dcd21f38425"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/revision-1-live-backup.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4094278,
+      "sha256": "ef2c91fecac2c1c28a6d4f1ee8a80a48408f7e8430e1f401879df2b829359e6d"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/save_penpot.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 3091,
+      "sha256": "daaf480dcfd53d5c77125b671da70f74225cab5f5eefbef9d60e6645b1241348"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/saved-design.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4049973,
+      "sha256": "1435e395fbac25378da5458f5f19f5ddedd32cdb9d7478254695e5105d87a5dd"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/add_note_review.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 3999,
+      "sha256": "a744151b314cdb567a081971ca72c705dcc034217faade449c8b698d8ff74771"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/balance_detail.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2780,
+      "sha256": "d5f0715de18a4a4036b9ea68c0f10e307fe00b79f040e60ccfe199a9fa6641d3"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/detail-balance-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 5594925,
+      "sha256": "193570a059ac75d3ffad03d8cee70a7be16ab5c4d03d395d0bb148edca49b510"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/live-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 4048965,
+      "sha256": "7397f69265aaa36f2a3caf2b6f898559d54395943a7b18d6c5312fdd63cd9378"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/note-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 5635244,
+      "sha256": "4b2d54335e57522b86449d8cd50b9455e61b75929af353552e6527de5c5159ef"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/save_review.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 2511,
+      "sha256": "ad001eccd0c8e732dc0a9f6cadb348df3b8c7555f86db944e63954e206344800"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/saved-review.json",
+      "reason": "superseded by final four-page iOS snapshot",
+      "bytes": 5961191,
+      "sha256": "56d3545d2652beb10e36102aca91c17e396a96758c0266c0366d428a314bf617"
+    },
+    {
+      "path": "design-previews/seqra-ios-sync-review-2026-09-28/live-before.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 8709961,
+      "sha256": "ecdba2e425c2f40aafc9f7b743ac154e8eec7ae331f284a5921df01ad2a4fbab"
+    },
+    {
+      "path": "design-previews/seqra-ios-sync-review-2026-09-28/live-inspected.json",
+      "reason": "intermediate snapshot; final sources retained",
+      "bytes": 8695179,
+      "sha256": "0a6f2ce7532bcb9297b294b7faba35b417ddc91512af2af2bb303fde49e8190c"
+    },
+    {
+      "path": "design-previews/seqra-ios-sync-review-2026-09-28/save_sync.py",
+      "reason": "historical local Penpot session tooling",
+      "bytes": 3428,
+      "sha256": "592054b5755ed3a2340048f2bffb5a582e240a547b8e710e4d1c941fa8f44f37"
+    },
+    {
+      "path": "docs/verification/Seqra-iOS-AI-2026-09-26/Seqra-iOS-AI-截图.zip",
+      "reason": "duplicate screenshot ZIP",
+      "bytes": 1174724,
+      "sha256": "7fc3d17c24f3501ea5bd945ecdc07a0f135605d76cb47ca9c6e8b0472085fadc"
+    },
+    {
+      "path": "docs/verification/Seqra-iOS-Unified-2026-09-26/Seqra-iOS-界面截图.zip",
+      "reason": "duplicate screenshot ZIP",
+      "bytes": 6093282,
+      "sha256": "bcc17be3ed9c270d7eca445c153f2b27fcacf6a68496f638b3c291a4996f454f"
+    }
+  ],
+  "retained_local_only": [
+    "design-previews/seqra-ios-glass-2026-09-28/revision-1/Seqra-iOS-界面PNG.zip",
+    "docs/verification/Seqra-2.4.1-2026-09-05/mac-debug-build.log",
+    "docs/verification/Seqra-2.4.1-2026-09-05/mac-release-package.log",
+    "docs/verification/Seqra-2.4.2-2026-09-06/mac-debug-build.log",
+    "docs/verification/Seqra-2.4.2-2026-09-06/mac-release-package.log",
+    "docs/verification/Seqra-2.4.3-2026-09-06/mac-debug-build.log",
+    "docs/verification/Seqra-2.4.3-2026-09-06/mac-release-package.log",
+    "docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-device.log",
+    "docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-install.json",
+    "docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-launch.json",
+    "docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-delivery.log",
+    "docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-install.json",
+    "docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-launch.json",
+    "design-previews/seqra-glass-redesign-2026-09-27/penpot/SHA256SUMS.local-delivery",
+    "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/SHA256SUMS.local-delivery",
+    "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/SHA256SUMS.local-delivery",
+    "design-previews/seqra-ios-glass-2026-09-28/SHA256SUMS.local-delivery",
+    "design-previews/seqra-ios-glass-2026-09-28/revision-1/SHA256SUMS.local-delivery",
+    "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/reimport-canvas.png",
+    "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/reimport-detail.png"
+  ],
+  "validation": {
+    "protected_files_before_documentation_update": 1429,
+    "protected_hash_mismatches": 0,
+    "formal_package_files": 83,
+    "logical_bytes_removed": 184714324
+  }
+}
