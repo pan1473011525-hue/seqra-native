@@ -16,7 +16,7 @@ struct CyclePage: View {
     @State private var trashTarget: PlannerTask?
     private var derived: DerivedCycle { appState.currentDerivedCycle }
     private var calendar: Calendar { Calendar.planner }
-    private var today: Date { Date().startOfDay }
+    private var today: Date { appState.realTodayDate }
 
     /// 当前范围内的执行任务（未删除、非子任务、与范围任意重叠）。
     private var rangeTasks: [PlannerTask] {

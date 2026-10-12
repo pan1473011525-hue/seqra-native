@@ -122,7 +122,7 @@ struct TodayPage: View {
     }
 
     private var isViewingToday: Bool {
-        appState.todayDate == Date().startOfDay
+        appState.todayDate == appState.realTodayDate
     }
 
     /// 统一周期导航中的日期信息；当前日用强调色表达，不再重复出现“今天”字样。
@@ -298,10 +298,11 @@ struct TodayPage: View {
         return "\(monthDay(task.start))–\(monthDay(task.end))"
     }
 
+    /// 以当前查看日期计算逾期，避免历史日期标题与实时今天混用。
     /// 逾期红字：仅在确有逾期时返回 "已逾期 n 天"（诚实 UI，不编造工时）。
     private func focusOverdueText(_ task: PlannerTask) -> String? {
         guard task.status != .done else { return nil }
-        let today = Date().startOfDay
+        let today = appState.todayDate
         let endDay = task.end.startOfDay
         guard endDay < today else { return nil }
         let days = Calendar.planner.dateComponents([.day], from: endDay, to: today).day ?? 0
@@ -444,7 +445,7 @@ struct TodayPage: View {
         let rate = current.total > 0 ? Double(current.done) / Double(current.total) : 0
         let bars = normalizedWeekBars
         let weeklyTasks = store.tasks(in: weekDerived.interval)
-        let todayDoneTasks = completedTasks(on: Date().startOfDay)
+        let todayDoneTasks = completedTasks(on: appState.todayDate)
 
         return VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
             Text("本周推进")
@@ -584,7 +585,7 @@ struct TodayPage: View {
 
     /// 今日完成数：done 任务的完成时间（updatedAt）落在今天。
     private var todayDoneCount: Int {
-        completedTasks(on: Date().startOfDay).count
+        completedTasks(on: appState.todayDate).count
     }
 
     private func completedTasks(on day: Date) -> [PlannerTask] {
@@ -593,14 +594,14 @@ struct TodayPage: View {
     }
 
     private func isOverdue(_ task: PlannerTask) -> Bool {
-        task.status != .done && task.end.startOfDay < Date().startOfDay
+        task.status != .done && task.end.startOfDay < appState.todayDate
     }
 
     /// 连续专注卡展示组成当前连续天数的已完成任务，和卡片数字的统计口径一致。
     private var focusStreakTasks: [PlannerTask] {
         guard focusStreak > 0 else { return [] }
         let completed = store.executionTasks().filter { !$0.isDeleted && $0.status == .done }
-        var end = Date().startOfDay
+        var end = appState.todayDate
         if !completed.contains(where: { $0.updatedAt.startOfDay == end }) {
             end = Calendar.planner.date(byAdding: .day, value: -1, to: end) ?? end
         }
@@ -619,7 +620,7 @@ struct TodayPage: View {
                 .map { $0.updatedAt.startOfDay }
         )
         guard !days.isEmpty else { return 0 }
-        var cursor = Date().startOfDay
+        var cursor = appState.todayDate
         if !days.contains(cursor) {
             guard let yesterday = Calendar.planner.date(byAdding: .day, value: -1, to: cursor),
                   days.contains(yesterday) else { return 0 }

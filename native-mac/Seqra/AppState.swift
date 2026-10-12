@@ -141,13 +141,24 @@ final class AppState: ObservableObject {
     }
 
     func goToCurrentCycle() {
-        cycleAnchorDate = Date().startOfDay
+        refreshCalendarDay()
+        cycleAnchorDate = realTodayDate
     }
 
     // MARK: - 今日页日期导航（v2-11 按天隔离）
 
     /// 今日页当前查看的日期（startOfDay）。今日重点按此日期隔离加载。
     @Published var todayDate: Date = Date().startOfDay
+    /// Real day for calendar rollover, distinct from the date being viewed.
+    @Published private(set) var realTodayDate: Date = Date().startOfDay
+
+    func refreshCalendarDay(now: Date = Date()) {
+        let day = now.startOfDay
+        guard day != realTodayDate else { return }
+        realTodayDate = day
+        todayDate = day
+        cycleAnchorDate = day
+    }
 
     /// Every page writes Daily Focus to the date displayed by Today.
     func toggleFocusOnViewedDate(taskID: UUID, store: PlannerStore) {
@@ -165,7 +176,8 @@ final class AppState: ObservableObject {
     }
 
     func goToToday() {
-        todayDate = Date().startOfDay
+        refreshCalendarDay()
+        todayDate = realTodayDate
     }
 
     // 今日重点由 PlannerStore.todayFocusTaskIDs 持有并持久化（P0-4），
