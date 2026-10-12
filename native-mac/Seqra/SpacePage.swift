@@ -322,6 +322,8 @@ struct SpacePage: View {
             if viewMode == .canvas {
                 let snapshot = canvasMetrics(for: space)
                 SpaceCanvasCamera(camera: canvasCamera, spaceID: space.id, metrics: snapshot.metrics,
+                    layoutRevision: CanvasLayoutRevision(tasks: store.canvasTaskLayoutRevision, space: space,
+                        modules: snapshot.modules, showsCompleted: canvasShowsCompleted, dropTarget: canvasDropTargetKey),
                     isInputEnabled: appState.selectedTask == nil,
                     header: { scale, center in detailHeader(space: space, scale: scale, onCenter: center) },
                     content: { scale in canvasView(space: space, snapshot: snapshot, scale: scale) })
@@ -652,7 +654,10 @@ struct SpacePage: View {
             .popover(isPresented: branchColorPresented(module), arrowEdge: .trailing) { branchColorPicker(module) }
 
             ForEach(tasks) { task in
-                taskCard(task, scale: scale)
+                SpaceCanvasDeferredCard(id: task.id, measurementKey: CanvasCardMeasurementKey(task: task, scale: scale),
+                    isSelected: appState.selectedTask?.id == task.id) {
+                    taskCard(task, scale: scale)
+                }
             }
 
             addTaskRow(spaceID: space.id, moduleID: module.id, scale: scale)
@@ -692,7 +697,10 @@ struct SpacePage: View {
             }
 
             ForEach(tasks) { task in
-                taskCard(task, scale: scale)
+                SpaceCanvasDeferredCard(id: task.id, measurementKey: CanvasCardMeasurementKey(task: task, scale: scale),
+                    isSelected: appState.selectedTask?.id == task.id) {
+                    taskCard(task, scale: scale)
+                }
             }
 
             addTaskRow(spaceID: space.id, moduleID: nil, scale: scale)
@@ -857,7 +865,6 @@ struct SpacePage: View {
             .animation(SeqraMotion.completion, value: task.status)
         }
         .buttonStyle(PressableButtonStyle(pressedScale: 0.992, pressedOpacity: 0.96))
-        .taskPresentationSource(task.id)
         .draggable(task.id.uuidString)
         .contextMenu { taskContextMenu(task) }
     }
@@ -940,8 +947,8 @@ struct SpacePage: View {
 
     private func listView(space: ProjectRecord) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
-                VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
+            LazyVStack(alignment: .leading, spacing: SeqraTheme.spacing20) {
+                LazyVStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
                     spaceListHeaderRow(space: space)
 
                     let modules = modulesFor(space)
@@ -1007,7 +1014,7 @@ struct SpacePage: View {
         let color = branchColor(module, index: index)
         let tasks = tasksFor(module)
         let done = tasks.filter { $0.status == .done }.count
-        return VStack(alignment: .leading, spacing: 6) {
+        return LazyVStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Circle()
                     .fill(color)
@@ -1061,7 +1068,7 @@ struct SpacePage: View {
 
     /// 未分配分支区（列表视图）。
     private func unassignedListSection(tasks: [PlannerTask]) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
+        LazyVStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Circle()
                     .fill(SeqraTheme.textTertiary)
@@ -1088,7 +1095,7 @@ struct SpacePage: View {
     private var unclassifiedListSection: some View {
         Group {
             if !unclassifiedTasks.isEmpty {
-                VStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
+                LazyVStack(alignment: .leading, spacing: SeqraTheme.spacing8) {
                     Text("暂不分类")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(SeqraTheme.textSecondary)
@@ -1610,6 +1617,7 @@ private struct SpaceCanvasCamera<Header: View, Content: View>: View {
     @ObservedObject var camera: SpaceCanvasScale
     let spaceID: UUID
     let metrics: CanvasMetrics
+    let layoutRevision: CanvasLayoutRevision
     let isInputEnabled: Bool
     @ViewBuilder let header: (Binding<CGFloat>, @escaping () -> Void) -> Header
     @ViewBuilder let content: (CGFloat) -> Content
@@ -1618,7 +1626,7 @@ private struct SpaceCanvasCamera<Header: View, Content: View>: View {
     var body: some View {
         VStack(spacing: 0) {
             header($camera.scale, { centerRequest += 1 })
-            SpaceCanvasViewport(spaceID: spaceID, metrics: metrics, isInputEnabled: isInputEnabled,
+            SpaceCanvasViewport(spaceID: spaceID, metrics: metrics, layoutRevision: layoutRevision, isInputEnabled: isInputEnabled,
                 scale: $camera.scale, centerRequest: centerRequest, content: content(camera.scale))
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -1638,18 +1646,26 @@ private struct SpaceCanvasCamera<Header: View, Content: View>: View {
 private struct SpaceCanvasViewport<Content: View>: View {
     let spaceID: UUID
     let metrics: CanvasMetrics
+    let layoutRevision: CanvasLayoutRevision
     let isInputEnabled: Bool
     @Binding var scale: CGFloat
     let centerRequest: Int
     let content: Content
     @State private var offset = CGSize.zero
+    @State private var visibility = CanvasVisibilityController()
     @State private var scaleAtGestureStart: CGFloat = 1
     @State private var isMagnifying = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.legibilityWeight) private var legibilityWeight
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .topLeading) {
-                content.offset(offset)
+                content
+                    .environment(\.canvasVisibility, visibility)
+                    .coordinateSpace(name: "space-canvas-world")
+                    .onPreferenceChange(CanvasItemGeometries.self) { visibility.update($0) }
+                    .offset(offset)
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
             .clipped()
@@ -1665,7 +1681,13 @@ private struct SpaceCanvasViewport<Content: View>: View {
                 onZoomIn: { scale = min(1.6, scale + 0.1) },
                 onZoomOut: { scale = max(0.5, scale - 0.1) }, onResetZoom: { scale = 1 })
                 .frame(maxWidth: .infinity, maxHeight: .infinity))
-            .onAppear { center(in: proxy.size) }
+            .onAppear { center(in: proxy.size); updateVisibility(in: proxy.size) }
+            .onChange(of: offset) { updateVisibility(in: proxy.size) }
+            .onChange(of: layoutRevision) { visibility.invalidate() }
+            .onChange(of: scale) { visibility.invalidate() }
+            .onChange(of: dynamicTypeSize) { visibility.invalidate() }
+            .onChange(of: legibilityWeight) { visibility.invalidate() }
+            .onChange(of: proxy.size) { updateVisibility(in: proxy.size) }
             .onChange(of: spaceID) {
                 var transaction = Transaction(); transaction.animation = nil
                 withTransaction(transaction) { center(in: proxy.size) }
@@ -1686,9 +1708,180 @@ private struct SpaceCanvasViewport<Content: View>: View {
         .clipped()
     }
 
+    private func updateVisibility(in viewportSize: CGSize) {
+        visibility.setViewport(CGRect(x: -offset.width, y: -offset.height,
+            width: viewportSize.width, height: viewportSize.height))
+    }
+
     private func center(in viewportSize: CGSize) {
         offset = CGSize(width: (viewportSize.width - metrics.contentSize.width * scale) / 2,
             height: (viewportSize.height - metrics.contentSize.height * scale) / 2)
+    }
+}
+
+// Geometry values cross SwiftUI's nonisolated preference reduction; they carry no mutable state.
+private struct CanvasItemGeometry: Equatable, Sendable {
+    let generation: UInt64
+    let frame: CGRect
+    let size: CGSize
+}
+
+private struct CanvasItemGeometries: PreferenceKey {
+    static let defaultValue: [UUID: CanvasItemGeometry] = [:]
+    static func reduce(value: inout [UUID: CanvasItemGeometry], nextValue: () -> [UUID: CanvasItemGeometry]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, next in next })
+    }
+}
+
+private struct CanvasLayoutRevision: Equatable {
+    let tasks: UInt64
+    let spaceID: UUID
+    let description: String?
+    let modules: [String]
+    let showsCompleted: Bool
+    let dropTarget: String?
+    @MainActor init(tasks: UInt64, space: ProjectRecord, modules: [SpaceModuleRecord], showsCompleted: Bool, dropTarget: String?) {
+        self.tasks = tasks; spaceID = space.id; description = space.description
+        self.modules = modules.map { "\($0.id):\($0.name):\($0.sortOrder)" }
+        self.showsCompleted = showsCompleted; self.dropTarget = dropTarget
+    }
+}
+
+@MainActor
+private final class CanvasVisibilityController {
+    private var viewport: CGRect?
+    private var geometry: [UUID: CanvasItemGeometry] = [:]
+    private var observers: [UUID: (CGSize?, Bool, UInt64?) -> Void] = [:]
+    private var generation: UInt64 = 0
+    private var isMeasuring = true
+    private var settleTask: Task<Void, Never>?
+
+    func observe(_ id: UUID, update: @escaping (CGSize?, Bool, UInt64?) -> Void) {
+        settleTask?.cancel()
+        observers[id] = update
+        if !isMeasuring && geometry[id] == nil { invalidate() }
+        refresh(id)
+        scheduleFreezeIfComplete()
+    }
+    func remove(_ id: UUID) {
+        observers.removeValue(forKey: id); geometry.removeValue(forKey: id)
+        if isMeasuring { scheduleFreezeIfComplete() }
+    }
+    func invalidate() {
+        settleTask?.cancel()
+        generation &+= 1
+        isMeasuring = true
+        for id in observers.keys { refresh(id) }
+    }
+    func update(_ values: [UUID: CanvasItemGeometry]) {
+        guard isMeasuring else { return }
+        var changed = false
+        for (id, value) in values where value.generation == generation && geometry[id] != value {
+            geometry[id] = value
+            refresh(id)
+            changed = true
+        }
+        if changed { scheduleFreezeIfComplete() }
+    }
+    func setViewport(_ rect: CGRect) {
+        guard viewport != rect else { return }
+        viewport = rect
+        for id in observers.keys { refresh(id) }
+    }
+    private func scheduleFreezeIfComplete() {
+        settleTask?.cancel()
+        let measured = Set(geometry.filter { $0.value.generation == generation }.keys)
+        guard !observers.isEmpty, measured.isSuperset(of: observers.keys) else { return }
+        let expectedGeneration = generation
+        settleTask = Task { @MainActor [weak self] in
+            // Finish the existing 220 ms layout animation before detaching every measuring view.
+            do { try await Task.sleep(for: .milliseconds(260)) }
+            catch { return } // A newer layout or registration superseded this measurement pass.
+            guard let self, self.generation == expectedGeneration else { return }
+            let measured = Set(self.geometry.filter { $0.value.generation == self.generation }.keys)
+            guard measured.isSuperset(of: self.observers.keys) else { return }
+            self.isMeasuring = false
+            for id in self.observers.keys { self.refresh(id) }
+        }
+    }
+    private func refresh(_ id: UUID) {
+        let item = geometry[id]
+        // Overscan preserves shadows and starts rebuilding a card before it reaches the viewport.
+        let visible = item.map { item in viewport.map { item.frame.intersects($0.insetBy(dx: -160, dy: -160)) } ?? true } ?? true
+        let currentSize = item?.generation == generation ? item?.size : nil
+        observers[id]?(currentSize, visible, isMeasuring ? generation : nil)
+    }
+    deinit { settleTask?.cancel() }
+}
+
+private struct CanvasVisibilityKey: EnvironmentKey {
+    static let defaultValue: CanvasVisibilityController? = nil
+}
+
+private extension EnvironmentValues {
+    var canvasVisibility: CanvasVisibilityController? {
+        get { self[CanvasVisibilityKey.self] }
+        set { self[CanvasVisibilityKey.self] = newValue }
+    }
+}
+
+private struct CanvasCardMeasurementKey: Equatable {
+    let title: String
+    let priority: TaskPriority
+    let status: TaskStatus
+    let end: Date
+    let scale: CGFloat
+    @MainActor init(task: PlannerTask, scale: CGFloat) {
+        title = task.title; priority = task.priority; status = task.status; end = task.end; self.scale = scale
+    }
+}
+
+/// The canvas is unbounded, so ScrollView's lazy layout cannot infer its viewport.
+/// Keep each measured slot and the branch drop surface in place; only the heavy card goes dormant.
+@MainActor
+private struct SpaceCanvasDeferredCard<Content: View>: View {
+    let id: UUID
+    let measurementKey: CanvasCardMeasurementKey
+    let isSelected: Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.canvasVisibility) private var visibility
+    @State private var measuredSize: CGSize?
+    @State private var isVisible = true
+    @State private var measurementGeneration: UInt64? = 0
+
+    var body: some View {
+        Group {
+            if isVisible || isSelected || measuredSize == nil {
+                content()
+            } else {
+                Color.clear.frame(height: measuredSize?.height ?? 0)
+                    .allowsHitTesting(false)
+            }
+        }
+        .taskPresentationSource(id)
+        .background {
+            if let generation = measurementGeneration {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: CanvasItemGeometries.self,
+                        value: [id: CanvasItemGeometry(generation: generation,
+                            frame: proxy.frame(in: .named("space-canvas-world")), size: proxy.size)])
+                }
+            }
+        }
+        .onAppear {
+            visibility?.observe(id) { size, visible, generation in
+                if measuredSize != size { measuredSize = size }
+                // Keep a pressed/dragged source alive until the next camera update after mouse-up.
+                if isVisible != visible && (!isVisible || NSEvent.pressedMouseButtons == 0) { isVisible = visible }
+                if measurementGeneration != generation { measurementGeneration = generation }
+            }
+        }
+        .onDisappear { visibility?.remove(id) }
+        .onChange(of: measurementKey) {
+            // Titles and zoom may change wrapping. Measure the actual renderer once again.
+            measuredSize = nil
+            isVisible = true
+        }
     }
 }
 
