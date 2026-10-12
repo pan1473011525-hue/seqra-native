@@ -5,7 +5,6 @@ protocol PlannerRepository {
     func loadTasks() throws -> [PlannerTask]
     func loadTasksChangedSince(_ date: Date) throws -> [PlannerTask]
     func changeToken() throws -> String
-    func loadModules() throws -> [String]
     func loadSpaces() throws -> [ProjectRecord]
     func loadSpaceModules(spaceID: UUID?) throws -> [SpaceModuleRecord]
     func loadCycles(spaceID: UUID?) throws -> [CycleRecord]
@@ -29,7 +28,6 @@ protocol PlannerRepository {
         tasks: [PlannerTask]
     ) throws
 
-    func saveModules(_ modules: [String]) throws
     func exportLegacyJSON() throws -> PlannerData
     func exportLegacyJSON(to url: URL) throws
     func importLegacyJSON(_ data: PlannerData) throws

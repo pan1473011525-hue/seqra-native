@@ -25,10 +25,6 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
         try loadData().tasks
     }
 
-    func loadModules() throws -> [String] {
-        []
-    }
-
     func saveTask(_ task: PlannerTask) throws {
         var data = try loadData()
         if let index = data.tasks.firstIndex(where: { $0.id == task.id }) {
@@ -50,10 +46,6 @@ final class LegacyJSONPlannerRepository: PlannerRepository {
         guard let index = data.tasks.firstIndex(where: { $0.id == id }) else { return }
         data.tasks[index].deletedAt = Date().startOfDay
         try saveData(data)
-    }
-
-    func saveModules(_ modules: [String]) throws {
-        // No-op: Seqra 2.0 does not persist string-based modules.
     }
 
     func exportLegacyJSON() throws -> PlannerData {

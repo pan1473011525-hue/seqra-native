@@ -141,10 +141,6 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         return token
     }
 
-    func loadModules() throws -> [String] {
-        []
-    }
-
     func loadSpaces() throws -> [ProjectRecord] {
         let statement = try prepare("""
         SELECT id, name, description, color, icon, created_at, updated_at, deleted_at, version
@@ -458,10 +454,6 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try stepDone(statement)
     }
 
-    func saveModules(_ modules: [String]) throws {
-        // No-op: Seqra 2.0 does not persist string-based modules.
-    }
-
     func exportLegacyJSON() throws -> PlannerData {
         PlannerData(tasks: try loadTasks())
     }
@@ -539,46 +531,6 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     }
 
     // MARK: - Default Data
-
-    private func ensureDefaultSpace() throws {
-        let existing = try loadSpaces()
-        guard existing.isEmpty else { return }
-
-        let now = Date()
-        let spaceID = UUID()
-        let space = ProjectRecord(
-            id: spaceID,
-            name: "我的工作",
-            description: nil,
-            createdAt: now,
-            updatedAt: now,
-            deletedAt: nil
-        )
-        try saveSpace(space)
-
-        // Create current week cycle
-        let calendar = Calendar.planner
-        let today = Date().startOfDay
-        let weekday = calendar.component(.weekday, from: today)
-        let delta = (weekday + 5) % 7
-        let weekStart = calendar.date(byAdding: .day, value: -delta, to: today) ?? today
-        let weekEnd = calendar.date(byAdding: .day, value: 6, to: weekStart) ?? weekStart
-
-        let cycleID = UUID()
-        let cycleSQL = """
-        INSERT INTO cycles (id, space_id, type, start_date, end_date, created_at, updated_at)
-        VALUES (?, ?, 'week', ?, ?, ?, ?);
-        """
-        let stmt = try prepare(cycleSQL)
-        defer { sqlite3_finalize(stmt) }
-        try bind(cycleID.uuidString, to: stmt, at: 1)
-        try bind(spaceID.uuidString, to: stmt, at: 2)
-        try bind(day: weekStart, to: stmt, at: 3)
-        try bind(day: weekEnd, to: stmt, at: 4)
-        try bind(date: now, to: stmt, at: 5)
-        try bind(date: now, to: stmt, at: 6)
-        try stepDone(stmt)
-    }
 
     // MARK: - Private
 
