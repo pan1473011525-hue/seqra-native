@@ -8,9 +8,9 @@ struct ServerConnectionService: @unchecked Sendable {
     private let defaults: UserDefaults
 
     private struct WorkspaceSyncRequest: Encodable {
-        let tasks: [ServerTaskDTO]
-        let spaces: [ServerSpaceDTO]
-        let spaceModules: [ServerSpaceModuleDTO]
+        var tasks: [ServerTaskDTO]
+        var spaces: [ServerSpaceDTO]
+        var spaceModules: [ServerSpaceModuleDTO]
         let deviceId: String
         let userId: String
         let platform: String
@@ -289,27 +289,70 @@ struct ServerConnectionService: @unchecked Sendable {
         return data
     }
 
+    // Keep each encoded request below half the server's 1 MiB limit. Counting
+    // UTF-8 JSON bytes (including escaping and the envelope) also covers notes
+    // and non-ASCII titles; a task-count limit alone cannot do that.
+    static let workspaceBatchByteLimit = 512 * 1024
+
+    static func workspacePushBatches(
+        tasks: [PlannerTask], spaces: [ProjectRecord], spaceModules: [SpaceModuleRecord],
+        deviceId: String, byteLimit: Int = workspaceBatchByteLimit
+    ) throws -> [Data] {
+        let encoder = JSONEncoder()
+        let empty = WorkspaceSyncRequest(tasks: [], spaces: [], spaceModules: [],
+            deviceId: deviceId, userId: "local_user", platform: "macos", syncProtocolVersion: syncProtocolVersion)
+        let envelopeBytes = try encoder.encode(empty).count
+        guard envelopeBytes <= byteLimit else { throw ServerConnectionError.payloadTooLarge }
+        var batch = empty
+        var batchBytes = envelopeBytes
+        var batches: [Data] = []
+        func append<T: Encodable>(_ item: T, to keyPath: WritableKeyPath<WorkspaceSyncRequest, [T]>) throws {
+            let itemBytes = try encoder.encode(item).count
+            guard envelopeBytes + itemBytes <= byteLimit else { throw ServerConnectionError.payloadTooLarge }
+            let separator = batch[keyPath: keyPath].isEmpty ? 0 : 1
+            if batchBytes + itemBytes + separator > byteLimit {
+                batches.append(try encoder.encode(batch))
+                batch = empty
+                batchBytes = envelopeBytes
+            }
+            batchBytes += itemBytes + (batch[keyPath: keyPath].isEmpty ? 0 : 1)
+            batch[keyPath: keyPath].append(item)
+        }
+        // A later batch must never reference a parent that has not been sent.
+        for space in spaces { try append(ServerSpaceDTO.from(space), to: \.spaces) }
+        for module in spaceModules { try append(ServerSpaceModuleDTO.from(module), to: \.spaceModules) }
+        for task in tasks where task.parentTaskID == nil { try append(ServerTaskDTO.from(task), to: \.tasks) }
+        for task in tasks where task.parentTaskID != nil { try append(ServerTaskDTO.from(task), to: \.tasks) }
+        if batchBytes > envelopeBytes { batches.append(try encoder.encode(batch)) }
+        return batches
+    }
+
     func pushWorkspace(
         tasks: [PlannerTask],
         spaces: [ProjectRecord],
         spaceModules: [SpaceModuleRecord],
-        deviceId: String
+        deviceId: String,
+        onBatchAccepted: (@MainActor @Sendable (SyncPushResultDTO) throws -> Void)? = nil
     ) async throws -> SyncPushResultDTO {
-        let dtos = tasks.map { ServerTaskDTO.from($0) }
-        let request = WorkspaceSyncRequest(
-            tasks: dtos,
-            spaces: spaces.map(ServerSpaceDTO.from),
-            spaceModules: spaceModules.map(ServerSpaceModuleDTO.from),
-            deviceId: deviceId,
-            userId: "local_user",
-            platform: "macos",
-            syncProtocolVersion: Self.syncProtocolVersion
-        )
-        let result: APIResponse<SyncPushResultDTO> = try await syncPost("/api/v1/sync/push", body: request)
-        guard let data = result.data else {
-            throw ServerConnectionError.invalidURL("sync push response missing data")
+        let batches = try Self.workspacePushBatches(tasks: tasks, spaces: spaces,
+            spaceModules: spaceModules, deviceId: deviceId)
+        var combined = SyncPushResultDTO(accepted: [], rejected: [])
+        for body in batches {
+            let result: APIResponse<SyncPushResultDTO> = try await syncPostData("/api/v1/sync/push", body: body)
+            guard let data = result.data else {
+                throw ServerConnectionError.invalidURL("sync push response missing data")
+            }
+            // Commit each successful receipt before the next request. A later
+            // network failure must not discard versions already issued by the server.
+            try await onBatchAccepted?(data)
+            combined.accepted += data.accepted
+            combined.rejected += data.rejected
+            combined.spaceAccepted = (combined.spaceAccepted ?? []) + (data.spaceAccepted ?? [])
+            combined.spaceRejected = (combined.spaceRejected ?? []) + (data.spaceRejected ?? [])
+            combined.moduleAccepted = (combined.moduleAccepted ?? []) + (data.moduleAccepted ?? [])
+            combined.moduleRejected = (combined.moduleRejected ?? []) + (data.moduleRejected ?? [])
         }
-        return data
+        return combined
     }
 
     func pushTasks(_ tasks: [PlannerTask], deviceId: String) async throws -> SyncPushResultDTO {
@@ -413,6 +456,7 @@ struct ServerConnectionService: @unchecked Sendable {
             throw ServerConnectionError.invalidURL("Not an HTTP response")
         }
 
+        if httpResponse.statusCode == 413 { throw ServerConnectionError.payloadTooLarge }
         guard (200...299).contains(httpResponse.statusCode) else {
             let body = String(data: data, encoding: .utf8) ?? ""
             throw ServerConnectionError.invalidURL("HTTP \(httpResponse.statusCode): \(body)")
@@ -442,11 +486,14 @@ struct ServerConnectionService: @unchecked Sendable {
 
 enum ServerConnectionError: LocalizedError {
     case invalidURL(String)
+    case payloadTooLarge
 
     var errorDescription: String? {
         switch self {
         case .invalidURL(let raw):
             return "无效的服务器地址: \(raw)"
+        case .payloadTooLarge:
+            return "同步已按体积分批，但单项数据或服务器容量仍超出上限。请缩短过长备注，或刷新同步服务后重试。"
         }
     }
 }

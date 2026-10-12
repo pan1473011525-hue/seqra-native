@@ -1123,9 +1123,9 @@ struct SettingsView: View {
                     tasks: tasksToPush,
                     spaces: spacesToPush,
                     spaceModules: modulesToPush,
-                    deviceId: deviceId
+                    deviceId: deviceId,
+                    onBatchAccepted: { receipt in try store.applySyncPushResult(receipt) }
                 )
-                try await MainActor.run { try store.applySyncPushResult(push) }
                 let flushedDailyMutations = try await service.flushPendingDailyFocusMutations()
                 let after = try await service.fetchWorkspaceSnapshot()
                 await MainActor.run {

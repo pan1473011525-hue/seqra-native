@@ -22,7 +22,10 @@ console.log(`[server] id: ${serverId.value}`);
 
 const app = express();
 app.disable("x-powered-by");
+// Mac sends <= 512 KiB batches; 1 MiB leaves headroom for other v5 clients
+// while retaining a bounded parser allocation.
 app.use(express.json({
+  limit: "1mb",
   verify: (req, _res, buf) => {
     req.rawBody = Buffer.from(buf);
   },

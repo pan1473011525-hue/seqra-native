@@ -46,4 +46,13 @@ assert.doesNotMatch(startup, /try!\s+ModelContainer/);
 assert.match(secureSession, /SHA256\.hash\(data: certificateData\)/);
 assert.match(secureSession, /cancelAuthenticationChallenge/);
 
+// v5 remains compatible: native Mac emits the same canonical relation keys
+// as iOS; the server still accepts legacy aliases and missing workspace versions.
+const iosSync = fs.readFileSync(path.join(root, "seqra-ios/Seqra-iOS/Network/SyncService.swift"), "utf8");
+assert.match(iosSync, /"project_id": task\.spaceID/);
+assert.match(iosSync, /"space_module_id": task\.spaceModuleID/);
+const macSync = fs.readFileSync(path.join(root, "native-mac/Seqra/Data/ServerConnectionService.swift"), "utf8");
+assert.match(macSync, /syncProtocolVersion = 5/);
+const server = fs.readFileSync(path.join(root, "server/src/index.js"), "utf8");
+assert.match(server, /limit: "1mb"/);
 console.log("Seqra iOS sync and recovery contract verification passed.");

@@ -86,6 +86,33 @@ async function run() {
     const health = await fetch(`http://127.0.0.1:${desktopPort}/health`);
     assert.equal(health.status, 200);
 
+    // Exercise the actual production parser, above the former 100 KiB limit.
+    const bulkTasks = Array.from({ length: 351 }, (_, index) => ({
+      id: crypto.randomUUID(), title: `Bulk ${index}`, description: "备注".repeat(500),
+      start_date: "2026-10-12", due_date: "2026-10-12", version: 1,
+    }));
+    let acceptedCount = 0;
+    for (let offset = 0; offset < bulkTasks.length; offset += 150) {
+      const payload = JSON.stringify({ syncProtocolVersion: 5, platform: "macos", deviceId: "desktop",
+        tasks: bulkTasks.slice(offset, offset + 150) });
+      assert.ok(Buffer.byteLength(payload) > 100 * 1024);
+      assert.ok(Buffer.byteLength(payload) <= 512 * 1024);
+      const pushed = await fetch(`http://127.0.0.1:${desktopPort}/api/v1/sync/push`, {
+        method: "POST", headers: { "Content-Type": "application/json", "X-Seqra-Desktop-Token": token }, body: payload,
+      });
+      assert.equal(pushed.status, 200);
+      const receipt = await pushed.json();
+      assert.equal(receipt.data.rejected.length, 0);
+      acceptedCount += receipt.data.accepted.length;
+    }
+    assert.equal(acceptedCount, 351);
+    const oversized = await fetch(`http://127.0.0.1:${desktopPort}/api/v1/sync/push`, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Seqra-Desktop-Token": token },
+      body: JSON.stringify({ padding: "x".repeat(1024 * 1024) }),
+    });
+    assert.equal(oversized.status, 413);
+    console.log("PASS production body limit: 351 tasks accepted in 3 batches above 100 KiB; over 1 MiB rejected with 413");
+
     const generated = await fetch(`http://127.0.0.1:${desktopPort}/api/v1/pairing/generate`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Seqra-Desktop-Token": token },
