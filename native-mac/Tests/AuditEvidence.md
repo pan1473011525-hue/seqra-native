@@ -34,3 +34,12 @@ Verify the manifest with `shasum -a 256 '/Users/monarch/Documents/Seqra-项目�
 Reports refer to original `/tmp` paths because those were the actual execution locations. Their relative log/report/patch names are preserved here. DerivedData and temporary source checkouts are not copied; reproduce from the recorded Git baseline plus the recorded patch where needed. Experiment-only G5 and E5 code is not production code. Positive results do not erase retained failed attempts or expand manual/device coverage.
 
 User-approved product-file archive is separate, at the parent archive directory: `RepositoryArchive-ai-tooling.json`, `RepositoryArchive-large-previews.json`, and `RepositoryArchive-legacy-widget.json` in this test directory index 126 files / 75,710,670 bytes. `docs/verification/` and Git history were not rewritten.
+
+
+## E3/E4/E5/E8 continuation — 2026-10-13
+
+Durable evidence: `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence-p2`. 168 curated files / 16862407 bytes; every copy SHA256-matched its source. `SHA256MANIFEST.json` SHA256: `7b32a50461183de01b143ca1afd9da001613b68c94663cc9ddc742a3b5d8871d`. Includes fixed-fixture before/after logs, geometry frames, E8 real-process saves, original failing runs, lock-screen rejection, Core focus diagnostic and isolated UI screenshots. Excludes DerivedData, app binaries, real preference contents and the earlier file-panel AX dump containing unrelated Documents filenames.
+
+Current outcome/limitations and exact commands: `AuditContinuationReport.md`. Production fixes are committed separately; the Core/menu and genuine mouse/drag/AX checks must be rerun in an unlocked session. The archive is an immutable evidence snapshot, not a shipped app.
+
+Supplement `final-entry/`: 4 files / 92638 bytes, manifest SHA256 `11f499ca6904f2a236b6fcc4e53631be98d5fe7cb27b40a73946db3d2b1ac56d`. Final integrated space entry passes; original manifest remains unchanged.

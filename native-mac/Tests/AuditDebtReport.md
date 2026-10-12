@@ -26,17 +26,17 @@ The first final core run failed the pre-existing note geometry assertion (`final
 
 [E2] 完成 | PlannerStore、SpacePage、CanvasLayoutRevisionTests | X `-only-testing:SeqraTests/CanvasLayoutRevisionTests` | 1,000任务、300次比较98.86925→0.018334ms；仅备注修改引发画布动画300→0；2 tests/0 failures | E2/tests-final.log；布局关键字段revision替代数组比较，数据索引原有重建中计算；未测整页滚动帧率。
 
-[E3] 未做 | 无生产改动 | 隔离NSHostingView画布实验 | SpacePerf/baseline.log：unhosted测试Bundle.main缺少Lucide资源，实验未产生有效布局耗时 | 未验证。相机提取会同时改变缩放坐标、拖拽、连线和卡片源位置，当前无可靠基线；按风险约束停止大范围拆分。
+[E3] 部分 | SpacePage相机子视图及固定600任务原生fixture | verify-mac-space-performance.sh | 30次平移body/布局30→0，分支查询1080→0，卡片body18000→0 | 本轮完整指标、真实输入及限制见AuditContinuationReport.md；本行替代旧unhosted资源缺失时的未做状态，旧失败证据保留。
 
-[E4] 未做 | 无生产改动 | 同E3实验及当前容器核对 | 现有无限画布用offset相机而非ScrollView；没有可信的改前/改后测量 | 未验证。直接替换LazyStack不保证屏幕外裁剪，且可能改变GeometryReader偏好和连线测量；本轮保留。
+[E4] 部分 | SpacePage可视区裁剪、等尺寸slot、列表LazyVStack | verify-mac-space-performance.sh --virtualized | 600重卡→初始96/平移后113，首屏列表body1200→28；11阶段逐卡frame一致 | 冷启动473→707ms，失效测量有额外成本；详见AuditContinuationReport.md。
 
-[E5] 未做 | 无生产改动 | 临时实验 `TEST_RUNNER_SEQRA_FRAME_BASELINE=1 npm run verify:mac-tests -- -only-testing:SeqraTests/GlassFrameCaptureTests` | preference_events=30、presentation_evaluations=0；“至少30次重算”的假设断言失败，TEST FAILED | E5/before-diagnostic.log；未复现假定机制，不能把0次当优化成果，也不能据此外推画布无问题；候选实现未提交。
+[E5] 完成 | GlassWorkspace anchor按需解析 | verify-mac-frame-capture.sh前后同fixture | CGRect读取3840→0、状态发布60→0；SEQRA_FRAME_CAPTURE_VERIFIED | preference归约仍3840，非FPS；前次无效实验保留，正式原生实验见AuditContinuationReport.md。
 
 [E6] 完成 | SeqraComponents、ScrollAppearanceCoalescingTests、ScrollOverlayMetricsTests | X `-only-testing:SeqraTests/ScrollAppearanceCoalescingTests`，原实现加SEQRA_SCAN_BASELINE对照 | 同521节点、121次窗口更新：扫描121→1、访问节点63047→527；later_scroll_configured=true；before/after均1 test/0 failures | E6/before.log、after.log；固定100ms合并窗口，实际新增scroll view仍处理；追加overlay兼容性回归修复17点侵占（上文），也独立回补A–D但未带入节流。未做长时间人工滑块可见性/淡出对照。
 
 [E7] 完成 | TaskPage、TaskPagePerformanceTests | X `-only-testing:SeqraTests/TaskPagePerformanceTests` | 同3,200条、各组有序ID一致：全部10.603→7.125ms；待安排4.207→0.881；长期未更新4710.257→2.371；待确认3961.456→1.622；TEST SUCCEEDED | E7/measurement.log；一次过滤/分组/子任务聚合，Date一次；数据派生耗时，非SwiftUI帧率。
 
-[E8] 未做 | 无生产改动 | 保存/切版本/退出调用链核对，未跑性能对照 | E8/NOT-IMPLEMENTED.md记录：直接失焦或防抖尚无“编辑后立即退出”的可靠保存/失败取消退出通道 | 无量化、未验证。为避免草稿丢失，保留原保存行为；需要统一提交和退出失败处理后再改。
+[E8] 完成 | SummaryHistory防抖/统一commit、实际AppDelegate退出保存与失败取消 | XCTest+verify-mac-summary-persistence.sh+同fixture基准 | 120→1写，223.668→3.702ms；实际两进程完整重读PASS | 输入法未提交组合/强杀断电/真实磁盘失败未验证；详见AuditContinuationReport.md。
 
 [E9] 完成 | SQLitePlannerRepository、SQLiteDatabase、ChangeTokenPerformanceTests | X `-only-testing:SeqraTests/ChangeTokenPerformanceTests` | 同20,000条、200次安静轮询236.924→0.312ms；200次设备心跳+轮询340.084→316.186ms，任务token变化均0；2 tests/0 failures | E9/cache-baseline-valid.log、cache-patched-valid.log；自连接/外连接写入、重开和删除可检测。仍保留原COUNT/MAX令牌的非最大值/同时间编辑盲区与tasks-only语义；持续写入仍需扫描。
 
@@ -104,3 +104,6 @@ The first final core run failed the pre-existing note geometry assertion (`final
 QA launch used `open -n -W native-mac/build/Debug/Seqra.app --env CFFIXED_USER_HOME=/tmp/seqra-native-audit-p1/ui-smoke/home --env SEQRA_DATA_DIR=/tmp/seqra-native-audit-p1/ui-smoke/data --args --seqra-glass-qa --seqra-demo-data --seqra-route=settings`; screenshot only that process's window2565 using `screencapture -x -l 2565`. It was closed by terminating the exact QA PID after the window was absent. No production app process was targeted.
 
 Final boundary check: `PROTECTED_ARTIFACTS_UNCHANGED files=1067`; `ARCHIVE_SHA256_VERIFIED files=126 bytes=75710670`; `PROTECTED_SOURCE_AND_DELIVERED_PATHS_UNCHANGED`; `MAIN_UNCHANGED c548e75`. Added production diff has no try!/try?/fatalError. The two original DEBUG try! lines remain. Package signing/Node-source logic is unchanged. No history rewrite. Large deletion counts include the separately approved AI/design/widget archive; they are not formatting churn.
+
+
+2026-10-13 续作：E3/E4/E5/E8、更新后的本机检查和测试偏好隔离缺口披露以 `AuditContinuationReport.md` 为准。早期 `CFFIXED_USER_HOME` 启动并不能证明账户产品偏好未写入；后续原生fixture使用唯一audit bundle ID。原报告的历史输出保留。

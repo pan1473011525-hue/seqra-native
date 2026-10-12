@@ -2,7 +2,7 @@
 
 Run `npm run verify:mac-tests` (or `bash scripts/verify-mac-tests.sh`). Requires Xcode with macOS 14+ SDK and command-line tools selected. The script creates a disposable home/data directory, builds the shared `SeqraTests` scheme, runs XCTest, and retains its console log and `.xcresult` under the printed `/tmp/seqra-mac-tests.*` path. No app, delivered package, user database, server, or login item is launched/modified.
 
-`SeqraTests` is an **unhosted XCTest bundle**: its Sources reference the production files themselves, including the app's declarations, but XCTest loads the bundle without invoking `SeqraApp.main`. There is no copied implementation and no `TEST_HOST`. Swift 6 remains enabled. `CFFIXED_USER_HOME` isolates legacy `UserDefaults.standard` calls; `SEQRA_DATA_DIR` and explicit per-test database URLs isolate storage. `TestWorkspace` checks the disposable home before any persistent test mutation. Tests run serially because the old mutation queue uses `UserDefaults.standard`.
+`SeqraTests` is an **unhosted XCTest bundle**: its Sources reference the production files themselves, including the app's declarations, but XCTest loads the bundle without invoking `SeqraApp.main`. There is no copied implementation and no `TEST_HOST`. Swift 6 remains enabled. `CFFIXED_USER_HOME` isolates Foundation filesystem paths, but macOS cfprefsd can still write account preferences. This unhosted runner does not use the product preference domain; `TestWorkspace` rejects both product bundle IDs. `SEQRA_DATA_DIR` and explicit per-test database URLs isolate SQLite storage. Native application fixtures below build a unique audit bundle ID and verify it before launch; do not launch the product-ID Debug app assuming CFFIXED alone isolates preferences. Tests run serially because the old mutation queue uses `UserDefaults.standard`.
 
 ## Former standalone validations
 
@@ -36,3 +36,14 @@ Use an isolated Debug fixture (`--seqra-glass-qa`) and record pass/fail, app bui
 - Themes: all six built-in themes remain selectable and usable: seqraPurple, nightBlue, ricePaper, inkGreen, sakuraPink, graphite. The automated check covers enumeration/valid color data, not rendered appearance.
 
 Run `bash scripts/verify-mac-sync-restart.sh` for the additional cross-process pending-edit regression. It builds once, then runs separate writer/reader XCTest processes against a newly created disposable home/database. Run all native window/Core/menu experiments serially; competing windows can change focus and invalidate keyboard evidence.
+
+## Reproducible native application and performance checks
+
+Run these serially on a macOS graphical session. They compile temporary copies of the actual application with its real icon resources and a unique `com.seqra.audit.*` bundle ID. Temporary source instrumentation is never added to the shipping target. `CFFIXED_USER_HOME`/`SEQRA_DATA_DIR` isolate files; unique bundle and suite IDs isolate preferences from the product domains. Audit preferences may be written under the account Library/Preferences by cfprefsd.
+
+- `npm run verify:mac-space-performance`: fixed 600-task scene; asserts camera isolation, virtualized mounting, layout invalidation and canvas/list geometry. Before/after timings and limitations are in `AuditContinuationReport.md`.
+- `npm run verify:mac-frame-capture`: native click/open/close and source/fallback geometry. Add `-- --baseline e93292c` to compare the previous production implementation with the same fixture.
+- `npm run verify:mac-summary-persistence`: actual SwiftUI lifecycle, native text focus, Escape, save-failure cancellation, successful quit, second-process reload.
+- `npm run verify:mac-ui-smoke`: requires the invoking terminal/Codex to have Accessibility and Screen Recording permission; only the unique audit app is controlled. Routes, six themes, screenshots and isolated native JSON file panels.
+
+The continuation report records which runtime and visual checks actually passed. A test failing because permissions or native focus were unavailable remains a failure; do not label it verified or remove assertions to make it green. For real canvas input use `bash scripts/verify-mac-space-performance.sh --native-input`; it refuses to send system input when the audit app cannot become frontmost (including a locked session). These interaction checks remain unverified in the current locked session. Native automation is not a claim of human VoiceOver or phone testing.
