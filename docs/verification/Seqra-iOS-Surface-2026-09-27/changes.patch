@@ -1,0 +1,162 @@
+--- before/ContentView.swift
++++ after/ContentView.swift
+@@ -20,8 +20,15 @@
+ 
+ extension View {
+     /// 挂在各主 tab 的 ScrollView 上：滚动方向 + 阈值驱动底栏折叠/展开（纯监听零拦截）。
++    @ViewBuilder
+     func seqraTabBarCollapseOnScroll() -> some View {
+-        self
++        if #available(iOS 26.0, *) {
++            self
++                .scrollEdgeEffectStyle(.soft, for: .top)
++                .scrollEdgeEffectHidden(true, for: .bottom)
++        } else {
++            self
++        }
+     }
+ }
+ 
+@@ -79,12 +86,9 @@
+ 
+     var body: some View {
+         ZStack {
+-            Rectangle()
+-                .fill(appBackground)
+-                .ignoresSafeArea()
+             SeqraPageBackground()
+ 
+-            VStack(spacing: 0) {
++            Group {
+                 Group {
+                     switch selectedTab {
+                     case .today:
+@@ -155,8 +159,8 @@
+                     }
+                 }
+                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+-                .clipped()
+-
++            }
++            .safeAreaInset(edge: .bottom, spacing: 0) {
+                 if !isDetailPresented {
+                     LiquidFlatTabBar(
+                         selectedTab: $selectedTab,
+@@ -169,6 +173,9 @@
+                 }
+             }
+             .animation(SeqraMotion.collapse, value: isDetailPresented)
++        }
++        .overlay(alignment: .top) {
++            SeqraStatusBarBackdrop()
+         }
+         // 暗色主题预设（暗夜蓝/墨绿等背景 luminance 暗）强制 .dark，
+         // 系统键盘/弹窗/Toggle 随主题变深；浅色预设仍跟随「外观设置」选择。
+@@ -2649,7 +2656,17 @@
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                 .padding(.vertical, 4)
+-                .background(SeqraIOSTheme.appBackground.overlay(SeqraIOSTheme.accent.opacity(SeqraIOSTheme.isDarkBackground ? 0.08 : 0.09)))
++                .background {
++                    Rectangle().fill(.regularMaterial)
++                        .mask {
++                            LinearGradient(stops: [
++                                .init(color: .black, location: 0),
++                                .init(color: .black, location: 0.65),
++                                .init(color: .clear, location: 1)
++                            ], startPoint: .top, endPoint: .bottom)
++                        }
++                        .padding(.bottom, -18)
++                }
+             }
+     }
+ }
+@@ -3141,7 +3158,7 @@
+                     if isDone {
+                         Circle().fill(SeqraIOSTheme.accent)
+                         Image(systemName: "checkmark")
+-                            .font(SeqraIOSTheme.Mobile.fontMinimum.weight(.bold))
++                            .font(.system(size: SeqraIOSTheme.Mobile.checkboxMarkSize, weight: .semibold))
+                             .foregroundStyle(SeqraIOSTheme.onAccent)
+                     } else {
+                         Circle().strokeBorder(SeqraIOSTheme.priorityColor(step.priority), lineWidth: 1.5)
+--- before/SeqraIOSTheme.swift
++++ after/SeqraIOSTheme.swift
+@@ -570,6 +570,7 @@
+         static let fieldHeight: CGFloat = 46
+         /// checkbox 视觉尺寸 19（热区 = touchTargetMin 44）。
+         static let checkboxVisualSize: CGFloat = 19
++        static let checkboxMarkSize: CGFloat = 10
+         /// 卡片内部收敛，呼吸感主要由区块外部节奏提供。
+         static let cardPadding: CGFloat = 14
+         /// 页面左右 padding 20。
+@@ -677,22 +678,45 @@
+ // MARK: - Shared warm page and soft card surfaces
+ 
+ struct SeqraPageBackground: View {
++    @ObservedObject private var theme = IOSThemeManager.shared
++
++    var body: some View {
++        theme.palette.appBackground
++            .ignoresSafeArea()
++            .allowsHitTesting(false)
++            .accessibilityHidden(true)
++    }
++}
++
++/// Custom page headers do not create a system navigation-bar scroll edge.
++/// Keep status items readable with native material that fades into the page.
++struct SeqraStatusBarBackdrop: View {
++    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
++    @ObservedObject private var theme = IOSThemeManager.shared
++
+     var body: some View {
+         GeometryReader { proxy in
+-            ZStack(alignment: .topLeading) {
+-                SeqraIOSTheme.appBackground
+-                RoundedRectangle(cornerRadius: 72, style: .continuous)
+-                    .fill(SeqraIOSTheme.accent.opacity(SeqraIOSTheme.isDarkBackground ? 0.08 : 0.09))
+-                    .frame(width: proxy.size.width + 100, height: 340)
+-                    .offset(x: -50, y: -70)
+-                Ellipse()
+-                    .fill(SeqraIOSTheme.success.opacity(0.035))
+-                    .frame(width: 220, height: 370)
+-                    .offset(x: proxy.size.width - 125, y: 300)
++            let inset = proxy.safeAreaInsets.top
++            if inset > 0 {
++                let fade: CGFloat = 24
++                Group {
++                    if reduceTransparency {
++                        Rectangle().fill(theme.palette.appBackground)
++                    } else {
++                        Rectangle().fill(.regularMaterial)
++                    }
++                }
++                .frame(height: inset + fade)
++                .mask {
++                    LinearGradient(stops: [
++                        .init(color: .black, location: 0),
++                        .init(color: .black, location: inset / (inset + fade)),
++                        .init(color: .clear, location: 1)
++                    ], startPoint: .top, endPoint: .bottom)
++                }
++                .offset(y: -inset)
+             }
+-            .clipped()
+-        }
+-        .ignoresSafeArea()
++        }
+         .allowsHitTesting(false)
+         .accessibilityHidden(true)
+     }
+--- before/TodayScreen.swift
++++ after/TodayScreen.swift
+@@ -769,7 +769,7 @@
+                 if isDone {
+                     Circle().fill(SeqraIOSTheme.accent)
+                     Image(systemName: "checkmark")
+-                        .font(SeqraIOSTheme.Mobile.fontMinimum.weight(.bold))
++                        .font(.system(size: SeqraIOSTheme.Mobile.checkboxMarkSize, weight: .semibold))
+                         .foregroundStyle(SeqraIOSTheme.onAccent)
+                 } else {
+                     Circle().strokeBorder(SeqraIOSTheme.priorityColor(task.priority), lineWidth: 1.5)

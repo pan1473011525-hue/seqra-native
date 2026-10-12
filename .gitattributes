@@ -1,0 +1,3 @@
+# Preserve original formatting in historical validation evidence.
+docs/verification/**/*.patch -whitespace
+docs/verification/**/*.log -whitespace

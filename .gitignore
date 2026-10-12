@@ -26,3 +26,19 @@ reasonix.toml
 android/signing.properties
 *.jks
 *.keystore
+
+# Historical local-only device records and duplicate delivery ZIPs.
+/docs/verification/Seqra-2.4.1-2026-09-05/mac-debug-build.log
+/docs/verification/Seqra-2.4.1-2026-09-05/mac-release-package.log
+/docs/verification/Seqra-2.4.2-2026-09-06/mac-debug-build.log
+/docs/verification/Seqra-2.4.2-2026-09-06/mac-release-package.log
+/docs/verification/Seqra-2.4.3-2026-09-06/mac-debug-build.log
+/docs/verification/Seqra-2.4.3-2026-09-06/mac-release-package.log
+/docs/verification/Seqra-iOS-AI-2026-09-26/Seqra-iOS-AI-截图.zip
+/docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-device.log
+/docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-install.json
+/docs/verification/Seqra-iOS-NativeBlur-2026-09-27/seqra-native-edge-launch.json
+/docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-delivery.log
+/docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-install.json
+/docs/verification/Seqra-iOS-Surface-2026-09-27/seqra-edge-device-launch.json
+/docs/verification/Seqra-iOS-Unified-2026-09-26/Seqra-iOS-界面截图.zip

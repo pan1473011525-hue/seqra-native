@@ -1,0 +1,20 @@
+{
+  "version": "2.4.1",
+  "build": "241",
+  "ipaExecutableBytes": 8087552,
+  "ipaExecutableSHA256": "1d76692ec2a75171ad4c80392da0436362db5e218218c7f8bd2b348d9ada5bae",
+  "matchesReleaseBuild": true,
+  "signing": "unsigned; matching provisioning profile unavailable",
+  "artifacts": [
+    {
+      "name": "序格-2.4.1-arm64.dmg",
+      "bytes": 60114366,
+      "sha256": "5ba0a3ad82ce3e0999771cf29bf6c30b8e38c678df41d3b67e673efe38baec7f"
+    },
+    {
+      "name": "Seqra-iOS-2.4.1.ipa",
+      "bytes": 3672798,
+      "sha256": "66363463ca04ce7142f9cabf8dca0f5ac872f0ef40b2b1119e8d2b17763d91c4"
+    }
+  ]
+}

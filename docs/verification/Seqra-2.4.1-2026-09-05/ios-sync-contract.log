@@ -1,0 +1,5 @@
+
+> seqra-native@2.4.0 verify:ios-sync
+> node scripts/verify-ios-sync-contract.js
+
+Seqra iOS sync and recovery contract verification passed.

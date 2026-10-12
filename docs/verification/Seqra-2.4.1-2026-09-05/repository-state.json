@@ -1,0 +1,18 @@
+[
+  {
+    "repository": "/Users/monarch/Documents/工作快速排期",
+    "branch": "codex/mac-core-reliability-20260905",
+    "head": "cf11acf328355f0ef86fde2eff25be10467dc771",
+    "stagedFiles": [],
+    "diffCheck": "passed",
+    "status": "M native-mac/Seqra.xcodeproj/project.pbxproj\n M native-mac/Seqra/AppBrand.swift\n M native-mac/Seqra/AppSettings.swift\n M native-mac/Seqra/ContextPanelView.swift\n M native-mac/Seqra/Data/PlannerMigration.swift\n M native-mac/Seqra/Data/PlannerRepository.swift\n M native-mac/Seqra/Data/SQLitePlannerRepository.swift\n M native-mac/Seqra/PlannerStore.swift\n M native-mac/Seqra/SeqraApp.swift\n M native-mac/Seqra/SpacePage.swift\n M native-mac/Seqra/TaskCreationSheet.swift\n M native-mac/Seqra/TaskEditSheet.swift\n M scripts/package-ios-ipa.sh\n?? design-previews/seqra-ui-directions-2026-09-05/\n?? design-previews/seqra-ui-reference-2026-09-05/\n?? docs/Seqra-2.4.1-Core-Repair-Summary-2026-09-05.md\n?? docs/Seqra-Core-Audit-2026-09-05.md\n?? docs/Seqra-Core-Fix-Steps-2026-09-05.md\n?? docs/Seqra-macOS-iOS-Audit-and-Frontend-Plan-2026-09-05.md\n?? docs/verification/\n?? native-mac/Seqra/CoreReliabilityTests.swift\n?? scripts/verify-mac-core-reliability.sh"
+  },
+  {
+    "repository": "/Users/monarch/Documents/工作快速排期/seqra-ios",
+    "branch": "codex/ios-core-reliability-20260905",
+    "head": "88a44ab2c65384c6b266842e0b7bb43a6f29336c",
+    "stagedFiles": [],
+    "diffCheck": "passed",
+    "status": "M Seqra-iOS.xcodeproj/project.pbxproj\n M Seqra-iOS/AddToDailyBoardSheet.swift\n M Seqra-iOS/ContentView.swift\n M Seqra-iOS/Models/TaskDataStore.swift\n M Seqra-iOS/Network/DailyPlacementMutationStore.swift\n M Seqra-iOS/Network/PendingDeleteQueue.swift\n M Seqra-iOS/Network/SyncService.swift\n M Seqra-iOS/Network/WorkspaceMergeService.swift\n M Seqra-iOS/Network/WorkspaceMutationStore.swift\n M Seqra-iOS/SeqraApp.swift\n M Seqra-iOS/StorageMigrationSafety.swift\n M Seqra-iOS/TodayScreen.swift\n?? Seqra-iOS/CoreReliabilityTests.swift\n?? Seqra-iOS/Network/AtomicMutationFile.swift\n?? Seqra-iOS/Network/WorkspacePushJournal.swift\n?? docs/Core-Repair-2.4.1-2026-09-05.md\n?? scripts/"
+  }
+]

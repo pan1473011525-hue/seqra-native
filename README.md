@@ -19,6 +19,11 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 最新构建验收见 [翻转与同步服务验证](./docs/verification/Seqra-2.8.0-Flip-Sync-Fixes/README.md)。
 
+## 设计与历史资料
+
+- [双端设计源与预览索引](design-previews/README.md)
+- [历史审计与验收资料索引](docs/verification/README.md)
+
 ## macOS 历史实机截图
 
 以下为早期界面截图，尚未替换为 2.8.0 视觉稿。截图来自隔离的 macOS Debug 展示包，数据为演示种子数据，不包含个人真实任务、同步地址或本机隐私内容。演示数据覆盖今日重点、周期排期、任务详情、备注、子任务、空间-分支-任务画布、数据概览和主题切换。

@@ -1,0 +1,311 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /tmp/seqra-warm-visual-qa/Seqra-iOS.xcodeproj -scheme CarouselQA -configuration Debug -destination "platform=iOS Simulator,id=CE2E5082-48FD-481A-901C-5C96778353BF" -derivedDataPath /tmp/seqra-warm-qa-build -resultBundlePath /tmp/seqra-carousel-test-results-v2 CODE_SIGNING_ALLOWED=NO test
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/tmp/seqra-carousel-test-results-v2
+
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (2 targets)
+    Target 'CarouselUITests' in project 'Seqra-iOS'
+        ➜ Explicit dependency on target 'Seqra-iOS' in project 'Seqra-iOS'
+    Target 'Seqra-iOS' in project 'Seqra-iOS' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache
+    cd /tmp/seqra-warm-visual-qa/Seqra-iOS.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -o /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache
+
+SwiftDriver Seqra-iOS normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra_iOS -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.SwiftFileList -DDEBUG -default-isolation\=MainActor -enable-bare-slash-regex -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature GlobalActorIsolatedTypesUsability -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -emit-localized-strings -emit-localized-strings-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64 -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Seqra_iOS (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftCompile normal arm64 (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Seqra_iOS (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftDriver\ Compilation\ Requirements Seqra-iOS normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra_iOS -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.SwiftFileList -DDEBUG -default-isolation\=MainActor -enable-bare-slash-regex -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature GlobalActorIsolatedTypesUsability -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -emit-localized-strings -emit-localized-strings-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64 -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+Copy /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra_iOS.swiftmodule/arm64-apple-ios-simulator.abi.json /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.abi.json (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.abi.json /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra_iOS.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra_iOS.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftsourceinfo (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftsourceinfo /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra_iOS.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriver CarouselUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CarouselUITests -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk/Developer/Library/Frameworks -parse-as-library -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+SwiftCompile normal arm64 Compiling\ SeqraApp.swift /tmp/seqra-warm-visual-qa/Seqra-iOS/SeqraApp.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftCompile normal arm64 /tmp/seqra-warm-visual-qa/Seqra-iOS/SeqraApp.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-SwiftPerFileCompile SeqraApp.swift
+
+SwiftCompile normal arm64 Compiling\ TodayScreen.swift /tmp/seqra-warm-visual-qa/Seqra-iOS/TodayScreen.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftCompile normal arm64 /tmp/seqra-warm-visual-qa/Seqra-iOS/TodayScreen.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-SwiftPerFileCompile TodayScreen.swift
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ CarouselUITests (in target 'CarouselUITests' from project 'Seqra-iOS')
+
+SwiftCompile normal arm64 (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    
+
+SwiftCompile normal arm64 Compiling\ CarouselUITests.swift /tmp/seqra-warm-visual-qa/CarouselUITests/CarouselUITests.swift (in target 'CarouselUITests' from project 'Seqra-iOS')
+
+SwiftCompile normal arm64 /tmp/seqra-warm-visual-qa/CarouselUITests/CarouselUITests.swift (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-SwiftPerFileCompile CarouselUITests.swift
+
+SwiftDriverJobDiscovery normal arm64 Compiling CarouselUITests.swift (in target 'CarouselUITests' from project 'Seqra-iOS')
+
+SwiftDriver\ Compilation CarouselUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CarouselUITests -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk/Developer/Library/Frameworks -parse-as-library -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for CarouselUITests (in target 'CarouselUITests' from project 'Seqra-iOS')
+
+SwiftDriver\ Compilation\ Requirements CarouselUITests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name CarouselUITests -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.SwiftFileList -DDEBUG -module-alias Testing\=_Testing_Unavailable -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -F /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk/Developer/Library/Frameworks -parse-as-library -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+Copy /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests.swiftmodule/arm64-apple-ios-simulator.abi.json /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.abi.json (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.abi.json /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+Copy /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftsourceinfo (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftsourceinfo /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling SeqraApp.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TodayScreen.swift (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+SwiftDriver\ Compilation Seqra-iOS normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra_iOS -Onone @/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.SwiftFileList -DDEBUG -default-isolation\=MainActor -enable-bare-slash-regex -enable-upcoming-feature DisableOutwardActorInference -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature GlobalActorIsolatedTypesUsability -enable-upcoming-feature MemberImportVisibility -enable-upcoming-feature InferIsolatedConformances -enable-upcoming-feature NonisolatedNonsendingByDefault -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -target arm64-apple-ios18.0-simulator -g -module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /tmp/seqra-warm-qa-build/Index.noindex/DataStore -Xcc -D_LIBCPP_HARDENING_MODE\=_LIBCPP_HARDENING_MODE_DEBUG -swift-version 5 -I /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -emit-localized-strings -emit-localized-strings-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64 -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-warm-qa-build/SDKStatCaches.noindex/iphonesimulator27.0-24A430-8dc58220667be655e1bcc261a7455254.sdkstatcache -output-file-map /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-warm-qa-build/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-warm-qa-build/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-generated-files.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-own-target-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-project-headers.hmap -Xcc -I/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/include -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS-Swift.h -working-directory /tmp/seqra-warm-visual-qa -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS.debug.dylib normal (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios18.0-simulator -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -filelist /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.LinkFileList -install_name @rpath/Seqra-iOS.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra_iOS.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS.debug.dylib
+
+ConstructStubExecutorLinkFileList /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-ExecutorLinkFileList-normal-arm64.txt (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    construct-stub-executor-link-file-list /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS.debug.dylib /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Seqra-iOS' from project 'Seqra-iOS')
+
+Ld /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS normal (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios18.0-simulator -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -F/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/Frameworks -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS-ExecutorLinkFileList-normal-arm64.txt /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS.debug.dylib -o /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS
+
+CopySwiftLibs /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS.debug.dylib --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Frameworks --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/PlugIns --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/SystemExtensions --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Seqra-iOS' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Seqra_iOS --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk --xcode-version 27A266a --platform-family iOS --deployment-target 18.0 --bundle-identifier com.local.Seqra-iOS --output /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app --target-triple arm64-apple-ios18.0-simulator --binary-file /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/Seqra-iOS.app/Seqra-iOS --dependency-file /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS_dependency_info.dat --stringsdata-file /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.SwiftFileList --metadata-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS.DependencyMetadataFileList --static-metadata-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Seqra-iOS.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/Seqra-iOS.build/Objects-normal/arm64/Seqra-iOS.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-09-26 22:40:58.330 appintentsmetadataprocessor[20632:6536354] Starting appintentsmetadataprocessor export
+2026-09-26 22:40:58.332 appintentsmetadataprocessor[20632:6536354] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+Ld /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/CarouselUITests normal (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios18.0-simulator -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk -O0 -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -L/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -L/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib -F/tmp/seqra-warm-qa-build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator -F/tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks -iframework /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk/Developer/Library/Frameworks -filelist /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/Frameworks -Xlinker -dead_strip -Xlinker -object_path_lto -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_lto.o -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/CarouselUITests
+
+ExtractAppIntentsMetadata (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name CarouselUITests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator27.0.sdk --xcode-version 27A266a --platform-family iOS --deployment-target 18.0 --bundle-identifier com.local.SeqraCarouselUITests --output /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest --target-triple arm64-apple-ios18.0-simulator --binary-file /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/CarouselUITests --dependency-file /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests_dependency_info.dat --stringsdata-file /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.SwiftFileList --metadata-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests.DependencyMetadataFileList --static-metadata-file-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/CarouselUITests.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/Objects-normal/arm64/CarouselUITests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-09-26 22:40:58.459 appintentsmetadataprocessor[20635:6536376] Starting appintentsmetadataprocessor export
+2026-09-26 22:40:58.460 appintentsmetadataprocessor[20635:6536376] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+CopySwiftLibs /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest (in target 'CarouselUITests' from project 'Seqra-iOS')
+    cd /tmp/seqra-warm-visual-qa
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/CarouselUITests --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/Frameworks --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/PlugIns --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/SystemExtensions --scan-folder /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/Extensions --platform iphonesimulator --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/seqra-warm-qa-build/Build/Products/Debug-iphonesimulator/CarouselUITests-Runner.app/PlugIns/CarouselUITests.xctest/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/Seqra-iOS.build/Debug-iphonesimulator/CarouselUITests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os
+Ignoring --strip-bitcode because --sign was not passed
+
+PruneExplicitPrecompiledModules /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-warm-qa-build/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-warm-qa-build/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+2026-09-26 22:40:59.018267+0800 CarouselUITests-Runner[20637:6536552] [Default] Running tests...
+    t =      nans Interface orientation changed to Portrait
+Test Suite 'All tests' started at 2026-09-26 22:40:59.425.
+Test Suite 'CarouselUITests.xctest' started at 2026-09-26 22:40:59.425.
+Test Suite 'CarouselUITests' started at 2026-09-26 22:40:59.425.
+Test Case '-[CarouselUITests.CarouselUITests testFocusPagingAndTaskAccess]' started.
+    t =     0.00s Start Test at 2026-09-26 22:40:59.426
+    t =     0.02s Set Up
+    t =     0.02s Open com.local.Seqra-iOS
+    t =     0.02s     Launch com.local.Seqra-iOS
+2026-09-26 22:40:59.504 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-09-26 22:40:59.504 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: no debugger version
+objc[20637]: Class UIAccessibilityLoaderWebShared is implemented in both /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebCore.axbundle/WebCore (0x105714310) and /Library/Developer/CoreSimulator/Volumes/iOS_23F77/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 26.5.simruntime/Contents/Resources/RuntimeRoot/System/Library/AccessibilityBundles/WebKit.axbundle/WebKit (0x105790398). This may cause spurious casting failures and mysterious crashes. One of the duplicates must be removed or renamed.
+    t =     0.49s         Setting up automation session
+    t =     0.96s         Wait for com.local.Seqra-iOS to idle
+    t =     2.25s Waiting 10.0s for "今日重点" StaticText to exist
+    t =     3.29s     Checking `Expect predicate `existsNoRetry == 1` for object "今日重点" StaticText`
+    t =     3.29s         Checking existence of `"今日重点" StaticText`
+    t =     3.37s Waiting 5.0s for "today.focus.carousel" ScrollView to exist
+    t =     4.40s     Checking `Expect predicate `existsNoRetry == 1` for object "today.focus.carousel" ScrollView`
+    t =     4.40s         Checking existence of `"today.focus.carousel" ScrollView`
+    t =     4.44s Waiting 5.0s for "today.focus.page" Any to exist
+    t =     5.48s     Checking `Expect predicate `existsNoRetry == 1` for object "today.focus.page" Any`
+    t =     5.48s         Checking existence of `"today.focus.page" Any`
+    t =     5.52s Find the "today.focus.page" Any
+    t =     5.56s Find the "今日任务" StaticText
+    t =     5.58s Find the "today.focus.carousel" ScrollView
+    t =     5.61s Find the "今日任务" StaticText
+    t =     5.64s Swipe left "today.focus.carousel" ScrollView
+    t =     5.64s     Wait for com.local.Seqra-iOS to idle
+    t =     5.64s     Find the "today.focus.carousel" ScrollView
+    t =     5.66s     Check for interrupting elements affecting "today.focus.carousel" ScrollView
+    t =     5.67s     Synthesize event
+    t =     6.11s     Wait for com.local.Seqra-iOS to idle
+    t =     6.50s Find the "today.focus.page" Other
+    t =     6.56s Find the "今日任务" StaticText
+    t =     6.59s Swipe left "today.focus.carousel" ScrollView
+    t =     6.59s     Wait for com.local.Seqra-iOS to idle
+    t =     6.59s     Find the "today.focus.carousel" ScrollView
+    t =     6.61s     Check for interrupting elements affecting "today.focus.carousel" ScrollView
+    t =     6.62s     Synthesize event
+    t =     7.06s     Wait for com.local.Seqra-iOS to idle
+    t =     8.48s Checking `Expect predicate `value == "第 3 项，共 3 项"` for object "today.focus.page" Other`
+    t =     8.48s     Find the "today.focus.page" Other
+    t =     8.54s Swipe right "today.focus.carousel" ScrollView
+    t =     8.54s     Wait for com.local.Seqra-iOS to idle
+    t =     8.54s     Find the "today.focus.carousel" ScrollView
+    t =     8.57s     Check for interrupting elements affecting "today.focus.carousel" ScrollView
+    t =     8.58s     Synthesize event
+    t =     9.02s     Wait for com.local.Seqra-iOS to idle
+    t =    10.44s Checking `Expect predicate `value == "第 2 项，共 3 项"` for object "today.focus.page" Other`
+    t =    10.44s     Find the "today.focus.page" Other
+    t =    10.50s Swipe right "today.focus.carousel" ScrollView
+    t =    10.50s     Wait for com.local.Seqra-iOS to idle
+    t =    10.50s     Find the "today.focus.carousel" ScrollView
+    t =    10.52s     Check for interrupting elements affecting "today.focus.carousel" ScrollView
+    t =    10.54s     Synthesize event
+    t =    10.98s     Wait for com.local.Seqra-iOS to idle
+    t =    12.42s Checking `Expect predicate `value == "第 1 项，共 3 项"` for object "today.focus.page" Other`
+    t =    12.42s     Find the "today.focus.page" Other
+    t =    12.48s Find the Target Application 'com.local.Seqra-iOS'
+    t =    12.56s Added attachment named 'three-focus-cards'
+    t =    12.56s Tap "重点操作" Button
+    t =    12.56s     Wait for com.local.Seqra-iOS to idle
+    t =    12.56s     Find the "重点操作" Button
+    t =    12.59s     Check for interrupting elements affecting "重点操作" Button
+    t =    12.60s     Synthesize event
+    t =    12.89s     Wait for com.local.Seqra-iOS to idle
+    t =    14.01s Tap "移出今日" Button
+    t =    14.01s     Wait for com.local.Seqra-iOS to idle
+    t =    14.02s     Find the "移出今日" Button
+    t =    14.06s     Check for interrupting elements affecting "minus.circle" Button
+    t =    14.08s     Synthesize event
+    t =    14.37s     Wait for com.local.Seqra-iOS to idle
+    t =    16.81s Checking `Expect predicate `value == "第 1 项，共 2 项"` for object "today.focus.page" Other`
+    t =    16.81s     Find the "today.focus.page" Other
+    t =    16.87s Press "today.focus.carousel" ScrollView[0.50, 0.80] for 0.1 seconds, then drag to "today.focus.carousel" ScrollView[0.50, -0.20] with velocity of 500.00 pixels per second, and then hold for 0.0 seconds 
+    t =    16.87s     Wait for com.local.Seqra-iOS to idle
+    t =    16.87s     Find the "today.focus.carousel" ScrollView
+    t =    16.89s     Check for interrupting elements affecting "today.focus.carousel" ScrollView
+    t =    16.91s     Synthesize event
+    t =    16.91s         Find the "today.focus.carousel" ScrollView
+    t =    16.93s         Find the "today.focus.carousel" ScrollView
+    t =    16.95s         Find the "today.focus.carousel" ScrollView
+    t =    16.96s         Find the "today.focus.carousel" ScrollView
+    t =    16.98s         Find the "today.focus.carousel" ScrollView
+    t =    17.70s     Wait for com.local.Seqra-iOS to idle
+    t =    17.70s Find the "今日任务" StaticText
+    t =    17.72s Find the "准备周一的沟通提纲" StaticText
+    t =    17.75s Find the "准备周一的沟通提纲" StaticText
+    t =    17.79s Tap "准备周一的沟通提纲" StaticText
+    t =    17.79s     Wait for com.local.Seqra-iOS to idle
+    t =    17.79s     Find the "准备周一的沟通提纲" StaticText
+    t =    17.82s     Check for interrupting elements affecting "准备周一的沟通提纲" StaticText
+    t =    17.84s     Synthesize event
+    t =    18.12s     Wait for com.local.Seqra-iOS to idle
+    t =    18.55s Waiting 5.0s for "任务详情" StaticText to exist
+    t =    19.59s     Checking `Expect predicate `existsNoRetry == 1` for object "任务详情" StaticText`
+    t =    19.60s         Checking existence of `"任务详情" StaticText`
+    t =    19.64s Tear Down
+Test Case '-[CarouselUITests.CarouselUITests testFocusPagingAndTaskAccess]' passed (19.888 seconds).
+Test Case '-[CarouselUITests.CarouselUITests testSingleAndEmptyFocus]' started.
+    t =     0.00s Start Test at 2026-09-26 22:41:19.314
+    t =     0.02s Set Up
+    t =     0.03s Open com.local.Seqra-iOS
+    t =     0.03s     Launch com.local.Seqra-iOS
+    t =     0.03s         Terminate com.local.Seqra-iOS:20641
+2026-09-26 22:41:20.396 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-09-26 22:41:20.396 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     1.29s         Setting up automation session
+    t =     1.79s         Wait for com.local.Seqra-iOS to idle
+    t =     3.08s Waiting 10.0s for "今日重点" StaticText to exist
+    t =     4.11s     Checking `Expect predicate `existsNoRetry == 1` for object "今日重点" StaticText`
+    t =     4.11s         Checking existence of `"今日重点" StaticText`
+    t =     4.17s Waiting 5.0s for "today.focus.carousel" ScrollView to exist
+    t =     5.21s     Checking `Expect predicate `existsNoRetry == 1` for object "today.focus.carousel" ScrollView`
+    t =     5.21s         Checking existence of `"today.focus.carousel" ScrollView`
+    t =     5.23s Checking existence of `"today.focus.page" Any`
+    t =     5.30s Find the "今日任务" StaticText
+    t =     5.32s Terminate com.local.Seqra-iOS:20700
+    t =     6.38s Open com.local.Seqra-iOS
+    t =     6.38s     Launch com.local.Seqra-iOS
+2026-09-26 22:41:25.696 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: debugger version lookup failed for path '<nil>': noURL
+2026-09-26 22:41:25.696 xcodebuild[20609:6536003] [MT] IDELaunchParametersSnapshot: no debugger version
+    t =     6.59s         Setting up automation session
+    t =     7.03s         Wait for com.local.Seqra-iOS to idle
+    t =     8.28s Waiting 10.0s for "今日重点" StaticText to exist
+    t =     9.32s     Checking `Expect predicate `existsNoRetry == 1` for object "今日重点" StaticText`
+    t =     9.32s         Checking existence of `"今日重点" StaticText`
+    t =     9.37s Waiting 5.0s for "选择今日重点" Button to exist
+    t =    10.41s     Checking `Expect predicate `existsNoRetry == 1` for object "选择今日重点" Button`
+    t =    10.41s         Checking existence of `"选择今日重点" Button`
+    t =    10.44s Checking existence of `"today.focus.carousel" ScrollView`
+    t =    10.46s Find the "今日任务" StaticText
+    t =    10.49s Tear Down
+Test Case '-[CarouselUITests.CarouselUITests testSingleAndEmptyFocus]' passed (10.722 seconds).
+Test Suite 'CarouselUITests' passed at 2026-09-26 22:41:30.036.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 30.609 (30.611) seconds
+Test Suite 'CarouselUITests.xctest' passed at 2026-09-26 22:41:30.037.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 30.609 (30.612) seconds
+Test Suite 'All tests' passed at 2026-09-26 22:41:30.038.
+	 Executed 2 tests, with 0 failures (0 unexpected) in 30.609 (30.613) seconds
+2026-09-26 22:41:30.339 xcodebuild[20609:6536003] [MT] IDETestOperationsObserverDebug: 31.871 elapsed -- Testing started completed.
+2026-09-26 22:41:30.339 xcodebuild[20609:6536003] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-09-26 22:41:30.340 xcodebuild[20609:6536003] [MT] IDETestOperationsObserverDebug: 31.871 sec, +31.871 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/seqra-carousel-test-results-v2
+
+** TEST SUCCEEDED **
+
+Testing started

@@ -1,0 +1,8 @@
+{
+  "version": "2.4.2",
+  "build": "242",
+  "bytes": 60117666,
+  "sha256": "8dfd9bea493f4d52209fde55809d993b9caeb6f9e6949b40352d30aa85c8acd7",
+  "signatureVerification": "passed (ad-hoc)",
+  "binary": "/private/tmp/seqra-242-mounted/序格.app/Contents/MacOS/Seqra: Mach-O 64-bit executable arm64"
+}

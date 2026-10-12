@@ -1,0 +1,301 @@
+--- before/TodayScreen.swift
++++ after/TodayScreen.swift
+@@ -79,7 +79,6 @@
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+-                    titleRow
+                     VStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+                         dayNavigationRow
+                         if isFullyEmpty {
+@@ -95,8 +94,13 @@
+                     }
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                .padding(.top, 20)
++                .padding(.top, 16)
+                 .padding(.bottom, 28)
++            }
++            .seqraTopBar {
++                titleRow
++                    .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                    .padding(.top, 20)
+             }
+             .scrollIndicators(.hidden)
+             .seqraTabBarCollapseOnScroll()
+--- before/SeqraIOSTheme.swift
++++ after/SeqraIOSTheme.swift
+@@ -688,40 +688,6 @@
+     }
+ }
+ 
+-/// Custom page headers do not create a system navigation-bar scroll edge.
+-/// Keep status items readable with native material that fades into the page.
+-struct SeqraStatusBarBackdrop: View {
+-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+-    @ObservedObject private var theme = IOSThemeManager.shared
+-
+-    var body: some View {
+-        GeometryReader { proxy in
+-            let inset = proxy.safeAreaInsets.top
+-            if inset > 0 {
+-                let fade: CGFloat = 24
+-                Group {
+-                    if reduceTransparency {
+-                        Rectangle().fill(theme.palette.appBackground)
+-                    } else {
+-                        Rectangle().fill(.regularMaterial)
+-                    }
+-                }
+-                .frame(height: inset + fade)
+-                .mask {
+-                    LinearGradient(stops: [
+-                        .init(color: .black, location: 0),
+-                        .init(color: .black, location: inset / (inset + fade)),
+-                        .init(color: .clear, location: 1)
+-                    ], startPoint: .top, endPoint: .bottom)
+-                }
+-                .offset(y: -inset)
+-            }
+-        }
+-        .allowsHitTesting(false)
+-        .accessibilityHidden(true)
+-    }
+-}
+-
+ struct SeqraSoftSurface: ViewModifier {
+     var radius: CGFloat = 24
+     var fill: Color? = nil
+--- before/CycleScreen.swift
++++ after/CycleScreen.swift
+@@ -81,17 +81,22 @@
+         NavigationStack {
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+-                    Text("周期")
+-                        .font(SeqraIOSTheme.Mobile.fontTitle)
+-                        .foregroundStyle(SeqraIOSTheme.textPrimary)
+                     VStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+                         controlArea
+                         ganttSection
+                     }
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                .padding(.top, 20)
++                .padding(.top, 16)
+                 .padding(.bottom, 24)
++            }
++            .seqraTopBar {
++                Text("周期")
++                    .font(SeqraIOSTheme.Mobile.fontTitle)
++                    .foregroundStyle(SeqraIOSTheme.textPrimary)
++                    .frame(maxWidth: .infinity, alignment: .leading)
++                    .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                    .padding(.top, 20)
+             }
+             .scrollIndicators(.hidden)
+             .seqraTabBarCollapseOnScroll()
+--- before/MineScreen.swift
++++ after/MineScreen.swift
+@@ -90,9 +90,6 @@
+ 
+                 ScrollView {
+                     VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+-                        Text("我的")
+-                            .font(SeqraIOSTheme.Mobile.fontTitle)
+-                            .foregroundStyle(SeqraIOSTheme.textPrimary)
+ 
+                         VStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+                             syncSection
+@@ -102,10 +99,18 @@
+                         }
+                     }
+                     .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                    .padding(.top, 20)
++                    .padding(.top, 16)
+                     .padding(.bottom, 24)
+                     // 仅刷新滚动内容，不重建 ScrollView 本身，主题切换后保持当前位置。
+                     .id(themeManager.presetID)
++                }
++                .seqraTopBar {
++                    Text("我的")
++                        .font(SeqraIOSTheme.Mobile.fontTitle)
++                        .foregroundStyle(SeqraIOSTheme.textPrimary)
++                        .frame(maxWidth: .infinity, alignment: .leading)
++                        .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                        .padding(.top, 20)
+                 }
+                 .scrollIndicators(.hidden)
+                 .seqraTabBarCollapseOnScroll()
+--- before/ContentView.swift
++++ after/ContentView.swift
+@@ -19,7 +19,21 @@
+ }
+ 
+ extension View {
+-    /// 挂在各主 tab 的 ScrollView 上：滚动方向 + 阈值驱动底栏折叠/展开（纯监听零拦截）。
++    /// Register the real header with the system so content scrolling beneath it
++    /// receives the native edge blur. No painted background or gradient overlay.
++    @ViewBuilder
++    func seqraTopBar<Bar: View>(@ViewBuilder content: () -> Bar) -> some View {
++        if #available(iOS 26.0, *) {
++            self.safeAreaBar(edge: .top, spacing: 0, content: content)
++                .scrollEdgeEffectStyle(.soft, for: .top)
++        } else {
++            self.safeAreaInset(edge: .top, spacing: 0) {
++                content().background(.ultraThinMaterial)
++            }
++        }
++    }
++
++    /// 统一滚动边缘效果；沿用既有调用名，不拦截滚动或点击手势。
+     @ViewBuilder
+     func seqraTabBarCollapseOnScroll() -> some View {
+         if #available(iOS 26.0, *) {
+@@ -173,9 +187,6 @@
+                 }
+             }
+             .animation(SeqraMotion.collapse, value: isDetailPresented)
+-        }
+-        .overlay(alignment: .top) {
+-            SeqraStatusBarBackdrop()
+         }
+         // 暗色主题预设（暗夜蓝/墨绿等背景 luminance 暗）强制 .dark，
+         // 系统键盘/弹窗/Toggle 随主题变深；浅色预设仍跟随「外观设置」选择。
+@@ -1593,18 +1604,6 @@
+                 SeqraPageBackground()
+ 
+                 VStack(spacing: 0) {
+-                    header
+-                        .padding(.top, 20)
+-                        .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                        .padding(.bottom, 16)
+-
+-                    if isSearching {
+-                        searchField
+-                            .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                            .padding(.bottom, 8)
+-                            .transition(.move(edge: .top).combined(with: .opacity))
+-                    }
+-
+                     ScrollView {
+                         if visibleTasks.isEmpty {
+                             EmptyStateView(
+@@ -1622,6 +1621,22 @@
+                                 completedGroup
+                             }
+                             .padding(.bottom, 18)
++                        }
++                    }
++                    .seqraTopBar {
++                        VStack(spacing: 0) {
++                            header
++                                .padding(.top, 20)
++                                .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                                .padding(.bottom, 16)
++
++                            if isSearching {
++                                searchField
++                                    .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                                    .padding(.bottom, 8)
++                                    .transition(.move(edge: .top).combined(with: .opacity))
++                            }
++
+                         }
+                     }
+                     .scrollIndicators(.hidden)
+@@ -2628,7 +2643,7 @@
+         content
+             .navigationBarBackButtonHidden(true)
+             .toolbar(.hidden, for: .navigationBar)
+-            .safeAreaInset(edge: .top, spacing: 0) {
++            .seqraTopBar {
+                 HStack(spacing: SeqraIOSTheme.spacing8) {
+                     Button {
+                         dismiss()
+@@ -2656,17 +2671,7 @@
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                 .padding(.vertical, 4)
+-                .background {
+-                    Rectangle().fill(.regularMaterial)
+-                        .mask {
+-                            LinearGradient(stops: [
+-                                .init(color: .black, location: 0),
+-                                .init(color: .black, location: 0.65),
+-                                .init(color: .clear, location: 1)
+-                            ], startPoint: .top, endPoint: .bottom)
+-                        }
+-                        .padding(.bottom, -18)
+-                }
++
+             }
+     }
+ }
+--- before/SpaceScreen.swift
++++ after/SpaceScreen.swift
+@@ -296,20 +296,6 @@
+     private var overviewView: some View {
+         ScrollView(.vertical, showsIndicators: false) {
+             VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+-                HStack {
+-                    Text("空间")
+-                        .font(SeqraIOSTheme.Mobile.fontTitle)
+-                        .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                    Spacer()
+-                    Button {
+-                        isCreatingSpace = true
+-                    } label: {
+-                        CircleIconButton(systemName: "plus")
+-                    }
+-                    .buttonStyle(.plain)
+-                    .accessibilityLabel("新建空间")
+-                }
+-
+                 if spaces.isEmpty {
+                     VStack(spacing: SeqraIOSTheme.spacing12) {
+                         Image(systemName: "square.grid.2x2")
+@@ -344,8 +330,25 @@
+                 unclassifiedEntryCard
+             }
+             .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-            .padding(.top, 20)
++            .padding(.top, 16)
+             .padding(.bottom, 24)
++        }
++        .seqraTopBar {
++                HStack {
++                    Text("空间")
++                        .font(SeqraIOSTheme.Mobile.fontTitle)
++                        .foregroundStyle(SeqraIOSTheme.textPrimary)
++                    Spacer()
++                    Button {
++                        isCreatingSpace = true
++                    } label: {
++                        CircleIconButton(systemName: "plus")
++                    }
++                    .buttonStyle(.plain)
++                    .accessibilityLabel("新建空间")
++                }
++                .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                .padding(.top, 20)
+         }
+         .seqraTabBarCollapseOnScroll()
+     }
+@@ -436,14 +439,14 @@
+     // MARK: - 详情（选中空间）
+ 
+     private func detailView(space: SpaceItem) -> some View {
+-        VStack(spacing: 0) {
+-            detailHeader(space: space)
++        Group {
+             if viewMode == .canvas {
+                 canvasView(space: space)
+             } else {
+                 listView(space: space)
+             }
+         }
++        .seqraTopBar { detailHeader(space: space) }
+     }
+ 
+     /// iOS 形态顶栏（基线 §3：桌面面包屑"空间 / {名}" → 返回按钮 + 大标题）。

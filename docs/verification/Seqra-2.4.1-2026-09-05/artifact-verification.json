@@ -1,0 +1,59 @@
+[
+  {
+    "macVersion": "2.4.1",
+    "macBuild": "241",
+    "executable": "Seqra"
+  },
+  {
+    "command": [
+      "codesign",
+      "--verify",
+      "--deep",
+      "--strict",
+      "--verbose=2",
+      "/private/tmp/seqra-241-mounted/序格.app"
+    ],
+    "exit": 0,
+    "output": "/private/tmp/seqra-241-mounted/序格.app: valid on disk\n/private/tmp/seqra-241-mounted/序格.app: satisfies its Designated Requirement\n"
+  },
+  {
+    "command": [
+      "file",
+      "/private/tmp/seqra-241-mounted/序格.app/Contents/MacOS/Seqra"
+    ],
+    "exit": 0,
+    "output": "/private/tmp/seqra-241-mounted/序格.app/Contents/MacOS/Seqra: Mach-O 64-bit executable arm64\n"
+  },
+  {
+    "command": [
+      "file",
+      "/private/tmp/seqra-241-mounted/序格.app/Contents/Resources/node/bin/node"
+    ],
+    "exit": 0,
+    "output": "/private/tmp/seqra-241-mounted/序格.app/Contents/Resources/node/bin/node: Mach-O 64-bit executable arm64\n"
+  },
+  {
+    "iosVersion": "2.4.1",
+    "iosBuild": "241",
+    "executable": "Payload/Seqra-iOS.app/Seqra-iOS",
+    "executableBytes": 8087552,
+    "provisioningProfile": false
+  },
+  {
+    "command": [
+      "file",
+      "/private/tmp/seqra-241-ipa-inspection/Payload/Seqra-iOS.app/Seqra-iOS"
+    ],
+    "exit": 0,
+    "output": "/private/tmp/seqra-241-ipa-inspection/Payload/Seqra-iOS.app/Seqra-iOS: Mach-O 64-bit executable arm64\n"
+  },
+  {
+    "command": [
+      "codesign",
+      "-dv",
+      "/private/tmp/seqra-241-ipa-inspection/Payload/Seqra-iOS.app"
+    ],
+    "exit": 1,
+    "output": "/private/tmp/seqra-241-ipa-inspection/Payload/Seqra-iOS.app: code object is not signed at all\n"
+  }
+]

@@ -1,0 +1,25 @@
+PASS failed atomic replacement preserves disk
+PASS old bytes retained
+PASS 300 concurrent queue edits are not lost
+PASS corrupt queue refuses overwrite
+PASS corrupt source preserved
+PASS legacy interrupted move recovered
+PASS legacy defaults queue migrates losslessly
+PASS cleared migrated queue cannot resurrect old defaults
+PASS invalid legacy defaults never become empty queue
+PASS duplicate task IDs produce error, not trap
+PASS duplicate workspace IDs produce error
+PASS parent/child edit save failure
+PASS parent and child both unchanged after failed save
+PASS parent and child committed together
+PASS workspace queue persisted
+PASS receipt DB failure keeps pending
+PASS receipt failure restores metadata and preserves queue
+PASS persisted receipt resumes after restart
+PASS second generation queued
+PASS newer generation queued
+PASS old receipt cannot clear newer edit
+PASS lost response reconciles identical server content
+PASS database dirty marker repairs missing queue record
+SEQRA_IOS_CORE_TESTS_PASSED
+com.local.Seqra-iOS: 45005

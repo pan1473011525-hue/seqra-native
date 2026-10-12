@@ -1,0 +1,5 @@
+
+> seqra-lan-server@2.4.0 verify:v2-migration
+> node scripts/verify-v2-migration.js
+
+Seqra v2 migration verification passed.

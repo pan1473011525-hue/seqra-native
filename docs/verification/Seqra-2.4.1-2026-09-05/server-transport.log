@@ -1,0 +1,5 @@
+
+> seqra-lan-server@2.4.0 verify:v2-transport
+> node scripts/verify-v2-transport.js
+
+Seqra v2 secure transport verification passed.

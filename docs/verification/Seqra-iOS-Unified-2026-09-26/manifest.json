@@ -1,0 +1,135 @@
+[
+  {
+    "file": "01-today.png",
+    "title": "今日重点",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "5c526cbf74eedd554beefbae22d1004b5a626b4499da43879cdd0212df574c5e"
+  },
+  {
+    "file": "02-cycle.png",
+    "title": "周期排期",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "4b884c17d78f4995f946ec1ff15c13873bff6ac42fa14784798a9dc85a6be3df"
+  },
+  {
+    "file": "03-tasks.png",
+    "title": "任务列表",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "c76807977b99e4fb9fe82803244d64000ed99b41004d89f41ec00989da55a53c"
+  },
+  {
+    "file": "04-spaces.png",
+    "title": "空间总览",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "d20f27aa3df4bb0f41bda606c2a1f6952654e9acf399d0601219649dbeaef7e6"
+  },
+  {
+    "file": "05-space-canvas.png",
+    "title": "空间画布",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "24a17e415cf92f7068de1b561ef50b4a755ecb18f76094f078e623f82a8faea7"
+  },
+  {
+    "file": "06-space-list.png",
+    "title": "空间列表",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "c0d7ac9f17236ecc34eef3eba867d70d220ca764a5f6b636d69ee3033af9219a"
+  },
+  {
+    "file": "07-mine.png",
+    "title": "我的",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "9288bee7e2e48e2c6d7850ab5e7415e9412c65099f326bed0e96bd893bbaf77c"
+  },
+  {
+    "file": "08-task-detail.png",
+    "title": "任务详情",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "0fba734cdd1dee83209af7b7333301938d5c33474a55157ec44bf1eeeffbb615"
+  },
+  {
+    "file": "09-task-edit.png",
+    "title": "编辑任务",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "33892b8244ae64530ead1a4a6e0d9ff7305480ff95d6e3b9af4a95e0c3298baf"
+  },
+  {
+    "file": "10-new-task.png",
+    "title": "添加任务",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "484274e14aef77ae234321ba9b44f28db0c4f1cb6ba4b9ac413fa2b1b8936a12"
+  },
+  {
+    "file": "11-data.png",
+    "title": "数据统计",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "0d225de4ad31b0221edd45d9eea51a0f6b618331b66045096b5e012717249fbb"
+  },
+  {
+    "file": "12-notifications.png",
+    "title": "通知设置",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "ef1ba12a64a23a4ebefb3b2f0a61a652c46b1e6c4bfde051f8f587b9197a77e4"
+  },
+  {
+    "file": "13-recycle.png",
+    "title": "回收站",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "0c01d184c59cae19a7938e31136c18a3da8938c35ca359383c5df61f22a33836"
+  },
+  {
+    "file": "14-about.png",
+    "title": "关于序格",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "4542581331ded303b71d9d37bc7e2446ff0ffc88a49a436074ccd8071d743134"
+  },
+  {
+    "file": "15-sync.png",
+    "title": "高级同步",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "25c20d0b47b8087a65caccb77e78212f41a4e07b0ca6bcf6878dd568002ef172"
+  },
+  {
+    "file": "16-new-space.png",
+    "title": "新建空间",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "c75afd214faffd10f2d29a4811085804e3c49f6fb217a5bd931341cef420dd6a"
+  },
+  {
+    "file": "17-appearance-settings.png",
+    "title": "主题与通用设置",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "f29091b75531547bacd8ce8eb47a7693038137c3805e7ae506ab1099ac0b42e8"
+  },
+  {
+    "file": "18-generated-report.png",
+    "title": "生成周期汇报",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "ab38b9c12034f84cebc2c98f37f0a5004e21a2a5a9b24c2bebcfeaa56be62463"
+  },
+  {
+    "file": "19-task-steps.png",
+    "title": "任务步骤",
+    "width": 1170,
+    "height": 2532,
+    "sha256": "7c0b0f7300860dba6a00ab2344374112c3310d89a8b0b72808aa829659d577d6"
+  }
+]

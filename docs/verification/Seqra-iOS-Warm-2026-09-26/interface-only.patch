@@ -1,0 +1,706 @@
+--- a/Seqra-iOS/SeqraIOSTheme.swift
++++ b/Seqra-iOS/SeqraIOSTheme.swift
+@@ -109,7 +109,7 @@
+         switch self {
+         case .seqraPurple: return "#315E73"
+         case .nightBlue: return "#739AAA"
+-        case .ricePaper: return "#A44F3B"
++        case .ricePaper: return "#A9563B"
+         case .inkGreen: return "#3D7467"
+         case .sakuraPink: return "#725D78"
+         case .graphite: return "#786247"
+@@ -120,7 +120,7 @@
+         switch self {
+         case .seqraPurple: return "#F1F1EC"
+         case .nightBlue: return "#171D1F"
+-        case .ricePaper: return "#F0E9DC"
++        case .ricePaper: return "#F7F3ED"
+         case .inkGreen: return "#18201E"
+         case .sakuraPink: return "#F1EDEF"
+         case .graphite: return "#ECEAE4"
+@@ -131,7 +131,7 @@
+         switch self {
+         case .seqraPurple: return "#F8F7F2"
+         case .nightBlue: return "#20282A"
+-        case .ricePaper: return "#FAF6ED"
++        case .ricePaper: return "#FFFCF7"
+         case .inkGreen: return "#222B28"
+         case .sakuraPink: return "#F8F5F6"
+         case .graphite: return "#F6F3EC"
+@@ -207,7 +207,7 @@
+         isDarkBackground = backgroundRGB.luminance < 0.5
+ 
+         accent = accentRGB.color
+-        accentDeep = accentRGB.darkened(by: 0.10).color
++        accentDeep = (isDarkBackground ? accentRGB.lightened(by: 0.15) : accentRGB.darkened(by: 0.10)).color
+         accentSoft = accentRGB.color.opacity(0.12)
+ 
+         appBackground = backgroundRGB.color
+@@ -311,6 +311,15 @@
+     static var textTertiary: Color { palette.textTertiary }
+     /// 主题色（按钮、进度、链接、选中）。
+     static var accent: Color { palette.accent }
++    /// 浅色强调底（暗色主题）使用深字，避免白字在按钮上失去对比。
++    static var onAccent: Color {
++        let rgb = IOSThemeRGB(hexString: palette.accentHex)!
++        func linear(_ value: Double) -> Double {
++            value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
++        }
++        let luminance = 0.2126 * linear(rgb.r) + 0.7152 * linear(rgb.g) + 0.0722 * linear(rgb.b)
++        return luminance > 0.179 ? .black : .white
++    }
+     /// 选中态文字/图标（accent 压暗 10%）。
+     static var accentDeep: Color { palette.accentDeep }
+     /// 选中胶囊底、强调浅底（accent 12%）。
+@@ -432,11 +441,12 @@
+ 
+     // MARK: 圆角（基线 §3）
+ 
+-    static let radiusCard: CGFloat = 12
+-    /// 与 macOS `SeqraTheme.radiusControl` 对齐：按钮、字段、图标控件统一 8pt。
+-    static let radiusControl: CGFloat = 8
++    static let radiusCard: CGFloat = 16
++    static let radiusEmphasis: CGFloat = 20
++    /// 移动端控件使用柔和轮廓；密集内容保持独立的卡片层级。
++    static let radiusControl: CGFloat = 12
+     /// 与 macOS 分段选择器的选中块对齐。
+-    static let radiusSelection: CGFloat = 6
++    static let radiusSelection: CGFloat = 10
+     static let radiusChip: CGFloat = 5
+ 
+     // MARK: 间距刻度（基线 §3）
+@@ -505,21 +515,24 @@
+         /// 编辑性大标题：仅用于少量报表/引导界面。
+         static var fontLargeTitle: Font { scaledSongtiFont(size: 25, textStyle: .largeTitle, maximumPointSize: 32) }
+         /// Tab 页首标题：Songti SC Regular，避免 Bold 宋体的老式报刊感。
+-        static var fontTitle: Font { scaledSongtiFont(size: 22, textStyle: .title2, maximumPointSize: 28) }
++        static var fontTitle: Font { scaledSongtiFont(size: 24, textStyle: .title2, maximumPointSize: 34) }
+         /// 日期导航中的编辑性文字。
+         static var fontEditorialDate: Font { scaledSongtiFont(size: 15.5, textStyle: .body, maximumPointSize: 21) }
+         /// 次级区块/分组标题。
+         static var fontSectionTitle: Font { scaledSystemFont(size: 16, weight: .semibold, textStyle: .headline, maximumPointSize: 22) }
+         /// 正文。
+-        static var fontBody: Font { scaledSystemFont(size: 14.5, weight: .regular, textStyle: .body, maximumPointSize: 20) }
++        static var fontBody: Font { scaledSystemFont(size: 15, weight: .regular, textStyle: .body, maximumPointSize: 20) }
+         /// 正文中等强调。
+-        static var fontBodyMedium: Font { scaledSystemFont(size: 14.5, weight: .medium, textStyle: .body, maximumPointSize: 20) }
++        static var fontBodyMedium: Font { scaledSystemFont(size: 15, weight: .medium, textStyle: .body, maximumPointSize: 20) }
+         /// 任务标题/主按钮。
+-        static var fontBodySemibold: Font { scaledSystemFont(size: 15, weight: .semibold, textStyle: .body, maximumPointSize: 21) }
++        static var fontBodySemibold: Font { scaledSystemFont(size: 16, weight: .semibold, textStyle: .body, maximumPointSize: 24) }
++        /// 重点任务和详情标题采用无衬线，长标题可自然换行。
++        static var fontFocusTitle: Font { scaledSystemFont(size: 18, weight: .semibold, textStyle: .headline, maximumPointSize: 30) }
++        static var fontDetailTitle: Font { scaledSystemFont(size: 24, weight: .semibold, textStyle: .title2, maximumPointSize: 38) }
+         /// 辅助说明/元信息。
+-        static var fontAuxiliary: Font { scaledSystemFont(size: 12.5, weight: .regular, textStyle: .footnote, maximumPointSize: 17) }
+-        static var fontAuxiliaryMedium: Font { scaledSystemFont(size: 12.5, weight: .medium, textStyle: .footnote, maximumPointSize: 17) }
+-        static var fontAuxiliarySemibold: Font { scaledSystemFont(size: 12.5, weight: .semibold, textStyle: .footnote, maximumPointSize: 17) }
++        static var fontAuxiliary: Font { scaledSystemFont(size: 13, weight: .regular, textStyle: .footnote, maximumPointSize: 17) }
++        static var fontAuxiliaryMedium: Font { scaledSystemFont(size: 13, weight: .medium, textStyle: .footnote, maximumPointSize: 17) }
++        static var fontAuxiliarySemibold: Font { scaledSystemFont(size: 13, weight: .semibold, textStyle: .footnote, maximumPointSize: 17) }
+         /// 胶囊标签。
+         static var fontChip: Font { scaledSystemFont(size: 11.5, weight: .medium, textStyle: .caption1, maximumPointSize: 15) }
+         /// 画布任务小卡标题。
+@@ -561,7 +574,7 @@
+         static let pageHorizontalPadding: CGFloat = 20
+         /// 区块间距 24。
+         static let sectionSpacing: CGFloat = 24
+-        /// 按钮与字段统一使用 macOS 的 8pt 控件圆角。
++        /// 按钮与字段统一使用移动端控件圆角。
+         static let radiusField: CGFloat = SeqraIOSTheme.radiusControl
+         /// 进度条高。
+         static let progressHeight: CGFloat = 4
+--- a/Seqra-iOS/TodayScreen.swift
++++ b/Seqra-iOS/TodayScreen.swift
+@@ -81,8 +81,9 @@
+                         dayNavigationRow
+                         if isFullyEmpty {
+                             TodayEmptyStateView(
+-                                icon: "flame",
+-                                text: "这一天还没有重点与任务"
++                                icon: "sun.max",
++                                text: "这一天还没有安排",
++                                action: { showAddSheet = true }
+                             )
+                         } else {
+                             focusSection
+@@ -130,17 +131,17 @@
+     /// 顶行 = 标题 + 进行中胶囊 + Spacer + 管理重点（副日期信息并入下方导航行）。
+     private var titleRow: some View {
+         HStack(alignment: .center, spacing: SeqraIOSTheme.spacing12) {
+-            Text("今日重点 🔥")
++            Text(isToday ? "今日重点" : "当日重点")
+                 .font(SeqraIOSTheme.Mobile.fontTitle)
+                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+ 
+             if todayItems.contains(where: { $0.task.status == .active }) {
+                 Text("进行中")
+                     .font(SeqraIOSTheme.Mobile.fontChip)
+-                    .foregroundStyle(.white)
++                    .foregroundStyle(SeqraIOSTheme.warning)
+                     .padding(.horizontal, 8)
+-                    .padding(.vertical, 3)
+-                    .background(SeqraIOSTheme.success, in: Capsule())
++                    .padding(.vertical, 4)
++                    .background(SeqraIOSTheme.warning.opacity(0.12), in: Capsule())
+             }
+ 
+             Spacer(minLength: 8)
+@@ -149,9 +150,11 @@
+                 showAddSheet = true
+             } label: {
+                 Text("管理重点")
+-                    .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+-                    .foregroundStyle(SeqraIOSTheme.accent)
++                    .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
++                    .foregroundStyle(SeqraIOSTheme.accentDeep)
++                    .padding(.horizontal, 12)
+                     .frame(minHeight: SeqraIOSTheme.Mobile.touchTargetMin)
++                    .background(SeqraIOSTheme.accentSoft, in: Capsule())
+                     .contentShape(Rectangle())
+             }
+             .buttonStyle(.plain)
+@@ -173,10 +176,17 @@
+             HStack(spacing: 6) {
+                 Image(systemName: "calendar")
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+-                Text("\(monthDay(selectedDate)) · \(weekdayText(selectedDate)) · 农历\(lunarText(selectedDate))")
+-                    .monospacedDigit()
+-                    .lineLimit(1)
+-                    .minimumScaleFactor(0.82)
++                ViewThatFits(in: .horizontal) {
++                    Text("\(monthDay(selectedDate)) · \(weekdayText(selectedDate)) · 农历\(lunarText(selectedDate))")
++                        .fixedSize()
++                    VStack(spacing: 2) {
++                        Text("\(monthDay(selectedDate)) · \(weekdayText(selectedDate))")
++                        Text("农历\(lunarText(selectedDate))")
++                            .font(SeqraIOSTheme.Mobile.fontAuxiliary)
++                            .foregroundStyle(SeqraIOSTheme.textSecondary)
++                    }
++                }
++                .monospacedDigit()
+             }
+             .font(SeqraIOSTheme.Mobile.fontEditorialDate)
+             .foregroundStyle(isToday ? SeqraIOSTheme.accent : SeqraIOSTheme.textPrimary)
+@@ -189,6 +199,9 @@
+                 }
+             }
+         }
++        .padding(.horizontal, 4)
++        .padding(.vertical, 2)
++        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+     }
+ 
+     private func dayNavButton(systemName: String, action: @escaping () -> Void) -> some View {
+@@ -200,11 +213,7 @@
+                     width: SeqraIOSTheme.Mobile.navControlVisualSize,
+                     height: SeqraIOSTheme.Mobile.navControlVisualSize
+                 )
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
++                .background(SeqraIOSTheme.controlFill, in: Circle())
+                 .frame(
+                     width: SeqraIOSTheme.Mobile.navCircleButtonSize,
+                     height: SeqraIOSTheme.Mobile.navCircleButtonSize
+@@ -212,6 +221,7 @@
+                 .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
+         }
+         .buttonStyle(.plain)
++        .accessibilityLabel(systemName == "chevron.left" ? "前一天" : "后一天")
+     }
+ 
+     // MARK: - 3. 今日重点（竖排单栏大卡，无数量上限）
+@@ -233,8 +243,8 @@
+                 ForEach(todayItems) { item in
+                     SwipeActionRow(
+                         id: item.placement.id,
+-                        actionTitle: "移除",
+-                        actionSystemImage: "trash",
++                        actionTitle: "移出今日",
++                        actionSystemImage: "minus.circle",
+                         openSwipeId: $openSwipeId,
+                         onAction: { removeItem(item) },
+                         onTapContent: { onOpen(item.task) }
+@@ -635,6 +645,7 @@
+ /// 超出折叠不显示，完整信息见任务详情）；子任务进度条通栏（高 4）收在 chips 行下方。
+ /// 信息顺序为：标题 → 项目、状态、优先级、起止日期 → 备注；外框固定为普通卡 1.3x。
+ private struct TodayFocusCard: View {
++    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+     let task: TaskItem
+     let steps: [TaskItem]
+     let projectLabel: String
+@@ -647,15 +658,16 @@
+     var body: some View {
+         VStack(alignment: .leading, spacing: SeqraTaskCardLayout.verticalSpacing) {
+             // a. 顶行：checkbox + 标题（单行截断）
+-            HStack(alignment: .center, spacing: SeqraIOSTheme.spacing12) {
++            HStack(alignment: .top, spacing: 6) {
+                 checkbox
+                 Text(task.title)
+-                    .font(SeqraIOSTheme.Mobile.fontBodySemibold)
++                    .font(SeqraIOSTheme.Mobile.fontFocusTitle)
+                     .foregroundStyle(isDone ? SeqraIOSTheme.textTertiary : SeqraIOSTheme.textPrimary)
+                     .strikethrough(isDone)
+-                    .lineLimit(1)
++                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
++                    .fixedSize(horizontal: false, vertical: true)
+                     .frame(maxWidth: .infinity, alignment: .leading)
+-                    .frame(minHeight: SeqraTaskCardLayout.titleRowHeight, alignment: .leading)
++                    .frame(minHeight: SeqraIOSTheme.Mobile.touchTargetMin, alignment: .leading)
+             }
+ 
+             // b. 属性标签在备注之前，便于先扫读任务归属和推进信息。
+@@ -679,14 +691,14 @@
+         .padding(.trailing, SeqraTaskCardLayout.trailingTruncationInset)
+         .frame(minHeight: SeqraIOSTheme.Mobile.focusCardMinHeight)
+         .fixedSize(horizontal: false, vertical: true)
+-        .background(taskNoteBackgroundColor(task), in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
++        .background(taskNoteBackgroundColor(task), in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusEmphasis))
+         .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
++            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusEmphasis)
+                 .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+         )
+     }
+ 
+-    /// checkbox：视觉与布局均为 22，避免扩大触控热区占用标题下方的固定行距。
++    /// 视觉 22pt、独立 44pt 热区；完成操作与打开详情保持独立。
+     private var checkbox: some View {
+         Button(action: onToggle) {
+             ZStack {
+@@ -694,15 +706,18 @@
+                     Circle().fill(SeqraIOSTheme.accent)
+                     Image(systemName: "checkmark")
+                         .font(SeqraIOSTheme.Mobile.fontMinimum.weight(.bold))
+-                        .foregroundStyle(.white)
++                        .foregroundStyle(SeqraIOSTheme.onAccent)
+                 } else {
+                     Circle().strokeBorder(SeqraIOSTheme.priorityColor(task.priority), lineWidth: 1.5)
+                 }
+             }
+             .frame(width: SeqraIOSTheme.Mobile.checkboxVisualSize, height: SeqraIOSTheme.Mobile.checkboxVisualSize)
++            .frame(width: SeqraIOSTheme.Mobile.touchTargetMin, height: SeqraIOSTheme.Mobile.touchTargetMin)
+             .contentShape(Rectangle())
+         }
+         .buttonStyle(.plain)
++        .accessibilityLabel(isDone ? "标记未完成" : "完成任务")
++        .accessibilityValue(task.title)
+     }
+ 
+     /// 信息充足时保持单行扫读；较窄屏幕、长项目名或辅助字号下自动分行。
+@@ -770,7 +785,7 @@
+                 .monospacedDigit()
+ 
+             if !steps.isEmpty {
+-                Text("\(doneSteps)/\(steps.count)")
++                Text("已完成 \(doneSteps)/\(steps.count)")
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                     .monospacedDigit()
+                     .foregroundStyle(SeqraIOSTheme.textSecondary)
+@@ -846,6 +861,7 @@
+ // MARK: - 通栏短进度条（轨道 progressTrack，填充 accent，高 4）
+ 
+ private struct TodayMiniProgress: View {
++    @ObservedObject private var theme = IOSThemeManager.shared
+     let value: Double
+ 
+     var body: some View {
+@@ -860,6 +876,7 @@
+             }
+         }
+         .frame(height: 4)
++        .id(theme.presetID)
+     }
+ }
+ 
+@@ -947,17 +964,26 @@
+ private struct TodayEmptyStateView: View {
+     let icon: String
+     let text: String
++    let action: () -> Void
+ 
+     var body: some View {
+-        VStack(spacing: SeqraIOSTheme.spacing8) {
++        VStack(spacing: SeqraIOSTheme.spacing12) {
+             Image(systemName: icon)
+                 .font(.system(size: SeqraIOSTheme.Mobile.emptyStateIconSize, weight: .light))
+                 .foregroundStyle(SeqraIOSTheme.textTertiary)
+             Text(text)
++                .font(SeqraIOSTheme.Mobile.fontSectionTitle)
++                .foregroundStyle(SeqraIOSTheme.textPrimary)
++            Text("从已有任务中，挑选这一天的重点。")
+                 .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+-                .foregroundStyle(SeqraIOSTheme.textTertiary)
++                .foregroundStyle(SeqraIOSTheme.textSecondary)
++                .multilineTextAlignment(.center)
++            Button("选择重点", action: action)
++                .buttonStyle(SecondaryButtonStyle())
+         }
+         .frame(maxWidth: .infinity)
+-        .padding(.vertical, 40)
++        .padding(.vertical, 28)
++        .padding(.horizontal, 16)
++        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusEmphasis))
+     }
+ }
+--- a/Seqra-iOS/ContentView.swift
++++ b/Seqra-iOS/ContentView.swift
+@@ -2715,6 +2715,7 @@
+ }
+ 
+ struct TaskCard: View {
++    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+     let task: TaskItem
+     let density: TaskCardDensity
+ 
+@@ -2742,7 +2743,7 @@
+                 Text(task.title)
+                     .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+                     .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                    .lineLimit(1)
++                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                     .frame(minHeight: SeqraTaskCardLayout.titleRowHeight, alignment: .leading)
+ 
+                 metadata
+@@ -2971,15 +2972,15 @@
+                     focusOn = target
+                 }
+             } label: {
+-                Image(systemName: focusOn ? "bolt.fill" : "bolt")
+-                    .font(.system(size: SeqraIOSTheme.Mobile.iconSizeMedium, weight: .semibold))
+-                    .foregroundStyle(focusOn ? .white : SeqraIOSTheme.textSecondary)
+-                    .frame(width: 28, height: 28)
++                Label(focusOn ? "今日重点" : "设为重点", systemImage: focusOn ? "bolt.fill" : "bolt")
++                    .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
++                    .foregroundStyle(focusOn ? SeqraIOSTheme.accentDeep : SeqraIOSTheme.textSecondary)
++                    .padding(.horizontal, 12)
++                    .frame(minHeight: SeqraIOSTheme.Mobile.touchTargetMin)
+                     .background(
+-                        focusOn ? SeqraIOSTheme.accent : Color.clear,
+-                        in: RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField)
++                        focusOn ? SeqraIOSTheme.accentSoft : SeqraIOSTheme.controlFill,
++                        in: Capsule()
+                     )
+-                    .frame(width: SeqraIOSTheme.Mobile.touchTargetMin, height: SeqraIOSTheme.Mobile.touchTargetMin)
+                     .contentShape(Rectangle())
+             }
+             .buttonStyle(.plain)
+@@ -2993,15 +2994,17 @@
+         VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing12) {
+             spaceChip
+             Text(task.title)
+-                .font(SeqraIOSTheme.Mobile.fontTitle)
++                .font(SeqraIOSTheme.Mobile.fontDetailTitle)
+                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                .lineLimit(2)
++                .fixedSize(horizontal: false, vertical: true)
++            Label(dateLine, systemImage: "calendar")
++                .font(SeqraIOSTheme.Mobile.fontBodyMedium)
++                .foregroundStyle(SeqraIOSTheme.accentDeep)
+                 .fixedSize(horizontal: false, vertical: true)
+             progressRow
+         }
+-        .padding(SeqraIOSTheme.Mobile.cardPadding)
+         .frame(maxWidth: .infinity, alignment: .leading)
+-        .flatGlassCard()
++        .padding(.vertical, 4)
+     }
+ 
+     /// Space chip（mac TagChip）：有归属 = 空间名 tagPalette 浅底；无归属 = 灰"暂不分类"。
+@@ -3023,7 +3026,7 @@
+             let ratio = Double(done) / Double(childSteps.count)
+             HStack(spacing: 8) {
+                 DetailProgressBar(value: ratio)
+-                Text("\(done)/\(childSteps.count) · \(Int(ratio * 100))%")
++                Text("已完成 \(done)/\(childSteps.count) · \(Int(ratio * 100))%")
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                     .foregroundStyle(SeqraIOSTheme.textSecondary)
+                     .monospacedDigit()
+@@ -3053,7 +3056,6 @@
+                 valueColor: SeqraIOSTheme.statusColor(task.displayStatus),
+                 iconColor: SeqraIOSTheme.statusColor(task.displayStatus)
+             )
+-            metaRow(icon: "calendar", label: "日期", value: dateLine, valueColor: SeqraIOSTheme.textPrimary)
+             if !task.owner.isEmpty {
+                 metaRow(icon: "person", label: "负责人", value: task.owner, valueColor: SeqraIOSTheme.textPrimary)
+             }
+@@ -3080,36 +3082,43 @@
+         valueColor: Color,
+         iconColor: Color? = nil
+     ) -> some View {
+-        HStack(alignment: .top, spacing: 8) {
+-            HStack(spacing: 6) {
+-                Image(systemName: icon)
+-                    .font(.system(size: icon == "circle.fill" ? 8 : 12, weight: .medium))
+-                    .foregroundStyle(iconColor ?? SeqraIOSTheme.textSecondary)
+-                    .frame(width: 14, alignment: .leading)
++        HStack(alignment: .center, spacing: 12) {
++            Image(systemName: icon)
++                .font(.system(size: icon == "circle.fill" ? 9 : 16, weight: .medium))
++                .foregroundStyle(iconColor ?? SeqraIOSTheme.accentDeep)
++                .frame(width: 36, height: 36)
++                .background(SeqraIOSTheme.accentSoft, in: RoundedRectangle(cornerRadius: 12))
++                .accessibilityHidden(true)
++            VStack(alignment: .leading, spacing: 3) {
+                 Text(label)
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                     .foregroundStyle(SeqraIOSTheme.textSecondary)
+-            }
+-                .frame(width: 64, alignment: .leading)
+-            Text(value)
++                Text(value)
++                    .font(SeqraIOSTheme.Mobile.fontBodyMedium)
++                    .foregroundStyle(valueColor)
++                    .fixedSize(horizontal: false, vertical: true)
++            }
++            Spacer(minLength: 0)
++        }
++        .frame(minHeight: 44)
++        .accessibilityElement(children: .combine)
++    }
++
++    // MARK: - 备注卡（有才显示）
++
++    private var noteCard: some View {
++        VStack(alignment: .leading, spacing: 10) {
++            Label("备注", systemImage: "note.text")
++                .font(SeqraIOSTheme.Mobile.fontSectionTitle)
++                .foregroundStyle(SeqraIOSTheme.textPrimary)
++            Text(task.note)
+                 .font(SeqraIOSTheme.Mobile.fontBody)
+-                .foregroundStyle(valueColor)
++                .foregroundStyle(SeqraIOSTheme.textSecondary)
+                 .fixedSize(horizontal: false, vertical: true)
+-            Spacer(minLength: 0)
+-        }
+-        .frame(minHeight: 32)
+-    }
+-
+-    // MARK: - 备注卡（有才显示）
+-
+-    private var noteCard: some View {
+-        Text(task.note)
+-            .font(SeqraIOSTheme.Mobile.fontBody)
+-            .foregroundStyle(SeqraIOSTheme.textSecondary)
+-            .fixedSize(horizontal: false, vertical: true)
+-            .padding(SeqraIOSTheme.Mobile.cardPadding)
+-            .frame(maxWidth: .infinity, alignment: .leading)
+-            .flatGlassCard()
++        }
++        .padding(SeqraIOSTheme.Mobile.cardPadding)
++        .frame(maxWidth: .infinity, alignment: .leading)
++        .flatGlassCard()
+     }
+ 
+     // MARK: - 子任务卡（n/m + 进度条 + checkbox 行 + 底部内联输入）
+@@ -3148,7 +3157,7 @@
+                         Circle().fill(SeqraIOSTheme.accent)
+                         Image(systemName: "checkmark")
+                             .font(SeqraIOSTheme.Mobile.fontMinimum.weight(.bold))
+-                            .foregroundStyle(.white)
++                            .foregroundStyle(SeqraIOSTheme.onAccent)
+                     } else {
+                         Circle().strokeBorder(SeqraIOSTheme.priorityColor(step.priority), lineWidth: 1.5)
+                     }
+@@ -3352,12 +3361,12 @@
+ }
+ 
+ private extension View {
+-    /// 分组卡片内字段 chrome（M5 grouped form）：只保留高 46 与横向铺满，
++    /// 分组字段保留最小高度 46，允许多行内容和辅助字号自然增长，
+     /// 底色/描边由分组卡片统一承担，视觉对齐 iOS grouped list。
+     func editorCardFieldChrome(height: CGFloat = SeqraIOSTheme.Mobile.fieldHeight) -> some View {
+         self
+             .frame(maxWidth: .infinity, alignment: .leading)
+-            .frame(height: height)
++            .frame(minHeight: height)
+             .contentShape(Rectangle())
+     }
+ }
+@@ -3376,8 +3385,8 @@
+     var body: some View {
+         VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing8) {
+             Text(title)
+-                .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
+-                .foregroundStyle(SeqraIOSTheme.textSecondary)
++                .font(SeqraIOSTheme.Mobile.fontSectionTitle)
++                .foregroundStyle(SeqraIOSTheme.textPrimary)
+                 .padding(.leading, SeqraIOSTheme.spacing4)
+             VStack(spacing: 0) {
+                 content()
+@@ -3670,7 +3679,7 @@
+     func makeBody(configuration: Configuration) -> some View {
+         configuration.label
+             .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+-            .foregroundStyle(.white)
++            .foregroundStyle(SeqraIOSTheme.onAccent)
+             .padding(.horizontal, 16)
+             .frame(height: height)
+             .background(
+@@ -3884,9 +3893,10 @@
+                     // 基本信息组：标题、备注
+                     EditorGroupCard("基本信息") {
+                         EditorCardRow("标题") {
+-                            TextField("输入任务标题", text: $title)
++                            TextField("输入任务标题", text: $title, axis: .vertical)
++                                .lineLimit(1...3)
+                                 .textFieldStyle(.plain)
+-                                .font(SeqraIOSTheme.Mobile.fontBody)
++                                .font(SeqraIOSTheme.Mobile.fontFocusTitle)
+                                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+                                 .focused($focusedField, equals: .title)
+                                 .editorCardFieldChrome()
+@@ -3951,6 +3961,7 @@
+                 .padding(.top, 16)
+                 .padding(.bottom, 32)
+             }
++            .scrollDismissesKeyboard(.interactively)
+             .background(appScreenBackground)
+             .navigationTitle(task == nil ? (parentTask == nil ? "添加任务" : "添加任务步骤") : "编辑任务")
+             .navigationBarTitleDisplayMode(.inline)
+@@ -3989,7 +4000,7 @@
+         return Button {
+             save()
+         } label: {
+-            Text("保存")
++            Text(task == nil ? "创建任务" : "保存修改")
+                 .frame(maxWidth: .infinity)
+         }
+         .buttonStyle(PrimaryButtonStyle())
+@@ -4493,7 +4504,7 @@
+ 
+ private func taskNoteBackgroundColor(_ rawValue: String) -> Color {
+     switch rawValue {
+-    case "paper": return SeqraIOSPalette.adaptiveSurface(light: (0.965, 0.972, 0.978), dark: (0.075, 0.095, 0.105))
++    case "paper": return SeqraIOSTheme.cardBackground
+     case "sky", "blue", "mistBlue": return SeqraIOSPalette.adaptiveSurface(light: (0.945, 0.975, 0.990), dark: (0.065, 0.105, 0.130))
+     case "sage", "green", "mint": return SeqraIOSPalette.adaptiveSurface(light: (0.950, 0.980, 0.965), dark: (0.065, 0.115, 0.100))
+     case "wheat", "orange", "amber": return SeqraIOSPalette.adaptiveSurface(light: (0.985, 0.970, 0.930), dark: (0.125, 0.105, 0.075))
+@@ -4510,7 +4521,7 @@
+     case "purple", "lavender": return "薄藤紫"
+     case "wheat", "orange", "amber": return "烛金琥珀"
+     case "peach", "red", "rose": return "樱雾粉"
+-    case "paper": return "雾钢蓝"
++    case "paper": return "主题纸色"
+     default: return "默认"
+     }
+ }
+--- a/Seqra-iOS/MineScreen.swift
++++ b/Seqra-iOS/MineScreen.swift
+@@ -18,8 +18,8 @@
+ /// 分组标题 13 semibold secondary；操作按钮 = 纯文字 accent；徽章胶囊保持。
+ struct MineScreen: View {
+     private static let cardInset: CGFloat = 12
+-    private static let rowSpacing: CGFloat = 2
+-    private static let rowContentSpacing: CGFloat = 10
++    private static let rowSpacing: CGFloat = 8
++    private static let rowContentSpacing: CGFloat = 12
+ 
+     let isPaired: Bool
+     let isDesktopConnected: Bool
+@@ -63,12 +63,15 @@
+     @AppStorage("seqra.lastSuccessfulSyncAt") private var lastSuccessfulSyncAt: Double = 0
+ 
+     private var syncStatusText: String {
+-        if !isPaired { return "未配对桌面端" }
+-        return isDesktopConnected ? "已连接桌面端" : "桌面端离线"
++        if isPulling { return "正在同步" }
++        if isPushing { return "正在上传修改" }
++        if !isPaired { return "尚未配对电脑" }
++        return isDesktopConnected ? "已连接电脑" : "电脑暂时离线"
+     }
+ 
+     private var syncStatusTint: Color {
+-        if !isPaired { return SeqraIOSTheme.textTertiary }
++        if isPulling || isPushing { return SeqraIOSTheme.info }
++        if !isPaired { return SeqraIOSTheme.textSecondary }
+         return isDesktopConnected ? SeqraIOSTheme.success : SeqraIOSTheme.warning
+     }
+ 
+@@ -233,6 +236,9 @@
+             Spacer()
+         }
+         .frame(minHeight: SeqraIOSTheme.Mobile.listRowHeight)
++        .padding(12)
++        .background(syncStatusTint.opacity(0.08), in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusControl))
++        .accessibilityElement(children: .combine)
+     }
+ 
+     private func syncMessageRow(_ message: String) -> some View {
+@@ -280,6 +286,8 @@
+                 Group {
+                     if isLoading {
+                         ProgressView()
++                            .tint(isPrimary ? SeqraIOSTheme.onAccent : SeqraIOSTheme.accent)
++                            .accessibilityLabel(title)
+                     } else {
+                         Text(actionTitle)
+                             .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
+@@ -408,6 +416,9 @@
+             }
+         }
+         .buttonStyle(.plain)
++        .accessibilityLabel(theme.title)
++        .accessibilityValue(isSelected ? "已选中" : "")
++        .accessibilityAddTraits(isSelected ? .isSelected : [])
+     }
+ 
+     // MARK: - 通用区
+@@ -465,18 +476,19 @@
+ 
+     private func sectionTitle(_ title: String) -> some View {
+         Text(title)
+-            .font(SeqraIOSTheme.Mobile.fontAuxiliaryMedium)
+-            .foregroundStyle(SeqraIOSTheme.textSecondary)
++            .font(SeqraIOSTheme.Mobile.fontSectionTitle)
++            .foregroundStyle(SeqraIOSTheme.textPrimary)
+             .padding(.leading, 4)
+     }
+ 
+     /// 彩色图标方块保留 44pt 所属行热区，视觉尺寸收敛到 36pt。
+     private func iconSquare(_ systemName: String, tint: Color) -> some View {
+         Image(systemName: systemName)
+-            .font(.system(size: 15, weight: .semibold))
++            .font(.system(size: 18, weight: .medium))
+             .foregroundStyle(tint)
+-            .frame(width: 36, height: 36)
+-            .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 9))
++            .frame(width: 40, height: 40)
++            .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
++            .accessibilityHidden(true)
+     }
+ 
+     private func entryRow(
+@@ -531,7 +543,7 @@
+     func makeBody(configuration: Configuration) -> some View {
+         configuration.label
+             .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
+-            .foregroundStyle(isPrimary ? .white : SeqraIOSTheme.textPrimary)
++            .foregroundStyle(isPrimary ? SeqraIOSTheme.onAccent : SeqraIOSTheme.textPrimary)
+             .padding(.horizontal, 10)
+             .frame(height: 32)
+             .background(
+--- a/Seqra-iOS/CycleScreen.swift
++++ b/Seqra-iOS/CycleScreen.swift
+@@ -103,9 +103,15 @@
+ 
+     private var controlArea: some View {
+         VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing12) {
+-            HStack(spacing: SeqraIOSTheme.spacing8) {
+-                modeSwitcher
+-                statusFilterSwitcher
++            ViewThatFits(in: .horizontal) {
++                HStack(spacing: SeqraIOSTheme.spacing8) {
++                    modeSwitcher.fixedSize(horizontal: true, vertical: false)
++                    statusFilterSwitcher.fixedSize(horizontal: true, vertical: false)
++                }
++                VStack(spacing: SeqraIOSTheme.spacing8) {
++                    modeSwitcher
++                    statusFilterSwitcher
++                }
+             }
+             rangeNavigation
+         }

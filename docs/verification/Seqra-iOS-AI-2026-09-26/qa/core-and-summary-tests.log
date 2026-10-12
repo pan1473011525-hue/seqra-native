@@ -1,0 +1,44 @@
+PASS failed atomic replacement preserves disk
+PASS old bytes retained
+PASS 300 concurrent queue edits are not lost
+PASS corrupt queue refuses overwrite
+PASS corrupt source preserved
+PASS legacy interrupted move recovered
+PASS legacy defaults queue migrates losslessly
+PASS cleared migrated queue cannot resurrect old defaults
+PASS invalid legacy defaults never become empty queue
+PASS duplicate task IDs produce error, not trap
+PASS duplicate workspace IDs produce error
+PASS parent/child edit save failure
+PASS parent and child both unchanged after failed save
+PASS parent and child committed together
+PASS workspace queue persisted
+PASS receipt DB failure keeps pending
+PASS receipt failure restores metadata and preserves queue
+PASS persisted receipt resumes after restart
+PASS second generation queued
+PASS newer generation queued
+PASS old receipt cannot clear newer edit
+PASS lost response reconciles identical server content
+PASS database dirty marker repairs missing queue record
+PASS DeepSeek base URL joins correctly
+PASS compatible v1 path preserved
+PASS credentials are scoped to API endpoint
+PASS API key roundtrips through Keychain
+PASS API key can be removed without touching other endpoints
+PASS structured summary accepts valid source IDs
+PASS mock API generation returns traced summary
+PASS authentication failure gives actionable error
+PASS rate limit message retained
+PASS empty response rejected
+PASS cancelled request does not return summary
+PASS note update is not progress evidence
+PASS child completion is evidence on parent
+PASS period end is exclusive
+PASS deleted parent excluded
+PASS summary survives reload
+PASS history isolated by period
+PASS oversized source rejected before network
+SEQRA_IOS_SUMMARY_TESTS_PASSED
+SEQRA_IOS_CORE_TESTS_PASSED
+com.local.Seqra-iOS: 35411

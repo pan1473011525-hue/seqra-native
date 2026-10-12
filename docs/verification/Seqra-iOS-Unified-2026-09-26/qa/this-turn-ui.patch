@@ -1,0 +1,1058 @@
+--- before/TodayScreen.swift
++++ after/TodayScreen.swift
+@@ -75,7 +75,7 @@
+ 
+     var body: some View {
+         ZStack {
+-            TodayWarmBackground()
++            SeqraPageBackground()
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+@@ -759,7 +759,7 @@
+         }
+         .padding(20)
+         .frame(maxWidth: .infinity, alignment: .leading)
+-        .modifier(TodaySoftSurface(radius: 28))
++        .modifier(SeqraSoftSurface(radius: 28))
+     }
+ 
+     /// 视觉 19pt、独立 44pt 热区；完成操作与打开详情保持独立。
+@@ -1054,42 +1054,6 @@
+ 
+ 
+ /// 参考图中的暖色页头和柔和背景；装饰不会承载信息或拦截触控。
+-struct TodayWarmBackground: View {
+-    var body: some View {
+-        GeometryReader { proxy in
+-            ZStack(alignment: .topLeading) {
+-                SeqraIOSTheme.appBackground
+-                RoundedRectangle(cornerRadius: 72, style: .continuous)
+-                    .fill(SeqraIOSTheme.accent.opacity(SeqraIOSTheme.isDarkBackground ? 0.08 : 0.09))
+-                    .frame(width: proxy.size.width + 100, height: 340)
+-                    .offset(x: -50, y: -70)
+-                Ellipse()
+-                    .fill(SeqraIOSTheme.success.opacity(0.035))
+-                    .frame(width: 220, height: 370)
+-                    .offset(x: proxy.size.width - 125, y: 300)
+-            }
+-            .clipped()
+-        }
+-        .ignoresSafeArea()
+-        .allowsHitTesting(false)
+-        .accessibilityHidden(true)
+-    }
+-}
+-
+-private struct TodaySoftSurface: ViewModifier {
+-    var radius: CGFloat = 24
+-    func body(content: Content) -> some View {
+-        content
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+-            .overlay {
+-                RoundedRectangle(cornerRadius: radius, style: .continuous)
+-                    .strokeBorder(Color.white.opacity(SeqraIOSTheme.isDarkBackground ? 0.06 : 0.7), lineWidth: 1)
+-            }
+-            .compositingGroup()
+-            .shadow(color: Color(red: 0.36, green: 0.25, blue: 0.20).opacity(SeqraIOSTheme.isDarkBackground ? 0 : 0.07), radius: 18, x: 0, y: 10)
+-    }
+-}
+-
+ private struct TodayWarmTaskCard: View {
+     let task: TaskItem
+     let projectLabel: String
+@@ -1128,6 +1092,6 @@
+         .padding(.vertical, 18)
+         .padding(.horizontal, 18)
+         .frame(maxWidth: .infinity, alignment: .leading)
+-        .modifier(TodaySoftSurface())
++        .modifier(SeqraSoftSurface())
+     }
+ }
+--- before/CycleRangeNavigator.swift
++++ after/CycleRangeNavigator.swift
+@@ -27,12 +27,9 @@
+                 }
+             } label: {
+                 HStack(spacing: 6) {
+-                    Image(systemName: "calendar")
+-                        .font(SeqraIOSTheme.Mobile.fontBody)
+-                        .foregroundStyle(isCurrent ? SeqraIOSTheme.accent : SeqraIOSTheme.textSecondary)
+                     Text(displayText)
+                         .font(SeqraIOSTheme.Mobile.fontEditorialDate)
+-                        .foregroundStyle(isCurrent ? SeqraIOSTheme.accent : SeqraIOSTheme.textPrimary)
++                        .foregroundStyle(isCurrent ? SeqraIOSTheme.accentDeep : SeqraIOSTheme.textPrimary)
+                         .lineLimit(1)
+                         .minimumScaleFactor(0.75)
+                 }
+@@ -53,15 +50,12 @@
+             action()
+         } label: {
+             Image(systemName: systemName)
+-                .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+-                .foregroundStyle(SeqraIOSTheme.textSecondary)
+-                .frame(width: SeqraIOSTheme.Mobile.navCircleButtonSize, height: SeqraIOSTheme.Mobile.navCircleButtonSize)
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
+-                .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
++                .font(.system(size: 12, weight: .medium))
++                .foregroundStyle(SeqraIOSTheme.accentDeep.opacity(0.85))
++                .frame(width: 28, height: 28)
++                .background(SeqraIOSTheme.accent.opacity(0.045), in: Circle())
++                .frame(width: 44, height: 44)
++                .contentShape(Rectangle())
+         }
+         .buttonStyle(.plain)
+     }
+--- before/DataScreen.swift
++++ after/DataScreen.swift
+@@ -51,9 +51,7 @@
+ 
+     var body: some View {
+         ZStack(alignment: .bottom) {
+-            Rectangle()
+-                .fill(SeqraIOSTheme.appBackground)
+-                .ignoresSafeArea()
++            SeqraPageBackground()
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+@@ -71,7 +69,7 @@
+                     }
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                .padding(.top, 12)
++                .padding(.top, 20)
+                 .padding(.bottom, 24)
+             }
+             .scrollIndicators(.hidden)
+@@ -269,11 +267,7 @@
+                 }
+             }
+             .padding(SeqraIOSTheme.Mobile.cardPadding)
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-            .overlay(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-            )
++            .modifier(SeqraSoftSurface())
+         }
+     }
+ 
+@@ -297,7 +291,7 @@
+ 
+     private var spaceProgress: some View {
+         VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing12) {
+-            Text("Space 进度")
++            Text("空间进度")
+                 .font(SeqraIOSTheme.Mobile.fontSectionTitle)
+                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+ 
+@@ -337,11 +331,7 @@
+         }
+         .padding(.horizontal, SeqraIOSTheme.Mobile.cardPadding)
+         .frame(minHeight: 48)
+-        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-        .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-        )
++        .modifier(SeqraSoftSurface())
+     }
+ 
+     // MARK: - 周期汇报（生成 + 复制 + accent toast）
+@@ -377,11 +367,7 @@
+                     .fixedSize(horizontal: false, vertical: true)
+                     .textSelection(.enabled)
+                     .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
++                .modifier(SeqraSoftSurface())
+             } else {
+                 Text("点击「生成\(cycleMode.currentPeriodTitle)汇报」生成当前范围的纯文本工作总结。")
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+@@ -553,11 +539,7 @@
+         .padding(SeqraIOSTheme.Mobile.cardPadding)
+         .frame(maxWidth: .infinity, alignment: .topLeading)
+         .frame(minHeight: 130)
+-        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-        .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-        )
++        .modifier(SeqraSoftSurface())
+     }
+ }
+ 
+--- before/SeqraIOSTheme.swift
++++ after/SeqraIOSTheme.swift
+@@ -442,10 +442,10 @@
+ 
+     // MARK: 圆角（基线 §3）
+ 
+-    static let radiusCard: CGFloat = 16
+-    static let radiusEmphasis: CGFloat = 20
++    static let radiusCard: CGFloat = 24
++    static let radiusEmphasis: CGFloat = 28
+     /// 移动端控件使用柔和轮廓；密集内容保持独立的卡片层级。
+-    static let radiusControl: CGFloat = 12
++    static let radiusControl: CGFloat = 16
+     /// 与 macOS 分段选择器的选中块对齐。
+     static let radiusSelection: CGFloat = 10
+     static let radiusChip: CGFloat = 5
+@@ -514,11 +514,11 @@
+         }
+ 
+         /// 编辑性大标题：仅用于少量报表/引导界面。
+-        static var fontLargeTitle: Font { scaledSongtiFont(size: 23, textStyle: .largeTitle, maximumPointSize: 32) }
+-        /// Tab 页首标题：Songti SC Regular，避免 Bold 宋体的老式报刊感。
+-        static var fontTitle: Font { scaledSongtiFont(size: 22, textStyle: .title2, maximumPointSize: 34) }
++        static var fontLargeTitle: Font { scaledSystemFont(size: 24, weight: .bold, textStyle: .largeTitle, maximumPointSize: 36) }
++        /// 页首标题沿用已确认的 24pt 粗体无衬线风格。
++        static var fontTitle: Font { scaledSystemFont(size: 24, weight: .bold, textStyle: .title2, maximumPointSize: 36) }
+         /// 日期导航中的编辑性文字。
+-        static var fontEditorialDate: Font { scaledSongtiFont(size: 14, textStyle: .body, maximumPointSize: 21) }
++        static var fontEditorialDate: Font { scaledSystemFont(size: 12, weight: .medium, textStyle: .footnote, maximumPointSize: 18) }
+         /// 次级区块/分组标题。
+         static var fontSectionTitle: Font { scaledSystemFont(size: 15, weight: .semibold, textStyle: .headline, maximumPointSize: 22) }
+         /// 正文。
+@@ -673,3 +673,42 @@
+         )
+     }
+ }
++
++// MARK: - Shared warm page and soft card surfaces
++
++struct SeqraPageBackground: View {
++    var body: some View {
++        GeometryReader { proxy in
++            ZStack(alignment: .topLeading) {
++                SeqraIOSTheme.appBackground
++                RoundedRectangle(cornerRadius: 72, style: .continuous)
++                    .fill(SeqraIOSTheme.accent.opacity(SeqraIOSTheme.isDarkBackground ? 0.08 : 0.09))
++                    .frame(width: proxy.size.width + 100, height: 340)
++                    .offset(x: -50, y: -70)
++                Ellipse()
++                    .fill(SeqraIOSTheme.success.opacity(0.035))
++                    .frame(width: 220, height: 370)
++                    .offset(x: proxy.size.width - 125, y: 300)
++            }
++            .clipped()
++        }
++        .ignoresSafeArea()
++        .allowsHitTesting(false)
++        .accessibilityHidden(true)
++    }
++}
++
++struct SeqraSoftSurface: ViewModifier {
++    var radius: CGFloat = 24
++    var fill: Color? = nil
++    func body(content: Content) -> some View {
++        content
++            .background(fill ?? SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
++            .overlay {
++                RoundedRectangle(cornerRadius: radius, style: .continuous)
++                    .strokeBorder(Color.white.opacity(SeqraIOSTheme.isDarkBackground ? 0.06 : 0.7), lineWidth: 1)
++            }
++            .compositingGroup()
++            .shadow(color: Color(red: 0.36, green: 0.25, blue: 0.20).opacity(SeqraIOSTheme.isDarkBackground ? 0 : 0.07), radius: 18, x: 0, y: 10)
++    }
++}
+--- before/CycleScreen.swift
++++ after/CycleScreen.swift
+@@ -90,12 +90,12 @@
+                     }
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                .padding(.top, 12)
++                .padding(.top, 20)
+                 .padding(.bottom, 24)
+             }
+             .scrollIndicators(.hidden)
+             .seqraTabBarCollapseOnScroll()
+-            .background(SeqraIOSTheme.appBackground)
++            .background(SeqraPageBackground())
+         }
+     }
+ 
+@@ -417,8 +417,9 @@
+                 .frame(height: contentHeight)
+             }
+         }
+-        // 时间轴直接嵌入页面，以细网格和当前列强调建立结构，避免重复卡片容器。
+         .frame(maxWidth: .infinity, alignment: .leading)
++        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
++        .modifier(SeqraSoftSurface())
+     }
+ 
+     /// 列宽：周模式逐日列取 max(均分, 最小宽度)（超出则横滚）；月/季均分可用宽度。
+@@ -671,10 +672,6 @@
+         .padding(SeqraIOSTheme.Mobile.cardPadding)
+         .frame(maxWidth: .infinity, alignment: .topLeading)
+         .frame(minHeight: 130)
+-        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-        .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-        )
++        .modifier(SeqraSoftSurface())
+     }
+ }
+--- before/MineScreen.swift
++++ after/MineScreen.swift
+@@ -17,7 +17,7 @@
+ /// 框内无 rowDivider，行与行用垂直间距 6 分隔；行高 ≥56、标题 16 semibold、副文 13；
+ /// 分组标题 13 semibold secondary；操作按钮 = 纯文字 accent；徽章胶囊保持。
+ struct MineScreen: View {
+-    private static let cardInset: CGFloat = 12
++    private static let cardInset: CGFloat = 18
+     private static let rowSpacing: CGFloat = 8
+     private static let rowContentSpacing: CGFloat = 12
+ 
+@@ -85,9 +85,7 @@
+     var body: some View {
+         NavigationStack {
+             ZStack {
+-                Rectangle()
+-                    .fill(SeqraIOSTheme.appBackground)
+-                    .ignoresSafeArea()
++                SeqraPageBackground()
+ 
+                 ScrollView {
+                     VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+@@ -103,7 +101,7 @@
+                         }
+                     }
+                     .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-                    .padding(.top, 12)
++                    .padding(.top, 20)
+                     .padding(.bottom, 24)
+                     // 仅刷新滚动内容，不重建 ScrollView 本身，主题切换后保持当前位置。
+                     .id(themeManager.presetID)
+@@ -484,9 +482,9 @@
+     /// 彩色图标方块保留 44pt 所属行热区，视觉尺寸收敛到 36pt。
+     private func iconSquare(_ systemName: String, tint: Color) -> some View {
+         Image(systemName: systemName)
+-            .font(.system(size: 18, weight: .medium))
++            .font(.system(size: 16, weight: .medium))
+             .foregroundStyle(tint)
+-            .frame(width: 40, height: 40)
++            .frame(width: 36, height: 36)
+             .background(tint.opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+             .accessibilityHidden(true)
+     }
+@@ -580,9 +578,7 @@
+ 
+     var body: some View {
+         ZStack {
+-            Rectangle()
+-                .fill(SeqraIOSTheme.appBackground)
+-                .ignoresSafeArea()
++            SeqraPageBackground()
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing16) {
+@@ -595,7 +591,7 @@
+                                 Image(systemName: "arrow.down.doc")
+                                     .font(.system(size: 17, weight: .semibold))
+                                     .foregroundStyle(SeqraIOSTheme.danger)
+-                                    .frame(width: 40, height: 40)
++                                    .frame(width: 36, height: 36)
+                                     .background(SeqraIOSTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                                 VStack(alignment: .leading, spacing: 3) {
+                                     Text("用电脑数据覆盖手机")
+@@ -616,8 +612,7 @@
+                         .opacity(!isPaired || isPulling || isPushing ? 0.62 : 1)
+                     }
+                     .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                    .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-                    .overlay(RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard).stroke(SeqraIOSTheme.cardBorder, lineWidth: 1))
++                    .modifier(SeqraSoftSurface())
+ 
+                     VStack(spacing: 6) {
+                         Button {
+@@ -628,7 +623,7 @@
+                                 Image(systemName: "arrow.up.doc")
+                                     .font(.system(size: 17, weight: .semibold))
+                                     .foregroundStyle(SeqraIOSTheme.warning)
+-                                    .frame(width: 40, height: 40)
++                                    .frame(width: 36, height: 36)
+                                     .background(SeqraIOSTheme.warning.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+ 
+                                 VStack(alignment: .leading, spacing: 3) {
+@@ -664,11 +659,7 @@
+                             .padding(.top, 4)
+                     }
+                     .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                    .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-                    .overlay(
+-                        RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                            .stroke(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                    )
++                    .modifier(SeqraSoftSurface())
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                 .padding(.top, 16)
+@@ -700,10 +691,6 @@
+ private struct MineCardStyle: ViewModifier {
+     func body(content: Content) -> some View {
+         content
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-            .overlay(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .stroke(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-            )
++            .modifier(SeqraSoftSurface())
+     }
+ }
+--- before/ContentView.swift
++++ after/ContentView.swift
+@@ -82,9 +82,7 @@
+             Rectangle()
+                 .fill(appBackground)
+                 .ignoresSafeArea()
+-            if selectedTab == .today {
+-                TodayWarmBackground()
+-            }
++            SeqraPageBackground()
+ 
+             VStack(spacing: 0) {
+                 Group {
+@@ -1585,13 +1583,11 @@
+     var body: some View {
+         NavigationStack {
+             ZStack {
+-                Rectangle()
+-                    .fill(SeqraIOSTheme.appBackground)
+-                    .ignoresSafeArea()
++                SeqraPageBackground()
+ 
+                 VStack(spacing: 0) {
+                     header
+-                        .padding(.top, 12)
++                        .padding(.top, 20)
+                         .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                         .padding(.bottom, 16)
+ 
+@@ -1613,7 +1609,7 @@
+                             .padding(.top, 40)
+                         } else {
+                             LazyVStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+-                                ForEach(Self.groupOrder.dropLast(), id: \.self) { status in
++                                ForEach(Self.groupOrder.dropLast().filter { !tasksWith($0).isEmpty }, id: \.self) { status in
+                                     statusGroup(status)
+                                 }
+                                 completedGroup
+@@ -1703,7 +1699,7 @@
+ 
+     private func statusGroup(_ status: TaskDisplayStatus) -> some View {
+         let tasks = tasksWith(status)
+-        return VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing8) {
++        return VStack(alignment: .leading, spacing: 12) {
+             TaskStatusGroupHeader(title: status.rawValue, count: tasks.count, color: status == .overdue ? SeqraIOSTheme.danger : SeqraIOSPalette.text)
+                 .padding(.horizontal, 24)
+ 
+@@ -1871,7 +1867,7 @@
+         .listStyle(.plain)
+         .scrollContentBackground(.hidden)
+         .scrollIndicators(.hidden)
+-        .background(Color.clear)
++        .background(SeqraPageBackground())
+         .navigationTitle("回收站")
+         .navigationBarTitleDisplayMode(.inline)
+         .seqraBackButton(title: "回收站")
+@@ -2155,7 +2151,7 @@
+         }
+         .padding(.horizontal, 8)
+         .padding(.vertical, 7)
+-        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
++        .background(tint.opacity(0.08), in: RoundedRectangle(cornerRadius: 14))
+     }
+ }
+ 
+@@ -2180,9 +2176,7 @@
+ 
+     var body: some View {
+         ZStack {
+-            Rectangle()
+-                .fill(SeqraIOSTheme.appBackground)
+-                .ignoresSafeArea()
++            SeqraPageBackground()
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+@@ -2339,9 +2333,7 @@
+ 
+     var body: some View {
+         ZStack {
+-            Rectangle()
+-                .fill(SeqraIOSTheme.appBackground)
+-                .ignoresSafeArea()
++            SeqraPageBackground()
+ 
+             ScrollView {
+                 VStack(alignment: .leading, spacing: SeqraIOSTheme.Mobile.sectionSpacing) {
+@@ -2432,11 +2424,7 @@
+             content()
+         }
+         .padding(SeqraIOSTheme.Mobile.cardPadding)
+-        .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-        .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .stroke(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-        )
++        .modifier(SeqraSoftSurface())
+     }
+ }
+ 
+@@ -2447,10 +2435,10 @@
+ 
+     var body: some View {
+         Image(systemName: systemName)
+-            .font(.system(size: 17, weight: .semibold))
++            .font(.system(size: 16, weight: .medium))
+             .foregroundStyle(tint)
+             .frame(width: 40, height: 40)
+-            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
++            .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 14))
+     }
+ }
+ 
+@@ -2615,18 +2603,11 @@
+ 
+     var body: some View {
+         Image(systemName: systemName)
+-            .font(.system(size: SeqraIOSTheme.Mobile.iconSize, weight: .medium))
+-            .foregroundStyle(SeqraIOSPalette.text)
+-            .frame(width: SeqraIOSTheme.Mobile.navControlVisualSize, height: SeqraIOSTheme.Mobile.navControlVisualSize)
+-            .background(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusControl)
+-                    .fill(SeqraIOSPalette.controlSurface)
+-                    .overlay(
+-                        RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusControl)
+-                            .stroke(SeqraIOSPalette.stroke.opacity(0.8), lineWidth: 1)
+-                    )
+-            )
+-            .frame(width: SeqraIOSTheme.Mobile.navCircleButtonSize, height: SeqraIOSTheme.Mobile.navCircleButtonSize)
++            .font(.system(size: 16, weight: .medium))
++            .foregroundStyle(SeqraIOSTheme.accentDeep)
++            .frame(width: 32, height: 32)
++            .background(SeqraIOSTheme.accent.opacity(0.07), in: Circle())
++            .frame(width: 44, height: 44)
+             .contentShape(Rectangle())
+     }
+ }
+@@ -2634,6 +2615,7 @@
+ private struct SeqraBackButtonModifier: ViewModifier {
+     @Environment(\.dismiss) private var dismiss
+     let title: String?
++    var isSheet = false
+ 
+     func body(content: Content) -> some View {
+         content
+@@ -2644,10 +2626,10 @@
+                     Button {
+                         dismiss()
+                     } label: {
+-                        CircleIconButton(systemName: "chevron.left")
++                        CircleIconButton(systemName: isSheet ? "xmark" : "chevron.left")
+                     }
+                     .buttonStyle(.plain)
+-                    .accessibilityLabel("返回")
++                    .accessibilityLabel(isSheet ? "取消" : "返回")
+ 
+                     if let title {
+                         Spacer(minLength: 0)
+@@ -2667,12 +2649,16 @@
+                 }
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                 .padding(.vertical, 4)
+-                .background(SeqraIOSTheme.appBackground)
++                .background(SeqraIOSTheme.appBackground.overlay(SeqraIOSTheme.accent.opacity(SeqraIOSTheme.isDarkBackground ? 0.08 : 0.09)))
+             }
+     }
+ }
+ 
+ extension View {
++    func seqraSheetHeader(title: String) -> some View {
++        modifier(SeqraBackButtonModifier(title: title, isSheet: true))
++    }
++
+     /// 二级页统一返回控件，覆盖 iOS 26 默认圆形返回按钮。
+     func seqraBackButton(title: String? = nil) -> some View {
+         modifier(SeqraBackButtonModifier(title: title))
+@@ -2708,7 +2694,7 @@
+             }
+         }
+         .padding(2)
+-        .background(SeqraIOSTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusControl))
++        .background(SeqraIOSTheme.cardBackground.opacity(0.65), in: Capsule())
+     }
+ 
+     private func segment(_ option: Option) -> some View {
+@@ -2725,9 +2711,9 @@
+                 .frame(minWidth: minimumItemWidth, minHeight: SeqraIOSTheme.Mobile.touchTargetMin)
+                 .background(
+                     isSelected ? SeqraIOSTheme.accentSoft : Color.clear,
+-                    in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusSelection)
++                    in: Capsule()
+                 )
+-                .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusSelection))
++                .contentShape(Capsule())
+         }
+         .buttonStyle(.plain)
+         .accessibilityAddTraits(isSelected ? .isSelected : [])
+@@ -2749,44 +2735,36 @@
+     }
+ 
+     var body: some View {
+-        HStack(alignment: .center, spacing: 10) {
+-            // 左列：优先级圆点固定在卡片垂直中线。
+-            Circle()
+-                .stroke(priorityAccent, lineWidth: 2)
+-                .background(Circle().fill(priorityAccent.opacity(0.14)))
+-                .frame(width: 20, height: 20)
+-                .frame(width: 28, alignment: .center)
+-
+-            // 中列与今日重点卡保持同一信息语言：标题 → 标签化属性 → 备注。
+-            // 默认保持紧凑密度；辅助功能字体放大时允许内容向下生长。
+-            VStack(alignment: .leading, spacing: SeqraTaskCardLayout.verticalSpacing) {
+-                Text(task.title)
+-                    .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+-                    .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+-                    .frame(minHeight: SeqraTaskCardLayout.titleRowHeight, alignment: .leading)
+-
+-                metadata
+-
+-                Text(note.isEmpty ? " " : note)
++        HStack(spacing: 14) {
++            Capsule()
++                .fill(priorityAccent)
++                .frame(width: 4)
++            VStack(alignment: .leading, spacing: 7) {
++                Text(dateText)
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                     .foregroundStyle(SeqraIOSTheme.textSecondary)
+-                    .lineLimit(1)
+-                    .opacity(note.isEmpty ? 0 : 1)
+-                    .frame(minHeight: SeqraTaskCardLayout.noteRowHeight, alignment: .leading)
++                Text(task.title)
++                    .font(SeqraIOSTheme.Mobile.fontFocusTitle)
++                    .foregroundStyle(SeqraIOSTheme.textPrimary)
++                    .strikethrough(task.status == .done)
++                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
++                Text([projectLabel, task.displayStatus.rawValue, task.priority.rawValue + "优先级"].filter { !$0.isEmpty }.joined(separator: " · "))
++                    .font(SeqraIOSTheme.Mobile.fontAuxiliary)
++                    .foregroundStyle(SeqraIOSTheme.textSecondary)
++                    .fixedSize(horizontal: false, vertical: true)
++                if !note.isEmpty {
++                    Text(note)
++                        .font(SeqraIOSTheme.Mobile.fontAuxiliary)
++                        .foregroundStyle(SeqraIOSTheme.textSecondary)
++                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
++                }
+             }
+             .frame(maxWidth: .infinity, alignment: .leading)
+-            .padding(.trailing, SeqraTaskCardLayout.trailingTruncationInset)
+-        }
+-        .padding(SeqraIOSTheme.Mobile.cardPadding)
+-        .frame(maxWidth: .infinity, alignment: .topLeading)
+-        .frame(minHeight: SeqraIOSTheme.Mobile.taskCardMinHeight)
++        }
++        .padding(18)
++        .frame(maxWidth: .infinity, minHeight: 90, alignment: .leading)
+         .fixedSize(horizontal: false, vertical: true)
+-        .background(taskNoteBackgroundColor(task), in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-        .overlay(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-        )
++        .modifier(SeqraSoftSurface(fill: taskNoteBackgroundColor(task)))
+         .animation(SeqraMotion.completion, value: task.status)
+     }
+ 
+@@ -2940,29 +2918,12 @@
+                 .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+                 .padding(.vertical, 16)
+             }
+-            .background(appScreenBackground)
++            .background(SeqraPageBackground())
+             .navigationBarTitleDisplayMode(.inline)
+             .safeAreaInset(edge: .bottom) {
+                 bottomActionBar
+             }
+-            .toolbar {
+-                ToolbarItem(placement: .cancellationAction) {
+-                    Button {
+-                        dismiss()
+-                    } label: {
+-                        Image(systemName: "xmark")
+-                            .font(.system(size: SeqraIOSTheme.Mobile.iconSizeMedium, weight: .semibold))
+-                            .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                            .frame(
+-                                width: SeqraIOSTheme.Mobile.touchTargetMin,
+-                                height: SeqraIOSTheme.Mobile.touchTargetMin
+-                            )
+-                            .contentShape(Rectangle())
+-                    }
+-                    .buttonStyle(.plain)
+-                    .accessibilityLabel("关闭")
+-                }
+-            }
++            .toolbar(.hidden, for: .navigationBar)
+             .onAppear { focusOn = isFocus() }
+             .alert("移到回收站", isPresented: $showTrashConfirm) {
+                 Button("移到回收站", role: .destructive) {
+@@ -2980,6 +2941,9 @@
+ 
+     private var topRow: some View {
+         HStack(spacing: 8) {
++            Button { dismiss() } label: { CircleIconButton(systemName: "xmark") }
++                .buttonStyle(.plain)
++                .accessibilityLabel("关闭")
+             Text("任务详情")
+                 .font(SeqraIOSTheme.Mobile.fontSectionTitle)
+                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+@@ -3017,14 +2981,15 @@
+                 .font(SeqraIOSTheme.Mobile.fontDetailTitle)
+                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+                 .fixedSize(horizontal: false, vertical: true)
+-            Label(dateLine, systemImage: "calendar")
++            Text(dateLine)
+                 .font(SeqraIOSTheme.Mobile.fontBodyMedium)
+                 .foregroundStyle(SeqraIOSTheme.accentDeep)
+                 .fixedSize(horizontal: false, vertical: true)
+             progressRow
+         }
+         .frame(maxWidth: .infinity, alignment: .leading)
+-        .padding(.vertical, 4)
++        .padding(20)
++        .modifier(SeqraSoftSurface(radius: 28))
+     }
+ 
+     /// Space chip（mac TagChip）：有归属 = 空间名 tagPalette 浅底；无归属 = 灰"暂不分类"。
+@@ -3411,14 +3376,7 @@
+             VStack(spacing: 0) {
+                 content()
+             }
+-            .background(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .fill(SeqraIOSTheme.cardBackground)
+-                    .overlay(
+-                        RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                            .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                    )
+-            )
++            .modifier(SeqraSoftSurface())
+         }
+     }
+ }
+@@ -3747,7 +3705,7 @@
+     func makeBody(configuration: Configuration) -> some View {
+         configuration.label
+             .font(SeqraIOSTheme.Mobile.fontAuxiliarySemibold)
+-            .foregroundStyle(.white)
++            .foregroundStyle(SeqraIOSTheme.onAccent)
+             .padding(.horizontal, 12)
+             .frame(height: 32)
+             .background(
+@@ -3914,9 +3872,9 @@
+                     EditorGroupCard("基本信息") {
+                         EditorCardRow("标题") {
+                             TextField("输入任务标题", text: $title, axis: .vertical)
+-                                .lineLimit(1...3)
++                                .lineLimit(2...4)
+                                 .textFieldStyle(.plain)
+-                                .font(SeqraIOSTheme.Mobile.fontFocusTitle)
++                                .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+                                 .foregroundStyle(SeqraIOSTheme.textPrimary)
+                                 .focused($focusedField, equals: .title)
+                                 .editorCardFieldChrome()
+@@ -3982,19 +3940,9 @@
+                 .padding(.bottom, 32)
+             }
+             .scrollDismissesKeyboard(.interactively)
+-            .background(appScreenBackground)
+-            .navigationTitle(task == nil ? (parentTask == nil ? "添加任务" : "添加任务步骤") : "编辑任务")
+-            .navigationBarTitleDisplayMode(.inline)
+-            .safeAreaInset(edge: .bottom) {
+-                saveBar
+-            }
+-            .toolbar {
+-                ToolbarItem(placement: .cancellationAction) {
+-                    Button("取消") { dismiss() }
+-                        .font(SeqraIOSTheme.Mobile.fontBody)
+-                        .frame(minWidth: SeqraIOSTheme.Mobile.touchTargetMin, minHeight: SeqraIOSTheme.Mobile.touchTargetMin)
+-                }
+-            }
++            .background(SeqraPageBackground())
++             .seqraSheetHeader(title: task == nil ? (parentTask == nil ? "添加任务" : "添加任务步骤") : "编辑任务")
++            .safeAreaInset(edge: .bottom) { saveBar }
+             // 截止 ≥ 开始：实时联动（保存时仍做最终钳制，双保险）。
+             .onChange(of: startDate) { _, newValue in
+                 if dueDate < newValue { dueDate = newValue }
+@@ -4457,14 +4405,7 @@
+ 
+ private extension View {
+     func flatGlassCard() -> some View {
+-        background(
+-            RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                .fill(SeqraIOSPalette.cardBackground)
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                        .stroke(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
+-        )
++        modifier(SeqraSoftSurface())
+     }
+ }
+ 
+--- before/SpaceScreen.swift
++++ after/SpaceScreen.swift
+@@ -147,7 +147,7 @@
+                     overviewView
+                 }
+             }
+-            .background(SeqraIOSTheme.appBackground)
++            .background(SeqraPageBackground())
+             .toolbarVisibility(.hidden, for: .navigationBar)
+         }
+         .sheet(isPresented: $isCreatingSpace) {
+@@ -304,9 +304,10 @@
+                     Button {
+                         isCreatingSpace = true
+                     } label: {
+-                        Label("新建空间", systemImage: "plus")
+-                    }
+-                    .buttonStyle(CompactPrimaryButtonStyle())
++                        CircleIconButton(systemName: "plus")
++                    }
++                    .buttonStyle(.plain)
++                    .accessibilityLabel("新建空间")
+                 }
+ 
+                 if spaces.isEmpty {
+@@ -331,10 +332,7 @@
+                     .padding(.vertical, 40)
+                 } else {
+                     LazyVGrid(
+-                        columns: [
+-                            GridItem(.flexible(), spacing: SeqraIOSTheme.spacing12),
+-                            GridItem(.flexible(), spacing: SeqraIOSTheme.spacing12)
+-                        ],
++                        columns: [GridItem(.flexible())],
+                         spacing: SeqraIOSTheme.spacing12
+                     ) {
+                         ForEach(Array(spaces.enumerated()), id: \.element.id) { index, space in
+@@ -346,7 +344,7 @@
+                 unclassifiedEntryCard
+             }
+             .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
+-            .padding(.top, 12)
++            .padding(.top, 20)
+             .padding(.bottom, 24)
+         }
+         .seqraTabBarCollapseOnScroll()
+@@ -360,12 +358,12 @@
+         } label: {
+             VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing12) {
+                 HStack(spacing: 10) {
+-                    spaceIconBlock(space: space, index: index, size: SeqraIOSTheme.Mobile.touchTargetMin)
++                    spaceIconBlock(space: space, index: index, size: 36)
+                     VStack(alignment: .leading, spacing: 2) {
+                         Text(space.name)
+                             .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+                             .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                            .lineLimit(1)
++                            .lineLimit(2)
+                         Text(space.spaceDescription.isEmpty ? "项目空间" : space.spaceDescription)
+                             .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                             .foregroundStyle(SeqraIOSTheme.textSecondary)
+@@ -389,12 +387,8 @@
+                 }
+             }
+             .padding(SeqraIOSTheme.Mobile.cardPadding)
+-            .frame(maxWidth: .infinity, minHeight: 132, alignment: .leading)
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-            .overlay(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-            )
++            .frame(maxWidth: .infinity, minHeight: 120, alignment: .leading)
++            .modifier(SeqraSoftSurface())
+             .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+         }
+         .buttonStyle(.plain)
+@@ -406,13 +400,13 @@
+             isShowingUnclassified = true
+         } label: {
+             HStack(spacing: 10) {
+-                RoundedRectangle(cornerRadius: 8)
+-                    .fill(SeqraIOSTheme.textSecondary)
+-                    .frame(width: SeqraIOSTheme.Mobile.touchTargetMin, height: SeqraIOSTheme.Mobile.touchTargetMin)
++                RoundedRectangle(cornerRadius: 14)
++                    .fill(SeqraIOSTheme.textSecondary.opacity(0.10))
++                    .frame(width: 36, height: 36)
+                     .overlay {
+                         Image(systemName: "tray")
+-                            .font(.system(size: SeqraIOSTheme.Mobile.iconSize, weight: .semibold))
+-                            .foregroundStyle(.white)
++                            .font(.system(size: 16, weight: .medium))
++                            .foregroundStyle(SeqraIOSTheme.textSecondary)
+                     }
+                 VStack(alignment: .leading, spacing: 2) {
+                     Text("暂不分类")
+@@ -433,11 +427,7 @@
+             }
+             .padding(SeqraIOSTheme.Mobile.cardPadding)
+             .frame(maxWidth: .infinity, minHeight: SeqraIOSTheme.Mobile.listRowHeight, alignment: .leading)
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-            .overlay(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-            )
++            .modifier(SeqraSoftSurface())
+             .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+         }
+         .buttonStyle(.plain)
+@@ -484,16 +474,7 @@
+     /// 任务排序入口（F5：画布/列表共用）：arrow.up.arrow.down Menu，选中项带 checkmark。
+     private var sortModeMenu: some View {
+         SeqraPopoverMenu(width: 176) {
+-            Image(systemName: "arrow.up.arrow.down")
+-                .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+-                .foregroundStyle(SeqraIOSTheme.textSecondary)
+-                .frame(width: SeqraIOSTheme.Mobile.navCircleButtonSize, height: SeqraIOSTheme.Mobile.navCircleButtonSize)
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
+-                .contentShape(RoundedRectangle(cornerRadius: SeqraIOSTheme.Mobile.radiusField))
++            CircleIconButton(systemName: "arrow.up.arrow.down")
+         } content: { isPresented in
+             ForEach(SpaceTaskSortMode.allCases) { mode in
+                 SeqraPopoverMenuRow(isSelected: mode == taskSortMode) {
+@@ -624,7 +605,7 @@
+         return ZStack(alignment: .topTrailing) {
+             VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing8) {
+                 HStack(spacing: 10) {
+-                    spaceIconBlock(space: space, index: spaceIndex(space), size: SeqraIOSTheme.Mobile.touchTargetMin)
++                    spaceIconBlock(space: space, index: spaceIndex(space), size: 36)
+                     VStack(alignment: .leading, spacing: 3) {
+                         Text(space.name)
+                             .font(SeqraIOSTheme.Mobile.fontBodySemibold)
+@@ -656,18 +637,14 @@
+                         .monospacedDigit()
+                 }
+ 
+-                Text("🕐 \(stats.active) 进行中 · ✅ \(stats.done) 已完成 · ⏳ \(pending) 待处理")
++                Text("进行中 \(stats.active) · 已完成 \(stats.done) · 待处理 \(pending)")
+                     .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+                     .foregroundStyle(SeqraIOSTheme.textSecondary)
+                     .monospacedDigit()
+             }
+             .padding(SeqraIOSTheme.Mobile.cardPadding)
+             .frame(maxWidth: .infinity, alignment: .leading)
+-            .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-            .overlay(
+-                RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                    .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-            )
++            .modifier(SeqraSoftSurface())
+ 
+             SeqraPopoverMenu(width: 192) {
+                 Image(systemName: "ellipsis")
+@@ -923,11 +900,7 @@
+                     }
+                 }
+                 .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
++                .modifier(SeqraSoftSurface())
+ 
+                 unclassifiedListSection
+             }
+@@ -1072,11 +1045,7 @@
+                     }
+                 }
+                 .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                .background(SeqraIOSTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard))
+-                .overlay(
+-                    RoundedRectangle(cornerRadius: SeqraIOSTheme.radiusCard)
+-                        .strokeBorder(SeqraIOSTheme.cardBorder, lineWidth: 1)
+-                )
++                .modifier(SeqraSoftSurface())
+             }
+         }
+     }
+@@ -1114,13 +1083,13 @@
+ 
+     /// 同步自 Space 的图标仅供 iOS 展示；底色仍沿用移动端的空间索引色。
+     private func spaceIconBlock(space: SpaceItem, index: Int, size: CGFloat) -> some View {
+-        RoundedRectangle(cornerRadius: 8)
+-            .fill(SeqraIOSTheme.branchHeaderColor(at: index))
++        RoundedRectangle(cornerRadius: 14, style: .continuous)
++            .fill(SeqraIOSTheme.branchHeaderColor(at: index).opacity(0.14))
+             .frame(width: size, height: size)
+             .overlay {
+                 Image(systemName: space.icon)
+-                    .font(.system(size: size * 0.44, weight: .semibold))
+-                    .foregroundStyle(.white)
++                    .font(.system(size: 16, weight: .medium))
++                    .foregroundStyle(SeqraIOSTheme.branchHeaderColor(at: index))
+             }
+     }
+ 
+@@ -1156,21 +1125,27 @@
+         NavigationStack {
+             Form {
+                 TextField("名称", text: $name)
++                    .font(SeqraIOSTheme.Mobile.fontBody)
++                    .listRowBackground(SeqraIOSTheme.cardBackground)
+                 if showsDescription {
+                     TextField("说明（可选）", text: $description, axis: .vertical)
+-                }
+-            }
+-            .navigationTitle(title)
+-            .toolbar {
+-                ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+-                ToolbarItem(placement: .confirmationAction) {
+-                    Button("创建") {
+-                        SeqraHaptics.success()
+-                        onSave(name, description)
+-                        dismiss()
+-                    }
+-                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+-                }
++                        .font(SeqraIOSTheme.Mobile.fontBody)
++                        .listRowBackground(SeqraIOSTheme.cardBackground)
++                }
++            }
++            .scrollContentBackground(.hidden)
++            .background(SeqraPageBackground())
++            .seqraSheetHeader(title: title)
++            .safeAreaInset(edge: .bottom) {
++                Button {
++                    SeqraHaptics.success()
++                    onSave(name, description)
++                    dismiss()
++                } label: { Text("创建").frame(maxWidth: .infinity) }
++                .buttonStyle(PrimaryButtonStyle())
++                .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
++                .padding(.horizontal, SeqraIOSTheme.Mobile.pageHorizontalPadding)
++                .padding(.bottom, 12)
+             }
+         }
+         .presentationDetents([.medium])

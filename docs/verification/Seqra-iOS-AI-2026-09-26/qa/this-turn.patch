@@ -1,0 +1,119 @@
+--- before/CoreReliabilityTests.swift
++++ after/CoreReliabilityTests.swift
+@@ -14,7 +14,7 @@
+         throw NSError(domain: "Expected failure: " + message, code: 1)
+     }
+     static func run() async {
+-        do { try await suite(); print("SEQRA_IOS_CORE_TESTS_PASSED"); exit(0) }
++        do { try await suite(); try await SummaryTests.run(); print("SEQRA_IOS_CORE_TESTS_PASSED"); exit(0) }
+         catch { print("SEQRA_IOS_CORE_TESTS_FAILED: \(error)"); exit(1) }
+     }
+     static func suite() async throws {
+--- before/DataScreen.swift
++++ after/DataScreen.swift
+@@ -25,7 +25,6 @@
+ 
+     @State private var cycleMode: CycleMode = .week
+     @State private var anchorDate = Date()
+-    @State private var reportText: String?
+     @State private var showCopiedToast = false
+ 
+     private var derived: DerivedCycle {
+@@ -337,52 +336,10 @@
+     // MARK: - 周期汇报（生成 + 复制 + accent toast）
+ 
+     private var reportSection: some View {
+-        VStack(alignment: .leading, spacing: SeqraIOSTheme.spacing12) {
+-            HStack(spacing: SeqraIOSTheme.spacing8) {
+-                Text("周期汇报")
+-                    .font(SeqraIOSTheme.Mobile.fontSectionTitle)
+-                    .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                Spacer(minLength: 4)
+-                if reportText != nil {
+-                    Button {
+-                        copyReport()
+-                    } label: {
+-                        Label("复制", systemImage: "doc.on.doc")
+-                    }
+-                    .buttonStyle(CompactSecondaryButtonStyle())
+-                }
+-                Button {
+-                    reportText = buildReportText()
+-                } label: {
+-                    Label("生成\(cycleMode.currentPeriodTitle)汇报", systemImage: "doc.plaintext")
+-                }
+-                .buttonStyle(CompactPrimaryButtonStyle())
+-            }
+-
+-            if let reportText {
+-                Text(reportText)
+-                    .font(SeqraIOSTheme.Mobile.fontAuxiliary.monospaced())
+-                    .foregroundStyle(SeqraIOSTheme.textPrimary)
+-                    .frame(maxWidth: .infinity, minHeight: 220, alignment: .topLeading)
+-                    .fixedSize(horizontal: false, vertical: true)
+-                    .textSelection(.enabled)
+-                    .padding(SeqraIOSTheme.Mobile.cardPadding)
+-                .modifier(SeqraSoftSurface())
+-            } else {
+-                Text("点击「生成\(cycleMode.currentPeriodTitle)汇报」生成当前范围的纯文本工作总结。")
+-                    .font(SeqraIOSTheme.Mobile.fontAuxiliary)
+-                    .foregroundStyle(SeqraIOSTheme.textTertiary)
+-            }
+-        }
+-    }
+-
+-    private func copyReport() {
+-        guard let reportText else { return }
+-        UIPasteboard.general.string = reportText
+-        showCopiedToast = true
+-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+-            showCopiedToast = false
+-        }
++        WorkSummaryPanel(tasks: tasks, spaces: spaces,
++            start: derived.interval.start,
++            end: CycleDerivation.calendar.date(byAdding: .day, value: 1, to: derived.interval.end) ?? derived.interval.end,
++            period: "\(reportTitle)（\(derived.displayText)）", localReport: buildReportText)
+     }
+ 
+     private func buildReportText() -> String {
+--- before/CycleScreen.swift
++++ after/CycleScreen.swift
+@@ -419,7 +419,7 @@
+         }
+         .frame(maxWidth: .infinity, alignment: .leading)
+         .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+-        .modifier(SeqraSoftSurface())
++        .modifier(SeqraSoftSurface(fill: SeqraIOSTheme.appBackground))
+     }
+ 
+     /// 列宽：周模式逐日列取 max(均分, 最小宽度)（超出则横滚）；月/季均分可用宽度。
+--- before/MineScreen.swift
++++ after/MineScreen.swift
+@@ -55,6 +55,7 @@
+         case advancedSync
+         case notifications
+         case about
++        case summarySettings
+         var id: Self { self }
+     }
+ 
+@@ -146,6 +147,8 @@
+                 case .notifications:
+                     NotificationSettingsScreen(tasks: allTasks)
+                         .detailTabBarHidden(onDetailVisibilityChange)
++                case .summarySettings:
++                    SummarySettingsScreen().detailTabBarHidden(onDetailVisibilityChange)
+                 case .about:
+                     AboutScreen()
+                         .detailTabBarHidden(onDetailVisibilityChange)
+@@ -306,6 +309,10 @@
+             sectionTitle("数据")
+ 
+             VStack(spacing: Self.rowSpacing) {
++                entryRow(icon: "sparkles", tint: SeqraIOSTheme.accent,
++                    title: "智能总结设置", detail: "DeepSeek 与兼容接口",
++                    badgeCount: nil, badgeTint: SeqraIOSTheme.accent) { route = .summarySettings }
++
+                 entryRow(
+                     icon: "chart.bar",
+                     tint: SeqraIOSTheme.info,

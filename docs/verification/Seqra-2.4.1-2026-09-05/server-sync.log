@@ -1,0 +1,16 @@
+
+> seqra-lan-server@2.4.0 verify:v2-sync
+> node scripts/verify-v2-sync.js
+
+[error] Error: Seqra 2.4 supports sync protocol v5 through v5.
+    at fail (/Users/monarch/Documents/工作快速排期/server/src/routes/sync.js:15:15)
+    at requireProtocolVersion (/Users/monarch/Documents/工作快速排期/server/src/routes/sync.js:131:5)
+    at /Users/monarch/Documents/工作快速排期/server/src/routes/sync.js:175:3
+    at Layer.handleRequest (/Users/monarch/Documents/工作快速排期/server/node_modules/router/lib/layer.js:152:17)
+    at next (/Users/monarch/Documents/工作快速排期/server/node_modules/router/lib/route.js:157:13)
+    at Route.dispatch (/Users/monarch/Documents/工作快速排期/server/node_modules/router/lib/route.js:117:3)
+    at handle (/Users/monarch/Documents/工作快速排期/server/node_modules/router/index.js:435:11)
+    at Layer.handleRequest (/Users/monarch/Documents/工作快速排期/server/node_modules/router/lib/layer.js:152:17)
+    at /Users/monarch/Documents/工作快速排期/server/node_modules/router/index.js:295:15
+    at processParams (/Users/monarch/Documents/工作快速排期/server/node_modules/router/index.js:582:12)
+Seqra v2 sync verification passed.
