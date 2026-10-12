@@ -312,7 +312,7 @@ struct TodayPage: View {
     private func focusContextMenu(_ task: PlannerTask) -> some View {
         Button("取消今日重点") {
             withAnimation(SeqraMotion.completion) {
-                store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
             }
         }
         Button("编辑") {
@@ -424,7 +424,7 @@ struct TodayPage: View {
     private func todayTaskContextMenu(_ task: PlannerTask) -> some View {
         // 今日任务列表已排除重点任务（v2-3），此处只会是"设为今日重点"。
         Button("设为今日重点") {
-            store.toggleFocus(taskID: task.id, date: appState.todayDate)
+            appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
         }
         Button("编辑") {
             appState.selectTask(task)

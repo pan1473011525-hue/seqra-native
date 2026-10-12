@@ -977,7 +977,7 @@ final class PlannerStore: ObservableObject {
     }
 
     /// 设为 / 取消今日重点，写入 daily_task_placements 表。
-    func toggleFocus(taskID: UUID, date: Date = Date()) {
+    func toggleFocus(taskID: UUID, date: Date) {
         guard let dailyBoardRepository else { return }
         do {
             if isFocus(taskID) {

@@ -212,7 +212,7 @@ struct ContextPanelView: View {
                     }
                     Divider()
                     Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
-                        store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                        appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
                     }
                     Button("移到回收站", role: .destructive) { showTrashConfirm = true }
                 } label: { Image(systemName: "ellipsis").frame(width: 24, height: 28) }
@@ -330,7 +330,7 @@ struct ContextPanelView: View {
                     actionTaskRow(task, showsUpdate: false)
                         .contextMenu {
                             Button("编辑任务") { appState.requestEditTask(task) }
-                            Button(store.todayFocusTaskIDs.contains(task.id) ? "取消今日重点" : "设为今日重点") { store.toggleFocus(taskID: task.id) }
+                            Button(store.todayFocusTaskIDs.contains(task.id) ? "取消今日重点" : "设为今日重点") { appState.toggleFocusOnViewedDate(taskID: task.id, store: store) }
                             if task.status != .done {
                                 Button("确认完成任务") { requestCompletion(task) }
                             }
@@ -655,7 +655,7 @@ struct ContextPanelView: View {
                 TaskFolderButton(taskID: liveTask.id)
                 Button {
                     withAnimation(SeqraMotion.completion) {
-                        store.toggleFocus(taskID: liveTask.id)
+                        appState.toggleFocusOnViewedDate(taskID: liveTask.id, store: store)
                     }
                 } label: {
                     LucideIcon(symbol: isFocus ? "bolt.fill" : "bolt", size: 13)

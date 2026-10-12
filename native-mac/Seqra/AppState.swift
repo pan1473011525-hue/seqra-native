@@ -149,6 +149,13 @@ final class AppState: ObservableObject {
     /// 今日页当前查看的日期（startOfDay）。今日重点按此日期隔离加载。
     @Published var todayDate: Date = Date().startOfDay
 
+    /// Every page writes Daily Focus to the date displayed by Today.
+    func toggleFocusOnViewedDate(taskID: UUID, store: PlannerStore) {
+        let date = todayDate.startOfDay
+        if store.focusDate != date { store.loadTodayFocus(date: date) }
+        store.toggleFocus(taskID: taskID, date: date)
+    }
+
     func goToPreviousDay() {
         todayDate = (Calendar.planner.date(byAdding: .day, value: -1, to: todayDate) ?? todayDate).startOfDay
     }

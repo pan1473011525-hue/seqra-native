@@ -173,11 +173,11 @@ struct TaskPage: View {
     private func taskContextMenu(_ task: PlannerTask) -> some View {
         if store.isFocus(task.id) {
             Button("取消今日重点") {
-                store.toggleFocus(taskID: task.id)
+                appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
             }
         } else {
             Button("设为今日重点") {
-                store.toggleFocus(taskID: task.id)
+                appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
             }
         }
         Button("编辑") {

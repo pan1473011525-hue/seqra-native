@@ -58,7 +58,7 @@ struct GlassFocusCard: View {
                 Menu {
                     Button("查看详情", action: onSelect)
                     Button(store.isFocus(task.id) ? "移出今日重点" : "设为今日重点") {
-                        store.toggleFocus(taskID: task.id, date: appState.todayDate)
+                        appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
                     }
                 } label: {
                     Image(systemName: "ellipsis").font(.system(size: 14)).foregroundStyle(SeqraTheme.textSecondary)

@@ -992,7 +992,7 @@ struct SpacePage: View {
     private func taskContextMenu(_ task: PlannerTask) -> some View {
         Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
             withAnimation(SeqraMotion.completion) {
-                store.toggleFocus(taskID: task.id)
+                appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
             }
         }
         Divider()
