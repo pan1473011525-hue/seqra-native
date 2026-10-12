@@ -187,9 +187,8 @@ final class PlannerStore: ObservableObject {
             before[parentID] = parent
         }
         guard persistTasks({ try $0.saveTaskChanges(changes, previous: before.values.compactMap { $0 }, reason: "添加任务") }) else { return false }
-        tasks.append(stamped)
+        replaceTasks(changes)
         for parent in changes.dropFirst() {
-            if let index = tasks.firstIndex(where: { $0.id == parent.id }) { tasks[index] = parent }
             notice = "已根据子任务安排切换为\(parent.status.rawValue)"
         }
         registerHistory(.init(name: stamped.parentTaskID == nil ? "新建任务" : "新建子任务", before: before,
@@ -229,9 +228,7 @@ final class PlannerStore: ObservableObject {
             }
         }
         guard persistTasks({ try $0.saveTaskChanges(changes, previous: old, reason: actionName) }) else { return false }
-        for changed in changes {
-            if let i = tasks.firstIndex(where: { $0.id == changed.id }) { tasks[i] = changed }
-        }
+        replaceTasks(changes)
         let followedBefore = followsProgress(task.id)
         if manualChange { setFollowsProgress(false, taskID: task.id) }
         registerHistory(.init(name: actionName, before: Dictionary(uniqueKeysWithValues: old.map { ($0.id, Optional($0)) }),
@@ -326,15 +323,17 @@ final class PlannerStore: ObservableObject {
         let movedID = reorderedIDs.remove(at: fromIndex)
         reorderedIDs.insert(movedID, at: toIndex)
 
+        let tasksByID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var affected: [PlannerTask] = []
         for (index, taskID) in reorderedIDs.enumerated() {
-            guard let taskIndex = tasks.firstIndex(where: { $0.id == taskID }) else { continue }
-            tasks[taskIndex].order = Double((index + 1) * 10)
-            stamp(&tasks[taskIndex])
-            affected.append(tasks[taskIndex])
+            guard var task = tasksByID[taskID] else { continue }
+            task.order = Double((index + 1) * 10)
+            stamp(&task)
+            affected.append(task)
         }
 
-        persistTasks { try $0.saveTasks(affected) }
+        guard persistTasks({ try $0.saveTasks(affected) }) else { return }
+        replaceTasks(affected)
     }
 
     /// 对同一父任务下的子任务重新排序。重排后的 stepOrder 使用间隔值，便于
@@ -370,11 +369,7 @@ final class PlannerStore: ObservableObject {
         }
 
         guard persistTasks({ try $0.saveTasks(updatedSteps) }) else { return }
-        for updated in updatedSteps {
-            if let index = tasks.firstIndex(where: { $0.id == updated.id }) {
-                tasks[index] = updated
-            }
-        }
+        replaceTasks(updatedSteps)
         registerHistory(.init(
             name: "调整子任务顺序",
             before: previous,
@@ -401,11 +396,7 @@ final class PlannerStore: ObservableObject {
             }
             try repository.saveTasks(updated)
         }) else { return }
-        for item in updated {
-            if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
-                tasks[taskIndex] = item
-            }
-        }
+        replaceTasks(updated)
         registerHistory(.init(name: task.parentTaskID == nil ? "移入回收站" : "移除子任务", before: previous, after: Dictionary(uniqueKeysWithValues: updated.map { ($0.id, Optional($0)) })))
     }
 
@@ -429,11 +420,7 @@ final class PlannerStore: ObservableObject {
             }
             try repository.saveTasks(updated)
         }) else { return }
-        for item in updated {
-            if let taskIndex = tasks.firstIndex(where: { $0.id == item.id }) {
-                tasks[taskIndex] = item
-            }
-        }
+        replaceTasks(updated)
         registerHistory(.init(name: task.parentTaskID == nil ? "恢复任务" : "恢复子任务", before: previous, after: Dictionary(uniqueKeysWithValues: updated.map { ($0.id, Optional($0)) })))
     }
 
@@ -577,14 +564,7 @@ final class PlannerStore: ObservableObject {
         do {
             if !removals.isEmpty { try repository.permanentlyDeleteTasks(ids: removals) }
             if !saved.isEmpty { try repository.saveTasks(saved) }
-            tasks.removeAll { removals.contains($0.id) }
-            for task in saved {
-                if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                    tasks[index] = task
-                } else {
-                    tasks.append(task)
-                }
-            }
+            replaceTasks(saved, removing: removals)
             refreshDatabaseChangeToken()
             return true
         } catch {
@@ -799,14 +779,21 @@ final class PlannerStore: ObservableObject {
 
     /// Apply a successfully persisted subset without exposing an intermediate
     /// half-updated workspace to SwiftUI.
-    private func replaceTasks(_ updated: [PlannerTask]) {
+    private func replaceTasks(_ updated: [PlannerTask], removing removedIDs: Set<UUID> = []) {
+        guard !updated.isEmpty || !removedIDs.isEmpty else { return }
+        var next = removedIDs.isEmpty ? tasks : tasks.filter { !removedIDs.contains($0.id) }
+        var indices = Dictionary(next.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         for task in updated {
-            if let index = tasks.firstIndex(where: { $0.id == task.id }) {
-                tasks[index] = task
+            if let index = indices[task.id] {
+                next[index] = task
             } else {
-                tasks.append(task)
+                indices[task.id] = next.count
+                next.append(task)
             }
         }
+        // Publish once after persistence, so one batch rebuilds the full task
+        // indexes once and observers never receive intermediate task arrays.
+        tasks = next
     }
 
     private func replaceSpaces(_ updated: [ProjectRecord]) {
@@ -871,13 +858,7 @@ final class PlannerStore: ObservableObject {
         }
 
         guard !changed.isEmpty, persistTasks({ try $0.saveTasks(changed) }) else { return }
-        for remote in changed {
-            if let index = tasks.firstIndex(where: { $0.id == remote.id }) {
-                tasks[index] = remote
-            } else {
-                tasks.append(remote)
-            }
-        }
+        replaceTasks(changed)
     }
 
     /// Replaces local task revisions with the versions accepted by the server
