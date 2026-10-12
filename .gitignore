@@ -46,3 +46,12 @@ android/signing.properties
 # Local AI tools and critiques are archived outside the product repository.
 /.agents/skills/impeccable/
 /.impeccable/
+
+# New rendered/design binaries belong in the external archive; existing small
+# tracked previews remain available. Keep source SVG/HTML/Markdown in Git.
+/design-previews/**/*.png
+/design-previews/**/*.jpg
+/design-previews/**/*.jpeg
+/design-previews/**/*.webp
+/design-previews/**/*.penpot
+/design-previews/**/*.zip

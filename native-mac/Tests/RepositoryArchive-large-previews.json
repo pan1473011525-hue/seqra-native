@@ -1,0 +1,155 @@
+{
+  "destination": "/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12",
+  "files": [
+    {
+      "path": "design-previews/baseline-macos-v2/seqra-before-today-fullscreen.png",
+      "group": "large-previews",
+      "bytes": 4701060,
+      "sha256": "00cec0a7202a9e7f8366358720b9066bb11786fac8c78b81953e4f8d197c39d7"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/01-rice-paper-today.png",
+      "group": "large-previews",
+      "bytes": 1360414,
+      "sha256": "fdfa167130b2d8f463ccd7064030f087fec279873399cc7dca87cef73ef37608"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/02-night-blue-task-detail.png",
+      "group": "large-previews",
+      "bytes": 1460757,
+      "sha256": "e8768e914be9093a56f52aa596d8ce4724bd131fd17b3170c90225138d549332"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/03-v2-card-front.png",
+      "group": "large-previews",
+      "bytes": 1284752,
+      "sha256": "2df6b428f2ef5f174e3e981db0716bca8fe28339c654f3c5aef6cac2404542f5"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/04-v2-card-back-focus.png",
+      "group": "large-previews",
+      "bytes": 1249554,
+      "sha256": "b9739978ba9f8a96392a6c4b5aed674d9338b89201897a8ec7f9c547a7a078f5"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/05-v3-centered-card-scroll-idle.png",
+      "group": "large-previews",
+      "bytes": 1321243,
+      "sha256": "032b8433c9b154f51a64eb89adf936b996241493787019f7d4912adae685f179"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/06-v4-current-navigation.png",
+      "group": "large-previews",
+      "bytes": 1286315,
+      "sha256": "548756857f829756dfba6e40754cfee3695d0eaf4ccc8447be3a7ba1708ad62b"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/07-v4-centered-card-strong-blur.png",
+      "group": "large-previews",
+      "bytes": 1230617,
+      "sha256": "0c8a032b4bd421db9a0ee4a4ecbfcd27a596a5259c043005942f94f668220738"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/Seqra-Mac-Glass-UI.penpot",
+      "group": "large-previews",
+      "bytes": 2435834,
+      "sha256": "d4e5b6c5d2d52eeff076afaab865182f6e1a1bff12e308c95059d535ce914d18"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/Seqra-Mac-Glass-UI-全套.penpot",
+      "group": "large-previews",
+      "bytes": 10238437,
+      "sha256": "bc26094a0e8906c9aea51a58f25e66c5d4f3bb6cd5210f1ba8370eada308ce40"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/full-suite/native-objects.json",
+      "group": "large-previews",
+      "bytes": 9417351,
+      "sha256": "355ab5c93b66f49708f1cf3d0c3a6dfc9e2433cf1a1124054bc500a7c5f3c14d"
+    },
+    {
+      "path": "design-previews/seqra-glass-redesign-2026-09-27/penpot/revision-2/Seqra-Mac-Glass-UI.penpot",
+      "group": "large-previews",
+      "bytes": 3905015,
+      "sha256": "5fd5336fec4ddb0ba0d3bbe04acf1a8a0a6799f63451987f742f54044311b03f"
+    },
+    {
+      "path": "design-previews/seqra-ios-editor-review-2026-09-28/native-objects.json",
+      "group": "large-previews",
+      "bytes": 1267057,
+      "sha256": "cd7f043c769823230992e710096ed70f73dcab9f8dc91679760e247ad567796d"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/Seqra-iOS-双端一致设计.penpot",
+      "group": "large-previews",
+      "bytes": 3870081,
+      "sha256": "fdbec7350d44308329ee29543cc94bf6fcd02d8270eb29a96aaf76adfd4abca5"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/native-objects.json",
+      "group": "large-previews",
+      "bytes": 3533609,
+      "sha256": "53abc096790ba453e39a6e861bf4b2b25e8f23c77f5935cb56f25366185b83ad"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/revision-1/Seqra-iOS-双端一致设计.penpot",
+      "group": "large-previews",
+      "bytes": 3585006,
+      "sha256": "401d29e3d1fb4e1e6658d1e7b27c0afd9b60fb127ca37e694c090f86e39d23bf"
+    },
+    {
+      "path": "design-previews/seqra-ios-glass-2026-09-28/revision-1/native-objects.json",
+      "group": "large-previews",
+      "bytes": 3504112,
+      "sha256": "0b9f68e6afacb9b253198a8dee37e3a0df3ae1660ec79f31a2ec7da7ce5d712a"
+    },
+    {
+      "path": "design-previews/seqra-ios-review-2026-09-28/native-objects.json",
+      "group": "large-previews",
+      "bytes": 1671643,
+      "sha256": "83e188e45555413b1529889c7e616387293c9f09aaa6cec6b22d7a169b375b39"
+    },
+    {
+      "path": "design-previews/seqra-ios-sync-review-2026-09-28/saved-review.json",
+      "group": "large-previews",
+      "bytes": 8551493,
+      "sha256": "efdc3e77ae4d1452fcc97334f9db913ba84113abaeeb82e4f53e2b46d166b1a0"
+    },
+    {
+      "path": "design-previews/seqra-ui-directions-2026-09-05/A-flat-schedule.png",
+      "group": "large-previews",
+      "bytes": 1268548,
+      "sha256": "5cce80097919112005da1bfba11e12137e92c600036ba835293ddf557366ebef"
+    },
+    {
+      "path": "design-previews/seqra-ui-directions-2026-09-05/B-spacious-list.png",
+      "group": "large-previews",
+      "bytes": 1352857,
+      "sha256": "cb271da8ddb3e027231098816e762bfb104465a22a85a5aae91c71556d13fee9"
+    },
+    {
+      "path": "design-previews/seqra-ui-directions-2026-09-05/C-open-rhythm.png",
+      "group": "large-previews",
+      "bytes": 1207736,
+      "sha256": "9b989833a03788ed69d3eab60a25d4e46feadd570513d6f48d278a7b9e19bc96"
+    },
+    {
+      "path": "design-previews/seqra-ui-reference-2026-09-05/01-today-mac-ios.png",
+      "group": "large-previews",
+      "bytes": 1403151,
+      "sha256": "c771ffad98be93e0599edbf6c4da450997b5ddf055adcc91a7daa5a536b1c983"
+    },
+    {
+      "path": "design-previews/seqra-ui-reference-2026-09-05/02-space-mac-ios.png",
+      "group": "large-previews",
+      "bytes": 1193431,
+      "sha256": "f429f0c518359c8c96d8f19059ca4c105cbc4ed9ab1463808a062a84ad01bf0e"
+    },
+    {
+      "path": "design-previews/seqra-ui-reference-2026-09-05/03-today-reference-refined.png",
+      "group": "large-previews",
+      "bytes": 1445666,
+      "sha256": "43a70ec69c7ca17c4bf796668a8f687cd4b26c477cf9b3662135f475bc7bc244"
+    }
+  ]
+}
