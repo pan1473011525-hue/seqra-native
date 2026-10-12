@@ -323,14 +323,6 @@ struct TaskCreationSheet: View {
         }
     }
 
-    private var noteColorMenuItems: [SeqraMenuItem] {
-        NoteColor.allCases.map { color in
-            SeqraMenuItem(text: color.title, dotColor: color.accent, isSelected: noteColor == color) {
-                noteColor = color
-            }
-        }
-    }
-
     /// Space 色：ProjectRecord.color（hex）优先，否则分支循环色（与 Space 页/Data 页一致）。
     private func spaceColor(_ space: ProjectRecord) -> Color {
         if let hex = space.color, let color = Color(hexString: hex) {

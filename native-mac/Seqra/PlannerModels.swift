@@ -123,17 +123,6 @@ enum NoteColor: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    var background: Color {
-        switch self {
-        case .sage: return Color(red: 0.91, green: 0.98, blue: 0.95)
-        case .sky: return Color(red: 0.90, green: 0.97, blue: 1.00)
-        case .lavender: return Color(red: 0.95, green: 0.93, blue: 1.00)
-        case .wheat: return Color(red: 1.00, green: 0.96, blue: 0.88)
-        case .peach: return Color(red: 1.00, green: 0.92, blue: 0.95)
-        case .paper: return Color(red: 0.93, green: 0.96, blue: 0.98)
-        }
-    }
-
     var accent: Color {
         switch self {
         case .sage: return Color(red: 0.47, green: 0.78, blue: 0.63)
@@ -145,16 +134,6 @@ enum NoteColor: String, CaseIterable, Codable, Identifiable {
         }
     }
 
-    var signal: Color {
-        switch self {
-        case .sage: return Color(red: 0.47, green: 0.78, blue: 0.63)
-        case .sky: return Color(red: 0.44, green: 0.72, blue: 0.87)
-        case .lavender: return Color(red: 0.66, green: 0.60, blue: 0.91)
-        case .wheat: return Color(red: 0.88, green: 0.68, blue: 0.44)
-        case .peach: return Color(red: 0.87, green: 0.56, blue: 0.64)
-        case .paper: return Color(red: 0.56, green: 0.63, blue: 0.71)
-        }
-    }
 }
 
 struct PlannerTask: Codable, Identifiable, Equatable {
