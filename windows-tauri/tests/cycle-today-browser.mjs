@@ -50,9 +50,9 @@ try {
   const lastBar=page.locator('.v2-gantt-bar[data-task-id="quarter-last"]');
   check('quarter final day bar is visible',await lastBar.isVisible());
   await last.focus();await page.keyboard.press('Enter');await detail.waitFor();check('timeline title keyboard opens detail');
-  await detail.getByRole('button',{name:'翻回',exact:true}).click();await detail.waitFor({state:'detached'});
+  await detail.getByRole('button',{name:'完成编辑',exact:true}).click();await detail.waitFor({state:'detached'});
   await lastBar.focus();await page.keyboard.press('Space');await detail.waitFor();check('timeline bar keyboard opens detail');
-  await detail.getByRole('button',{name:'翻回',exact:true}).click();await detail.waitFor({state:'detached'});
+  await detail.getByRole('button',{name:'完成编辑',exact:true}).click();await detail.waitFor({state:'detached'});
   await last.focus();await page.keyboard.press('Shift+F10');await page.getByRole('menuitem',{name:'编辑',exact:true}).waitFor();
   check('timeline keyboard context menu exposes edit');await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'跨期未完成',exact:true}).click();

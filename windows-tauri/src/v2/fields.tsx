@@ -127,7 +127,7 @@ export function MenuField(props: {
   );
 }
 
-export function DateField(props: { value: string; min?: string; compact?: boolean; placeholder?: string; onChange: (value: string) => void }) {
+export function DateField(props: { value: string; min?: string; compact?: boolean; iconOnly?: boolean; placeholder?: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -153,11 +153,11 @@ export function DateField(props: { value: string; min?: string; compact?: boolea
     return () => { window.removeEventListener("mousedown", onDown); window.removeEventListener("keydown", onKey, true); };
   }, [open]);
   return (
-    <div ref={rootRef} className="v2-menufield">
+    <div ref={rootRef} className={`v2-menufield${props.iconOnly ? " v2-date-icon-only" : ""}`}>
       <button type="button" className="v2-input v2-menufield-trigger" aria-haspopup="dialog" aria-expanded={open} aria-label={props.value ? `选择日期：${fullDate(props.value)}` : (props.placeholder ?? "选择日期")} onClick={() => setOpen(current => !current)}>
         <CalendarDays size={14} className="v2-datefield-icon" />
-        <span className="v2-dot-text">{props.value ? (props.compact ? monthDayOrToday(props.value) : fullDate(props.value)) : (props.placeholder ?? "选择日期")}</span>
-        <ChevronDown size={13} className="v2-menufield-chevron" />
+        {!props.iconOnly ? <><span className="v2-dot-text">{props.value ? (props.compact ? monthDayOrToday(props.value) : fullDate(props.value)) : (props.placeholder ?? "选择日期")}</span>
+        <ChevronDown size={13} className="v2-menufield-chevron" /></> : null}
       </button>
       {open ? (
         <div ref={panelRef} className="v2-menufield-panel v2-calendar-panel" role="dialog" aria-label="选择日期">

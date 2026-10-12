@@ -3,7 +3,7 @@ import {mkdir,writeFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const out=fileURLToPath(new URL('../../docs/verification/Seqra-Windows-2.8.0/',import.meta.url));await mkdir(out,{recursive:true});
+const out=process.env.SEQRA_TEST_OUTPUT||fileURLToPath(new URL('../../docs/verification/Seqra-Windows-2.8.0/',import.meta.url));await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});const page=await browser.newPage({viewport:{width:1248,height:900}});
 const errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));
 const check=(name,value=true)=>{assert.ok(value,name);results.push({name,pass:true});};

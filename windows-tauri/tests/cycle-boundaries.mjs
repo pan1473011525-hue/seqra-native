@@ -42,6 +42,6 @@ try {
       assert.equal(shiftCycle('week','2026-11-01',-1),'2026-10-25');
     });
   }
-  await writeFile('../docs/verification/Seqra-Windows-2.8.0/cycle-boundary-tests.json',JSON.stringify({results},null,2));
+  await writeFile(`${process.env.SEQRA_TEST_OUTPUT || '../docs/verification/Seqra-Windows-2.8.0'}/cycle-boundary-tests.json`,JSON.stringify({results},null,2));
   console.log(`${results.length} cycle/date boundary checks passed`);
 } finally {await rm(dir,{recursive:true,force:true});}

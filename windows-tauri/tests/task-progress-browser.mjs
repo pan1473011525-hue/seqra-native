@@ -25,7 +25,7 @@ const detail=page.getByRole('dialog',{name:'任务详情',exact:true});
 try {
   await page.goto(process.env.SEQRA_TEST_URL||'http://127.0.0.1:1420');
   await page.locator('[data-task-id="parent"]').click();await detail.waitFor();
-  await detail.getByRole('textbox',{name:'任务备注',exact:true}).fill('开始梳理方案');await detail.getByRole('button',{name:'保存备注',exact:true}).click();await taskStatus('parent','规划中');
+  await detail.getByRole('textbox',{name:'任务备注',exact:true}).dblclick();await detail.getByRole('textbox',{name:'任务备注',exact:true}).fill('开始梳理方案');await detail.getByRole('button',{name:'保存备注',exact:true}).click();await taskStatus('parent','规划中');
   check('note advances automatic parent to planning');
   await detail.getByRole('button',{name:'任务更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'关闭跟随子任务进度',exact:true}).click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('seqra.v2.manualStatusIDs')||'[]').includes('parent'));
@@ -33,7 +33,7 @@ try {
   check('manual parent does not advance from completed child',await page.evaluate(()=>window.__data.tasks.find(t=>t.id==='parent').status)==='规划中');
   check('completed child records real start and completion times',await page.evaluate(()=>{const t=window.__data.tasks.find(t=>t.id==='step1');return !!t.startedAt&&!!t.completedAt;}));
   await detail.getByRole('button',{name:'任务更多操作',exact:true}).click();await page.getByRole('menuitem',{name:'跟随子任务进度',exact:true}).click();await taskStatus('parent','推进中');check('resume follow derives child activity');
-  await detail.getByRole('button',{name:'翻回',exact:true}).click();await detail.waitFor({state:'detached'});
+  await detail.getByRole('button',{name:'完成编辑',exact:true}).click();await detail.waitFor({state:'detached'});
   await page.keyboard.press('Control+z');await taskStatus('parent','规划中');
   check('undo restores follow preference',await page.evaluate(()=>JSON.parse(localStorage.getItem('seqra.v2.manualStatusIDs')).includes('parent')));
   await page.keyboard.press('Control+y');await taskStatus('parent','推进中');
@@ -53,12 +53,12 @@ try {
   check('explicit confirmation completes parent without falsely completing child',await page.evaluate(()=>window.__data.tasks.find(t=>t.id==='step2').status==='待开始'));
   await detail.getByRole('button',{name:'重新打开',exact:true}).click();await taskStatus('parent','待开始');
   await page.evaluate(()=>{window.__storageSet=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='seqra.v2.manualStatusIDs')throw new DOMException('test quota','QuotaExceededError');return window.__storageSet.call(this,key,value);};});
-  await detail.getByRole('textbox',{name:'任务备注',exact:true}).fill('偏好保存失败也不能丢失任务正文');await detail.getByRole('button',{name:'保存备注',exact:true}).click();
+  await detail.getByRole('textbox',{name:'任务备注',exact:true}).dblclick();await detail.getByRole('textbox',{name:'任务备注',exact:true}).fill('偏好保存失败也不能丢失任务正文');await detail.getByRole('button',{name:'保存备注',exact:true}).click();
   await page.waitForFunction(()=>window.__data.tasks.find(t=>t.id==='parent').note==='偏好保存失败也不能丢失任务正文');
   await page.waitForTimeout(100);
   check('preference storage failure does not leave committed task state stale',await detail.getByRole('button',{name:'保存备注',exact:true}).count()===0);
   await page.evaluate(()=>Storage.prototype.setItem=window.__storageSet);
-  await detail.getByRole('button',{name:'翻回',exact:true}).click();await detail.waitFor({state:'detached'});
+  await detail.getByRole('button',{name:'完成编辑',exact:true}).click();await detail.waitFor({state:'detached'});
   await page.locator('[data-task-id="parent"]').click({button:'right'});await page.getByRole('menuitem',{name:'设为今日重点',exact:true}).click();
   await page.locator('[data-task-id="other"]').click({button:'right'});await page.getByRole('menuitem',{name:'设为今日重点',exact:true}).click();
   await page.waitForFunction(()=>Object.values(window.__focus).some(ids=>ids.length===2));check('rapid independent focus saves retain both tasks');

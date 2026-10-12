@@ -1,0 +1,13 @@
+
+> seqra-windows-tauri@2.8.1 test:unit
+> node scripts/run-checks.mjs unit
+
+13 progress/history checks passed
+10 cycle/date boundary checks passed
+{
+  "pass": true,
+  "checks": 15,
+  "scope": "Evidence bounds, snapshot honesty, reopened/deleted filtering, source validation, prompt rules, cancellation, chunk and output limits"
+}
+Windows network contracts passed: secure origin/pairing, protocol 5, immutable reconciliation, explicit conflicts, authority rebase, durable partial outbox, preserving peer focus, reorder.
+8 branch color checks passed

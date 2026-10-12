@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 const app = fileURLToPath(new URL('../',import.meta.url));
 const suites = {
   unit: ['progress-parity','cycle-boundaries','summary-parity','network-sync','branch-color-preferences'],
-  browser: ['desktop-parity','desktop-preferences','task-progress-browser','cycle-today-browser','summary-browser','network-ui','sync-store-browser','space-parity-browser','fields-keyboard','data-metrics-browser','trash-parity-browser','branch-color-browser','task-page-browser','model-backup-settings-browser','space-design-browser'],
+  browser: ['interaction-refinements','desktop-parity','desktop-preferences','task-progress-browser','cycle-today-browser','summary-browser','network-ui','sync-store-browser','space-parity-browser','fields-keyboard','data-metrics-browser','trash-parity-browser','branch-color-browser','task-page-browser','model-backup-settings-browser','space-design-browser'],
 };
 const kind=process.argv[2]||'unit';
 if(!suites[kind]) throw new Error('Choose unit or browser');

@@ -10,7 +10,7 @@ import { PrimaryButton, SecondaryButton, Sheet } from "./ui";
 const statuses: TaskStatus[] = ["待开始", "规划中", "推进中", "已完成"];
 const priorities: TaskPriority[] = ["高", "中", "低"];
 
-export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null; defaultBranchId?: string | null; defaultStart?: string; onClose: () => void }) {
+export function TaskSheet(props: { task?: TaskV2; embedded?: boolean; defaultSpaceId?: string | null; defaultBranchId?: string | null; defaultStart?: string; onClose: () => void }) {
   const app = useApp();
   const editing = props.task;
   const [saving, setSaving] = useState(false);
@@ -47,7 +47,8 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
     let saved = false;
     const clampedEnd = end < start ? start : end;
     if (editing) {
-      saved = await app.updateTask({ ...editing, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor });
+      const live = app.data.tasks.find(task => task.id === editing.id && !task.deletedAt);
+      if (live) saved = await app.updateTask({ ...live, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor });
       if (saved) app.showToast("任务已保存");
     } else {
       const draft: TaskDraft = { title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor };
@@ -67,7 +68,7 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
   }, []);
 
   return (
-    <Sheet title={editing?.parentTaskId ? "编辑子任务" : editing ? "编辑任务" : "新建任务"} onClose={props.onClose} width={560}
+    <Sheet embedded={props.embedded} title={editing?.parentTaskId ? "编辑子任务" : editing ? "编辑任务" : "新建任务"} onClose={props.onClose} width={560}
       footer={<>
         <SecondaryButton onClick={props.onClose} height={34}>取消</SecondaryButton>
         <PrimaryButton onClick={() => void submit()} disabled={!title.trim() || saving} height={34}>{saving ? "保存中…" : editing ? "保存修改" : "创建任务"}</PrimaryButton>

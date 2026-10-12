@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
-const out=fileURLToPath(new URL('../../docs/verification/Seqra-Windows-2.8.0/',import.meta.url));
+const out=process.env.SEQRA_TEST_OUTPUT||fileURLToPath(new URL('../../docs/verification/Seqra-Windows-2.8.0/',import.meta.url));
 await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'chrome',headless:true});
 const page=await browser.newPage({viewport:{width:1040,height:900}});

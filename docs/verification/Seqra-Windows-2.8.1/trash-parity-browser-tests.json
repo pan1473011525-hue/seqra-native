@@ -1,0 +1,41 @@
+{
+  "results": [
+    {
+      "name": "individually deleted children remain recoverable",
+      "pass": true
+    },
+    {
+      "name": "purged child is absent",
+      "pass": true
+    },
+    {
+      "name": "failed restore preserves trash record",
+      "pass": true
+    },
+    {
+      "name": "retry restores independently deleted child",
+      "pass": true
+    },
+    {
+      "name": "child restoration restores deleted parent in same transaction",
+      "pass": true
+    },
+    {
+      "name": "permanently removed sibling is never resurrected",
+      "pass": true
+    },
+    {
+      "name": "undo restores family deletion boundaries",
+      "pass": true
+    },
+    {
+      "name": "parent restores children deleted on earlier dates",
+      "pass": true
+    },
+    {
+      "name": "no uncaught errors",
+      "pass": true
+    }
+  ],
+  "errors": []
+}

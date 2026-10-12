@@ -1,6 +1,6 @@
 {
   "name": "seqra-windows-tauri",
-  "version": "2.8.0",
+  "version": "2.8.1",
   "private": true,
   "description": "序格 Seqra Windows Tauri client.",
   "type": "module",

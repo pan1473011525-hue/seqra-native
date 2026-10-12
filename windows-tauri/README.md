@@ -1,10 +1,12 @@
 # 序格 Windows 客户端
 
-Windows 是序格的另一个桌面客户端。基线为 `main@250b312` 的 **macOS 2.8.0，build 284**，外观依据已确认 Penpot 设计。当前工作位于独立分支 `codex/windows-2.8-desktop-parity`，尚未合并主线。
+Windows 是序格的另一个桌面客户端。基线已同步至本地 `main@c548e75` 的 **macOS 2.8.1，build 285**，外观依据已确认 Penpot 设计。Windows 当前版本 2.8.1，工作位于独立分支 `codex/windows-2.8-desktop-parity`，尚未合并主线。
 
-此前缺失的智能总结、跟随子任务进度、窗口偏好和新版安全同步已完成实现及当前主机可执行的自动化验证。当前为等待 Windows 实机与真实模型凭据验证的候选版本，未正式签名或发布。最终包与验证结果见[交付记录](../docs/verification/Seqra-Windows-2.8.0/README.md)，功能和边界见[完整对齐记录](../docs/windows-2.8-desktop-parity.md)。
+此前缺失的智能总结、跟随子任务进度、窗口偏好和新版安全同步已完成实现及当前主机可执行的自动化验证。当前为等待 Windows 实机与真实模型凭据验证的候选版本，未正式签名或发布。本轮五项交互与最终包验证见[2.8.1 交付记录](../docs/verification/Seqra-Windows-2.8.1/README.md)，功能和边界见[完整对齐记录](../docs/windows-2.8-desktop-parity.md)。
 
 ## 当前能力
+
+- 2.8.1：日期文字返回今天，日历图标选日；详情右上角弱化完成、右下角“完成编辑”；备注双击原位编辑；详情同容器纵向展开编辑；画布显示已完成开关独立于列表和统计。
 
 - 与 Mac 一致的今日、周期、任务、空间、数据和设置结构：200px 侧栏、两栏工作区、六主题、紧凑今日重点卡、日期直选、继承和排序；任务逾期独立分组、空间/分支关系列和复核开放列表。
 - 全窗口居中 720×400 任务详情，备注和子任务独立滚动；子任务编辑/排序/状态/删除、跟随与手动进度、完成确认、撤销/重做、工作文件夹和回收站。
@@ -34,10 +36,10 @@ npm run dev
 ```
 
 ```sh
-npm run test:browser
+SEQRA_TEST_OUTPUT=../docs/verification/Seqra-Windows-2.8.1 npm run test:browser
 ```
 
-整套浏览器回归使用 `http://127.0.0.1:1420`，证据默认输出到 `docs/verification/Seqra-Windows-2.8.0/`；部分单套脚本另支持 `SEQRA_TEST_URL` / `SEQRA_TEST_OUTPUT`，安全同步套件仍使用固定的本地入口。已有 Playwright 的主机可设置 `PLAYWRIGHT_MODULE=/absolute/path/to/playwright`，否则直接使用 `npm ci` 安装的版本。
+整套浏览器回归使用 `http://127.0.0.1:1420`，证据默认输出到 `docs/verification/Seqra-Windows-2.8.0/`；所有写入证据的套件支持 `SEQRA_TEST_OUTPUT`，部分单套脚本另支持 `SEQRA_TEST_URL`，安全同步套件仍使用固定的本地入口。已有 Playwright 的主机可设置 `PLAYWRIGHT_MODULE=/absolute/path/to/playwright`，否则直接使用 `npm ci` 安装的版本。
 
 `test:unit` 包含任务进度、周期日期边界、总结事实、同步协议和分支颜色；`test:browser` 汇总桌面、偏好、模型与备份设置、进度确认、任务分组/复核、今日/周期、总结、网络界面、同步 store、空间开放列表与分支颜色、回收站、字段键盘和数据明细测试。浏览器只注入内存中的虚构 Tauri 命令，不读取正式数据库，不调用收费模型；最终测试总数由交付验证目录统一记录。历史单套入口 `npm run test:desktop` 仍可用，但不能代替完整 `test:browser`。
 
@@ -86,7 +88,7 @@ npm run dist:win
 
 Windows 原生打包脚本已通过 PowerShell 解析检查，其实际执行仍需 Windows 设备验证。打包脚本校验下载的 Node / SQLite 运行资源，使用锁定依赖并在构建失败时停止；macOS 脚本自动使用 ASCII 构建副本避免 NSIS 处理中文路径的问题。
 
-安装器和完整便携 ZIP 输出到项目根 `安装包/`。便携包必须连同内置 Node、SQLite 原生模块及共享服务资源一起使用，单独复制 exe 不构成完整便携应用。最终文件清单、构建记录和包校验由[交付验证目录](../docs/verification/Seqra-Windows-2.8.0/README.md)统一记录。
+安装器和完整便携 ZIP 输出到项目根 `安装包/`。便携包必须连同内置 Node、SQLite 原生模块及共享服务资源一起使用，单独复制 exe 不构成完整便携应用。最终文件清单、构建记录和包校验由[交付验证目录](../docs/verification/Seqra-Windows-2.8.1/README.md)统一记录。
 
 ## 尚须实机或真实凭据验证
 

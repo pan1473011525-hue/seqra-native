@@ -135,7 +135,7 @@ npm run dist:mac
 
 ### Windows / Mobile
 
-仓库保留 Windows、iOS 和 Android 代码用于跨平台同步演进。当前 README 的产品展示和 release 说明以 macOS 原生版为主。
+仓库保留 Windows、iOS 和 Android 代码用于跨平台同步演进。Windows 开发分支 `codex/windows-2.8-desktop-parity` 已同步 Mac 2.8.1 的五项交互，未合入主线、未推送；[构建与验证记录](docs/verification/Seqra-Windows-2.8.1/README.md)。当前 README 的产品展示和 release 说明以 macOS 原生版为主。
 
 ## 数据与隐私
 

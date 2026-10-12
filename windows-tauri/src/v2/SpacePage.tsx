@@ -129,6 +129,15 @@ function SpaceDetailView(props: { space: SpaceV2; branchColors: BranchColors; on
   const { space } = props;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
 
+  const [showCompleted, setShowCompleted] = useState(() => {
+    try { return localStorage.getItem("seqra.canvas.showCompleted") !== "false"; } catch { return true; }
+  });
+  const toggleCompleted = () => {
+    const next = !showCompleted;
+    setShowCompleted(next);
+    try { localStorage.setItem("seqra.canvas.showCompleted", String(next)); } catch { /* Keep the current session usable. */ }
+  };
+
   const spaceMenu: MenuItem[] = [
     { label: "重命名空间", onSelect: () => props.onDialog({ kind: "renameSpace", space }) },
     { label: "编辑空间", onSelect: () => props.onDialog({ kind: "editSpace", spaceId: space.id }) },
@@ -145,6 +154,9 @@ function SpaceDetailView(props: { space: SpaceV2; branchColors: BranchColors; on
           <Star size={15} className="v2-breadcrumb-star" />
         </div> : <p className="v2-space-description">{space.description || "项目空间"}</p>}
         <div className="v2-space-view-actions">
+          {app.spaceViewMode === "canvas" ? <button type="button" className="v2-btn v2-canvas-completed" role="switch" aria-checked={showCompleted} aria-label="显示已完成任务" onClick={toggleCompleted}>
+            <span className="v2-switch-track"><span /></span>显示已完成
+          </button> : null}
           <div className="v2-segmented" aria-label="空间视图">
             <button type="button" aria-label="画布视图" aria-pressed={app.spaceViewMode === "canvas"} className={app.spaceViewMode === "canvas" ? "selected" : ""} onClick={() => app.setSpaceViewMode("canvas")}>画布</button>
             <button type="button" aria-label="列表视图" aria-pressed={app.spaceViewMode === "list"} className={app.spaceViewMode === "list" ? "selected" : ""} onClick={() => app.setSpaceViewMode("list")}>列表</button>
@@ -156,14 +168,14 @@ function SpaceDetailView(props: { space: SpaceV2; branchColors: BranchColors; on
         </div>
       </header>
       {app.spaceViewMode === "canvas"
-        ? <CanvasView space={space} branchColors={props.branchColors} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />
+        ? <CanvasView showCompleted={showCompleted} space={space} branchColors={props.branchColors} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />
         : <ListView space={space} branchColors={props.branchColors} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />}
       {menu ? <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }
 
-function CanvasView(props: { space: SpaceV2; branchColors: BranchColors; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
+function CanvasView(props: { showCompleted: boolean; space: SpaceV2; branchColors: BranchColors; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
   const app = useApp();
   const { space } = props;
   const branches = app.branchesOf(space.id);
@@ -447,7 +459,7 @@ function CanvasView(props: { space: SpaceV2; branchColors: BranchColors; spaceMe
         <div className="v2-canvas-columns">
           {columns.map((column, index) => (
             <BranchColumn key={column.branch?.id ?? "__unassigned"} refEl={el => { columnRefs.current[index] = el; }}
-              column={column} index={index} space={space} branchColors={props.branchColors} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask}
+              column={column} showCompleted={props.showCompleted} index={index} space={space} branchColors={props.branchColors} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask}
               dropActive={dropKey === (column.branch?.id ?? "__unassigned")} onDropKey={setDropKey} onDropTask={handleDropTask} />
           ))}
           <button type="button" className="v2-add-branch" onClick={() => props.onDialog({ kind: "newBranch", spaceId: space.id })}>
@@ -477,6 +489,7 @@ function CanvasView(props: { space: SpaceV2; branchColors: BranchColors; spaceMe
 
 function BranchColumn(props: {
   refEl: (el: HTMLDivElement | null) => void;
+  showCompleted: boolean;
   column: { branch: SpaceModuleV2 | null; tasks: TaskV2[] };
   index: number; space: SpaceV2;
   branchColors: BranchColors;
@@ -538,7 +551,7 @@ function BranchColumn(props: {
         <div className="v2-branch-count">{doneCount}/{column.tasks.length} 完成</div>
       </div>
       <div className="v2-branch-tasks">
-        {column.tasks.map(task => (
+        {column.tasks.filter(task => props.showCompleted || task.status !== "已完成").map(task => (
           <MiniTaskCard key={task.id} task={task}
             onMenu={(x, y) => props.onMenu({ x, y, items: spaceTaskMenu(app, task, props.onDialog) })}
             onDragStart={e => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; }}

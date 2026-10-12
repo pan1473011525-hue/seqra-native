@@ -99,7 +99,7 @@ try {
   await detail.waitFor();
   await region('已完成').locator('button[aria-expanded="true"]').waitFor();
   check('opening a completed task from Data automatically expands its group', await region('已完成').locator('.v2-group-toggle').getAttribute('aria-expanded') === 'true');
-  await detail.getByRole('button', { name: '翻回', exact: true }).click();
+  await detail.getByRole('button', { name: '完成编辑', exact: true }).click();
   await detail.waitFor({ state: 'detached' });
   check('completed task remains visible after flipping back from detail', await region('已完成').locator('[data-task-id="done"]').isVisible());
   await region('已完成').locator('.v2-group-toggle').click();

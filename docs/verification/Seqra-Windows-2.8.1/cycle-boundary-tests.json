@@ -1,0 +1,44 @@
+{
+  "results": [
+    {
+      "name": "Asia/Shanghai: month-end clamps without skipping period",
+      "pass": true
+    },
+    {
+      "name": "Asia/Shanghai: quarterly shift clamps at target-month end",
+      "pass": true
+    },
+    {
+      "name": "Asia/Shanghai: 92-day Q4 keeps final task day",
+      "pass": true
+    },
+    {
+      "name": "Asia/Shanghai: all months and quarters 2000–2040 cover every period day",
+      "pass": true
+    },
+    {
+      "name": "Asia/Shanghai: ISO week boundaries and daylight savings remain stable",
+      "pass": true
+    },
+    {
+      "name": "America/Los_Angeles: month-end clamps without skipping period",
+      "pass": true
+    },
+    {
+      "name": "America/Los_Angeles: quarterly shift clamps at target-month end",
+      "pass": true
+    },
+    {
+      "name": "America/Los_Angeles: 92-day Q4 keeps final task day",
+      "pass": true
+    },
+    {
+      "name": "America/Los_Angeles: all months and quarters 2000–2040 cover every period day",
+      "pass": true
+    },
+    {
+      "name": "America/Los_Angeles: ISO week boundaries and daylight savings remain stable",
+      "pass": true
+    }
+  ]
+}

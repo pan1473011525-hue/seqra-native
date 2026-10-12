@@ -60,13 +60,19 @@ export function Shell() {
   useEffect(() => {
     const onEdit = (event: Event) => {
       const id = (event as CustomEvent<string>).detail;
+      const task = app.data.tasks.find(task => task.id === id && !task.deletedAt);
+      if (!task) return;
       setSheet({ kind: "task", taskId: id });
     };
     window.addEventListener("seqra:edit-task", onEdit);
     return () => window.removeEventListener("seqra:edit-task", onEdit);
-  }, []);
+  }, [app]);
 
-  const editingTask = sheet?.kind === "task" && sheet.taskId ? app.data.tasks.find(t => t.id === sheet.taskId) : undefined;
+  const editingTask = sheet?.kind === "task" && sheet.taskId ? app.data.tasks.find(t => t.id === sheet.taskId && !t.deletedAt) : undefined;
+  useEffect(() => {
+    if (sheet?.kind === "task" && sheet.taskId && !editingTask) setSheet(null);
+  }, [sheet, editingTask]);
+  const inlineEditing = !!editingTask && !editingTask.parentTaskId && editingTask.id === app.selectedTaskId;
 
   return (
     <div className="v2-shell" onContextMenu={event => event.preventDefault()}>
@@ -92,9 +98,9 @@ export function Shell() {
             : <SettingsPage />}
         </main>
       </div>
-      <TaskDetailOverlay hidden={sheet !== null} />
+      <TaskDetailOverlay hidden={sheet !== null && !inlineEditing} editingTask={inlineEditing ? editingTask : undefined} onFinishEdit={() => setSheet(null)} />
       {app.toast ? <div className={`v2-toast${app.toast.kind === "error" ? " v2-toast-error" : ""}`} role={app.toast.kind === "error" ? "alert" : "status"}>{app.toast.message}</div> : null}
-      {sheet?.kind === "task" ? (
+      {sheet?.kind === "task" && !inlineEditing && (!sheet.taskId || editingTask) ? (
         <TaskSheet
           task={editingTask}
           defaultSpaceId={sheet.spaceId}

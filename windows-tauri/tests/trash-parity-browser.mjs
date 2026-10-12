@@ -37,5 +37,5 @@ try {
   await page.locator('.v2-trash-row').filter({hasText:'已删除主任务'}).getByRole('button',{name:'恢复',exact:true}).click();
   await page.waitForFunction(()=>!window.__data.tasks.find(t=>t.id==='child').deletedAt);check('parent restores children deleted on earlier dates');
   check('no uncaught errors',errors.length===0);
-  await writeFile('../docs/verification/Seqra-Windows-2.8.0/trash-parity-browser-tests.json',JSON.stringify({results,errors},null,2));console.log(JSON.stringify({passed:results.length,errors}));
+  await writeFile(`${process.env.SEQRA_TEST_OUTPUT || '../docs/verification/Seqra-Windows-2.8.0'}/trash-parity-browser-tests.json`,JSON.stringify({results,errors},null,2));console.log(JSON.stringify({passed:results.length,errors}));
 } finally {await browser.close();}

@@ -58,7 +58,7 @@ try {
   await page.setViewportSize({width:1248,height:760});
   await page.screenshot({animations:"disabled",path:`${out}/02-detail.png`});
   check('two independent overflow regions',await page.locator('.v2-detail-scroll').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>n.scrollHeight>n.clientHeight)));
-  await page.getByRole('textbox',{name:'任务备注',exact:true}).fill('保存后的备注');
+  await page.getByRole('textbox',{name:'任务备注',exact:true}).dblclick();await page.getByRole('textbox',{name:'任务备注',exact:true}).fill('保存后的备注');
   await page.getByRole('button',{name:'保存备注',exact:true}).click();
   await page.waitForFunction(()=>window.__testData.tasks.find(t=>t.id==='design').note==='保存后的备注');
   check('inline note persists through repository',true);

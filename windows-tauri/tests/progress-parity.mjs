@@ -29,6 +29,6 @@ try {
   check('history leaves unrelated remote change intact',()=>{const edited=progressUpdate(original,'parent',{note:'编辑'},new Set(),time);const current={...edited,tasks:edited.tasks.map(t=>({...t,owner:'远端同事'}))};const undone=applyHistory(current,edited,original,time);assert.equal(undone.tasks[0].owner,'远端同事');assert.equal(undone.tasks[0].note,'初始说明');});
   check('undo create produces tombstone preventing remote resurrection',()=>{const empty={...original,tasks:[]};const undone=applyHistory(original,original,empty,time);assert(undone.tasks.every(t=>t.deletedAt===time&&t.syncStatus==='pending_delete'));const redone=applyHistory(undone,empty,original,time);assert(redone.tasks.every(t=>!t.deletedAt));});
   check('blank task and missing parent edits rejected',()=>{assert.throws(()=>progressUpdate(original,'parent',{title:' '},new Set(),time));assert.throws(()=>progressUpdate({...original,tasks:[child]},'child',{note:'x'},new Set(),time));});
-  await writeFile('../docs/verification/Seqra-Windows-2.8.0/progress-tests.json',JSON.stringify({results},null,2));
+  await writeFile(`${process.env.SEQRA_TEST_OUTPUT || '../docs/verification/Seqra-Windows-2.8.0'}/progress-tests.json`,JSON.stringify({results},null,2));
   console.log(`${results.length} progress/history checks passed`);
 } finally {await rm(dir,{recursive:true,force:true});}

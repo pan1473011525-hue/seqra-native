@@ -110,11 +110,12 @@ export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; on
   );
 }
 
-export function Sheet(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number }) {
+export function Sheet(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number; embedded?: boolean }) {
   const sheetRef = useRef<HTMLDivElement>(null);
   const originRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef(props.onClose); closeRef.current = props.onClose;
   useEffect(() => {
+    if (props.embedded) return;
     const source = originRef.current ?? document.activeElement as HTMLElement | null;
     originRef.current = source;
     const sheet = sheetRef.current;
@@ -122,6 +123,7 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
     return () => { queueMicrotask(() => { if (sheet?.isConnected) return; if (source?.isConnected) source.focus(); }); };
   }, []);
   useEffect(() => {
+    if (props.embedded) return;
     const onKey = (event: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"]');
       if (dialogs[dialogs.length - 1] !== sheetRef.current || event.defaultPrevented) return;
@@ -136,6 +138,11 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [props]);
+  if (props.embedded) return <div className="v2-task-editor">
+    <header className="v2-sheet-header"><h2>{props.title}</h2></header>
+    <div className="v2-sheet-body">{props.children}</div>
+    {props.footer ? <footer className="v2-sheet-footer">{props.footer}</footer> : null}
+  </div>;
   return (
     <div className="v2-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) props.onClose(); }}>
       <div ref={sheetRef} className="v2-sheet" style={{ width: props.width ?? 560 }} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1}>

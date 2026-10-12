@@ -66,13 +66,16 @@ export function TodayPage() {
           <div className="v2-section-head"><h2>今日重点</h2><span className="v2-section-count">{focusTasks.length} 项</span></div>
           <div className="v2-day-nav">
             <button type="button" className="v2-nav-btn" onClick={() => app.setTodayDate(addDays(viewing, -1))} aria-label="前一天"><ChevronLeft size={14} /></button>
-            <DateField compact value={viewing} onChange={app.setTodayDate} />
-            <span className="v2-lunar-date">{weekdayNames[dateObj.getDay()]} · 农历{lunarText(viewing)}</span>
+            <div className={`v2-day-date${isToday ? " is-today" : ""}`}>
+              <DateField iconOnly value={viewing} onChange={app.setTodayDate} />
+              <button type="button" className="v2-date-return" aria-label="回到今天" title="回到今天" onClick={() => app.setTodayDate(todayStr())}>
+                {monthDay(viewing)} <span className="v2-lunar-date">· {weekdayNames[dateObj.getDay()]} · 农历{lunarText(viewing)}</span>
+              </button>
+            </div>
             <button type="button" className="v2-nav-btn" onClick={() => app.setTodayDate(addDays(viewing, 1))} aria-label="后一天"><ChevronRight size={14} /></button>
           </div>
           <button type="button" className="v2-btn v2-btn-secondary" onClick={() => void app.inheritFocus()}><CalendarSync size={14} />继承重点</button>
         </div>
-        {!isToday ? <button type="button" className="v2-back-today" onClick={() => app.setTodayDate(today)}>回到今天</button> : null}
 
         {focusTasks.length === 0 ? (
           <EmptyState icon={<Flame size={28} />} title="这一天还没有重点任务" detail="可继承前一天，或在任务上右键设为今日重点" />

@@ -37,6 +37,6 @@ try {
   });
   check('invalid choices cannot overwrite preferences',()=>{const before=values.get(key);assert.throws(()=>saveBranchColor('branch-A','invalid',storage));assert.throws(()=>saveBranchColor('','sage',storage));assert.equal(values.get(key),before);});
   check('all supported dark presets use dark branch palette',()=>{assert.equal(branchThemeIsDark('night-blue'),true);assert.equal(branchThemeIsDark('ink-green'),true);for(const id of ['paper','seqra-purple','sakura','graphite'])assert.equal(branchThemeIsDark(id),false);});
-  await writeFile('../docs/verification/Seqra-Windows-2.8.0/branch-color-preferences-tests.json',JSON.stringify({results,scope:'Production preference module with isolated storage'},null,2));
+  await writeFile(`${process.env.SEQRA_TEST_OUTPUT || '../docs/verification/Seqra-Windows-2.8.0'}/branch-color-preferences-tests.json`,JSON.stringify({results,scope:'Production preference module with isolated storage'},null,2));
   console.log(`${results.length} branch color checks passed`);
 } finally {await rm(dir,{recursive:true,force:true});}
