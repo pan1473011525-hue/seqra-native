@@ -123,6 +123,7 @@
 		A10300000000000000000004 /* TaskFolderLinkRepositoryValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200000000000000000004; };
 		A10300000000000000000005 /* MacUIDataBoundaryValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10200000000000000000005; };
 		B56FB7BCB45040C789D2E064 /* SchemaMigrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4422E4BA80220A782C70C150; };
+		1F20114F320D165954BA7C50 /* WorkspaceVersionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA72B0BB4BCE88F1392AB96; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -194,6 +195,7 @@
 		A10200000000000000000005 /* MacUIDataBoundaryValidation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacUIDataBoundaryValidation.swift; sourceTree = "<group>"; };
 		A10000000000000000000001 /* SeqraTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = SeqraTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4422E4BA80220A782C70C150 /* SchemaMigrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchemaMigrationTests.swift; sourceTree = "<group>"; };
+		6AA72B0BB4BCE88F1392AB96 /* WorkspaceVersionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceVersionTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -285,6 +287,7 @@
 		A10000000000000000000002 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				6AA72B0BB4BCE88F1392AB96,
 				4422E4BA80220A782C70C150,
 				A10200000000000000000001,
 				A10200000000000000000002,
@@ -433,6 +436,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1F20114F320D165954BA7C50,
 				B56FB7BCB45040C789D2E064,
 				A10100000000000000000001,
 				A10100000000000000000002,

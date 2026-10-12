@@ -119,6 +119,8 @@ struct ProjectRecord: Codable, Identifiable, Equatable {
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
+    /// Last server-issued optimistic-lock token; local edits never increment it.
+    var version: Int = 1
 }
 
 /// Product name: Space. The physical SQLite table remains projects for data continuity.
@@ -130,6 +132,39 @@ struct SpaceModuleRecord: Codable, Identifiable, Equatable {
     var createdAt: Date
     var updatedAt: Date
     var deletedAt: Date?
+    /// Last server-issued optimistic-lock token; local edits never increment it.
+    var version: Int = 1
+}
+
+// Older local encodings predate the server revision field. Their initial token
+// remains 1, matching the SQLite migration default and server-created records.
+extension ProjectRecord {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        description = try values.decodeIfPresent(String.self, forKey: .description)
+        color = try values.decodeIfPresent(String.self, forKey: .color)
+        icon = try values.decodeIfPresent(String.self, forKey: .icon) ?? "folder"
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try values.decodeIfPresent(Date.self, forKey: .deletedAt)
+        version = try values.decodeIfPresent(Int.self, forKey: .version) ?? 1
+    }
+}
+
+extension SpaceModuleRecord {
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        spaceID = try values.decode(UUID.self, forKey: .spaceID)
+        name = try values.decode(String.self, forKey: .name)
+        sortOrder = try values.decode(Double.self, forKey: .sortOrder)
+        createdAt = try values.decode(Date.self, forKey: .createdAt)
+        updatedAt = try values.decode(Date.self, forKey: .updatedAt)
+        deletedAt = try values.decodeIfPresent(Date.self, forKey: .deletedAt)
+        version = try values.decodeIfPresent(Int.self, forKey: .version) ?? 1
+    }
 }
 
 struct CycleRecord: Codable, Identifiable, Equatable {
@@ -322,7 +357,7 @@ struct ServerSpaceDTO: Codable {
             created_at: formatter.string(from: space.createdAt),
             updated_at: formatter.string(from: space.updatedAt),
             deleted_at: space.deletedAt.map { formatter.string(from: $0) },
-            version: nil
+            version: space.version
         )
     }
 }
@@ -347,7 +382,7 @@ struct ServerSpaceModuleDTO: Codable {
             created_at: formatter.string(from: module.createdAt),
             updated_at: formatter.string(from: module.updatedAt),
             deleted_at: module.deletedAt.map { formatter.string(from: $0) },
-            version: nil
+            version: module.version
         )
     }
 }
@@ -371,6 +406,25 @@ struct PairingGenerateResult: Codable {
 struct SyncPushResultDTO: Codable {
     var accepted: [SyncPushItemDTO]
     var rejected: [SyncPushItemDTO]
+    var spaceAccepted: [SyncPushEntityDTO]? = nil
+    var spaceRejected: [SyncPushEntityDTO]? = nil
+    var moduleAccepted: [SyncPushEntityDTO]? = nil
+    var moduleRejected: [SyncPushEntityDTO]? = nil
+
+    var rejectionSummary: String? {
+        let counts = [(rejected.count, "任务"), (spaceRejected?.count ?? 0, "空间"), (moduleRejected?.count ?? 0, "分支")]
+        let details = counts.filter { $0.0 > 0 }.map { "\($0.0) 项\($0.1)" }
+        return details.isEmpty ? nil : "同步未接受 " + details.joined(separator: "、") + "；本地修改已保留，请检查版本冲突或数据内容后重试。"
+    }
+}
+
+/// Value-only wire data crosses the network task boundary without shared state.
+struct SyncPushEntityDTO: Codable, Sendable {
+    var id: String?
+    var version: Int?
+    var reason: String? = nil
+    var clientVersion: Int? = nil
+    var serverVersion: Int? = nil
 }
 
 struct SyncPushItemDTO: Codable {
@@ -504,7 +558,8 @@ extension ServerSpaceDTO {
             icon: icon ?? "folder",
             createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
             updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
+            deletedAt: deleted_at.flatMap { formatter.date(from: $0) },
+            version: version ?? 1
         )
     }
 }
@@ -520,7 +575,8 @@ extension ServerSpaceModuleDTO {
             sortOrder: sort_order,
             createdAt: created_at.flatMap { formatter.date(from: $0) } ?? Date(),
             updatedAt: updated_at.flatMap { formatter.date(from: $0) } ?? Date(),
-            deletedAt: deleted_at.flatMap { formatter.date(from: $0) }
+            deletedAt: deleted_at.flatMap { formatter.date(from: $0) },
+            version: version ?? 1
         )
     }
 }

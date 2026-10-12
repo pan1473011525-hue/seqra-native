@@ -273,7 +273,8 @@ final class SQLiteDatabase {
         icon TEXT NOT NULL DEFAULT 'folder',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
-        deleted_at TEXT
+        deleted_at TEXT,
+        version INTEGER NOT NULL DEFAULT 1
     );
 
     CREATE TABLE IF NOT EXISTS tasks (
@@ -336,6 +337,7 @@ final class SQLiteDatabase {
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         deleted_at TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
         FOREIGN KEY(project_id) REFERENCES projects(id)
     );
 
@@ -487,7 +489,8 @@ final class SQLiteDatabase {
             ("icon", "TEXT NOT NULL DEFAULT 'folder'"),
             ("created_at", "TEXT NOT NULL DEFAULT ''"),
             ("updated_at", "TEXT NOT NULL DEFAULT ''"),
-            ("deleted_at", "TEXT")
+            ("deleted_at", "TEXT"),
+            ("version", "INTEGER NOT NULL DEFAULT 1")
         ],
         "tasks": [
             ("id", "TEXT"),
@@ -523,7 +526,8 @@ final class SQLiteDatabase {
             ("sort_order", "INTEGER NOT NULL DEFAULT 0"),
             ("created_at", "TEXT NOT NULL DEFAULT ''"),
             ("updated_at", "TEXT NOT NULL DEFAULT ''"),
-            ("deleted_at", "TEXT")
+            ("deleted_at", "TEXT"),
+            ("version", "INTEGER NOT NULL DEFAULT 1")
         ],
         "cycles": [
             ("id", "TEXT"),

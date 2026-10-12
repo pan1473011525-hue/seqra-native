@@ -114,7 +114,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     func loadSpaces() throws -> [ProjectRecord] {
         let statement = try prepare("""
-        SELECT id, name, description, color, icon, created_at, updated_at, deleted_at
+        SELECT id, name, description, color, icon, created_at, updated_at, deleted_at, version
         FROM projects
         ORDER BY updated_at DESC, name ASC;
         """)
@@ -131,7 +131,8 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 icon: optionalText(statement, 4) ?? "folder",
                 createdAt: decodeDate(requiredText(statement, 5)),
                 updatedAt: decodeDate(requiredText(statement, 6)),
-                deletedAt: optionalText(statement, 7).map(decodeDate)
+                deletedAt: optionalText(statement, 7).map(decodeDate),
+                version: Int(sqlite3_column_int(statement, 8))
             ))
         }
         return spaces
@@ -139,7 +140,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     func loadSpaceModules(spaceID: UUID? = nil) throws -> [SpaceModuleRecord] {
         let sql = """
-        SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at
+        SELECT id, project_id, name, sort_order, created_at, updated_at, deleted_at, version
         FROM space_modules
         \(spaceID == nil ? "" : "WHERE project_id = ?")
         ORDER BY sort_order ASC, name ASC;
@@ -162,7 +163,8 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
                 sortOrder: sqlite3_column_double(statement, 3),
                 createdAt: decodeDate(requiredText(statement, 4)),
                 updatedAt: decodeDate(requiredText(statement, 5)),
-                deletedAt: optionalText(statement, 6).map(decodeDate)
+                deletedAt: optionalText(statement, 6).map(decodeDate),
+                version: Int(sqlite3_column_int(statement, 7))
             ))
         }
         return modules
@@ -201,15 +203,16 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
     func saveSpace(_ space: ProjectRecord) throws {
         let statement = try prepare("""
-        INSERT INTO projects (id, name, description, color, icon, created_at, updated_at, deleted_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO projects (id, name, description, color, icon, created_at, updated_at, deleted_at, version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             name = excluded.name,
             description = excluded.description,
             color = excluded.color,
             icon = excluded.icon,
             updated_at = excluded.updated_at,
-            deleted_at = excluded.deleted_at;
+            deleted_at = excluded.deleted_at,
+            version = excluded.version;
         """)
         defer { sqlite3_finalize(statement) }
         try bind(space.id.uuidString, to: statement, at: 1)
@@ -220,19 +223,21 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try bind(date: space.createdAt, to: statement, at: 6)
         try bind(date: space.updatedAt, to: statement, at: 7)
         try bind(date: space.deletedAt, to: statement, at: 8)
+        try bind(space.version, to: statement, at: 9)
         try stepDone(statement)
     }
 
     func saveSpaceModule(_ module: SpaceModuleRecord) throws {
         let statement = try prepare("""
-        INSERT INTO space_modules (id, project_id, name, sort_order, created_at, updated_at, deleted_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO space_modules (id, project_id, name, sort_order, created_at, updated_at, deleted_at, version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET
             project_id = excluded.project_id,
             name = excluded.name,
             sort_order = excluded.sort_order,
             updated_at = excluded.updated_at,
-            deleted_at = excluded.deleted_at;
+            deleted_at = excluded.deleted_at,
+            version = excluded.version;
         """)
         defer { sqlite3_finalize(statement) }
         try bind(module.id.uuidString, to: statement, at: 1)
@@ -242,6 +247,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try bind(date: module.createdAt, to: statement, at: 5)
         try bind(date: module.updatedAt, to: statement, at: 6)
         try bind(date: module.deletedAt, to: statement, at: 7)
+        try bind(module.version, to: statement, at: 8)
         try stepDone(statement)
     }
 

@@ -10,6 +10,7 @@ const express = require("express");
 
 const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), "seqra-v2-sync-"));
 process.env.HOME = tempHome;
+process.env.SEQRA_DATA_DIR = path.join(tempHome, "data");
 
 const { openDatabase } = require("../src/db");
 const apiRoutes = require("../src/routes/api");
@@ -83,6 +84,48 @@ async function run() {
     assert.equal(push.data.spaceAccepted.length, 1);
     assert.equal(push.data.moduleAccepted.length, 1);
     assert.match(db.prepare("SELECT cycle_id FROM tasks WHERE id = ?").pluck().get(ids.task), /^[0-9a-f-]{36}$/i);
+
+    // Workspace edits echo only the last server-issued token. Two successive
+    // renames advance 1 -> 2 -> 3; a stale client cannot overwrite either row.
+    assert.equal(push.data.spaceAccepted[0].version, 1);
+    assert.equal(push.data.moduleAccepted[0].version, 1);
+    for (const version of [1, 2]) {
+      const renamed = await fetch(`${baseURL}/api/v1/sync/push`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          syncProtocolVersion: 5,
+          platform: "macos",
+          deviceId: "verification-desktop",
+          spaces: [{ id: ids.space, name: `Renamed Space ${version}`, version }],
+          spaceModules: [{ id: ids.module, project_id: ids.space, name: `Renamed Module ${version}`, version }],
+        }),
+      });
+      assert.equal(renamed.status, 200);
+      const receipt = (await renamed.json()).data;
+      assert.equal(receipt.spaceRejected.length, 0);
+      assert.equal(receipt.moduleRejected.length, 0);
+      assert.equal(receipt.spaceAccepted[0].version, version + 1);
+      assert.equal(receipt.moduleAccepted[0].version, version + 1);
+    }
+    const staleWorkspace = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        syncProtocolVersion: 5,
+        spaces: [{ id: ids.space, name: "Stale Space", version: 1 }],
+        spaceModules: [{ id: ids.module, project_id: ids.space, name: "Stale Module", version: 1 }],
+      }),
+    });
+    assert.equal(staleWorkspace.status, 200);
+    const staleWorkspaceReceipt = (await staleWorkspace.json()).data;
+    assert.equal(staleWorkspaceReceipt.spaceRejected[0].reason, "version_conflict");
+    assert.equal(staleWorkspaceReceipt.moduleRejected[0].reason, "version_conflict");
+    assert.equal(staleWorkspaceReceipt.spaceRejected[0].serverVersion, 3);
+    assert.equal(staleWorkspaceReceipt.moduleRejected[0].serverVersion, 3);
+    assert.deepEqual(db.prepare("SELECT name, version FROM projects WHERE id = ?").get(ids.space), { name: "Renamed Space 2", version: 3 });
+    assert.deepEqual(db.prepare("SELECT name, version FROM space_modules WHERE id = ?").get(ids.module), { name: "Renamed Module 2", version: 3 });
+    console.log("PASS workspace rename versions 1 -> 2 -> 3; stale Space and Module edits rejected");
 
     // An iOS full push must preserve explicit card colours, including the
     // default `paper` colour when a user deliberately selects it.

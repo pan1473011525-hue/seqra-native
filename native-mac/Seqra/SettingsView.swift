@@ -1125,10 +1125,10 @@ struct SettingsView: View {
                     spaceModules: modulesToPush,
                     deviceId: deviceId
                 )
+                try await MainActor.run { try store.applySyncPushResult(push) }
                 let flushedDailyMutations = try await service.flushPendingDailyFocusMutations()
                 let after = try await service.fetchWorkspaceSnapshot()
                 await MainActor.run {
-                    store.applySyncPushResult(push)
                     store.mergeRemoteWorkspace(
                         spaces: after.spaces.compactMap { $0.toProjectRecord() },
                         spaceModules: after.spaceModules.compactMap { $0.toSpaceModuleRecord() }
@@ -1136,10 +1136,8 @@ struct SettingsView: View {
                     store.mergeRemoteTasks(after.tasks.map { $0.toPlannerTask() })
                     store.mergeRemoteDailyFocus(after.dailyFocusPlacements)
                     isSyncing = false
-                    let conflicts = push.rejected.filter { $0.reason == "version_conflict" }.count
-                    syncMessage = conflicts == 0
-                        ? "同步成功：\(after.tasks.count) 项任务、\(after.spaces.count) 个空间；今日重点回放 \(flushedDailyMutations) 项"
-                        : "同步完成，但有 \(conflicts) 项任务版本冲突待处理"
+                    syncMessage = push.rejectionSummary ?? store.unresolvedWorkspaceSyncMessage
+                        ?? "同步成功：\(after.tasks.count) 项任务、\(after.spaces.count) 个空间；今日重点回放 \(flushedDailyMutations) 项"
                     NotificationCenter.default.post(name: .seqraSyncCompleted, object: nil)
                 }
             } catch {

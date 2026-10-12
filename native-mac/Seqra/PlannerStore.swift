@@ -58,6 +58,17 @@ final class PlannerStore: ObservableObject {
     private static let demoSeedKey = "seqra2_seed_data_v2"
     private let trashRetentionDays = 15
     private let statusPreferences: UserDefaults
+    // Device-local conflict markers survive restarts without changing the wire
+    // contract. A rejected local edit must not be overwritten by the next pull.
+    private var rejectedSpaceIDs: Set<UUID>
+    private var rejectedModuleIDs: Set<UUID>
+
+    var unresolvedWorkspaceSyncMessage: String? {
+        let spaces = rejectedSpaceIDs.count
+        let modules = rejectedModuleIDs.count
+        guard spaces > 0 || modules > 0 else { return nil }
+        return "仍有 \(spaces) 项空间、\(modules) 项分支同步冲突未解决；本地修改已保留。"
+    }
     private let repository: PlannerRepository
     private let dailyBoardRepository: DailyBoardRepository?
     /// A once-per-day safety checkpoint before task writes. It is unavailable
@@ -71,6 +82,8 @@ final class PlannerStore: ObservableObject {
     init(repository: PlannerRepository, dailyBoardRepository: DailyBoardRepository? = nil,
          writeFailureReporter: ((String) -> Void)? = nil, statusPreferences: UserDefaults = .standard) {
         self.statusPreferences = statusPreferences
+        self.rejectedSpaceIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedSpaceIDs") ?? []).compactMap(UUID.init(uuidString:)))
+        self.rejectedModuleIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedModuleIDs") ?? []).compactMap(UUID.init(uuidString:)))
         self.manualStatusIDs = Set(statusPreferences.stringArray(forKey: "seqra.manualStatusIDs") ?? [])
         self.writeFailureReporter = writeFailureReporter
         self.repository = repository
@@ -763,10 +776,12 @@ final class PlannerStore: ObservableObject {
         spaceModules remoteModules: [SpaceModuleRecord]
     ) {
         let spacesToMerge = remoteSpaces.filter { remote in
+            guard !rejectedSpaceIDs.contains(remote.id) else { return false }
             guard let local = spaces.first(where: { $0.id == remote.id }) else { return true }
             return remote.updatedAt > local.updatedAt
         }
         let modulesToMerge = remoteModules.filter { remote in
+            guard !rejectedModuleIDs.contains(remote.id) else { return false }
             guard let local = spaceModules.first(where: { $0.id == remote.id }) else { return true }
             return remote.updatedAt > local.updatedAt
         }
@@ -778,7 +793,7 @@ final class PlannerStore: ObservableObject {
             normalizeWorkspaceSelection()
             refreshDatabaseChangeToken()
         } catch {
-            NSLog("Failed to merge remote workspace: \(error.localizedDescription)")
+            reportWriteFailure("同步空间写入失败：" + error.localizedDescription)
         }
     }
 
@@ -868,30 +883,62 @@ final class PlannerStore: ObservableObject {
     /// Replaces local task revisions with the versions accepted by the server
     /// and marks stale edits as explicit conflicts. This keeps `version` as the
     /// last server-issued optimistic-lock token rather than a local counter.
-    func applySyncPushResult(_ result: SyncPushResultDTO) {
+    func applySyncPushResult(_ result: SyncPushResultDTO) throws {
         var changed: [PlannerTask] = []
+        var acceptedSpaces: [ProjectRecord] = []
+        var acceptedModules: [SpaceModuleRecord] = []
         let acceptedByID = Dictionary(result.accepted.compactMap { item -> (UUID, PlannerTask)? in
             guard let task = item.task?.toPlannerTask() else { return nil }
             return (task.id, task)
         }, uniquingKeysWith: { _, latest in latest })
 
         for item in result.accepted {
-            guard let remote = item.task?.toPlannerTask(), let index = tasks.firstIndex(where: { $0.id == remote.id }) else { continue }
-            let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: tasks[index])
-            let normalized = normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
+            guard let remote = item.task?.toPlannerTask(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
+            let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: local)
+            changed.append(normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })
-            })
-            tasks[index] = normalized
-            changed.append(normalized)
+            }))
         }
         for item in result.rejected where item.reason == "version_conflict" {
-            guard let id = UUID(uuidString: item.id), let index = tasks.firstIndex(where: { $0.id == id }) else { continue }
-            tasks[index].syncStatus = .conflict
-            if let serverVersion = item.serverVersion { tasks[index].version = serverVersion }
-            changed.append(tasks[index])
+            guard let id = UUID(uuidString: item.id), var local = tasks.first(where: { $0.id == id }) else { continue }
+            local.syncStatus = .conflict
+            if let serverVersion = item.serverVersion { local.version = serverVersion }
+            changed.append(local)
         }
-        guard !changed.isEmpty else { return }
-        _ = persistTasks { try $0.saveTasks(changed) }
+        do {
+            for item in result.spaceAccepted ?? [] {
+                guard let rawID = item.id, let id = UUID(uuidString: rawID), let version = item.version, version > 0 else {
+                    throw CocoaError(.coderInvalidValue, userInfo: [NSLocalizedDescriptionKey: "空间同步回执缺少有效标识或版本"])
+                }
+                guard var local = spaces.first(where: { $0.id == id }) else { continue }
+                local.version = version
+                acceptedSpaces.append(local)
+            }
+            for item in result.moduleAccepted ?? [] {
+                guard let rawID = item.id, let id = UUID(uuidString: rawID), let version = item.version, version > 0 else {
+                    throw CocoaError(.coderInvalidValue, userInfo: [NSLocalizedDescriptionKey: "分支同步回执缺少有效标识或版本"])
+                }
+                guard var local = spaceModules.first(where: { $0.id == id }) else { continue }
+                local.version = version
+                acceptedModules.append(local)
+            }
+            if !changed.isEmpty || !acceptedSpaces.isEmpty || !acceptedModules.isEmpty {
+                try repository.saveWorkspaceChanges(spaces: acceptedSpaces, spaceModules: acceptedModules, tasks: changed)
+                replaceTasks(changed)
+                replaceSpaces(acceptedSpaces)
+                replaceSpaceModules(acceptedModules)
+                refreshDatabaseChangeToken()
+            }
+            rejectedSpaceIDs.subtract(acceptedSpaces.map(\.id))
+            rejectedModuleIDs.subtract(acceptedModules.map(\.id))
+            rejectedSpaceIDs.formUnion((result.spaceRejected ?? []).compactMap { $0.id.flatMap(UUID.init(uuidString:)) })
+            rejectedModuleIDs.formUnion((result.moduleRejected ?? []).compactMap { $0.id.flatMap(UUID.init(uuidString:)) })
+            statusPreferences.set(rejectedSpaceIDs.map(\.uuidString), forKey: "seqra.sync.rejectedSpaceIDs")
+            statusPreferences.set(rejectedModuleIDs.map(\.uuidString), forKey: "seqra.sync.rejectedModuleIDs")
+        } catch {
+            reportWriteFailure("同步回执保存失败：" + error.localizedDescription)
+            throw error
+        }
     }
 
     func mergeRemoteDailyFocus(_ placements: [DailyTaskPlacement]) {
