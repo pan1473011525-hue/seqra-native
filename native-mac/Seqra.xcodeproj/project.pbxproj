@@ -127,6 +127,7 @@
 		B5CEF3CE349A5A2C680988B2 /* WorkspaceBatchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3071C19420496D7E0A660F73; };
 		4E9B92E75E79D85A48DE5F74 /* TimestampRegressionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5EEC23E4C2401A63914D338; };
 		AFF603448131065E7D3DC2C9 /* SyncDataIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C49179E825AF145617C006; };
+		EC2630A00BBFEC50A5FCE293 /* SQLiteReadFailureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE84C3B3A1E8F9F966EC0BF7; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -202,6 +203,7 @@
 		3071C19420496D7E0A660F73 /* WorkspaceBatchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceBatchTests.swift; sourceTree = "<group>"; };
 		C5EEC23E4C2401A63914D338 /* TimestampRegressionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimestampRegressionTests.swift; sourceTree = "<group>"; };
 		41C49179E825AF145617C006 /* SyncDataIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncDataIsolationTests.swift; sourceTree = "<group>"; };
+		CE84C3B3A1E8F9F966EC0BF7 /* SQLiteReadFailureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteReadFailureTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -293,6 +295,7 @@
 		A10000000000000000000002 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				CE84C3B3A1E8F9F966EC0BF7,
 				41C49179E825AF145617C006,
 				C5EEC23E4C2401A63914D338,
 				3071C19420496D7E0A660F73,
@@ -445,6 +448,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EC2630A00BBFEC50A5FCE293,
 				AFF603448131065E7D3DC2C9,
 				4E9B92E75E79D85A48DE5F74,
 				B5CEF3CE349A5A2C680988B2,

@@ -35,7 +35,7 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
         try bind(taskId.uuidString, to: statement, at: 1)
 
         var items: [TaskCanvasItem] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             let rawType = requiredText(statement, 2)
             guard let itemType = TaskCanvasItemType(rawValue: rawType) else {
                 throw RepositoryError.invalidItemType(rawType)
@@ -176,6 +176,14 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
             throw RepositoryError.prepareFailed(lastErrorMessage)
         }
         return statement
+    }
+
+    private func nextRow(_ statement: OpaquePointer?) throws -> Bool {
+        let code = sqlite3_step(statement)
+        guard code == SQLITE_ROW || code == SQLITE_DONE else {
+            throw RepositoryError.stepFailed("SQLite read failed (code \(code)): \(lastErrorMessage)")
+        }
+        return code == SQLITE_ROW
     }
 
     private func stepDone(_ statement: OpaquePointer?) throws {

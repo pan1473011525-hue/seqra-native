@@ -36,7 +36,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         try bind(dayString, to: statement, at: 1)
 
         var placements: [DailyTaskPlacement] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             placements.append(try decodePlacement(statement))
         }
         return placements
@@ -211,7 +211,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         try bind(date, to: statement, at: 1)
         try bind(taskId, to: statement, at: 2)
 
-        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        guard try nextRow(statement) else { return nil }
         return try decodePlacement(statement)
     }
 
@@ -235,7 +235,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
         }
 
         var tasks: [String: PlannerTask] = [:]
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             let task = PlannerTask(
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
@@ -270,7 +270,7 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
 
         try bind(date, to: statement, at: 1)
 
-        guard sqlite3_step(statement) == SQLITE_ROW else {
+        guard try nextRow(statement) else {
             return 0
         }
         return Int(sqlite3_column_int(statement, 0))
@@ -372,6 +372,14 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
             throw RepositoryError.prepareFailed("SQLite did not return a statement")
         }
         return statement
+    }
+
+    private func nextRow(_ statement: OpaquePointer) throws -> Bool {
+        let code = sqlite3_step(statement)
+        guard code == SQLITE_ROW || code == SQLITE_DONE else {
+            throw RepositoryError.stepFailed("SQLite read failed (code \(code)): \(lastErrorMessage)")
+        }
+        return code == SQLITE_ROW
     }
 
     private func stepDone(_ statement: OpaquePointer) throws {

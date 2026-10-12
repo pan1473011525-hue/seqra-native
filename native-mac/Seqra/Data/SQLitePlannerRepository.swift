@@ -52,7 +52,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         defer { sqlite3_finalize(statement) }
 
         var tasks: [PlannerTask] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             let task = PlannerTask(
                 id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
                 title: requiredText(statement, 1),
@@ -120,7 +120,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         defer { sqlite3_finalize(statement) }
 
         var spaces: [ProjectRecord] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             guard let id = UUID(uuidString: requiredText(statement, 0)) else { continue }
             spaces.append(ProjectRecord(
                 id: id,
@@ -151,7 +151,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         }
 
         var modules: [SpaceModuleRecord] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             guard let id = UUID(uuidString: requiredText(statement, 0)),
                   let parentID = UUID(uuidString: requiredText(statement, 1))
             else { continue }
@@ -183,7 +183,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         }
 
         var cycles: [CycleRecord] = []
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while try nextRow(statement) {
             guard let id = UUID(uuidString: requiredText(statement, 0)),
                   let sid = UUID(uuidString: requiredText(statement, 1))
             else { continue }
@@ -376,7 +376,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         let statement = try prepare("SELECT folder_path FROM task_folder_links WHERE task_id = ?;")
         defer { sqlite3_finalize(statement) }
         try bind(taskID.uuidString, to: statement, at: 1)
-        guard sqlite3_step(statement) == SQLITE_ROW else { return nil }
+        guard try nextRow(statement) else { return nil }
         return URL(fileURLWithPath: requiredText(statement, 0), isDirectory: true)
     }
 
@@ -659,6 +659,14 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             throw RepositoryError.prepareFailed("SQLite did not return a statement")
         }
         return statement
+    }
+
+    private func nextRow(_ statement: OpaquePointer) throws -> Bool {
+        let code = sqlite3_step(statement)
+        guard code == SQLITE_ROW || code == SQLITE_DONE else {
+            throw RepositoryError.stepFailed("SQLite read failed (code \(code)): \(lastErrorMessage)")
+        }
+        return code == SQLITE_ROW
     }
 
     private func stepDone(_ statement: OpaquePointer) throws {
