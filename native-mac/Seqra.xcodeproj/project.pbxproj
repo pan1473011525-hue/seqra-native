@@ -141,6 +141,7 @@
 		4DB185FE238C628CE0D360FB /* CanvasLayoutRevisionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 193183E5DB6B8CCC1763A6E3; };
 		6F3EAE18FF0358F84B04EA9F /* TaskPagePerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C80FC67AA56D629F44A06A3; };
 		FBB7DD7612E4AE4E721F0068 /* ChangeTokenPerformanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4072B3CB8F408AE09192458; };
+		23E18913C6CE9E26E52A7F0B /* ScrollAppearanceCoalescingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C57D33142D2788D0EE26A03D; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -230,6 +231,7 @@
 		193183E5DB6B8CCC1763A6E3 /* CanvasLayoutRevisionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CanvasLayoutRevisionTests.swift; sourceTree = "<group>"; };
 		8C80FC67AA56D629F44A06A3 /* TaskPagePerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskPagePerformanceTests.swift; sourceTree = "<group>"; };
 		E4072B3CB8F408AE09192458 /* ChangeTokenPerformanceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChangeTokenPerformanceTests.swift; sourceTree = "<group>"; };
+		C57D33142D2788D0EE26A03D /* ScrollAppearanceCoalescingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollAppearanceCoalescingTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -321,6 +323,7 @@
 		A10000000000000000000002 /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				C57D33142D2788D0EE26A03D,
 				E4072B3CB8F408AE09192458,
 				8C80FC67AA56D629F44A06A3,
 				193183E5DB6B8CCC1763A6E3,
@@ -487,6 +490,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				23E18913C6CE9E26E52A7F0B,
 				FBB7DD7612E4AE4E721F0068,
 				6F3EAE18FF0358F84B04EA9F,
 				4DB185FE238C628CE0D360FB,

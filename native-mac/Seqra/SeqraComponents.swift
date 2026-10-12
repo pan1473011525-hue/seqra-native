@@ -889,8 +889,11 @@ private final class SeqraScrollProbeView: NSView {
 @MainActor
 enum SeqraScrollAppearance {
     /// SwiftUI 会在导航、缩放和内容刷新后延迟重建内部的 NSScrollView。
-    /// 每个窗口保持一个监听器，确保这类后来加入的系统滑块也会立即被替换。
+    /// 每个窗口保持一个监听器，合并连续更新后替换后来加入的系统滑块。
     private static var monitors: [ObjectIdentifier: SeqraScrollAppearanceMonitor] = [:]
+    #if DEBUG
+    static var viewVisitObserverForTesting: ((NSView) -> Void)?
+    #endif
     /// 每个实际滚动容器持有一个活动控制器，统一处理“滚动显示、停顿隐藏”。
     private static var activityControllers: [ObjectIdentifier: SeqraScrollActivityController] = [:]
     static func apply(from view: NSView) {
@@ -921,6 +924,9 @@ enum SeqraScrollAppearance {
 
     private static func configureDescendants(of view: NSView?) {
         guard let view else { return }
+        #if DEBUG
+        viewVisitObserverForTesting?(view)
+        #endif
         if let scrollView = view as? NSScrollView {
             configure(scrollView)
         }
@@ -961,6 +967,7 @@ enum SeqraScrollAppearance {
 private final class SeqraScrollAppearanceMonitor {
     weak var window: NSWindow?
     nonisolated(unsafe) private var windowUpdateObserver: NSObjectProtocol?
+    private var pendingScan: Task<Void, Never>?
 
     init(window: NSWindow) {
         self.window = window
@@ -969,16 +976,27 @@ private final class SeqraScrollAppearanceMonitor {
             forName: NSWindow.didUpdateNotification,
             object: window,
             queue: .main
-        ) { [weak window] _ in
-            Task { @MainActor in
-                // 窗口更新发生在 SwiftUI 视图树提交之后，此时新建的 NSScrollView 已完整加入层级。
-                guard let window else { return }
-                SeqraScrollAppearance.apply(to: window)
-            }
+        ) { [weak self] _ in
+            Task { @MainActor [weak self] in self?.scheduleScan() }
+        }
+    }
+
+    private func scheduleScan() {
+        guard pendingScan == nil else { return }
+        pendingScan = Task { @MainActor [weak self] in
+            // A fixed window caps continuous updates at ten scans per second;
+            // later notifications do not postpone the scan or lose new subviews.
+            do { try await Task.sleep(for: .milliseconds(100)) }
+            catch { return } // Cancellation means this window no longer needs a scan.
+            guard let self else { return }
+            self.pendingScan = nil
+            guard let window = self.window else { return }
+            SeqraScrollAppearance.apply(to: window)
         }
     }
 
     deinit {
+        pendingScan?.cancel()
         if let windowUpdateObserver {
             NotificationCenter.default.removeObserver(windowUpdateObserver)
         }
