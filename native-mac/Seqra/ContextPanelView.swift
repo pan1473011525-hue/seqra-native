@@ -217,6 +217,7 @@ struct ContextPanelView: View {
                     Button("移到回收站", role: .destructive) { showTrashConfirm = true }
                 } label: { Image(systemName: "ellipsis").frame(width: 24, height: 28) }
                 .menuStyle(.borderlessButton).fixedSize().help("任务更多操作")
+                .accessibilityLabel("任务更多操作")
                 Spacer()
                 Button("完成编辑") {
                     guard commitNoteDraft(task.id) else { return }
@@ -709,6 +710,7 @@ struct ContextPanelView: View {
                     Button("撤销") { store.undoLastOperation(); store.progressNotice = nil }
                     Button { store.progressNotice = nil } label: { Image(systemName: "xmark") }
                         .help("关闭提示")
+                        .accessibilityLabel("关闭提示")
                 }
             }
             metaCard(liveTask)

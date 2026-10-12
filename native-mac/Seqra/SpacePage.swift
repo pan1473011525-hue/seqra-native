@@ -333,6 +333,7 @@ struct SpacePage: View {
                 Button("删除空间", role: .destructive) { deletingSpace = space }
             } label: { LucideIcon(symbol: "ellipsis", size: 14).frame(width: 24, height: 24) }
             .menuStyle(.borderlessButton).fixedSize().padding(24)
+            .accessibilityLabel("空间「\(space.name)」更多操作")
         }
     }
 
@@ -427,6 +428,7 @@ struct SpacePage: View {
             .buttonStyle(.plain)
             .foregroundStyle(CanvasTheme.textSecondary)
             .help("回中画布（保持当前缩放）")
+            .accessibilityLabel("回中画布")
 
             LucideIcon(symbol: "magnifyingglass", size: 10)
                 .foregroundStyle(CanvasTheme.textTertiary)
@@ -690,6 +692,7 @@ struct SpacePage: View {
             .menuIndicator(.hidden)
             .fixedSize()
             .padding(canvasValue(10))
+            .accessibilityLabel("空间「\(space.name)」更多操作")
         }
     }
 
@@ -854,6 +857,7 @@ struct SpacePage: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
+                    .accessibilityLabel("分支「\(name)」更多操作")
                 }
             }
             Text(progressText)
@@ -1100,6 +1104,7 @@ struct SpacePage: View {
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
+            .accessibilityLabel("空间「\(space.name)」更多操作")
         }
     }
 
@@ -1141,6 +1146,7 @@ struct SpacePage: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .popover(isPresented: branchColorPresented(module), arrowEdge: .trailing) { branchColorPicker(module) }
+                .accessibilityLabel("分支「\(module.name)」更多操作")
             }
             .padding(.leading, 12)
 
@@ -1360,6 +1366,9 @@ struct SpaceEditSheet: View {
                                     .contentShape(Circle())
                             }
                             .buttonStyle(PressableButtonStyle(pressedScale: 0.92, pressedOpacity: 0.88))
+                            .accessibilityLabel(SpaceCreateSheet.colorAccessibilityLabel(hex))
+                            .accessibilityValue(isSelected ? "已选择" : "未选择")
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                 }

@@ -161,6 +161,7 @@ struct SeqraSidebarView: View {
                 }
                 .buttonStyle(PressableButtonStyle(pressedScale: 0.94, pressedOpacity: 0.86))
                 .help("新建空间")
+                .accessibilityLabel("新建空间")
             }
             .frame(maxWidth: .infinity)
 
@@ -309,6 +310,20 @@ struct SpaceCreateSheet: View {
         "#F2635B", "#E15A9B", "#1FA9A0", "#6B7288"
     ]
 
+    static func colorAccessibilityLabel(_ hex: String) -> String {
+        switch hex.uppercased() {
+        case "#7C6CF0": return "空间颜色：紫色"
+        case "#4C8DFF": return "空间颜色：蓝色"
+        case "#34C08B": return "空间颜色：绿色"
+        case "#F5A623": return "空间颜色：橙色"
+        case "#F2635B": return "空间颜色：红色"
+        case "#E15A9B": return "空间颜色：粉色"
+        case "#1FA9A0": return "空间颜色：青色"
+        case "#6B7288": return "空间颜色：灰色"
+        default: return "空间颜色：\(hex)"
+        }
+    }
+
     /// 空间图标使用 LucideIcon 的本地锁定 SVG 别名，不引入第二套图标。
     static let presetIcons: [String] = [
         "folder", "briefcase", "building.2", "person.2", "megaphone",
@@ -380,6 +395,9 @@ struct SpaceCreateSheet: View {
                                     .contentShape(Circle())
                             }
                             .buttonStyle(PressableButtonStyle(pressedScale: 0.92, pressedOpacity: 0.88))
+                            .accessibilityLabel(Self.colorAccessibilityLabel(hex))
+                            .accessibilityValue(isSelected ? "已选择" : "未选择")
+                            .accessibilityAddTraits(isSelected ? .isSelected : [])
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -459,6 +477,9 @@ struct SpaceIconPicker: View {
                     }
                     .buttonStyle(.plain)
                     .help(iconLabel(icon))
+                    .accessibilityLabel(iconLabel(icon) + "图标")
+                    .accessibilityValue(isSelected ? "已选择" : "未选择")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
         }
@@ -470,11 +491,21 @@ struct SpaceIconPicker: View {
         case "building.2": return "协作"
         case "person.2": return "团队"
         case "megaphone": return "传播"
-        case "camera", "video", "photo": return "内容"
-        case "pencil.and.scribble", "paintpalette": return "创作"
-        case "hammer", "curlybraces", "wrench.and.screwdriver": return "开发"
-        case "target", "calendar", "chart.bar": return "规划"
-        case "house", "heart", "book", "figure.run": return "个人"
+        case "camera": return "相机"
+        case "video": return "视频"
+        case "photo": return "图片"
+        case "pencil.and.scribble": return "绘画"
+        case "paintpalette": return "调色板"
+        case "hammer": return "锤子"
+        case "curlybraces": return "代码"
+        case "wrench.and.screwdriver": return "工具"
+        case "target": return "目标"
+        case "calendar": return "日历"
+        case "chart.bar": return "统计"
+        case "house": return "住宅"
+        case "heart": return "爱心"
+        case "book": return "书籍"
+        case "figure.run": return "跑步"
         default: return "通用空间"
         }
     }

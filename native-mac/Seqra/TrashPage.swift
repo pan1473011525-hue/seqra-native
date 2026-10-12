@@ -10,6 +10,7 @@ struct TrashPage: View {
 
     @State private var showClearAllConfirm = false
     @State private var pendingPermanentDelete: PlannerTask?
+    @FocusState private var focusedTaskID: UUID?
 
     var body: some View {
         ScrollView {
@@ -76,6 +77,7 @@ struct TrashPage: View {
                         .foregroundStyle(SeqraTheme.danger)
                 }
                 .buttonStyle(SecondaryButtonStyle())
+                .keyboardShortcut(.delete, modifiers: [.command, .shift])
             }
         }
     }
@@ -116,6 +118,13 @@ struct TrashPage: View {
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(SeqraTheme.danger)
         }
+        .focusable()
+        .focused($focusedTaskID, equals: task.id)
+        .onKeyPress(.delete) {
+            pendingPermanentDelete = task
+            return .handled
+        }
+        .accessibilityAction(named: Text("彻底删除")) { pendingPermanentDelete = task }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusCard))

@@ -94,7 +94,7 @@ struct TodayPage: View {
     /// 前/后一天按钮固定在日期两侧；中央日期始终居中，点击即可回到今天。
     private var dayNavigationRow: some View {
         HStack(spacing: 12) {
-            CycleNavigationButton(systemName: "chevron.left", action: appState.goToPreviousDay)
+            CycleNavigationButton(systemName: "chevron.left", accessibilityTitle: "前一天", action: appState.goToPreviousDay)
             HStack(spacing: 4) {
                 Button { datePickerOpen = true } label: {
                     LucideIcon(symbol: "calendar", size: 14).frame(width: 32, height: 32)
@@ -117,7 +117,7 @@ struct TodayPage: View {
             }
             .foregroundStyle(isViewingToday ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
             .frame(minWidth: 264)
-            CycleNavigationButton(systemName: "chevron.right", action: appState.goToNextDay)
+            CycleNavigationButton(systemName: "chevron.right", accessibilityTitle: "后一天", action: appState.goToNextDay)
         }.fixedSize()
     }
 

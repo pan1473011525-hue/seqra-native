@@ -657,6 +657,7 @@ struct SeqraCalendarPopover: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(systemName == "chevron.left" ? "上个月" : "下个月")
     }
 
     // MARK: 星期行

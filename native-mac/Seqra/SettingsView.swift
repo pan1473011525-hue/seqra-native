@@ -1333,7 +1333,8 @@ private struct SettingsStepper: View {
         .buttonStyle(.plain)
         .foregroundStyle(SeqraTheme.textSecondary)
         .disabled(!isEnabled)
-        .accessibilityLabel(delta < 0 ? "减少" : "增加")
+        .accessibilityLabel((delta < 0 ? "减少" : "增加") + accessibilityLabel)
+        .accessibilityValue("\(value)")
     }
 }
 

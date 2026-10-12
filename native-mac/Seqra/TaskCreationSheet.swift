@@ -195,6 +195,7 @@ struct TaskCreationSheet: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(focus == .space ? "取消新建空间" : "取消新建分支")
         }
         .seqraInputChrome()
         .onAppear { focusedInlineInput = focus }

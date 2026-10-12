@@ -796,6 +796,7 @@ struct FlowLayout: Layout {
 /// 今日、周期与数据页共用的前后切换按钮；保持周期页既有的圆角矩形控件语言。
 struct CycleNavigationButton: View {
     let systemName: String
+    let accessibilityTitle: String
     let action: () -> Void
 
     var body: some View {
@@ -811,6 +812,7 @@ struct CycleNavigationButton: View {
                 .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(accessibilityTitle)
     }
 }
 
@@ -841,9 +843,9 @@ struct PeriodNavigationControl: View {
             .help(returnHelp)
 
             HStack {
-                CycleNavigationButton(systemName: "chevron.left", action: previous)
+                CycleNavigationButton(systemName: "chevron.left", accessibilityTitle: "上一周期", action: previous)
                 Spacer()
-                CycleNavigationButton(systemName: "chevron.right", action: next)
+                CycleNavigationButton(systemName: "chevron.right", accessibilityTitle: "下一周期", action: next)
             }
             .frame(width: 432)
         }
