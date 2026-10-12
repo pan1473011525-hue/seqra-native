@@ -118,9 +118,7 @@ final class PlannerStore: ObservableObject {
         self.writeFailureReporter = writeFailureReporter
         self.repository = repository
         self.dailyBoardRepository = dailyBoardRepository
-        self.safetyBackupService = self.repository is SQLitePlannerRepository
-            ? SQLiteBackupService(database: SQLiteDatabase())
-            : nil
+        self.safetyBackupService = (self.repository as? SQLitePlannerRepository)?.makeBackupService()
         load()
         cleanExpiredTrash()
         refreshDatabaseChangeToken()
@@ -1541,32 +1539,42 @@ final class PlannerStore: ObservableObject {
         unclassifiedExecutionTasksIndex = execution.filter { $0.spaceID == nil }
     }
 
-    func exportData(to url: URL) {
+    @discardableResult
+    func exportData(to url: URL) -> Bool {
         do {
             try repository.exportLegacyJSON(to: url)
+            return true
         } catch {
-            NSLog("Failed to export planner data: \(error.localizedDescription)")
+            reportWriteFailure("JSON 导出失败：" + error.localizedDescription)
+            return false
         }
     }
 
-    func importData(from url: URL) {
+    @discardableResult
+    func importData(from url: URL) -> Bool {
         do {
-            // Import replaces the whole task set in SQLite. Never begin it
-            // without a recoverable pre-import checkpoint.
+            // Replacement requires a snapshot of this repository's database,
+            // including custom/QA stores, never a different default database.
             if let safetyBackupService {
                 let backup = safetyBackupService.createManualBackup(keepLatest: AppSettings.backupRetentionCount)
                 guard backup.status == .created else {
-                    NSLog("Import cancelled because the protection backup failed: \(backup.message)")
-                    return
+                    reportWriteFailure("导入已取消，保护备份失败：" + backup.message)
+                    return false
                 }
             }
             try repository.importLegacyJSON(from: url)
             tasks = try repository.loadTasks()
+            undoHistory.removeAll()
+            redoHistory.removeAll()
+            refreshHistoryLabels()
             repairInvertedDates()
             cleanExpiredTrash()
+            loadTodayFocus(date: focusDate)
             refreshDatabaseChangeToken()
+            return true
         } catch {
-            NSLog("Failed to import planner data: \(error.localizedDescription)")
+            reportWriteFailure("JSON 导入失败：" + error.localizedDescription)
+            return false
         }
     }
 

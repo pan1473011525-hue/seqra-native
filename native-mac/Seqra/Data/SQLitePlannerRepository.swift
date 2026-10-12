@@ -22,6 +22,8 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try ensureLocalUser()
     }
 
+    func makeBackupService() -> SQLiteBackupService { SQLiteBackupService(database: database) }
+
     // MARK: - Task CRUD
 
     func loadWorkActivities() throws -> [WorkActivity] {

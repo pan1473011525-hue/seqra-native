@@ -1,6 +1,7 @@
 import SwiftUI
 import AppKit
 import CoreWLAN
+import UniformTypeIdentifiers
 
 private struct LocalLanAddress: Equatable {
     enum Priority: Int, Comparable {
@@ -48,6 +49,8 @@ struct SettingsView: View {
     @State private var category: Category = .appearance
     @State private var launchAtLoginMessage = AppSettings.launchAtLoginStatusText
     @State private var backupMessage = ""
+    @State private var pendingJSONImport: URL?
+    @State private var showJSONImportConfirmation = false
     @State private var syncServerStatus = ""
     @State private var syncServerStatusColor: Color = SeqraTheme.secondaryText
     @State private var isCheckingSyncServer = false
@@ -180,6 +183,19 @@ struct SettingsView: View {
                         .fixedSize()
                     }
 
+                    settingRow(
+                        title: "JSON 任务导入与导出",
+                        detail: "导出任务；导入将替换任务列表，操作前自动备份。"
+                    ) {
+                        HStack(spacing: 8) {
+                            Button { exportJSON() } label: { LucideLabel("导出 JSON", symbol: "arrow.up") }
+                                .buttonStyle(SettingsActionButtonStyle())
+                            Button { chooseJSONImport() } label: { LucideLabel("导入 JSON", symbol: "arrow.down") }
+                                .buttonStyle(SettingsActionButtonStyle())
+                        }
+                        .fixedSize()
+                    }
+
                     if !backupMessage.isEmpty {
                         Text(backupMessage)
                             .font(.system(size: 11, weight: .medium))
@@ -232,6 +248,18 @@ struct SettingsView: View {
             launchAtLoginMessage = AppSettings.launchAtLoginStatusText
         }
         .onChange(of: appState.pairingRegenerationRequest) { _, _ in generatePairing() }
+        .alert("导入 JSON 任务", isPresented: $showJSONImportConfirmation) {
+            Button("取消", role: .cancel) { pendingJSONImport = nil }
+                .keyboardShortcut(.defaultAction)
+            Button("备份并替换任务", role: .destructive) {
+                if let url = pendingJSONImport {
+                    backupMessage = store.importData(from: url) ? "JSON 任务导入完成，已保留导入前备份。" : "JSON 导入失败，请查看错误提示。"
+                }
+                pendingJSONImport = nil
+            }
+        } message: {
+            Text("将使用所选文件替换当前任务列表；文件中没有的任务会被移除。同 ID 任务的文件夹链接和活动记录会保留。此操作不能撤销，导入前会创建数据库备份。")
+        }
     }
 
     private var mobileSyncSection: some View {
@@ -519,6 +547,24 @@ struct SettingsView: View {
     private func openURL(_ url: URL) {
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         NSWorkspace.shared.open(url)
+    }
+
+    private func exportJSON() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "Seqra-tasks.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        backupMessage = store.exportData(to: url) ? "JSON 任务已导出。" : "JSON 导出失败，请查看错误提示。"
+    }
+
+    private func chooseJSONImport() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        pendingJSONImport = url
+        showJSONImportConfirmation = true
     }
 
     private func createManualBackup() {
