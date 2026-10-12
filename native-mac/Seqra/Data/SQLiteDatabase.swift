@@ -9,6 +9,7 @@ final class SQLiteDatabase {
     }
 
     private(set) var connection: OpaquePointer?
+    private(set) var connectionGeneration: UInt64 = 0
     private let customDatabaseURL: URL?
     private var wasDatabasePresentAtOpen = false
 
@@ -46,6 +47,7 @@ final class SQLiteDatabase {
             try execute("PRAGMA foreign_keys = ON;")
             try execute("PRAGMA journal_mode = WAL;")
             try createSchemaIfNeeded()
+            connectionGeneration &+= 1
         } catch {
             let failure = error
             do { try close() } catch {

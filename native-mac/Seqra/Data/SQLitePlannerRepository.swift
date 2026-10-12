@@ -14,6 +14,7 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     private let database: SQLiteDatabase
+    private var cachedChangeToken: (generation: UInt64, externalVersion: Int64, localChanges: Int64, value: String)?
 
     init(database: SQLiteDatabase = SQLiteDatabase()) throws {
         self.database = database
@@ -89,6 +90,28 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
     }
 
     func changeToken() throws -> String {
+        guard let connection = database.connection else { throw RepositoryError.databaseUnavailable }
+        let versionStatement = try prepare("PRAGMA data_version;")
+        defer { sqlite3_finalize(versionStatement) }
+        guard sqlite3_step(versionStatement) == SQLITE_ROW else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+        let externalVersion = sqlite3_column_int64(versionStatement, 0)
+        guard sqlite3_step(versionStatement) == SQLITE_DONE else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+        let localChanges = sqlite3_total_changes64(connection)
+        if let cachedChangeToken,
+           cachedChangeToken.generation == database.connectionGeneration,
+           cachedChangeToken.externalVersion == externalVersion,
+           cachedChangeToken.localChanges == localChanges {
+            return cachedChangeToken.value
+        }
+
+        // Polling an unchanged database avoids the full tasks scan. Unrelated
+        // writes (for example devices.last_seen_at) only refresh this cache;
+        // the public task token stays unchanged, so they do not reload tasks.
+        // A reopened connection always refreshes after its counters reset.
         let sql = """
         SELECT COUNT(*),
                COALESCE(MAX(updated_at), ''),
@@ -103,12 +126,17 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
             throw RepositoryError.stepFailed(lastErrorMessage)
         }
 
-        return [
+        let token = [
             String(sqlite3_column_int(statement, 0)),
             requiredText(statement, 1),
             requiredText(statement, 2),
             String(sqlite3_column_int(statement, 3))
         ].joined(separator: "|")
+        guard sqlite3_step(statement) == SQLITE_DONE else {
+            throw RepositoryError.stepFailed(lastErrorMessage)
+        }
+        cachedChangeToken = (database.connectionGeneration, externalVersion, localChanges, token)
+        return token
     }
 
     func loadModules() throws -> [String] {
