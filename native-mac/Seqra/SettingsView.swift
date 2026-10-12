@@ -52,7 +52,6 @@ struct SettingsView: View {
     @State private var pendingJSONImport: URL?
     @State private var showJSONImportConfirmation = false
     @State private var syncServerStatus = ""
-    @State private var syncServerStatusColor: Color = SeqraTheme.secondaryText
     @State private var isCheckingSyncServer = false
     @State private var qrPayload = ""
     @State private var pairedDevices: [ServerDeviceDTO] = []
@@ -752,7 +751,6 @@ struct SettingsView: View {
         syncServerPID = pid
         isServerRunning = true
         syncServerStatus = "同步服务正在运行"
-        syncServerStatusColor = .green
         syncMessage = ""
     }
 
@@ -760,7 +758,6 @@ struct SettingsView: View {
         guard !isStartingServer, !isStoppingServer else { return }
         isStartingServer = true
         syncServerStatus = "正在检查同步服务…"
-        syncServerStatusColor = .orange
         let serverDir = Self.syncServerDirectoryPath()
         let nodePath = Self.nodeExecutablePath()
         Task { @MainActor in
@@ -783,7 +780,7 @@ struct SettingsView: View {
                 let message = owned.isEmpty
                     ? "同步端口 \(occupied.map(String.init).joined(separator: "、")) 被其他程序占用，请释放端口后重试。"
                     : "已有序格同步进程未就绪，请点击「刷新服务」重新启动。"
-                syncServerStatus = message; syncMessage = message; syncServerStatusColor = .red
+                syncServerStatus = message; syncMessage = message
                 completion?(false)
                 return
             }
@@ -801,7 +798,6 @@ struct SettingsView: View {
             }
             isServerRunning = false
             syncServerStatus = launch.error ?? "同步服务未完成启动，请点击「刷新服务」重试。"
-            syncServerStatusColor = .red
             syncMessage = syncServerStatus
             completion?(false)
         }
@@ -866,7 +862,6 @@ struct SettingsView: View {
         guard !isStoppingServer else { return }
         isStoppingServer = true
         syncServerStatus = "正在停止同步服务…"
-        syncServerStatusColor = .orange
         let candidatePID = syncServerPID
 
         DispatchQueue.global(qos: .userInitiated).async {
@@ -886,13 +881,11 @@ struct SettingsView: View {
                 if !stillRunning {
                     self.syncServerPID = nil
                     self.syncServerStatus = stoppedPID == nil ? "未发现由序格启动的同步服务。" : "同步服务已停止。"
-                    self.syncServerStatusColor = SeqraTheme.secondaryText
                     self.syncMessage = stoppedPID == nil
                         ? "端口若被其他程序占用，序格不会终止该程序。"
                         : "已停止当前序格同步服务。"
                 } else {
                     self.syncServerStatus = "停止失败：序格同步服务仍在运行。"
-                    self.syncServerStatusColor = .red
                     self.syncMessage = "无法停止进程 \(stoppedPID.map(String.init) ?? "未知")，请稍后重试。"
                 }
                 if restartAfterStop && !stillRunning {
@@ -1012,13 +1005,11 @@ struct SettingsView: View {
                 if case .reachable = result.status {
                     isServerRunning = true
                     syncServerStatus = result.message
-                    syncServerStatusColor = .green
                     syncMessage = ""
                     generatePairing()
                 } else {
                     isServerRunning = false
                     syncServerStatus = result.message
-                    syncServerStatusColor = .red
                     syncMessage = result.message
                 }
             }
