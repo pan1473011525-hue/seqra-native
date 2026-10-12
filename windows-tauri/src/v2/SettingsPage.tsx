@@ -7,23 +7,24 @@ import { lanSyncService } from "../services/lanSyncService";
 import { localLanServerService, localNetworkService } from "../services/localNetworkService";
 import { getDeviceIdentity } from "../services/seqraRequest";
 import type { LocalLanServerStatus } from "../types";
-import { PrimaryButton, SecondaryButton } from "./ui";
+import { ConfirmDialog, PrimaryButton, SecondaryButton } from "./ui";
 
 const autoBackupKey = "seqra.v2.autoBackup";
 const backupRetentionKey = "seqra.v2.backupRetention";
 
 export function SettingsPage() {
-  const app = useApp();
+  const [category, setCategory] = useState("general");
   return (
     <div className="v2-page"><div className="v2-page-inner v2-settings">
-      <AppearanceSection />
-      <TaskSection />
-      <BackupSection />
-      <SyncSection />
-      <section className="v2-panel-card v2-settings-section">
+      <div className="v2-settings-tabs" role="tablist" aria-label="设置分类">
+        {[['general','外观与通用'],['sync','手机同步'],['data','数据与关于']].map(([id,label]) => <button key={id} role="tab" aria-selected={category === id} onClick={() => setCategory(id)}>{label}</button>)}
+      </div>
+      {category === "general" ? <><AppearanceSection /><TaskSection /></> : null}
+      {category === "sync" ? <SyncSection /> : null}
+      {category === "data" ? <><BackupSection /><section className="v2-panel-card v2-settings-section">
         <h3 className="v2-context-heading">关于</h3>
-        <div className="v2-settings-row"><span className="v2-settings-label">序格 Seqra</span><span className="v2-settings-detail">Windows 2.2.1 · 与 macOS 2.2.1 同一产品标准</span></div>
-      </section>
+        <div className="v2-settings-row"><span className="v2-settings-label">序格 Seqra</span><span className="v2-settings-detail">2.8.0 · Windows</span></div>
+      </section></> : null}
     </div></div>
   );
 }
@@ -87,15 +88,16 @@ function BackupSection() {
   });
   const [backups, setBackups] = useState<BackupInfo[]>([]);
   const [running, setRunning] = useState(false);
+  const [pendingRestore, setPendingRestore] = useState<BackupInfo | null>(null);
   const [restoring, setRestoring] = useState<string | null>(null);
 
-  const refresh = () => { invoke<BackupInfo[]>("list_backups").then(setBackups).catch(() => undefined); };
+  const refresh = () => { invoke<BackupInfo[]>("list_backups").then(rows => setBackups(rows.filter(row => row.fileName.startsWith("seqra-v2-")))).catch(() => undefined); };
   useEffect(() => { refresh(); }, []);
 
   const toggleAuto = (enabled: boolean) => {
     setAutoBackup(enabled);
     window.localStorage.setItem(autoBackupKey, String(enabled));
-    if (enabled) invoke("run_daily_backup_if_needed").then(refresh).catch(() => undefined);
+    if (enabled) invoke("run_daily_backup_if_needed", { retention }).then(refresh).catch(() => undefined);
   };
   const changeRetention = (value: number) => {
     const clamped = Math.min(60, Math.max(1, value || 14));
@@ -105,7 +107,7 @@ function BackupSection() {
   const createBackup = async () => {
     setRunning(true);
     try {
-      await invoke<BackupInfo>("create_manual_backup");
+      await invoke<BackupInfo>("create_manual_backup", { retention });
       app.showToast("已创建备份");
       refresh();
     } catch (err) {
@@ -113,12 +115,13 @@ function BackupSection() {
     } finally { setRunning(false); }
   };
   const restore = async (backup: BackupInfo) => {
-    if (!window.confirm(`确认用备份「${backup.fileName}」恢复数据？恢复前会先自动备份当前数据。`)) return;
+    setPendingRestore(null);
     setRestoring(backup.path);
     try {
       if (backup.fileName.startsWith("seqra-v2-")) {
         await invoke("restore_v2_backup", { backupPath: backup.path });
-        app.showToast("已恢复 2.0 数据，请重启应用查看", "error");
+        await app.reload();
+        app.showToast("已恢复备份");
       } else {
         await invoke("restore_sqlite_backup", { backupPath: backup.path });
         app.showToast("已恢复数据，请重启应用查看", "error");
@@ -154,11 +157,12 @@ function BackupSection() {
             <div key={backup.path} className="v2-backup-row">
               <span className="v2-backup-name">{backup.fileName}</span>
               <span className="v2-backup-meta">{new Date(backup.createdAt).toLocaleString("zh-CN")} · {(backup.fileSize / 1024).toFixed(0)} KB</span>
-              <SecondaryButton height={24} onClick={() => void restore(backup)} disabled={restoring === backup.path}>恢复</SecondaryButton>
+              <SecondaryButton height={24} onClick={() => setPendingRestore(backup)} disabled={restoring !== null}>恢复</SecondaryButton>
             </div>
           ))}
         </div>
       ) : null}
+      {pendingRestore ? <ConfirmDialog title="恢复备份" message={`确认用「${pendingRestore.fileName}」恢复？恢复前会自动保存当前数据的安全备份。`} confirmLabel="恢复备份" onCancel={() => setPendingRestore(null)} onConfirm={() => void restore(pendingRestore)} /> : null}
     </section>
   );
 }

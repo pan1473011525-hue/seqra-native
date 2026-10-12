@@ -178,27 +178,36 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
 
   const columnCount = branches.length + (unassigned.length > 0 ? 1 : 0);
 
-  // 连接曲线使用布局坐标（offset*），不受 CSS transform 缩放影响。
+  // Express both endpoints in the connector SVG's own coordinate system.
+  // Subtracting the root card's offset displaced lines when the workspace widened.
   useLayoutEffect(() => {
     const compute = () => {
       const root = rootRef.current;
-      if (!root) return;
-      const startX = root.offsetWidth / 2;
+      const connector = connectorsRef.current;
+      if (!root || !connector) return;
+      const origin = connector.getBoundingClientRect();
+      const rect = root.getBoundingClientRect();
+      const zoom = scaleRef.current;
+      const startX = (rect.left + rect.width / 2 - origin.left) / zoom;
+      const startY = (rect.bottom - origin.top) / zoom;
       const next: string[] = [];
       for (let i = 0; i < columnCount; i++) {
         const col = columnRefs.current[i];
         if (!col) continue;
-        const endX = col.offsetLeft - root.offsetLeft + col.offsetWidth / 2;
-        const endY = col.offsetTop - root.offsetTop - root.offsetHeight;
-        const midY = endY / 2;
-        next.push(`M ${startX} 0 C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`);
+        const target = col.getBoundingClientRect();
+        const endX = (target.left + target.width / 2 - origin.left) / zoom;
+        const endY = (target.top - origin.top) / zoom;
+        const midY = (startY + endY) / 2;
+        next.push(`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`);
       }
       setPaths(next);
     };
     compute();
+    const observer = new ResizeObserver(compute);
+    if (worldRef.current) observer.observe(worldRef.current);
     window.addEventListener("resize", compute);
-    return () => window.removeEventListener("resize", compute);
-  }, [columnCount, branches.length, tasks.length, unassigned.length]);
+    return () => { observer.disconnect(); window.removeEventListener("resize", compute); };
+  }, [columnCount, branches.length, tasks.length, unassigned.length, scale]);
 
   // 测量世界与视口尺寸（逻辑坐标，除以缩放还原），供全览图使用。
   useLayoutEffect(() => {
@@ -387,11 +396,9 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
         <div className="v2-canvas-connectors" ref={connectorsRef}>
           <svg className="v2-canvas-svg">
             {paths.map((d, i) => <path key={i} d={d} fill="none" stroke={connectorColor} strokeWidth={1.5} />)}
-            {paths.map((_, i) => {
-              const col = columnRefs.current[i];
-              const root = rootRef.current;
-              if (!col || !root) return null;
-              return <circle key={`dot-${i}`} cx={col.offsetLeft - root.offsetLeft + col.offsetWidth / 2} cy={col.offsetTop - root.offsetTop - root.offsetHeight} r={3} fill={connectorColor} />;
+            {paths.map((d, i) => {
+              const endpoint = d.substring(d.lastIndexOf(",") + 1).trim().split(" ").map(Number);
+              return <circle key={`dot-${i}`} cx={endpoint[0]} cy={endpoint[1]} r={3} fill={connectorColor} />;
             })}
           </svg>
         </div>

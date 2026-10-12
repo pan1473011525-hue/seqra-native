@@ -2789,7 +2789,7 @@ dependencies = [
 
 [[package]]
 name = "seqra-windows-tauri"
-version = "2.2.1"
+version = "2.8.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",

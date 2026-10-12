@@ -181,32 +181,31 @@ impl V2Database {
   c.execute("DELETE FROM task_folder_links WHERE task_id=?1", params![task_id]).map_err(|e| e.to_string())?;
   Ok(())
  }
- /// Replaces the live v2 database from a backup file (checkpoint, swap, reopen).
+ /// Validate first, snapshot the live DB, then restore with SQLite's atomic backup API.
  pub fn restore_from(&self, backup_path: &std::path::Path) -> Result<(), String> {
-  let main_path = v2_path()?;
-  let wal = sibling_path(&main_path, "-wal");
-  let shm = sibling_path(&main_path, "-shm");
-  {
-   let mut conn_guard = self.conn.lock().map_err(|e| e.to_string())?;
-   conn_guard.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);").map_err(|e| format!("v2 checkpoint before restore: {e}"))?;
-   let placeholder = Connection::open_in_memory().map_err(|e| e.to_string())?;
-   let old = std::mem::replace(&mut *conn_guard, placeholder);
-   drop(old);
-   let _ = std::fs::remove_file(&wal);
-   let _ = std::fs::remove_file(&shm);
-   std::fs::copy(backup_path, &main_path).map_err(|e| format!("v2 restore copy failed: {e}"))?;
-   let reopened = Connection::open(&main_path).map_err(|e| e.to_string())?;
-   reopened.execute_batch(SCHEMA).map_err(|e| format!("v2 restore schema: {e}"))?;
-   *conn_guard = reopened;
+  let source = Connection::open_with_flags(backup_path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).map_err(|e| format!("备份不可读取: {e}"))?;
+  let integrity: String = source.query_row("PRAGMA quick_check", [], |r| r.get(0)).map_err(|e| format!("备份校验失败: {e}"))?;
+  if integrity != "ok" { return Err("备份数据库校验未通过".into()); }
+  // Reject legacy or foreign databases before touching the current connection.
+  query_tasks(&source)?;
+  query_modules(&source)?;
+  query_cycles(&source)?;
+  for table in ["spaces", "daily_task_placements", "task_folder_links"] {
+   source.prepare(&format!("SELECT * FROM {table} LIMIT 0")).map_err(|e| format!("备份缺少数据表: {e}"))?;
   }
-  Ok(())
+  let dir = v2_path()?.parent().ok_or("数据库目录无效")?.join("backups");
+  std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+  let safety = dir.join(format!("seqra-v2-before-restore-{}.sqlite", uuid::Uuid::new_v4()));
+  let mut live = self.conn.lock().map_err(|e| e.to_string())?;
+  live.backup(rusqlite::DatabaseName::Main, &safety, None).map_err(|e| format!("恢复前安全备份失败: {e}"))?;
+  let restore = rusqlite::backup::Backup::new(&source, &mut live).map_err(|e| format!("恢复初始化失败: {e}"))?;
+  match restore.step(-1).map_err(|e| format!("恢复失败: {e}"))? {
+   rusqlite::backup::StepResult::Done => Ok(()),
+   _ => Err("数据库正忙，请稍后重试；当前数据保持不变".into()),
+  }
  }
 }
-fn sibling_path(path: &std::path::Path, suffix: &str) -> std::path::PathBuf {
- let mut value = path.as_os_str().to_owned();
- value.push(suffix);
- std::path::PathBuf::from(value)
-}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DailyPlacementRowV2 { pub id: String, pub date: String, pub task_id: String, pub sort_order: i64, pub created_at: String, pub updated_at: String, #[serde(default)] pub deleted_at: Option<String> }

@@ -24,7 +24,7 @@ export function DataPage() {
   const tasks = useMemo(() => app.executionTasks.filter(t => t.start <= range.end && t.end >= range.start), [app.executionTasks, range.start, range.end]);
   const done = tasks.filter(t => t.status === "已完成");
   const overdue = tasks.filter(t => isOverdue(t.end, t.status));
-  const active = tasks.filter(t => t.status === "推进中" || t.status === "规划中");
+  const active = tasks.filter(t => (t.status === "推进中" || t.status === "规划中") && !isOverdue(t.end, t.status));
   const planning = tasks.filter(t => t.status === "待开始" && !isOverdue(t.end, t.status));
   const rate = tasks.length ? done.length / tasks.length : 0;
   const spaces = app.data.spaces.filter(s => !s.deletedAt);
@@ -90,7 +90,7 @@ export function DataPage() {
       </div>
 
       <div className="v2-panel-card v2-data-card">
-        <h3 className="v2-context-heading">Space 进度</h3>
+        <h3 className="v2-context-heading">空间进度</h3>
         {spaces.length === 0 ? <div className="v2-panel-empty">暂无空间</div> : spaces.map(space => {
           const spaceTasks = app.executionTasks.filter(t => t.spaceId === space.id);
           const spaceDone = spaceTasks.filter(t => t.status === "已完成").length;

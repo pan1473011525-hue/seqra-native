@@ -75,6 +75,7 @@ export interface MenuItem { label: string; danger?: boolean; onSelect: () => voi
 
 export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const menu = ref.current; if (!menu) return; const r = menu.getBoundingClientRect(); menu.style.left = `${Math.max(8, Math.min(props.x, innerWidth - r.width - 8))}px`; menu.style.top = `${Math.max(8, Math.min(props.y, innerHeight - r.height - 8))}px`; }, [props.x, props.y]);
   useEffect(() => {
     const onDown = (event: MouseEvent) => { if (!ref.current?.contains(event.target as Node)) props.onClose(); };
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") props.onClose(); };
@@ -93,14 +94,22 @@ export function ContextMenu(props: { x: number; y: number; items: MenuItem[]; on
 
 export function Sheet(props: { title: string; onClose: () => void; children: ReactNode; footer?: ReactNode; width?: number }) {
   const sheetRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(props.onClose); closeRef.current = props.onClose;
+  useEffect(() => {
+    const source = document.activeElement as HTMLElement | null;
+    if (!sheetRef.current?.contains(source)) sheetRef.current?.focus();
+    return () => { queueMicrotask(() => { if (source?.isConnected) source.focus(); }); };
+  }, []);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") { props.onClose(); return; }
+      const dialogs = document.querySelectorAll('[role="dialog"]');
+      if (dialogs[dialogs.length - 1] !== sheetRef.current || event.defaultPrevented) return;
+      if (event.key === "Escape") { event.preventDefault(); closeRef.current(); return; }
       if (event.key !== "Tab") return;
-      const focusable = sheetRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+      const focusable = sheetRef.current?.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])');
       if (!focusable?.length) return;
       const first = focusable[0]; const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === sheetRef.current)) { event.preventDefault(); last.focus(); }
       if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     };
     window.addEventListener("keydown", onKey);
@@ -108,7 +117,7 @@ export function Sheet(props: { title: string; onClose: () => void; children: Rea
   }, [props]);
   return (
     <div className="v2-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) props.onClose(); }}>
-      <div ref={sheetRef} className="v2-sheet" style={{ width: props.width ?? 560 }} role="dialog" aria-modal="true" aria-label={props.title}>
+      <div ref={sheetRef} className="v2-sheet" style={{ width: props.width ?? 560 }} role="dialog" aria-modal="true" aria-label={props.title} tabIndex={-1}>
         <header className="v2-sheet-header">
           <h2>{props.title}</h2>
           <button type="button" className="v2-icon-btn" onClick={props.onClose} aria-label="关闭"><X size={16} /></button>

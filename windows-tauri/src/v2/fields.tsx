@@ -80,7 +80,7 @@ export function MenuField(props: {
   );
 }
 
-export function DateField(props: { value: string; min?: string; placeholder?: string; onChange: (value: string) => void }) {
+export function DateField(props: { value: string; min?: string; compact?: boolean; placeholder?: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -95,7 +95,7 @@ export function DateField(props: { value: string; min?: string; placeholder?: st
     <div ref={rootRef} className="v2-menufield">
       <button type="button" className="v2-input v2-menufield-trigger" onClick={() => setOpen(current => !current)}>
         <CalendarDays size={14} className="v2-datefield-icon" />
-        <span className="v2-dot-text">{props.value ? fullDate(props.value) : (props.placeholder ?? "选择日期")}</span>
+        <span className="v2-dot-text">{props.value ? (props.compact ? monthDayOrToday(props.value) : fullDate(props.value)) : (props.placeholder ?? "选择日期")}</span>
         <ChevronDown size={13} className="v2-menufield-chevron" />
       </button>
       {open ? (

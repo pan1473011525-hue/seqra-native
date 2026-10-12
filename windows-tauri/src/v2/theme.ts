@@ -1,13 +1,15 @@
 export interface ThemePreset { id: string; name: string; accent: string; background: string; foreground: string; }
 
+// Stable Windows preference IDs map to the six current Mac themes.
 export const themePresets: ThemePreset[] = [
-  { id: "seqra-purple", name: "序格紫", accent: "#7C6CF0", background: "#F6F7FB", foreground: "#FFFFFF" },
-  { id: "night-blue", name: "暗夜蓝", accent: "#339CFF", background: "#181A1F", foreground: "#23262D" },
-  { id: "paper", name: "米纸", accent: "#C96F2B", background: "#F5F1E8", foreground: "#FFFDF8" },
-  { id: "ink-green", name: "墨绿", accent: "#2FA46F", background: "#171A1A", foreground: "#242827" },
-  { id: "sakura", name: "樱粉", accent: "#E15A9B", background: "#FBF3F6", foreground: "#FFFFFF" },
-  { id: "graphite", name: "石墨", accent: "#8E96A8", background: "#F2F3F5", foreground: "#FFFFFF" },
+  { id: "seqra-purple", name: "矿蓝米纸", accent: "#315E73", background: "#F1F1EC", foreground: "#F8F7F2" },
+  { id: "night-blue", name: "夜青", accent: "#739AAA", background: "#171D1F", foreground: "#20282A" },
+  { id: "paper", name: "米纸", accent: "#D9794F", background: "#FBF7F2", foreground: "#FFFDFA" },
+  { id: "ink-green", name: "松烟", accent: "#3D7467", background: "#18201E", foreground: "#222B28" },
+  { id: "sakura", name: "熟紫", accent: "#725D78", background: "#F1EDEF", foreground: "#F8F5F6" },
+  { id: "graphite", name: "深赭", accent: "#786247", background: "#ECEAE4", foreground: "#F6F3EC" },
 ];
+const defaultPreset = themePresets[2];
 
 export const semanticColors = { success: "#34C08B", warning: "#F5A623", danger: "#F2635B", info: "#4C8DFF" };
 export const branchHeaderColors = ["#F7B733", "#8A63F6", "#4C8DFF", "#34C08B"];
@@ -37,13 +39,13 @@ export function loadThemeSetting(): ThemeSetting {
       if (parsed.accent && parsed.background && parsed.foreground) {
         // macOS-aligned: only the six built-in presets are selectable. A
         // previously saved custom theme falls back to the default preset.
-        const presetId = parsed.presetId && themePresets.some(p => p.id === parsed.presetId) ? parsed.presetId : themePresets[0].id;
-        const preset = themePresets.find(p => p.id === presetId) ?? themePresets[0];
+        const presetId = parsed.presetId && themePresets.some(p => p.id === parsed.presetId) ? parsed.presetId : defaultPreset.id;
+        const preset = themePresets.find(p => p.id === presetId) ?? defaultPreset;
         return { accent: preset.accent, background: preset.background, foreground: preset.foreground, presetId };
       }
     }
   } catch { /* ignore */ }
-  const preset = themePresets[0];
+  const preset = defaultPreset;
   return { accent: preset.accent, background: preset.background, foreground: preset.foreground, presetId: preset.id };
 }
 
@@ -67,7 +69,7 @@ function mix(a: string, b: string, t: number): string {
 function darken(hex: string, t: number): string { const [r, g, b] = parseHex(hex); return toHex(r * (1 - t), g * (1 - t), b * (1 - t)); }
 function alpha(hex: string, a: number): string { const [r, g, b] = parseHex(hex); return `rgba(${r}, ${g}, ${b}, ${a})`; }
 function luminance(hex: string): number {
-  const [r, g, b] = parseHex(hex).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+  const [r, g, b] = parseHex(hex).map(channel => channel / 255).map(value => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 function contrast(a: string, b: string): number { const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x); return (light + 0.05) / (dark + 0.05); }
@@ -77,6 +79,8 @@ export function applyTheme(setting: ThemeSetting) {
   const { accent, background, foreground } = setting;
   const ink = luminance(foreground) > 0.5 ? "#20242F" : "#F2F3F7";
   const root = document.documentElement;
+  root.style.colorScheme = luminance(background) < 0.5 ? "dark" : "light";
+  root.dataset.theme = setting.presetId;
   root.dataset.dark = luminance(background) < 0.5 ? "true" : "false";
   root.dataset.reduceMotion = window.localStorage.getItem("seqra.v2.reduceMotion") === "true" ? "true" : "false";
   const vars: Record<string, string> = {
@@ -90,7 +94,7 @@ export function applyTheme(setting: ThemeSetting) {
     "--panel-background": foreground.toLowerCase() === background.toLowerCase() ? mix(foreground, ink, 0.025) : foreground,
     "--text-primary": ink,
     "--text-secondary": alpha(ink, 0.62),
-    "--text-tertiary": alpha(ink, 0.38),
+    "--text-tertiary": alpha(ink, 0.55),
     "--divider": mix(foreground, ink, 0.13),
     "--card-border": mix(foreground, ink, 0.09),
     "--progress-track": mix(foreground, ink, 0.06),
@@ -107,6 +111,12 @@ export function applyTheme(setting: ThemeSetting) {
     "--info": semanticColors.info,
     "--on-info": readableOn(semanticColors.info),
   };
+  if (setting.presetId === "paper") Object.assign(vars, {
+    "--accent-deep": "#9E4B2E", "--accent-soft": "#F6E5DA", "--sidebar-background": "#F1EBE3",
+    "--text-primary": "#282725", "--text-secondary": "#676660", "--text-tertiary": "#79756E",
+    "--divider": "#EAE4DC", "--card-border": "rgba(255,255,255,.9)",
+    "--field-background": "rgba(255,255,255,.76)", "--field-stroke": "rgba(221,214,205,.55)",
+  });
   for (const [key, value] of Object.entries(vars)) root.style.setProperty(key, value);
 }
 

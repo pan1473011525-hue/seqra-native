@@ -13,6 +13,8 @@ const priorities: TaskPriority[] = ["高", "中", "低"];
 export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null; defaultBranchId?: string | null; defaultStart?: string; onClose: () => void }) {
   const app = useApp();
   const editing = props.task;
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [title, setTitle] = useState(editing?.title ?? "");
   const [note, setNote] = useState(editing?.note ?? "");
   const [spaceId, setSpaceId] = useState<string | null>(editing?.spaceId ?? props.defaultSpaceId ?? null);
@@ -40,16 +42,19 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
 
   const submit = async () => {
     const trimmed = title.trim();
-    if (!trimmed) return;
+    if (!trimmed || savingRef.current) return;
+    savingRef.current = true; setSaving(true);
+    let saved = false;
     const clampedEnd = end < start ? start : end;
     if (editing) {
-      await app.updateTask({ ...editing, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor });
-      app.showToast("任务已保存");
+      saved = await app.updateTask({ ...editing, title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor });
+      if (saved) app.showToast("任务已保存");
     } else {
       const draft: TaskDraft = { title: trimmed, note, spaceId, spaceModuleId: branchId, status, priority, owner: owner.trim() || app.defaultOwner, start, end: clampedEnd, noteColor };
-      await app.createTask(draft);
+      saved = await app.createTask(draft);
     }
-    props.onClose();
+    savingRef.current = false; setSaving(false);
+    if (saved) props.onClose();
   };
   const submitRef = useRef(submit);
   submitRef.current = submit;
@@ -62,10 +67,10 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
   }, []);
 
   return (
-    <Sheet title={editing ? "编辑任务" : "新建任务"} onClose={props.onClose} width={560}
+    <Sheet title={editing?.parentTaskId ? "编辑子任务" : editing ? "编辑任务" : "新建任务"} onClose={props.onClose} width={560}
       footer={<>
         <SecondaryButton onClick={props.onClose} height={34}>取消</SecondaryButton>
-        <PrimaryButton onClick={() => void submit()} disabled={!title.trim()} height={34}>{editing ? "保存修改" : "创建任务"}</PrimaryButton>
+        <PrimaryButton onClick={() => void submit()} disabled={!title.trim() || saving} height={34}>{saving ? "保存中…" : editing ? "保存修改" : "创建任务"}</PrimaryButton>
       </>}>
       <div className="v2-form">
         <SheetField label="标题">
@@ -76,12 +81,12 @@ export function TaskSheet(props: { task?: TaskV2; defaultSpaceId?: string | null
         </SheetField>
         <div className="v2-form-row">
           <SheetField label="空间">
-            <MenuField options={spaceOptions} value={spaceId} placeholder="暂不关联"
+            <MenuField disabled={!!editing?.parentTaskId} options={spaceOptions} value={spaceId} placeholder="暂不关联"
               onChange={value => { setSpaceId(value); setBranchId(null); }}
               footerAction={{ label: "新建空间…", onCreate: name => { void app.createSpace(name, "").then(space => { if (space) setSpaceId(space.id); }); } }} />
           </SheetField>
           <SheetField label="分支">
-            <MenuField options={branchOptions} value={branchId} placeholder={spaceId ? "暂不分配" : "先选择空间"} disabled={!spaceId}
+            <MenuField options={branchOptions} value={branchId} placeholder={spaceId ? "暂不分配" : "先选择空间"} disabled={!spaceId || !!editing?.parentTaskId}
               onChange={setBranchId}
               footerAction={spaceId ? { label: "新建分支…", onCreate: name => { void app.createBranch(spaceId, name); } } : undefined} />
           </SheetField>

@@ -68,7 +68,7 @@ needs_ascii_mirror() {
 }
 BUILD_APP="$APP"
 if needs_ascii_mirror "$ROOT"; then
-  ASCII_ROOT="${ASCII_ROOT:-$HOME/seqra-build}"
+  ASCII_ROOT="${ASCII_ROOT:-${TMPDIR:-/tmp}/seqra-windows-build}"
   MIRROR="$ASCII_ROOT/windows-tauri"
   echo "[pack] project path contains non-ASCII chars -> building in ASCII mirror: $MIRROR"
   mkdir -p "$ASCII_ROOT"
@@ -76,7 +76,7 @@ if needs_ascii_mirror "$ROOT"; then
     # APFS clone (copy-on-write, fast); fall back to plain copy elsewhere.
     cp -cR "$APP" "$MIRROR" 2>/dev/null || cp -R "$APP" "$MIRROR"
   else
-    rsync -a --delete --exclude '.git' "$APP/" "$MIRROR/"
+    rsync -a --delete --exclude '.git' --exclude 'target' --exclude 'node_modules' --exclude '.cache' --exclude 'dist' "$APP/" "$MIRROR/"
   fi
   # prepare-lan-server-runtime.sh (run inside the mirror) syncs $ROOT/server
   # into the embedded LAN server copy, so the shared server sources must be
@@ -90,19 +90,12 @@ if needs_ascii_mirror "$ROOT"; then
 fi
 
 cd "$BUILD_APP"
-npm install
+npm ci
 "$BUILD_APP/scripts/prepare-lan-server-runtime.sh"
 rustup target add "$TARGET"
 
-# Tauri production build: the configured NSIS target creates the installer;
-# the same build also yields the portable release executable.  On macOS NSIS
-# currently returns exit code 2 for warning 5202 (OUTPUTCHARSET unsupported),
-# despite writing a valid installer.  Defer the result decision until both
-# artifacts have been checked below so that warning does not discard a build.
-set +e
+# A failed production build must not publish artifacts left by a prior build.
 npm run tauri:build -- --runner cargo-xwin --target "$TARGET"
-TAURI_BUILD_STATUS=$?
-set -e
 
 # Tauri places the production exe at the target root
 TAURI_EXE="$BUILD_APP/src-tauri/target/$TARGET/release/seqra-windows-tauri.exe"
@@ -113,9 +106,22 @@ if [[ ! -f "$TAURI_EXE" ]]; then
 fi
 
 mkdir -p "$PACKAGE_DIR"
-PORTABLE="$PACKAGE_DIR/Seqra-$VERSION-windows-portable.exe"
-cp -f "$TAURI_EXE" "$PORTABLE"
-echo "Copied portable: $PORTABLE"
+# A portable client needs the embedded Node service resources as well as the exe.
+PORTABLE_DIR="$PACKAGE_DIR/Seqra-$VERSION-windows-portable"
+mkdir -p "$PORTABLE_DIR/resources/lan-server"
+cp -f "$TAURI_EXE" "$PORTABLE_DIR/Seqra.exe"
+rsync -a --delete "$BUILD_APP/src-tauri/resources/lan-server/" "$PORTABLE_DIR/resources/lan-server/"
+PORTABLE="$PACKAGE_DIR/Seqra-$VERSION-windows-portable.zip"
+python3 - "$PORTABLE_DIR" "$PORTABLE" <<'PYZIP'
+from pathlib import Path
+import sys, zipfile
+source, target = Path(sys.argv[1]), Path(sys.argv[2])
+with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
+    for path in sorted(source.rglob("*")):
+        if path.is_file():
+            archive.write(path, path.relative_to(source.parent))
+PYZIP
+echo "Created portable package: $PORTABLE"
 
 NSIS_DIR="$BUILD_APP/src-tauri/target/$TARGET/release/bundle/nsis"
 NSIS_ARTIFACT="$NSIS_DIR/Seqra_${VERSION}_x64-setup.exe"
@@ -127,7 +133,3 @@ fi
 INSTALLER="$PACKAGE_DIR/Seqra-$VERSION-windows-installer.exe"
 cp -f "$NSIS_ARTIFACT" "$INSTALLER"
 echo "Copied installer: $INSTALLER"
-
-if (( TAURI_BUILD_STATUS != 0 )); then
-  echo "Tauri/NSIS exited with status $TAURI_BUILD_STATUS after producing both artifacts; accepted known macOS NSIS warning." >&2
-fi

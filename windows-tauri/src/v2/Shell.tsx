@@ -3,7 +3,7 @@ import { BarChart3, CalendarDays, CheckSquare, Plus, Search, Settings, Sun, Tras
 import { useApp, type Route } from "./store";
 import { spaceColor } from "./theme";
 import { SpaceIcon } from "./spaceIcons";
-import { ContextPanel } from "./ContextPanel";
+import { TaskDetailOverlay } from "./TaskDetailOverlay";
 import { TodayPage } from "./TodayPage";
 import { CyclePage } from "./CyclePage";
 import { TaskPage } from "./TaskPage";
@@ -32,23 +32,30 @@ export function Shell() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       const modifier = event.metaKey || event.ctrlKey;
+      const editing = event.target instanceof Element && !!event.target.closest('input, textarea, select, [contenteditable="true"]');
+      if (modifier && event.key.toLowerCase() === "f") {
+        event.preventDefault(); document.querySelector<HTMLInputElement>('.v2-search input')?.focus(); return;
+      }
+      if (modifier && event.key === "," && !sheet) { event.preventDefault(); app.navigate("settings"); return; }
+      if (!app.loaded || sheet || document.querySelector('[role="dialog"]')) return;
       if (modifier && event.key.toLowerCase() === "n") {
         event.preventDefault();
-        setSheet({ kind: "task", spaceId: app.selectedSpaceId });
+        setSheet({ kind: "task", spaceId: app.route === "space" ? app.selectedSpaceId : null, start: app.route === "today" ? app.todayDate : app.route === "cycle" ? app.cycleAnchor : undefined });
       }
-      if (modifier && event.key.toLowerCase() === "z" && !event.shiftKey) {
+      if (!editing && modifier && event.key.toLowerCase() === "z" && !event.shiftKey) {
         event.preventDefault();
         if (app.canUndo) void app.undo();
       }
-      if (modifier && event.key.toLowerCase() === "z" && event.shiftKey) {
+      if (!editing && modifier && ((event.key.toLowerCase() === "z" && event.shiftKey) || event.key.toLowerCase() === "y")) {
         event.preventDefault();
         if (app.canRedo) void app.redo();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [app]);
+  }, [app, sheet]);
 
   useEffect(() => {
     const onEdit = (event: Event) => {
@@ -62,22 +69,21 @@ export function Shell() {
   const editingTask = sheet?.kind === "task" && sheet.taskId ? app.data.tasks.find(t => t.id === sheet.taskId) : undefined;
 
   return (
-    <div className="v2-shell">
-      <div className="v2-drag-region" data-tauri-drag-region />
+    <div className="v2-shell" onContextMenu={event => event.preventDefault()}>
       <Sidebar onNewSpace={() => setSheet({ kind: "space" })} />
       <div className="v2-workspace">
         <header className="v2-header">
           <h1 className="v2-header-title">{pageTitles[app.route]}</h1>
           <div className="v2-header-controls">
             <SearchBox />
-            <button type="button" className="v2-btn v2-btn-primary v2-new-task-btn" onClick={() => setSheet({ kind: "task", spaceId: app.selectedSpaceId })}>
+            <button type="button" className="v2-btn v2-btn-primary v2-new-task-btn" disabled={!app.loaded} onClick={() => setSheet({ kind: "task", spaceId: app.route === "space" ? app.selectedSpaceId : null, start: app.route === "today" ? app.todayDate : app.route === "cycle" ? app.cycleAnchor : undefined })}>
               <Plus size={14} /> 新建任务
             </button>
           </div>
         </header>
         <div className="v2-divider" />
         <main className="v2-main">
-          {app.route === "today" ? <TodayPage />
+          {!app.loaded ? <div className="v2-empty"><p>正在读取本机数据</p><button className="v2-btn v2-btn-secondary" onClick={() => void app.reload()}>重新读取</button></div> : app.route === "today" ? <TodayPage />
             : app.route === "cycle" ? <CyclePage />
             : app.route === "task" ? <TaskPage onNewTask={() => setSheet({ kind: "task" })} />
             : app.route === "space" ? <SpacePage onNewTask={(spaceId, branchId) => setSheet({ kind: "task", spaceId, branchId })} />
@@ -86,7 +92,8 @@ export function Shell() {
             : <SettingsPage />}
         </main>
       </div>
-      <ContextPanel />
+      <TaskDetailOverlay hidden={sheet !== null} />
+      {app.toast ? <div className={`v2-toast${app.toast.kind === "error" ? " v2-toast-error" : ""}`} role={app.toast.kind === "error" ? "alert" : "status"}>{app.toast.message}</div> : null}
       {sheet?.kind === "task" ? (
         <TaskSheet
           task={editingTask}
@@ -108,7 +115,7 @@ function Sidebar(props: { onNewSpace: () => void }) {
     <aside className="v2-sidebar">
       <div className="v2-brand">
         <img src={brandIconUrl} alt="序格" className="v2-brand-icon" />
-        <span className="v2-brand-name">序格</span>
+        <span className="v2-brand-name">序格 <span>Seqra</span></span>
       </div>
       <nav className="v2-nav">
         {navItems.map(item => (
@@ -182,10 +189,10 @@ function SearchBox() {
     <div ref={rootRef} className="v2-search">
       <Search size={13} className="v2-search-icon" />
       <input
-        value={query} placeholder="搜索任务..."
+        value={query} placeholder="搜索任务" aria-label="搜索任务"
         onChange={event => { setQuery(event.target.value); setOpen(true); }}
         onFocus={() => setOpen(true)}
-        onKeyDown={event => { if (event.key === "Escape") { setOpen(false); setQuery(""); } }}
+        onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); setOpen(false); setQuery(""); } if (event.key === "Enter" && results[0]) pick(results[0].id); }}
       />
       {open && query.trim() ? (
         <div className="v2-search-panel">

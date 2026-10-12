@@ -322,6 +322,16 @@ fn set_task_folder_link(state: tauri::State<'_, Mutex<V2State>>, task_id: String
 }
 
 #[tauri::command]
+fn open_task_folder(state: tauri::State<'_, Mutex<V2State>>, task_id: String) -> Result<(), String> {
+    let path = state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.get_folder_link(&task_id)?
+        .ok_or_else(|| "尚未关联工作文件夹".to_string())?;
+    let folder = std::path::Path::new(&path).canonicalize().map_err(|e| format!("文件夹不可访问: {e}"))?;
+    if !folder.is_dir() { return Err("关联路径不是文件夹".into()); }
+    Command::new("explorer.exe").arg(&folder).spawn().map_err(|e| format!("打开文件夹失败: {e}"))?;
+    Ok(())
+}
+
+#[tauri::command]
 fn remove_task_folder_link(state: tauri::State<'_, Mutex<V2State>>, task_id: String) -> Result<(), String> {
     state.lock().map_err(|e| format!("V2 state lock: {e}"))?.db.remove_folder_link(&task_id)
 }
@@ -403,19 +413,19 @@ fn import_planner_json(
 }
 
 #[tauri::command]
-fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>) -> Result<BackupInfo, String> {
+fn create_manual_backup(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<BackupInfo, String> {
     // Backup both databases: the legacy planner db and the Seqra 2.0 v2 db.
     let legacy = state.lock().map_err(|e| format!("State lock: {}", e))?.db.create_manual_backup()?;
     let timestamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
     let v2_path = backups_dir()?.join(format!("seqra-v2-manual-{}.sqlite", timestamp));
     v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
-    prune_backup_dir("seqra-v2-manual-", 14)?;
+    prune_backup_dir("seqra-v2-manual-", retention.unwrap_or(14).clamp(1, 60))?;
     Ok(legacy)
 }
 
 /// Startup / manual trigger: one automatic backup per calendar day for both
 /// databases, pruned by retention. Mirrors macOS createDailyBackupIfNeeded.
-fn run_daily_backup_internal(app_state: &Mutex<AppState>, v2_state: &Mutex<V2State>) -> Result<BackupInfo, String> {
+fn run_daily_backup_internal(app_state: &Mutex<AppState>, v2_state: &Mutex<V2State>, retention: usize) -> Result<BackupInfo, String> {
     let dir = backups_dir()?;
     std::fs::create_dir_all(&dir).map_err(|e| format!("Failed to create backup dir: {}", e))?;
     let today = chrono::Local::now().format("%Y%m%d").to_string();
@@ -430,14 +440,14 @@ fn run_daily_backup_internal(app_state: &Mutex<AppState>, v2_state: &Mutex<V2Sta
     let legacy = app_state.lock().map_err(|e| format!("State lock: {}", e))?.db.backup_to_path(&legacy_path)?;
     let v2_path = dir.join(format!("seqra-v2-auto-{}.sqlite", timestamp));
     v2_state.lock().map_err(|e| format!("V2 state lock: {}", e))?.db.backup_to(&v2_path)?;
-    prune_backup_dir("seqra-auto-", 14)?;
-    prune_backup_dir("seqra-v2-auto-", 14)?;
+    prune_backup_dir("seqra-auto-", retention.clamp(1, 60))?;
+    prune_backup_dir("seqra-v2-auto-", retention.clamp(1, 60))?;
     Ok(legacy)
 }
 
 #[tauri::command]
-fn run_daily_backup_if_needed(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>) -> Result<BackupInfo, String> {
-    run_daily_backup_internal(&state, &v2_state)
+fn run_daily_backup_if_needed(state: tauri::State<'_, Mutex<AppState>>, v2_state: tauri::State<'_, Mutex<V2State>>, retention: Option<usize>) -> Result<BackupInfo, String> {
+    run_daily_backup_internal(&state, &v2_state, retention.unwrap_or(14))
 }
 
 #[tauri::command]
@@ -832,6 +842,7 @@ pub fn run() {
             load_daily_focus_all_v2,
             replace_daily_focus_from_sync,
             get_task_folder_link,
+            open_task_folder,
             set_task_folder_link,
             remove_task_folder_link,
             export_planner_json,

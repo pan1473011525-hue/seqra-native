@@ -1,0 +1,74 @@
+
+> seqra-windows-tauri@2.8.0 dist:win:mac-cross
+> ./scripts/package-windows-from-macos.sh
+
+[pack] project path contains non-ASCII chars -> building in ASCII mirror: /private/tmp/seqra-windows-2.8-build/windows-tauri
+
+added 35 packages, and audited 36 packages in 1s
+
+10 packages are looking for funding
+  run `npm fund` for details
+
+3 high severity vulnerabilities
+
+To address all issues, run:
+  npm audit fix
+
+Run `npm audit` for details.
+npm warn allow-scripts 2 packages have install scripts not yet covered by allowScripts:
+npm warn allow-scripts   esbuild@0.28.1 (postinstall: node install.js)
+npm warn allow-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn allow-scripts
+npm warn allow-scripts Run `npm approve-scripts --allow-scripts-pending` to review, or `npm approve-scripts <pkg>` to allow.
+npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+
+added 102 packages, and audited 103 packages in 13s
+
+33 packages are looking for funding
+  run `npm fund` for details
+
+2 vulnerabilities (1 moderate, 1 critical)
+
+To address all issues, run:
+  npm audit fix
+
+Run `npm audit` for details.
+Prepared Windows LAN server runtime at /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/resources/lan-server
+info: component rust-std for target x86_64-pc-windows-msvc is up to date
+
+> seqra-windows-tauri@2.8.0 tauri:build
+> tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> seqra-windows-tauri@2.8.0 build
+> tsc && vite build
+
+vite v8.0.16 building client environment for production...
+[2Ktransforming...✓ 1595 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.39 kB │ gzip:  0.27 kB
+dist/assets/seqra-icon-DAkAP_ni.png   13.23 kB
+dist/assets/index-9WpQKxEc.css        46.79 kB │ gzip:  8.41 kB
+dist/assets/index-BJsrwn1L.js        305.89 kB │ gzip: 96.24 kB
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/core.js is dynamically imported by src/services/localNetworkService.ts but also statically imported by node_modules/@tauri-apps/plugin-dialog/dist-js/index.js, src/domain/plannerV2.ts, src/services/seqraRequest.ts, src/v2/SettingsPage.tsx, src/v2/WorkFolderLink.tsx, ..., dynamic import will not move module into another chunk.
+
+✓ built in 258ms
+   Compiling seqra-windows-tauri v2.8.0 (/private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri)
+    Finished `release` profile [optimized] target(s) in 9.70s
+       Built application at: /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/seqra-windows-tauri.exe
+        Warn Cross-platform compilation is experimental and does not support all features. Please use a matching host system for full compatibility.
+        Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+        Info Patching /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/seqra-windows-tauri.exe with bundle type information: nsis
+        Info Target: x64
+     Running makensis to produce /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Seqra_2.8.0_x64-setup.exe
+warning 5202: -OUTPUTCHARSET is disabled for non Win32 platforms.
+        Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+    Finished 1 bundle at:
+        /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Seqra_2.8.0_x64-setup.exe
+
+Created portable package: /Users/monarch/Documents/工作快速排期/安装包/Seqra-2.8.0-windows-portable.zip
+Copied installer: /Users/monarch/Documents/工作快速排期/安装包/Seqra-2.8.0-windows-installer.exe

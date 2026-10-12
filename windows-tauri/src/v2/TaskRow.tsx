@@ -41,6 +41,8 @@ export function TaskRow(props: {
         position: "relative",
         background: props.selected ? undefined : `color-mix(in srgb, ${note.soft} 20%, transparent)`,
       }}
+      tabIndex={0} role="button" data-task-id={props.task.id} aria-label={`查看任务：${props.task.title}`}
+      onKeyDown={event => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); props.onClick?.(); } }}
       onClick={props.onClick}
       onContextMenu={event => { if (props.onContextMenu) { event.preventDefault(); event.stopPropagation(); props.onContextMenu(event.clientX, event.clientY); } }}
     >

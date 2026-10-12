@@ -3,23 +3,32 @@ import { CheckSquare } from "lucide-react";
 import type { TaskV2 } from "../domain/plannerV2";
 import type { TaskStatus } from "../types";
 import { useApp } from "./store";
+import { addDays, todayStr } from "./dates";
 import { spaceColor } from "./theme";
-import { ConfirmDialog, ContextMenu, EmptyState, PrimaryButton, type MenuItem } from "./ui";
+import { ConfirmDialog, ContextMenu, EmptyState, PrimaryButton, Segmented, type MenuItem } from "./ui";
 import { TaskRow } from "./TaskRow";
 
 const groupOrder: TaskStatus[] = ["规划中", "推进中", "待开始", "已完成"];
 
 export function TaskPage(props: { onNewTask: () => void }) {
   const app = useApp();
+  const [review, setReview] = useState("all");
   const [doneOpen, setDoneOpen] = useState(false);
   const [menu, setMenu] = useState<{ task: TaskV2; x: number; y: number } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TaskV2 | null>(null);
 
   const groups = useMemo(() => {
-    const sorted = [...app.executionTasks].sort((a, b) =>
+    const candidates = app.executionTasks.filter(task => {
+      if (review === "planning") return task.status === "待开始";
+      const steps = app.stepsOf(task.id);
+      if (review === "ready") return task.status !== "已完成" && steps.length > 0 && steps.every(t => t.status === "已完成");
+      if (review === "stale") return task.status !== "已完成" && task.status !== "待开始" && [task, ...steps].every(t => t.updatedAt < `${addDays(todayStr(), -14)}T00:00:00`);
+      return true;
+    });
+    const sorted = [...candidates].sort((a, b) =>
       priorityWeight(a) - priorityWeight(b) || a.end.localeCompare(b.end) || a.title.localeCompare(b.title, "zh"));
     return groupOrder.map(status => ({ status, tasks: sorted.filter(t => t.status === status) }));
-  }, [app.executionTasks]);
+  }, [app.executionTasks, app.stepsOf, review]);
 
   if (app.executionTasks.length === 0) {
     return (
@@ -38,6 +47,7 @@ export function TaskPage(props: { onNewTask: () => void }) {
 
   return (
     <div className="v2-page"><div className="v2-page-inner">
+      <Segmented value={review} onChange={setReview} options={[{value:"all",label:"全部任务"},{value:"planning",label:"待安排"},{value:"stale",label:"长期未更新"},{value:"ready",label:"待确认完成"}]} />
       {groups.map(group => {
         if (group.status === "已完成") {
           return (

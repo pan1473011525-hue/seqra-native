@@ -18,6 +18,8 @@ interface GanttColumn { start: string; end: string; label: string; sub?: string;
 
 export function CyclePage() {
   const app = useApp();
+  const [carryover, setCarryover] = useState(false);
+  const [deadline, setDeadline] = useState("");
   const [filter, setFilter] = useState<StatusFilter>("all");
   const [menu, setMenu] = useState<{ task: TaskV2; x: number; y: number } | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TaskV2 | null>(null);
@@ -29,9 +31,10 @@ export function CyclePage() {
   const tasks = useMemo(() => {
     const filtered = app.executionTasks
       .filter(t => t.start <= range.end && t.end >= range.start)
+      .filter(t => (!carryover || (t.status !== "已完成" && t.start < range.start)) && (!deadline || t.end === deadline))
       .filter(t => filter === "all" || (filter === "done" ? t.status === "已完成" : t.status !== "已完成"));
     return filtered.sort((a, b) => a.start.localeCompare(b.start) || priorityWeight(a) - priorityWeight(b));
-  }, [app.executionTasks, range.start, range.end, filter]);
+  }, [app.executionTasks, range.start, range.end, filter, carryover, deadline]);
 
   const allInRange = useMemo(() => app.executionTasks.filter(t => t.start <= range.end && t.end >= range.start), [app.executionTasks, range.start, range.end]);
 
@@ -52,6 +55,9 @@ export function CyclePage() {
         <div className="v2-cycle-controls-row">
           <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, -1))} aria-label="上一期"><ChevronLeft size={14} /></button>
           <button type="button" className="v2-nav-btn" onClick={() => app.setCycleAnchor(shiftCycle(mode, anchor, 1))} aria-label="下一期"><ChevronRight size={14} /></button>
+          <button className={`v2-btn v2-btn-secondary${carryover ? " selected" : ""}`} aria-pressed={carryover} onClick={() => setCarryover(v => !v)}>跨期未完成</button>
+          <input type="date" aria-label="按截止日筛选" className="v2-input v2-deadline-filter" value={deadline} onChange={event => setDeadline(event.target.value)} />
+          {deadline ? <button className="v2-btn" onClick={() => setDeadline("")}>清除日期</button> : null}
           <CalendarDays size={14} className="v2-day-nav-icon" />
           <span className="v2-cycle-range">{range.label}</span>
           {!current ? <button type="button" className="v2-back-today" onClick={() => app.setCycleAnchor(todayStr())}>{backLabels[mode]}</button> : null}

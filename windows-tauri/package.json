@@ -1,6 +1,6 @@
 {
   "name": "seqra-windows-tauri",
-  "version": "2.2.1",
+  "version": "2.8.0",
   "private": true,
   "description": "序格 Seqra Windows Tauri client.",
   "type": "module",
@@ -11,7 +11,8 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "dist:win": "powershell -ExecutionPolicy Bypass -File scripts/package-windows.ps1",
-    "dist:win:mac-cross": "./scripts/package-windows-from-macos.sh"
+    "dist:win:mac-cross": "./scripts/package-windows-from-macos.sh",
+    "test:desktop": "node tests/desktop-parity.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.11.1",
