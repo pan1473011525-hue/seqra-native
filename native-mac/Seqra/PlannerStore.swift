@@ -888,12 +888,12 @@ final class PlannerStore: ObservableObject {
         var acceptedSpaces: [ProjectRecord] = []
         var acceptedModules: [SpaceModuleRecord] = []
         let acceptedByID = Dictionary(try result.accepted.compactMap { item -> (UUID, PlannerTask)? in
-            guard let task = try item.task?.toPlannerTask() else { return nil }
+            guard let task = try item.task?.toPlannerTaskSkippingInvalidID() else { return nil }
             return (task.id, task)
         }, uniquingKeysWith: { _, latest in latest })
 
         for item in result.accepted {
-            guard let remote = try item.task?.toPlannerTask(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
+            guard let remote = try item.task?.toPlannerTaskSkippingInvalidID(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
             let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: local)
             changed.append(normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })

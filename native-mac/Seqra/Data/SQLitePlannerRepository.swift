@@ -53,8 +53,12 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
         var tasks: [PlannerTask] = []
         while try nextRow(statement) {
+            guard let id = UUID(uuidString: requiredText(statement, 0)) else {
+                NSLog("[SQLiteTasks] Skipping invalid task id: %@", requiredText(statement, 0))
+                continue
+            }
             let task = PlannerTask(
-                id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
+                id: id,
                 title: requiredText(statement, 1),
                 owner: requiredText(statement, 7),
                 start: try decodeDate(requiredText(statement, 12)),
@@ -121,7 +125,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
 
         var spaces: [ProjectRecord] = []
         while try nextRow(statement) {
-            guard let id = UUID(uuidString: requiredText(statement, 0)) else { continue }
+            guard let id = UUID(uuidString: requiredText(statement, 0)) else {
+                NSLog("[SQLiteSpaces] Skipping invalid space id: %@", requiredText(statement, 0))
+                continue
+            }
             spaces.append(ProjectRecord(
                 id: id,
                 name: requiredText(statement, 1),
@@ -154,7 +161,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         while try nextRow(statement) {
             guard let id = UUID(uuidString: requiredText(statement, 0)),
                   let parentID = UUID(uuidString: requiredText(statement, 1))
-            else { continue }
+            else {
+                NSLog("[SQLiteModules] Skipping invalid module identity: %@", requiredText(statement, 0))
+                continue
+            }
             modules.append(SpaceModuleRecord(
                 id: id,
                 spaceID: parentID,
@@ -186,7 +196,10 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         while try nextRow(statement) {
             guard let id = UUID(uuidString: requiredText(statement, 0)),
                   let sid = UUID(uuidString: requiredText(statement, 1))
-            else { continue }
+            else {
+                NSLog("[SQLiteCycles] Skipping invalid cycle identity: %@", requiredText(statement, 0))
+                continue
+            }
             cycles.append(CycleRecord(
                 id: id,
                 spaceID: sid,

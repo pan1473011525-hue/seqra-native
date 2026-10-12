@@ -236,8 +236,12 @@ final class SQLiteDailyBoardRepository: DailyBoardRepository {
 
         var tasks: [String: PlannerTask] = [:]
         while try nextRow(statement) {
+            guard let id = UUID(uuidString: requiredText(statement, 0)) else {
+                NSLog("[SQLiteTasks] Skipping invalid task id: %@", requiredText(statement, 0))
+                continue
+            }
             let task = PlannerTask(
-                id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
+                id: id,
                 title: requiredText(statement, 1),
                 owner: requiredText(statement, 7),
                 start: try decodeDate(requiredText(statement, 9)),

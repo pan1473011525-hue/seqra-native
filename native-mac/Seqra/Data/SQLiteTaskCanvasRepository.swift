@@ -36,14 +36,19 @@ final class SQLiteTaskCanvasRepository: TaskCanvasRepository {
 
         var items: [TaskCanvasItem] = []
         while try nextRow(statement) {
+            guard let id = UUID(uuidString: requiredText(statement, 0)),
+                  let storedTaskID = UUID(uuidString: requiredText(statement, 1)) else {
+                NSLog("[SQLiteTaskCanvas] Skipping invalid identity: %@", requiredText(statement, 0))
+                continue
+            }
             let rawType = requiredText(statement, 2)
             guard let itemType = TaskCanvasItemType(rawValue: rawType) else {
                 throw RepositoryError.invalidItemType(rawType)
             }
 
             items.append(TaskCanvasItem(
-                id: UUID(uuidString: requiredText(statement, 0)) ?? UUID(),
-                taskId: UUID(uuidString: requiredText(statement, 1)) ?? taskId,
+                id: id,
+                taskId: storedTaskID,
                 itemType: itemType,
                 textContent: optionalText(statement, 3),
                 imagePath: optionalText(statement, 4),

@@ -512,12 +512,26 @@ extension ServerTaskDTO {
         DateFormatter.plannerDay.string(from: date)
     }
 
+    /// Only identity corruption is skipped. Invalid timestamps still abort the
+    /// sync visibly rather than turning tombstones into live tasks.
+    func toPlannerTaskSkippingInvalidID() throws -> PlannerTask? {
+        guard UUID(uuidString: id) != nil else {
+            NSLog("[SyncTasks] Skipping invalid task id: %@", id)
+            return nil
+        }
+        return try toPlannerTask()
+    }
+
     func toPlannerTask() throws -> PlannerTask {
+        guard let taskID = UUID(uuidString: id) else {
+            throw NSError(domain: "Seqra.Sync.Identity", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "服务器任务 ID 无效: \(id)"])
+        }
         let updatedAt = try SyncTimestamp.date(from: updated_at, field: "task.updated_at")
         let resolvedSpaceID = project_id ?? projectId ?? space_id ?? spaceId
         let resolvedModuleID = space_module_id ?? spaceModuleId
         return PlannerTask(
-            id: UUID(uuidString: id) ?? UUID(),
+            id: taskID,
             title: title,
             owner: owner_name,
             start: try SyncTimestamp.dayOrTimestamp(from: start_date, field: "task.start_date"),

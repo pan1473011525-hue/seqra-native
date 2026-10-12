@@ -1136,7 +1136,7 @@ struct SettingsView: View {
                 // Validate every semantic timestamp before applying any remote records.
                 let decodedSpaces = try after.spaces.compactMap { try $0.toProjectRecord() }
                 let decodedModules = try after.spaceModules.compactMap { try $0.toSpaceModuleRecord() }
-                let decodedTasks = try after.tasks.map { try $0.toPlannerTask() }
+                let decodedTasks = try after.tasks.compactMap { try $0.toPlannerTaskSkippingInvalidID() }
                 await MainActor.run {
                     store.mergeRemoteWorkspace(
                         spaces: decodedSpaces,
