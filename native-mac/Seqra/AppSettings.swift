@@ -103,6 +103,31 @@ enum AppSettings {
 
 @MainActor
 final class SeqraAppDelegate: NSObject, NSApplicationDelegate {
+    private let summaryHistory: SummaryHistory?
+    private let summarySaveFailure: ((String) -> Void)?
+
+    override init() {
+        summaryHistory = nil
+        summarySaveFailure = nil
+        super.init()
+    }
+
+    init(summaryHistory: SummaryHistory, summarySaveFailure: ((String) -> Void)? = nil) {
+        self.summaryHistory = summaryHistory
+        self.summarySaveFailure = summarySaveFailure
+        super.init()
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let history = summaryHistory ?? .shared
+        guard history.commit() else {
+            if let summarySaveFailure { summarySaveFailure(history.saveError) }
+            else { history.presentSaveFailure() }
+            return .terminateCancel
+        }
+        return .terminateNow
+    }
+
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

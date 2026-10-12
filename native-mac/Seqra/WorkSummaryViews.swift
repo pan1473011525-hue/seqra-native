@@ -98,16 +98,36 @@ struct SummaryHistoryEntry: Codable, Identifiable {
 final class SummaryHistory: ObservableObject {
     static let shared = SummaryHistory()
     @Published private(set) var entries: [SummaryHistoryEntry] = []
+    @Published private(set) var saveError = ""
     private let defaults: UserDefaults
     private let key = "seqra.summary.history.v1"
-    init(defaults: UserDefaults = .standard) {
+    private let write: @MainActor (Data) throws -> Void
+    private let saveDelay: Duration
+    private var pendingSave: Task<Void, Never>?
+    private var dirty = false
+    private var loadFailed = false
+    init(defaults: UserDefaults = .standard, saveDelay: Duration = .milliseconds(500), write: (@MainActor (Data) throws -> Void)? = nil) {
         self.defaults = defaults
-        if let data = defaults.data(forKey: key), let saved = try? JSONDecoder().decode([SummaryHistoryEntry].self, from: data) { entries = saved }
+        self.saveDelay = saveDelay
+        self.write = write ?? { data in
+            defaults.set(data, forKey: "seqra.summary.history.v1")
+            guard defaults.synchronize() else { throw SummaryError.message("系统未能将总结写入磁盘。") }
+        }
+        if let data = defaults.data(forKey: key) {
+            do { entries = try JSONDecoder().decode([SummaryHistoryEntry].self, from: data) }
+            catch {
+                loadFailed = true
+                saveError = "总结历史读取失败，原始记录未覆盖：" + error.localizedDescription
+                return
+            }
+        }
         let prefix = "seqra.summary.draft."
         for (name, value) in defaults.dictionaryRepresentation() where name.hasPrefix(prefix) {
-            guard !defaults.bool(forKey: "migrated." + name), let data = value as? Data,
-                  var saved = try? JSONDecoder().decode(SavedSummary.self, from: data),
-                  !saved.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+            guard !defaults.bool(forKey: "migrated." + name), let data = value as? Data else { continue }
+            var saved: SavedSummary
+            do { saved = try JSONDecoder().decode(SavedSummary.self, from: data) }
+            catch { saveError = "旧总结读取失败，原始记录已保留：" + error.localizedDescription; continue }
+            guard !saved.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             let dates = name.dropFirst(prefix.count).split(separator: ".").compactMap { Double($0) }
             guard dates.count == 2 else { continue }
             let first = saved.text.components(separatedBy: "\n").first ?? ""
@@ -116,21 +136,57 @@ final class SummaryHistory: ObservableObject {
             let title = hasTitle ? first : "工作总结（\(start.formatted(date: .numeric, time: .omitted))）"
             if hasTitle { saved.text = String(saved.text.dropFirst(first.count)).trimmingCharacters(in: .newlines) }
             entries.append(SummaryHistoryEntry(period: title, start: start, end: end, source: "已迁移", concise: false, saved: saved))
-            if flush() { defaults.set(true, forKey: "migrated." + name) }
+            dirty = true
+            if commit() { defaults.set(true, forKey: "migrated." + name) }
         }
     }
-    @discardableResult private func flush() -> Bool {
-        guard let data = try? JSONEncoder().encode(entries) else { return false }
-        defaults.set(data, forKey: key); return true
+    /// Text reaches memory synchronously; lifecycle commits never wait for a SwiftUI onChange pass.
+    @discardableResult
+    func commit() -> Bool {
+        pendingSave?.cancel(); pendingSave = nil
+        guard dirty else { return true }
+        guard !loadFailed else { return false }
+        do {
+            try write(JSONEncoder().encode(entries))
+            dirty = false; saveError = ""
+            return true
+        } catch {
+            saveError = "总结保存失败，正文仍保留在当前应用中。请重试保存后再退出：" + error.localizedDescription
+            return false
+        }
     }
     func versions(start: Date, end: Date) -> [SummaryHistoryEntry] {
         entries.filter { Int($0.start.timeIntervalSince1970) == Int(start.timeIntervalSince1970) && Int($0.end.timeIntervalSince1970) == Int(end.timeIntervalSince1970) }
             .sorted { $0.createdAt > $1.createdAt }
     }
-    func add(_ entry: SummaryHistoryEntry) { entries.append(entry); flush() }
+    @discardableResult
+    func add(_ entry: SummaryHistoryEntry) -> Bool {
+        guard !loadFailed else { return false }
+        entries.append(entry); dirty = true; commit()
+        return true
+    }
     func edit(_ id: UUID, text: String) {
         guard let index = entries.firstIndex(where: { $0.id == id }), entries[index].saved.text != text else { return }
-        entries[index].saved.text = text; entries[index].updatedAt = Date(); flush()
+        entries[index].saved.text = text; entries[index].updatedAt = Date(); dirty = true
+        pendingSave?.cancel()
+        let delay = saveDelay
+        pendingSave = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: delay) }
+            catch is CancellationError { return }
+            catch { self?.saveError = "总结自动保存等待失败：" + error.localizedDescription; return }
+            self?.commit()
+        }
+    }
+    func entryForSelection(_ id: UUID) -> SummaryHistoryEntry? {
+        guard commit() else { return nil }
+        return entries.first { $0.id == id }
+    }
+    func presentSaveFailure() {
+        let alert = NSAlert()
+        alert.messageText = "工作总结尚未保存"
+        alert.informativeText = saveError
+        alert.addButton(withTitle: "返回继续编辑")
+        alert.runModal()
     }
 }
 
@@ -175,14 +231,20 @@ struct WorkSummaryPanel: View {
             Text(period).font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
             if loading { HStack { ProgressView().controlSize(.small); Text("正在整理工作总结…").font(.system(size: 12)) } }
             if !error.isEmpty { Text(error).foregroundStyle(SeqraTheme.danger).font(.system(size: 12)) }
+            if !history.saveError.isEmpty {
+                HStack { Text(history.saveError); Button("重试保存") { history.commit() } }
+                    .foregroundStyle(SeqraTheme.danger).font(.system(size: 12))
+            }
             VStack(alignment: .leading, spacing: 20) {
                 Text(period).font(.system(size: 18, weight: .semibold))
-                if selectedID != nil {
-                SummaryTextSurface(text: $text, editable: !loading, color: NSColor(SeqraTheme.textPrimary))
+                if let selectedID {
+                SummaryTextSurface(text: Binding(get: { text }, set: { value in
+                    text = value
+                    history.edit(selectedID, text: value)
+                }), editable: !loading, color: NSColor(SeqraTheme.textPrimary), commit: { history.commit() })
                     .id(selectedID)
                     .padding(12).frame(maxWidth: .infinity)
 
-                    .onChange(of: text) { value in if let selectedID { history.edit(selectedID, text: value) } }
                 } else {
                     Text(loading ? "正在整理本周期的任务、子任务与变化记录…" : "还没有这段时间的总结。生成本地摘要，或使用已配置的模型整理工作总结。")
                         .font(.system(size: 13)).foregroundStyle(SeqraTheme.textSecondary)
@@ -190,14 +252,18 @@ struct WorkSummaryPanel: View {
             }.padding(28).frame(maxWidth: .infinity, minHeight: 330, alignment: .topLeading).glassSurface()
         }
         .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
-        .onAppear { restore() }
-        .onChange(of: requestedHistoryID) { value in if value != nil { restore() } }
-        .onDisappear { operation?.cancel() }
+        .onAppear { restore(preferredID: requestedHistoryID) }
+        .onChange(of: requestedHistoryID) { value in if value != nil { restore(preferredID: value) } }
+        .onDisappear {
+            operation?.cancel()
+            if !history.commit() { history.presentSaveFailure() }
+        }
         .sheet(isPresented: $showSettings) {
             VStack { SummarySettingsView(); Button("关闭") { showSettings = false } }.padding(20).frame(width: 560)
         }
         .sheet(isPresented: $showHistory) {
             SummaryHistoryView(history: history) { entry in
+                guard history.commit() else { return }
                 showHistory = false
                 if history.versions(start: start, end: end).contains(where: { $0.id == entry.id }) { load(entry) }
                 else { onOpenHistory?(entry) }
@@ -259,15 +325,21 @@ struct WorkSummaryPanel: View {
     private func append(text: String, facts: [SummaryFact], summary: WorkSummary?, source: String) {
         let entry = SummaryHistoryEntry(period: period, start: start, end: end, source: source, concise: concise,
             saved: SavedSummary(text: text, facts: facts, summary: summary))
-        history.add(entry); load(entry); error = ""
+        guard history.add(entry) else { return }
+        selectedID = entry.id; self.text = entry.saved.text; error = ""
     }
     private func load(_ entry: SummaryHistoryEntry) {
-        selectedID = entry.id; text = entry.saved.text
+        guard let current = history.entryForSelection(entry.id) else { return }
+        selectedID = current.id; text = current.saved.text
     }
-    private func restore() {
+    private func restore(preferredID: UUID?) {
         let versions = history.versions(start: start, end: end)
-        if let entry = versions.first(where: { $0.id == requestedHistoryID }) ?? versions.first { load(entry) }
-        if requestedHistoryID != nil { historySelectionConsumed?() }
+        if let entry = versions.first(where: { $0.id == preferredID }) ?? versions.first {
+            // Reopening a page must expose an unsaved in-memory draft even if storage is still unavailable.
+            if selectedID == nil { selectedID = entry.id; text = entry.saved.text }
+            else { load(entry) }
+        }
+        if preferredID != nil { historySelectionConsumed?() }
     }
 }
 
@@ -289,6 +361,10 @@ struct SummaryHistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack { Text("历史总结").font(.headline); Spacer(); Button("关闭") { dismiss() } }
+            if !history.saveError.isEmpty {
+                HStack { Text(history.saveError); Button("重试保存") { history.commit() } }
+                    .foregroundStyle(SeqraTheme.danger).font(.system(size: 12))
+            }
             HStack {
                 Picker("周期", selection: $kind) { ForEach(["全部", "周", "月", "季度"], id: \.self) { Text($0) } }
                     .labelsHidden().pickerStyle(.segmented).frame(width: 220)
@@ -320,15 +396,18 @@ struct SummaryHistoryView: View {
     }
 }
 
-private final class SummaryNativeTextView: NSTextView {
+@MainActor
+final class SummaryNativeTextView: NSTextView {
     private let history = UndoManager()
     override var undoManager: UndoManager? { history }
 }
 
-private struct SummaryTextSurface: NSViewRepresentable {
+@MainActor
+struct SummaryTextSurface: NSViewRepresentable {
     @Binding var text: String
     var editable: Bool
     var color: NSColor
+    var commit: () -> Bool
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeNSView(context: Context) -> SummaryNativeTextView {
         let view = SummaryNativeTextView(frame: .zero)
@@ -353,12 +432,16 @@ private struct SummaryTextSurface: NSViewRepresentable {
         let extra = text.hasSuffix("\n") ? layout.defaultLineHeight(for: .systemFont(ofSize: 13)) : 0
         return CGSize(width: width, height: max(32, ceil(layout.usedRect(for: container).height + extra)))
     }
+    @MainActor
     final class Coordinator: NSObject, NSTextViewDelegate {
         var parent: SummaryTextSurface
         init(_ parent: SummaryTextSurface) { self.parent = parent }
         func textDidChange(_ notification: Notification) {
             guard let view = notification.object as? NSTextView else { return }
             parent.text = view.string
+        }
+        func textDidEndEditing(_ notification: Notification) {
+            _ = parent.commit()
         }
     }
 }
