@@ -379,8 +379,6 @@ enum CoreReliabilityTests {
         var host = try await mount()
         try check(editor(in: host)?.isEditable == false, "note defaults to read-only preview")
         let preview = editor(in: host)!
-        let originalFrame = preview.frame
-        let originalFont = preview.font
         func glyphPositions(_ view: NSTextView) -> [CGPoint] {
             guard let layout = view.layoutManager, let container = view.textContainer else { return [] }
             layout.ensureLayout(for: container)
@@ -390,17 +388,40 @@ enum CoreReliabilityTests {
                 return CGPoint(x: line.minX + glyph.x, y: line.minY + glyph.y)
             }
         }
-        let originalGlyphs = glyphPositions(preview)
-        try check(originalGlyphs.count > 100, "note metrics cover multiline Chinese and Latin wrapped text")
         let noteScroll = preview.enclosingScrollView
         noteScroll?.contentView.scroll(to: NSPoint(x: 0, y: 80))
+        // Measure only after the fixture's layout and programmatic scrolling settle.
+        // Keep the post-edit equality assertions: a real editing shift must still fail.
+        var previousFrame: CGRect?
+        var previousFont: NSFont?
+        var stableSamples = 0
+        for _ in 0..<125 {
+            host.layoutSubtreeIfNeeded()
+            if let layout = preview.layoutManager, let container = preview.textContainer {
+                layout.ensureLayout(for: container)
+            }
+            if preview.frame == previousFrame && preview.font == previousFont {
+                stableSamples += 1
+            } else {
+                stableSamples = 0
+            }
+            previousFrame = preview.frame
+            previousFont = preview.font
+            if stableSamples >= 3 { break }
+            try await Task.sleep(for: .milliseconds(16))
+        }
+        try check(stableSamples >= 3, "note preview layout settles before measuring editing")
+        let originalFrame = preview.frame
+        let originalFont = preview.font
+        let originalGlyphs = glyphPositions(preview)
+        try check(originalGlyphs.count > 100, "note metrics cover multiline Chinese and Latin wrapped text")
         let originalScroll = noteScroll?.contentView.bounds.origin
         let doubleClick = NSEvent.mouseEvent(with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
             windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 2, pressure: 1)!
         preview.mouseDown(with: doubleClick)
         try await Task.sleep(for: .milliseconds(150))
         try check(editor(in: host) === preview && preview.isEditable, "double click activates same note surface")
-        try check(preview.frame == originalFrame && preview.font == originalFont, "editing preserves note frame and font")
+        try check(preview.frame == originalFrame && preview.font == originalFont, "editing preserves note frame and font (before=\(originalFrame), after=\(preview.frame), sameFont=\(preview.font == originalFont))")
         try check(glyphPositions(preview) == originalGlyphs, "editing preserves every glyph position and line baseline")
         try check(noteScroll?.contentView.bounds.origin == originalScroll, "editing preserves the note reading scroll position")
         preview.cancelOperation(nil)
