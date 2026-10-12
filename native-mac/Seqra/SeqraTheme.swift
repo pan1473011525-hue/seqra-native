@@ -158,6 +158,11 @@ enum SeqraTheme {
     static let radiusChip: CGFloat = 13
     static let radiusPill: CGFloat = 14
 
+    // Compact canvas geometry stays distinct from the larger glass surfaces.
+    static let canvasCardRadius: CGFloat = 12
+    static let canvasControlRadius: CGFloat = 8
+    static let canvasChipRadius: CGFloat = 5
+
     // MARK: - 间距刻度（spec §1.3）
 
     static let spacing4: CGFloat = 4

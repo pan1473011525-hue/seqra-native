@@ -384,21 +384,21 @@ struct SpacePage: View {
             } label: {
                 Text("空间")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(CanvasTheme.textSecondary)
+                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .buttonStyle(.plain)
 
             LucideIcon(symbol: "chevron.right", size: 10)
-                .foregroundStyle(CanvasTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textTertiary)
 
             Text(space.name)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(CanvasTheme.textPrimary)
+                .foregroundStyle(SeqraTheme.textPrimary)
                 .lineLimit(1)
 
             // 纯视觉（spec §2.5-4：☆ 不做功能）。
             LucideIcon(symbol: "star", size: 13)
-                .foregroundStyle(CanvasTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textTertiary)
 
             Spacer()
 
@@ -414,8 +414,8 @@ struct SpacePage: View {
 
             viewModeToggle
         }
-        .padding(.horizontal, CanvasTheme.spacing24)
-        .padding(.vertical, CanvasTheme.spacing12)
+        .padding(.horizontal, SeqraTheme.spacing24)
+        .padding(.vertical, SeqraTheme.spacing12)
     }
 
     private var canvasZoomControls: some View {
@@ -426,15 +426,15 @@ struct SpacePage: View {
                 LucideIcon(symbol: "viewfinder", size: 11)
             }
             .buttonStyle(.plain)
-            .foregroundStyle(CanvasTheme.textSecondary)
+            .foregroundStyle(SeqraTheme.textSecondary)
             .help("回中画布（保持当前缩放）")
             .accessibilityLabel("回中画布")
 
             LucideIcon(symbol: "magnifyingglass", size: 10)
-                .foregroundStyle(CanvasTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textTertiary)
 
             Slider(value: $canvasScale, in: 0.5...1.6)
-                .tint(CanvasTheme.accent)
+                .tint(SeqraTheme.accent)
                 .frame(width: 82)
                 .accessibilityLabel("画布缩放")
 
@@ -449,7 +449,7 @@ struct SpacePage: View {
             .help("还原为 100%")
         }
         .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(CanvasTheme.textSecondary)
+        .foregroundStyle(SeqraTheme.textSecondary)
         .padding(.horizontal, 4)
         .help("缩放范围 50%–160%；点击百分比可还原为 100%，触控板双指捏合也可缩放")
     }
@@ -514,7 +514,7 @@ struct SpacePage: View {
                 VStack(alignment: .center, spacing: 0) {
                     rootCard(space: space)
                         .frame(width: rootCardWidth)
-                        .padding(.top, canvasValue(CanvasTheme.spacing8))
+                        .padding(.top, canvasValue(SeqraTheme.spacing8))
 
                     connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
                         .frame(width: contentWidth, height: connectorHeight)
@@ -528,7 +528,7 @@ struct SpacePage: View {
                         }
                         addBranchColumn(space: space)
                     }
-                    .padding(.bottom, canvasValue(CanvasTheme.spacing24))
+                    .padding(.bottom, canvasValue(SeqraTheme.spacing24))
                 }
                 .frame(width: contentWidth, height: contentHeight, alignment: .top)
                 .offset(canvasOffset)
@@ -629,15 +629,15 @@ struct SpacePage: View {
         let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
         let color = spaceColor(space, index: spaceIndex(space))
         return ZStack(alignment: .topTrailing) {
-            VStack(alignment: .leading, spacing: canvasValue(CanvasTheme.spacing8)) {
+            VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
                 HStack(spacing: canvasValue(10)) {
                     spaceIconBlock(space: space, index: spaceIndex(space), size: canvasValue(36))
                     VStack(alignment: .leading, spacing: canvasValue(3)) {
                         Text(space.name)
                             .font(.system(size: canvasValue(14), weight: .semibold))
-                            .foregroundStyle(CanvasTheme.textPrimary)
+                            .foregroundStyle(SeqraTheme.textPrimary)
                             .lineLimit(1)
-                        CanvasTagChip("项目空间", background: CanvasTheme.accentSoft, textColor: CanvasTheme.accentDeep)
+                        CanvasTagChip("项目空间", background: SeqraTheme.accentSoft, textColor: SeqraTheme.accentDeep)
                     }
                     Spacer(minLength: canvasValue(4))
                     // 给右上角 "..." 菜单让位。
@@ -647,7 +647,7 @@ struct SpacePage: View {
                 if let description = space.description, !description.isEmpty {
                     Text(description)
                         .font(.system(size: canvasValue(11)))
-                        .foregroundStyle(CanvasTheme.textSecondary)
+                        .foregroundStyle(SeqraTheme.textSecondary)
                         .lineLimit(1)
                 }
 
@@ -655,23 +655,23 @@ struct SpacePage: View {
                     CanvasProgressBar(value: progress)
                     Text("整体进度 \(Int(progress * 100))%")
                         .font(.system(size: canvasValue(11)))
-                        .foregroundStyle(CanvasTheme.textSecondary)
+                        .foregroundStyle(SeqraTheme.textSecondary)
                         .monospacedDigit()
                 }
 
                 Text("🕐 \(stats.active) 进行中 · ✅ \(stats.done) 已完成 · ⏳ \(pending) 待处理")
                     .font(.system(size: canvasValue(11)))
-                    .foregroundStyle(CanvasTheme.textSecondary)
+                    .foregroundStyle(SeqraTheme.textSecondary)
             }
             .padding(canvasValue(14))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(CanvasTheme.cardBackground, in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
-            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
+            .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
+            .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
             .overlay(
-                RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
+                RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius)
                     .strokeBorder(color.opacity(0.30), lineWidth: 1)
             )
-            .contentShape(RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
+            .contentShape(RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
             .onTapGesture {
                 // 点击根卡空白：选中该 Space 并清除任务选中 → Context Panel 显示空间详情。
                 appState.selectSpace(space.id)
@@ -684,7 +684,7 @@ struct SpacePage: View {
                 Button("删除空间", role: .destructive) { deletingSpace = space }
             } label: {
                 LucideIcon(symbol: "ellipsis", size: canvasValue(12))
-                    .foregroundStyle(CanvasTheme.textSecondary)
+                    .foregroundStyle(SeqraTheme.textSecondary)
                     .frame(width: canvasValue(24), height: canvasValue(24))
                     .contentShape(Rectangle())
             }
@@ -733,7 +733,7 @@ struct SpacePage: View {
             }.buttonStyle(QuietActionButtonStyle())
         }.padding(20).frame(width: 288)
             .foregroundStyle(SeqraTheme.textPrimary).background(SeqraTheme.cardBackground)
-            .environment(\.colorScheme, CanvasTheme.isDarkTheme ? .dark : .light)
+            .environment(\.colorScheme, SeqraTheme.isDarkTheme ? .dark : .light)
     }
 
     // MARK: - 分支列
@@ -744,7 +744,7 @@ struct SpacePage: View {
         let allTasks = store.executionTasks(inModule: module.id)
         let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: module.id)
-        return VStack(alignment: .leading, spacing: canvasValue(CanvasTheme.spacing8)) {
+        return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: String(format: "%02d", index + 1),
@@ -769,11 +769,11 @@ struct SpacePage: View {
 
             addTaskRow(spaceID: space.id, moduleID: module.id)
         }
-        .padding(canvasValue(CanvasTheme.spacing8))
+        .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(isDropTarget ? color.opacity(0.12) : CanvasTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
+        .background(isDropTarget ? color.opacity(0.12) : SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
+            RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius)
                 .strokeBorder(isDropTarget ? color.opacity(0.72) : .clear, lineWidth: isDropTarget ? 1.5 : 0)
         }
         .scaleEffect(isDropTarget ? 1.01 : 1)
@@ -789,11 +789,11 @@ struct SpacePage: View {
 
     /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
     private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
-        let color = CanvasTheme.textSecondary
+        let color = SeqraTheme.textSecondary
         let allTasks = store.executionTasks(inSpace: space.id).filter { $0.spaceModuleID == nil }
         let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: nil)
-        return VStack(alignment: .leading, spacing: canvasValue(CanvasTheme.spacing8)) {
+        return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: "未",
@@ -809,11 +809,11 @@ struct SpacePage: View {
 
             addTaskRow(spaceID: space.id, moduleID: nil)
         }
-        .padding(canvasValue(CanvasTheme.spacing8))
+        .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
-        .background(isDropTarget ? color.opacity(0.12) : CanvasTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
+        .background(isDropTarget ? color.opacity(0.12) : SeqraTheme.controlFill.opacity(0.32), in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
+            RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius)
                 .strokeBorder(isDropTarget ? color.opacity(0.72) : .clear, lineWidth: isDropTarget ? 1.5 : 0)
         }
         .scaleEffect(isDropTarget ? 1.01 : 1)
@@ -842,7 +842,7 @@ struct SpacePage: View {
                     .foregroundStyle(color)
                 Text(name)
                     .font(.system(size: canvasValue(13), weight: .semibold))
-                    .foregroundStyle(CanvasTheme.textPrimary)
+                    .foregroundStyle(SeqraTheme.textPrimary)
                     .lineLimit(1)
                 Spacer(minLength: canvasValue(4))
                 if MenuContent.self != EmptyView.self {
@@ -850,7 +850,7 @@ struct SpacePage: View {
                         menuContent()
                     } label: {
                         LucideIcon(symbol: "ellipsis", size: canvasValue(11))
-                            .foregroundStyle(CanvasTheme.textSecondary)
+                            .foregroundStyle(SeqraTheme.textSecondary)
                             .frame(width: canvasValue(20), height: canvasValue(20))
                             .contentShape(Rectangle())
                     }
@@ -862,15 +862,15 @@ struct SpacePage: View {
             }
             Text(progressText)
                 .font(.system(size: canvasValue(10)))
-                .foregroundStyle(CanvasTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textTertiary)
                 .monospacedDigit()
         }
         .padding(.horizontal, canvasValue(12))
         .padding(.vertical, canvasValue(10))
-        .background(color.opacity(CanvasTheme.isDarkTheme ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
-        .background(CanvasTheme.cardBackground, in: RoundedRectangle(cornerRadius: CanvasTheme.radiusCard))
+        .background(color.opacity(SeqraTheme.isDarkTheme ? 0.16 : 0.10), in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
+        .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius))
         .overlay(
-            RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
+            RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius)
                 .strokeBorder(color.opacity(0.32), lineWidth: 1)
         )
     }
@@ -897,13 +897,13 @@ struct SpacePage: View {
                 Text("添加分支")
                     .font(.system(size: canvasValue(12), weight: .medium))
             }
-            .foregroundStyle(CanvasTheme.textTertiary)
+            .foregroundStyle(SeqraTheme.textTertiary)
             // 维持原有虚线样式，仅把分支入口的可感知尺寸扩至更稳定的点击区域。
             .frame(width: columnWidth, height: canvasValue(132))
             .overlay(
-                RoundedRectangle(cornerRadius: CanvasTheme.radiusCard)
+                RoundedRectangle(cornerRadius: SeqraTheme.canvasCardRadius)
                     .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                    .foregroundStyle(CanvasTheme.textTertiary)
+                    .foregroundStyle(SeqraTheme.textTertiary)
             )
             .contentShape(Rectangle())
         }
@@ -924,7 +924,7 @@ struct SpacePage: View {
                 HStack(alignment: .top, spacing: canvasValue(6)) {
                     Text(task.title)
                         .font(.system(size: canvasValue(12), weight: .medium))
-                        .foregroundStyle(isDone ? CanvasTheme.textTertiary : CanvasTheme.textPrimary)
+                        .foregroundStyle(isDone ? SeqraTheme.textTertiary : SeqraTheme.textPrimary)
                         .strikethrough(isDone)
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
@@ -932,32 +932,32 @@ struct SpacePage: View {
                     Spacer(minLength: canvasValue(4))
                     CanvasTagChip(
                         task.priority.rawValue,
-                        background: CanvasTheme.priorityColor(task.priority).opacity(0.14),
-                        textColor: CanvasTheme.priorityColor(task.priority)
+                        background: SeqraTheme.priorityColor(task.priority).opacity(0.14),
+                        textColor: SeqraTheme.priorityColor(task.priority)
                     )
                 }
                 HStack {
                     Text(task.status.rawValue)
                         .font(.system(size: canvasValue(10)))
-                        .foregroundStyle(CanvasTheme.statusColor(task.status))
+                        .foregroundStyle(SeqraTheme.statusColor(task.status))
                     Spacer()
                     Text(taskDateText(task))
                         .font(.system(size: canvasValue(10)))
-                        .foregroundStyle(CanvasTheme.textTertiary)
+                        .foregroundStyle(SeqraTheme.textTertiary)
                         .monospacedDigit()
                 }
             }
             .padding(canvasValue(10))
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
-                isSelected ? CanvasTheme.accentSoft.opacity(0.5) : CanvasTheme.cardBackground,
+                isSelected ? SeqraTheme.accentSoft.opacity(0.5) : SeqraTheme.cardBackground,
                 in: RoundedRectangle(cornerRadius: canvasValue(10))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: canvasValue(10))
-                    .strokeBorder(isSelected ? CanvasTheme.accent.opacity(0.4) : CanvasTheme.cardBorder, lineWidth: 1)
+                    .strokeBorder(isSelected ? SeqraTheme.accent.opacity(0.4) : SeqraTheme.cardBorder, lineWidth: 1)
             )
-            .shadow(color: Color.black.opacity(CanvasTheme.isDarkTheme ? 0.14 : 0.045), radius: 5, y: 2)
+            .shadow(color: Color.black.opacity(SeqraTheme.isDarkTheme ? 0.14 : 0.045), radius: 5, y: 2)
             .contentShape(RoundedRectangle(cornerRadius: canvasValue(10)))
             .animation(SeqraMotion.selection, value: isSelected)
             .animation(SeqraMotion.completion, value: task.status)
@@ -976,14 +976,14 @@ struct SpacePage: View {
         } label: {
             Text("＋ 添加任务")
                 .font(.system(size: canvasValue(11)))
-                .foregroundStyle(CanvasTheme.textTertiary)
+                .foregroundStyle(SeqraTheme.textTertiary)
                 .frame(maxWidth: .infinity)
                 // 任务入口从 30pt 提升到 36pt，缩放后仍保持容易命中的点击区域。
                 .frame(height: max(canvasValue(36), 28))
                 .overlay(
-                    RoundedRectangle(cornerRadius: CanvasTheme.radiusControl)
+                    RoundedRectangle(cornerRadius: SeqraTheme.canvasControlRadius)
                         .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
-                        .foregroundStyle(CanvasTheme.textTertiary.opacity(0.8))
+                        .foregroundStyle(SeqraTheme.textTertiary.opacity(0.8))
                 )
                 .contentShape(Rectangle())
         }
@@ -1735,7 +1735,7 @@ private struct CanvasOverviewMap: View {
                     width: rootWidth,
                     height: 10
                 ))
-                context.fill(Path(roundedRect: rootRect, cornerRadius: 3), with: .color(CanvasTheme.accent.opacity(0.48)))
+                context.fill(Path(roundedRect: rootRect, cornerRadius: 3), with: .color(SeqraTheme.accent.opacity(0.48)))
 
                 let columns = max(1, branchCount)
                 let gap = contentSize.width * 0.02
@@ -1758,15 +1758,15 @@ private struct CanvasOverviewMap: View {
                         control1: CGPoint(x: rootRect.midX, y: rootRect.maxY + 8),
                         control2: CGPoint(x: columnRect.midX, y: columnRect.minY - 7)
                     )
-                    context.stroke(connector, with: .color(CanvasTheme.textTertiary.opacity(0.32)), lineWidth: 1)
+                    context.stroke(connector, with: .color(SeqraTheme.textTertiary.opacity(0.32)), lineWidth: 1)
                     context.fill(
                         Path(roundedRect: columnRect, cornerRadius: 2),
-                        with: .color(index == columns - 1 ? CanvasTheme.textTertiary.opacity(0.16) : CanvasTheme.accent.opacity(0.25))
+                        with: .color(index == columns - 1 ? SeqraTheme.textTertiary.opacity(0.16) : SeqraTheme.accent.opacity(0.25))
                     )
                 }
 
-                context.fill(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(CanvasTheme.cardBackground.opacity(0.28)))
-                context.stroke(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(CanvasTheme.accent.opacity(0.68)), lineWidth: 1)
+                context.fill(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.cardBackground.opacity(0.28)))
+                context.stroke(Path(roundedRect: viewportRect, cornerRadius: 4), with: .color(SeqraTheme.accent.opacity(0.68)), lineWidth: 1)
             }
             .overlay {
                 Color.clear
@@ -1787,10 +1787,10 @@ private struct CanvasOverviewMap: View {
             }
         }
         .frame(width: 156, height: 106)
-        .background(CanvasTheme.cardBackground.opacity(0.92), in: RoundedRectangle(cornerRadius: CanvasTheme.radiusControl))
+        .background(SeqraTheme.cardBackground.opacity(0.92), in: RoundedRectangle(cornerRadius: SeqraTheme.canvasControlRadius))
         .overlay {
-            RoundedRectangle(cornerRadius: CanvasTheme.radiusControl)
-                .strokeBorder(CanvasTheme.cardBorder.opacity(0.9), lineWidth: 1)
+            RoundedRectangle(cornerRadius: SeqraTheme.canvasControlRadius)
+                .strokeBorder(SeqraTheme.cardBorder.opacity(0.9), lineWidth: 1)
         }
         .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
         .accessibilityLabel("画布全览，当前可视区域已标出")
