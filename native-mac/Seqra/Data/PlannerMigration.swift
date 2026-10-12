@@ -75,9 +75,8 @@ enum PlannerMigration {
         }
 
         let backupURL = backupURL(for: legacyRepository.dataFileURL, fileManager: fileManager)
-        try sqliteRepository.importLegacyJSON(legacyData) {
+        try sqliteRepository.importInitialLegacyJSON(legacyData) {
             try fileManager.copyItem(at: legacyRepository.dataFileURL, to: backupURL)
-            try sqliteRepository.markLegacyJSONMigrationCompleted()
         }
 
         return MigrationResult(

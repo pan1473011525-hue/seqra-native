@@ -453,22 +453,58 @@ final class SQLitePlannerRepository: PlannerRepository, TaskFolderLinkRepository
         try stepDone(statement)
     }
 
+    /// Startup migration only: never replace initialized data, even if the user
+    /// later empties the task table. Tasks and the completion marker commit together.
+    func importInitialLegacyJSON(_ data: PlannerData, beforeCommit: (() throws -> Void)? = nil) throws {
+        try transaction {
+            guard try !hasCompletedLegacyJSONMigration(), try !hasExistingPlannerData() else {
+                throw RepositoryError.stepFailed("旧 JSON 自动迁移只允许在尚未初始化的空库执行")
+            }
+            try ensureLocalUser()
+            try insertImportedTasks(data.tasks)
+            try beforeCommit?()
+            try markLegacyJSONMigrationCompleted()
+        }
+    }
+
     func importLegacyJSON(_ data: PlannerData) throws {
         try importLegacyJSON(data, beforeCommit: nil)
     }
 
+    /// Explicit JSON import keeps its existing replacement semantics. Matching
+    /// task IDs are updated in place so their local folder links and activity
+    /// history survive; only tasks absent from the imported set are deleted.
     func importLegacyJSON(_ data: PlannerData, beforeCommit: (() throws -> Void)?) throws {
         try transaction {
-            try execute("DELETE FROM tasks;")
+            let incomingIDs = Set(data.tasks.map(\.id))
+            let incomingRawIDs = Set(incomingIDs.map(\.uuidString))
+            for task in data.tasks {
+                if let parent = task.parentTaskID, !incomingIDs.contains(parent) {
+                    throw RepositoryError.stepFailed("导入任务的父任务必须同时包含在导入文件中")
+                }
+            }
+            let statement = try prepare("SELECT id FROM tasks;")
+            defer { sqlite3_finalize(statement) }
+            var removedIDs: [String] = []
+            while try nextRow(statement) {
+                let rawID = requiredText(statement, 0)
+                if !incomingRawIDs.contains(rawID) { removedIDs.append(rawID) }
+            }
             try ensureLocalUser()
+            try insertImportedTasks(data.tasks, replacingExisting: true)
+            try deleteTaskRows(ids: removedIDs)
+            try beforeCommit?()
+        }
+    }
 
-            // Insert parents before steps so the parent relation trigger remains
-            // valid even when an imported JSON file is not ordered by hierarchy.
-            for task in data.tasks.sorted(by: { ($0.parentTaskID == nil ? 0 : 1) < ($1.parentTaskID == nil ? 0 : 1) }) {
+    private func insertImportedTasks(_ tasks: [PlannerTask], replacingExisting: Bool = false) throws {
+        // Insert parents before steps even when the JSON hierarchy is unordered.
+        for task in tasks.sorted(by: { ($0.parentTaskID == nil ? 0 : 1) < ($1.parentTaskID == nil ? 0 : 1) }) {
+            if replacingExisting {
+                try upsertTask(task)
+            } else {
                 try insertTask(task)
             }
-
-            try beforeCommit?()
         }
     }
 
