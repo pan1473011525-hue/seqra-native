@@ -93,36 +93,6 @@ struct DataPage: View {
         }
     }
 
-    /// §2.7 范围 segmented：本周 / 本月 / 本季度（与 Cycle 页同一 cycleMode 源）。
-    private var modeSwitcher: some View {
-        HStack {
-            HStack(spacing: 2) {
-                ForEach(CycleMode.allCases) { mode in
-                    let selected = appState.cycleMode == mode
-                    Button {
-                        appState.cycleMode = mode
-                    } label: {
-                        Text(scopeTitle(for: mode))
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(selected ? SeqraTheme.accentDeep : SeqraTheme.textSecondary)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(
-                                selected ? SeqraTheme.accentSoft : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 6))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(2)
-            .background(SeqraTheme.controlFill, in: RoundedRectangle(cornerRadius: SeqraTheme.radiusControl))
-
-            Spacer()
-        }
-    }
-
     private func scopeTitle(for mode: CycleMode) -> String {
         switch mode {
         case .week: return "本周"
@@ -205,30 +175,6 @@ struct DataPage: View {
     }
 
     // MARK: - §2.7 状态分布（横向堆叠条 + 图例行）
-
-    /// 状态桶：完成（success）/ 进行（info）/ 规划+未开始（灰）/ 逾期（danger）。
-    private struct StatusBucket: Identifiable {
-        let id: String
-        let label: String
-        let count: Int
-        let color: Color
-    }
-
-    private var statusBuckets: [StatusBucket] {
-        let tasks = rangeTasks
-        let done = tasks.filter { $0.status == .done }.count
-        let overdue = tasks.filter { $0.displayStatus == .overdue }.count
-        let active = tasks.filter { $0.displayStatus == .active }.count
-        let planning = tasks.filter {
-            $0.displayStatus == .planning || $0.displayStatus == .todo
-        }.count
-        return [
-            StatusBucket(id: "done", label: "已完成", count: done, color: SeqraTheme.success),
-            StatusBucket(id: "active", label: "进行中", count: active, color: SeqraTheme.info),
-            StatusBucket(id: "planning", label: "规划中", count: planning, color: SeqraTheme.textTertiary),
-            StatusBucket(id: "overdue", label: "逾期", count: overdue, color: SeqraTheme.danger)
-        ]
-    }
 
     private var statusDistribution: some View {
         VStack(alignment: .leading, spacing: 24) {
@@ -313,10 +259,6 @@ struct DataPage: View {
         }
     }
 
-    private func monthDay(_ date: Date) -> String {
-        let calendar = Calendar.planner
-        return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
-    }
 }
 
 /// 周期与数据页共享的统计明细筛选。卡片只负责聚合，点击后用此筛选还原对应任务。
