@@ -86,11 +86,18 @@ enum AppSettings {
     }
 
     static var launchAtLoginStatusText: String {
-        UserDefaults.standard.bool(forKey: Keys.launchAtLogin) ? "已请求开机自启动" : "未启用"
+        switch SMAppService.mainApp.status {
+        case .enabled: return "已启用"
+        case .requiresApproval: return "等待系统批准，请在登录项设置中允许"
+        case .notRegistered: return "未启用"
+        case .notFound: return "系统未找到应用服务"
+        @unknown default: return "系统状态未知"
+        }
     }
 
     static var launchAtLoginToggleValue: Bool {
-        UserDefaults.standard.bool(forKey: Keys.launchAtLogin)
+        let status = SMAppService.mainApp.status
+        return status == .enabled || status == .requiresApproval
     }
 }
 

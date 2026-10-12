@@ -21,7 +21,7 @@ struct TrashPage: View {
                     EmptyStateView(
                         icon: "trash",
                         text: "回收站是空的",
-                        detail: "删除的任务会在这里保留 15 天，可随时恢复。"
+                        detail: "删除的任务至少保留 15 天，可在清理前恢复。"
                     )
                     .padding(.top, 40)
                 } else {
@@ -63,7 +63,7 @@ struct TrashPage: View {
     /// 说明行 + 顶部"清空回收站"。
     private var headerRow: some View {
         HStack(alignment: .center) {
-            Text("任务将在 15 天后自动彻底删除")
+            Text("至少保留 15 天；启动时清理到期任务")
                 .font(.system(size: 11))
                 .foregroundStyle(SeqraTheme.textSecondary)
 

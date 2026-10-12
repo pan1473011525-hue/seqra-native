@@ -278,10 +278,12 @@ final class ThemeManager: ObservableObject {
         // Screenshot/theme regression overrides are transient and must never
         // replace the user's persisted theme selection.
         if debugSelected == nil {
-            defaults.set(selected.id, forKey: Keys.presetID)
-            defaults.removeObject(forKey: Keys.legacyAccent)
-            defaults.removeObject(forKey: Keys.legacyBackground)
-            defaults.removeObject(forKey: Keys.legacyForeground)
+            let storedID = defaults.string(forKey: Keys.presetID)
+            if storedID == nil || storedID.flatMap(ThemeOption.init(rawValue:)) != nil {
+                defaults.set(selected.id, forKey: Keys.presetID)
+            }
+            // Preserve unsupported custom IDs/colors for an explicit future
+            // migration instead of silently destroying the user's preferences.
         }
     }
 
@@ -294,6 +296,11 @@ final class ThemeManager: ObservableObject {
     }
 
     // MARK: - 公开 API（G4 设置页用）
+
+    var hasPreservedLegacyTheme: Bool {
+        [Keys.legacyAccent, Keys.legacyBackground, Keys.legacyForeground].contains { defaults.object(forKey: $0) != nil }
+            || defaults.string(forKey: Keys.presetID).map { ThemeOption(rawValue: $0) == nil } == true
+    }
 
     /// 所有内置主题。
     var themes: [ThemeOption] { ThemeOption.allCases }

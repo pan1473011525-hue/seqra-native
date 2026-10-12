@@ -295,7 +295,7 @@ struct TaskEditSheet: View {
         updated.priority = priority
         updated.noteColor = noteColor
         let trimmedOwner = owner.trimmingCharacters(in: .whitespacesAndNewlines)
-        updated.owner = trimmedOwner.isEmpty ? "我" : trimmedOwner
+        updated.owner = trimmedOwner.isEmpty ? AppSettings.defaultTaskOwner : trimmedOwner
         updated.start = startDate.startOfDay
         updated.end = max(endDate.startOfDay, startDate.startOfDay)
         updated.spaceID = selectedSpaceID

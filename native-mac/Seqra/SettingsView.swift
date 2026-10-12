@@ -406,11 +406,11 @@ struct SettingsView: View {
         } set: { newValue in
             do {
                 try AppSettings.setLaunchAtLogin(newValue)
-                launchAtLogin = newValue
+                launchAtLogin = AppSettings.launchAtLoginToggleValue
                 launchAtLoginMessage = AppSettings.launchAtLoginStatusText
             } catch {
-                launchAtLogin = false
-                launchAtLoginMessage = "启用失败：\(error.localizedDescription)"
+                launchAtLogin = AppSettings.launchAtLoginToggleValue
+                launchAtLoginMessage = "修改失败：\(error.localizedDescription)"
             }
         }
     }
@@ -422,6 +422,11 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("主题").font(.system(size: 14, weight: .medium))
             HStack(spacing: 20) { ForEach(theme.themes) { option in themeCard(option) } }
+            if theme.hasPreservedLegacyTheme {
+                Text("旧自定义主题数据已保留；当前使用内置主题，尚未迁移旧配色。")
+                    .font(.system(size: 11))
+                    .foregroundStyle(SeqraTheme.textSecondary)
+            }
         }.padding(.bottom, 10)
     }
 

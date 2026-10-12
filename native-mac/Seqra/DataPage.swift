@@ -252,7 +252,7 @@ struct DataPage: View {
 
     private var spaceProgress: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
-            Text("空间进度")
+            Text("空间进度（全部日期）")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(SeqraTheme.textPrimary)
 
