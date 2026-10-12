@@ -1,4 +1,4 @@
 interface:
-  display_name: Impeccable
-  short_description: Use when the user wants to design, redesign, shape, critique, audit, polish, clarify,...
-  default_prompt: Use Impeccable to redesign, critique, audit, or polish this frontend.
+  display_name: "Impeccable"
+  short_description: "Design and refine frontend UI and UX"
+  default_prompt: "Use $impeccable to design, review, or refine this interface."
