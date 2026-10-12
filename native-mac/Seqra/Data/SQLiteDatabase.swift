@@ -33,16 +33,26 @@ final class SQLiteDatabase {
         wasDatabasePresentAtOpen = FileManager.default.fileExists(atPath: databaseURL.path)
 
         if sqlite3_open(databaseURL.path, &connection) != SQLITE_OK {
-            throw DatabaseError.openFailed(lastErrorMessage)
+            let message = lastErrorMessage
+            try close()
+            throw DatabaseError.openFailed(message)
         }
 
         // Planner, Daily Focus and backup services intentionally use separate
         // connections. Give a concurrent writer time to finish instead of
         // surfacing an intermittent SQLITE_BUSY to a user action.
         sqlite3_busy_timeout(connection, 5_000)
-        try execute("PRAGMA foreign_keys = ON;")
-        try execute("PRAGMA journal_mode = WAL;")
-        try createSchemaIfNeeded()
+        do {
+            try execute("PRAGMA foreign_keys = ON;")
+            try execute("PRAGMA journal_mode = WAL;")
+            try createSchemaIfNeeded()
+        } catch {
+            let failure = error
+            do { try close() } catch {
+                throw DatabaseError.closeFailed("打开失败: \(failure); 关闭失败: \(error)")
+            }
+            throw failure
+        }
     }
 
     func close() throws {
@@ -70,31 +80,92 @@ final class SQLiteDatabase {
     /// 1. CREATE TABLE IF NOT EXISTS 补建缺表；
     /// 2. 逐表 PRAGMA table_info 检查缺列 → ALTER TABLE ADD COLUMN 补齐；
     /// 3. 补索引与触发器（IF NOT EXISTS 幂等）；
-    /// 4. 迁移成功写回 server_meta.schema_version 与 PRAGMA user_version = 4。
-    /// 保证 v1–v3 旧库打开后结构与 v4 一致，不再因缺列查询失败回退 Legacy JSON。
+    /// 4. 既有库先做 SQLite 一致性快照，再在一个事务内完成所有结构、修复与版本写入。
+    /// server_meta 与 Node 服务共享；不得降低服务端已经写入的较新版本。
     func createSchemaIfNeeded() throws {
-        let previousUserVersion = userVersion
-        try execute(Self.schemaSQL)
-        try migrateColumnsIfNeeded()
-        try repairTaskSpaceColumns()
-        try execute(Self.schemaIndexesSQL)
-        try execute(Self.schemaV4SQL.joined(separator: "\n"))
-        try setSchemaVersion(Self.currentSchemaVersion)
-        try setUserVersion(Self.currentSchemaVersion)
-        if previousUserVersion != Self.currentSchemaVersion {
+        let previousUserVersion = try readUserVersion()
+        let needsMigration = try requiresSchemaMigration(previousUserVersion: previousUserVersion)
+        let needsRepair = needsMigration ? true : try requiresTaskSpaceRepair()
+        guard needsMigration || needsRepair else { return }
+        if wasDatabasePresentAtOpen {
+            let backupURL = try SQLiteBackupService(database: self).createPreMigrationBackup()
+            NSLog("[SQLiteMigration] 迁移前快照: %@", backupURL.path)
+        }
+        try execute("BEGIN IMMEDIATE;")
+        do {
+            try execute(Self.schemaSQL)
+            try migrateColumnsIfNeeded()
+            try repairTaskSpaceColumns()
+            try execute(Self.schemaIndexesSQL)
+            try execute(Self.schemaV4SQL.joined(separator: "\n"))
+            try setSchemaVersion(Self.currentSchemaVersion)
+            try setUserVersion(max(previousUserVersion, Self.currentSchemaVersion))
+            try execute("COMMIT;")
+        } catch {
+            let failure = error
+            do { try execute("ROLLBACK;") } catch {
+                throw DatabaseError.executeFailed("迁移失败: \(failure); 回滚失败: \(error)")
+            }
+            throw failure
+        }
+        if previousUserVersion < Self.currentSchemaVersion {
             NSLog("[SQLiteMigration] user_version \(previousUserVersion) → \(Self.currentSchemaVersion)，迁移完成。")
         }
     }
 
-    private var userVersion: Int {
+    private func readUserVersion() throws -> Int {
         guard let connection else { return 0 }
         var statement: OpaquePointer?
         defer { sqlite3_finalize(statement) }
         guard sqlite3_prepare_v2(connection, "PRAGMA user_version;", -1, &statement, nil) == SQLITE_OK,
               let statement,
               sqlite3_step(statement) == SQLITE_ROW
-        else { return 0 }
+        else { throw DatabaseError.executeFailed(lastErrorMessage) }
         return Int(sqlite3_column_int(statement, 0))
+    }
+
+    private func requiresSchemaMigration(previousUserVersion: Int) throws -> Bool {
+        if previousUserVersion < Self.currentSchemaVersion { return true }
+        for (table, columns) in Self.migrationColumnDefs {
+            let existing = try columnNames(in: table)
+            if !Set(columns.map(\.name)).isSubset(of: existing) { return true }
+        }
+        // Include missing indexes/triggers and local-only tables, not just columns.
+        let scripts = [Self.schemaSQL, Self.schemaIndexesSQL] + Self.schemaV4SQL
+        for line in scripts.joined(separator: "\n").split(separator: "\n") {
+            let words = line.split(whereSeparator: \.isWhitespace)
+            guard words.first == "CREATE", let clause = words.firstIndex(of: "IF"),
+                  words.count > clause + 3, words[clause + 1] == "NOT", words[clause + 2] == "EXISTS" else { continue }
+            let name = String(words[clause + 3].prefix { $0 != "(" && $0 != ";" })
+            if try !hasRows("SELECT 1 FROM sqlite_master WHERE name = '\(name)';") { return true }
+        }
+        return false
+    }
+
+    private func requiresTaskSpaceRepair() throws -> Bool {
+        try hasRows("""
+        SELECT 1 FROM tasks WHERE
+            (space_module_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM space_modules WHERE space_modules.id = tasks.space_module_id
+                  AND space_modules.deleted_at IS NULL
+                  AND COALESCE(tasks.project_id, '') != space_modules.project_id))
+            OR ((space_id IS NULL OR space_id = '') AND project_id IS NOT NULL AND project_id != '')
+            OR ((project_id IS NULL OR project_id = '') AND space_id IS NOT NULL AND space_id != '')
+        LIMIT 1;
+        """)
+    }
+
+    private func hasRows(_ sql: String) throws -> Bool {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(connection, sql, -1, &statement, nil) == SQLITE_OK else {
+            throw DatabaseError.executeFailed(lastErrorMessage)
+        }
+        let code = sqlite3_step(statement)
+        guard code == SQLITE_ROW || code == SQLITE_DONE else {
+            throw DatabaseError.executeFailed(lastErrorMessage)
+        }
+        return code == SQLITE_ROW
     }
 
     private func setUserVersion(_ version: Int) throws {
@@ -114,6 +185,10 @@ final class SQLiteDatabase {
     }
 
     private func repairTaskSpaceColumns() throws {
+        // Structural compatibility repair only: reconstruct redundant Space aliases
+        // from the existing module/Space relationship. This is not a user edit and
+        // must not mint a server-issued version or enqueue a competing sync update.
+        // It runs only when inconsistent aliases exist, under the migration snapshot.
         try execute("""
         UPDATE tasks
         SET project_id = (
@@ -153,7 +228,10 @@ final class SQLiteDatabase {
             throw DatabaseError.executeFailed(lastErrorMessage)
         }
         var names = Set<String>()
-        while sqlite3_step(statement) == SQLITE_ROW {
+        while true {
+            let code = sqlite3_step(statement)
+            if code == SQLITE_DONE { break }
+            guard code == SQLITE_ROW else { throw DatabaseError.executeFailed(lastErrorMessage) }
             if let text = sqlite3_column_text(statement, 1) {
                 names.insert(String(cString: text))
             }
@@ -165,7 +243,8 @@ final class SQLiteDatabase {
         let now = ISO8601DateFormatter().string(from: Date())
         try execute(
             "INSERT INTO server_meta (key, value, updated_at) VALUES ('schema_version', '\(version)', '\(now)') " +
-            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at;"
+            "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at " +
+            "WHERE CAST(server_meta.value AS INTEGER) < \(version);"
         )
     }
 
