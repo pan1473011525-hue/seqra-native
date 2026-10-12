@@ -26,6 +26,36 @@ final class PlannerStore: ObservableObject {
     /// Frequently rendered surfaces (Today, Task and Space canvas) only need
     /// executable, non-deleted tasks. Keep that projection current when the
     /// source collection changes instead of rebuilding it in every view body.
+    /// Compare one revision in the canvas body. Notes and sync bookkeeping do
+    /// not affect card layout and must not animate the whole workspace.
+    private(set) var canvasTaskLayoutRevision: UInt64 = 0
+    private var canvasTaskLayout: [CanvasTaskLayoutItem] = []
+
+    @MainActor
+    private struct CanvasTaskLayoutItem: Equatable {
+        let id: UUID
+        let title: String
+        let order: Double
+        let createdAt: Date
+        let priority: TaskPriority
+        let status: TaskStatus
+        let end: Date
+        let spaceID: UUID?
+        let moduleID: UUID?
+
+        init(_ task: PlannerTask) {
+            id = task.id
+            title = task.title
+            order = task.order
+            createdAt = task.createdAt
+            priority = task.priority
+            status = task.status
+            end = task.end
+            spaceID = task.spaceID
+            moduleID = task.spaceModuleID
+        }
+    }
+
     private var executionTasksIndex: [PlannerTask] = []
     private var executionTasksByModuleID: [UUID: [PlannerTask]] = [:]
     private var executionTasksBySpaceID: [UUID: [PlannerTask]] = [:]
@@ -1490,6 +1520,11 @@ final class PlannerStore: ObservableObject {
 
     private func rebuildTaskIndexes() {
         let execution = tasks.filter { !$0.isDeleted && isExecutionTask($0) }
+        let layout = execution.map(CanvasTaskLayoutItem.init)
+        if layout != canvasTaskLayout {
+            canvasTaskLayout = layout
+            canvasTaskLayoutRevision &+= 1
+        }
         executionTasksIndex = execution
         var byModule: [UUID: [PlannerTask]] = [:]
         var bySpace: [UUID: [PlannerTask]] = [:]

@@ -530,7 +530,7 @@ struct SpacePage: View {
                 }
                 .frame(width: contentWidth, height: contentHeight, alignment: .top)
                 .offset(canvasOffset)
-                .animation(.easeOut(duration: 0.22), value: store.tasks)
+                .animation(.easeOut(duration: 0.22), value: store.canvasTaskLayoutRevision)
 
             }
             // Visual clipping and hit testing share the same viewport, including offscreen cards.
