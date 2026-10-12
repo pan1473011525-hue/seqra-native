@@ -1120,11 +1120,6 @@ struct SettingsView: View {
         let url = desktopServerURL
         let service = ServerConnectionService()
         try? service.setServerBaseURL(url)
-        // Snapshot the MainActor-owned store before crossing into the network
-        // task. Paths from task_folder_links never enter these collections.
-        let localTasks = store.tasks
-        let localSpaces = store.spaces
-        let localModules = store.spaceModules
         let deviceId: String = {
             let key = "seqra.macos.deviceID"
             if let existing = UserDefaults.standard.string(forKey: key) { return existing }
@@ -1144,6 +1139,11 @@ struct SettingsView: View {
                 syncMessage = ""
             }
             do {
+                // Capture after acquiring the gate. Edits made during requests
+                // are compared with the exact values sent before applying receipts.
+                let localTasks = store.tasks
+                let localSpaces = store.spaces
+                let localModules = store.spaceModules
                 // Pull before push only to decide the initial-bootstrap set.
                 // Thereafter, push only local mutations/newer workspace records
                 // so ordinary syncs do not manufacture server revisions.
@@ -1160,18 +1160,19 @@ struct SettingsView: View {
                     ? localTasks
                     : localTasks.filter { $0.syncStatus != .synced || !remoteTaskIDs.contains($0.id) }
                 let spacesToPush = localSpaces.filter {
-                    isServerEmpty || remoteSpaces[$0.id] == nil || $0.updatedAt > (remoteSpaces[$0.id]?.updatedAt ?? .distantFuture)
+                    store.hasPendingSpaceSync($0.id) || isServerEmpty || remoteSpaces[$0.id] == nil || $0.updatedAt > (remoteSpaces[$0.id]?.updatedAt ?? .distantFuture)
                 }
                 let modulesToPush = localModules.filter {
-                    isServerEmpty || remoteModules[$0.id] == nil || $0.updatedAt > (remoteModules[$0.id]?.updatedAt ?? .distantFuture)
+                    store.hasPendingModuleSync($0.id) || isServerEmpty || remoteModules[$0.id] == nil || $0.updatedAt > (remoteModules[$0.id]?.updatedAt ?? .distantFuture)
                 }
 
+                let sent = WorkspacePushSnapshot(tasks: tasksToPush, spaces: spacesToPush, spaceModules: modulesToPush)
                 let push = try await service.pushWorkspace(
                     tasks: tasksToPush,
                     spaces: spacesToPush,
                     spaceModules: modulesToPush,
                     deviceId: deviceId,
-                    onBatchAccepted: { receipt in try store.applySyncPushResult(receipt) }
+                    onBatchAccepted: { receipt in try store.applySyncPushResult(receipt, sent: sent) }
                 )
                 let flushedDailyMutations = try await service.flushPendingDailyFocusMutations()
                 let after = try await service.fetchWorkspaceSnapshot()
@@ -1188,6 +1189,7 @@ struct SettingsView: View {
                     store.mergeRemoteDailyFocus(after.dailyFocusPlacements)
                     isSyncing = false
                     syncMessage = push.rejectionSummary ?? store.unresolvedWorkspaceSyncMessage
+                        ?? store.pendingWorkspaceSyncMessage
                         ?? "同步成功：\(after.tasks.count) 项任务、\(after.spaces.count) 个空间；今日重点回放 \(flushedDailyMutations) 项"
                     NotificationCenter.default.post(name: .seqraSyncCompleted, object: nil)
                 }

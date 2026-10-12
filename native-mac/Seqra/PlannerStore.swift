@@ -18,6 +18,21 @@ enum DailyFocusInheritanceResult: Equatable {
     case failed(message: String)
 }
 
+/// The exact local values sent in this push, used to acknowledge only those
+/// edits. Newer UI edits must keep their content and remain queued for retry.
+@MainActor
+struct WorkspacePushSnapshot {
+    let tasks: [UUID: PlannerTask]
+    let spaces: [UUID: ProjectRecord]
+    let spaceModules: [UUID: SpaceModuleRecord]
+
+    init(tasks: [PlannerTask], spaces: [ProjectRecord], spaceModules: [SpaceModuleRecord]) {
+        self.tasks = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        self.spaces = Dictionary(spaces.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        self.spaceModules = Dictionary(spaceModules.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+    }
+}
+
 @MainActor
 final class PlannerStore: ObservableObject {
     @Published var tasks: [PlannerTask] = [] {
@@ -92,6 +107,21 @@ final class PlannerStore: ObservableObject {
     // contract. A rejected local edit must not be overwritten by the next pull.
     private var rejectedSpaceIDs: Set<UUID>
     private var rejectedModuleIDs: Set<UUID>
+    private var pendingSpaceIDs: Set<UUID>
+    private var pendingModuleIDs: Set<UUID>
+
+    func hasPendingSpaceSync(_ id: UUID) -> Bool { pendingSpaceIDs.contains(id) }
+    func hasPendingModuleSync(_ id: UUID) -> Bool { pendingModuleIDs.contains(id) }
+
+    var pendingWorkspaceSyncMessage: String? {
+        guard !pendingSpaceIDs.isEmpty || !pendingModuleIDs.isEmpty else { return nil }
+        return "同步期间的新修改已保留；仍有 \(pendingSpaceIDs.count) 项空间、\(pendingModuleIDs.count) 项分支待同步。"
+    }
+
+    private func persistPendingWorkspaceSync() {
+        statusPreferences.set(pendingSpaceIDs.map(\.uuidString), forKey: "seqra.sync.pendingSpaceIDs")
+        statusPreferences.set(pendingModuleIDs.map(\.uuidString), forKey: "seqra.sync.pendingModuleIDs")
+    }
 
     var unresolvedWorkspaceSyncMessage: String? {
         let spaces = rejectedSpaceIDs.count
@@ -114,6 +144,8 @@ final class PlannerStore: ObservableObject {
         self.statusPreferences = statusPreferences
         self.rejectedSpaceIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedSpaceIDs") ?? []).compactMap(UUID.init(uuidString:)))
         self.rejectedModuleIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedModuleIDs") ?? []).compactMap(UUID.init(uuidString:)))
+        self.pendingSpaceIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.pendingSpaceIDs") ?? []).compactMap(UUID.init(uuidString:)))
+        self.pendingModuleIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.pendingModuleIDs") ?? []).compactMap(UUID.init(uuidString:)))
         self.manualStatusIDs = Set(statusPreferences.stringArray(forKey: "seqra.manualStatusIDs") ?? [])
         self.writeFailureReporter = writeFailureReporter
         self.repository = repository
@@ -625,6 +657,8 @@ final class PlannerStore: ObservableObject {
         do {
             try repository.saveSpace(space)
             spaces.append(space)
+            pendingSpaceIDs.insert(space.id)
+            persistPendingWorkspaceSync()
             if currentSpaceID == nil {
                 currentSpaceID = space.id
             }
@@ -647,6 +681,8 @@ final class PlannerStore: ObservableObject {
         do {
             try repository.saveSpace(updated)
             spaces[index] = updated
+            pendingSpaceIDs.insert(id)
+            persistPendingWorkspaceSync()
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to rename space: \(error.localizedDescription)")
@@ -689,6 +725,9 @@ final class PlannerStore: ObservableObject {
                 tasks: affectedTasks
             )
             spaces[index] = deletedSpace
+            pendingSpaceIDs.insert(id)
+            pendingModuleIDs.formUnion(deletedModules.map(\.id))
+            persistPendingWorkspaceSync()
             replaceSpaceModules(deletedModules)
             replaceTasks(affectedTasks)
             refreshDatabaseChangeToken()
@@ -709,6 +748,8 @@ final class PlannerStore: ObservableObject {
         do {
             try repository.saveSpaceModule(updated)
             spaceModules[index] = updated
+            pendingModuleIDs.insert(id)
+            persistPendingWorkspaceSync()
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to rename space module: \(error.localizedDescription)")
@@ -740,6 +781,8 @@ final class PlannerStore: ObservableObject {
                 tasks: affectedTasks
             )
             spaceModules[index] = deletedModule
+            pendingModuleIDs.insert(id)
+            persistPendingWorkspaceSync()
             replaceTasks(affectedTasks)
             refreshDatabaseChangeToken()
         } catch {
@@ -768,6 +811,8 @@ final class PlannerStore: ObservableObject {
         do {
             try repository.saveSpaceModule(module)
             spaceModules.append(module)
+            pendingModuleIDs.insert(module.id)
+            persistPendingWorkspaceSync()
             refreshDatabaseChangeToken()
             return module
         } catch {
@@ -784,12 +829,12 @@ final class PlannerStore: ObservableObject {
         spaceModules remoteModules: [SpaceModuleRecord]
     ) {
         let spacesToMerge = remoteSpaces.filter { remote in
-            guard !rejectedSpaceIDs.contains(remote.id) else { return false }
+            guard !rejectedSpaceIDs.contains(remote.id), !pendingSpaceIDs.contains(remote.id) else { return false }
             guard let local = spaces.first(where: { $0.id == remote.id }) else { return true }
             return remote.updatedAt > local.updatedAt
         }
         let modulesToMerge = remoteModules.filter { remote in
-            guard !rejectedModuleIDs.contains(remote.id) else { return false }
+            guard !rejectedModuleIDs.contains(remote.id), !pendingModuleIDs.contains(remote.id) else { return false }
             guard let local = spaceModules.first(where: { $0.id == remote.id }) else { return true }
             return remote.updatedAt > local.updatedAt
         }
@@ -892,10 +937,12 @@ final class PlannerStore: ObservableObject {
     /// Replaces local task revisions with the versions accepted by the server
     /// and marks stale edits as explicit conflicts. This keeps `version` as the
     /// last server-issued optimistic-lock token rather than a local counter.
-    func applySyncPushResult(_ result: SyncPushResultDTO) throws {
+    func applySyncPushResult(_ result: SyncPushResultDTO, sent: WorkspacePushSnapshot? = nil) throws {
         var changed: [PlannerTask] = []
         var acceptedSpaces: [ProjectRecord] = []
         var acceptedModules: [SpaceModuleRecord] = []
+        var remainingPendingSpaces = pendingSpaceIDs
+        var remainingPendingModules = pendingModuleIDs
         let acceptedByID = Dictionary(try result.accepted.compactMap { item -> (UUID, PlannerTask)? in
             guard let task = try item.task?.toPlannerTaskSkippingInvalidID() else { return nil }
             return (task.id, task)
@@ -903,6 +950,13 @@ final class PlannerStore: ObservableObject {
 
         for item in result.accepted {
             guard let remote = try item.task?.toPlannerTaskSkippingInvalidID(), let local = tasks.first(where: { $0.id == remote.id }) else { continue }
+            if let sentTask = sent?.tasks[remote.id], local != sentTask {
+                var newerLocal = local
+                newerLocal.version = remote.version
+                newerLocal.syncStatus = newerLocal.isDeleted ? .pendingDelete : .pendingUpdate
+                changed.append(newerLocal)
+                continue
+            }
             let remoteWithLocalTiming = preservingLocalStepTiming(remote, local: local)
             changed.append(normalizedTaskRelations(for: remoteWithLocalTiming, parentLookup: { parentID in
                 acceptedByID[parentID] ?? tasks.first(where: { $0.id == parentID && !$0.isDeleted })
@@ -920,6 +974,11 @@ final class PlannerStore: ObservableObject {
                     throw CocoaError(.coderInvalidValue, userInfo: [NSLocalizedDescriptionKey: "空间同步回执缺少有效标识或版本"])
                 }
                 guard var local = spaces.first(where: { $0.id == id }) else { continue }
+                if let sentSpace = sent?.spaces[id], local != sentSpace {
+                    remainingPendingSpaces.insert(id)
+                } else {
+                    remainingPendingSpaces.remove(id)
+                }
                 local.version = version
                 acceptedSpaces.append(local)
             }
@@ -928,6 +987,11 @@ final class PlannerStore: ObservableObject {
                     throw CocoaError(.coderInvalidValue, userInfo: [NSLocalizedDescriptionKey: "分支同步回执缺少有效标识或版本"])
                 }
                 guard var local = spaceModules.first(where: { $0.id == id }) else { continue }
+                if let sentModule = sent?.spaceModules[id], local != sentModule {
+                    remainingPendingModules.insert(id)
+                } else {
+                    remainingPendingModules.remove(id)
+                }
                 local.version = version
                 acceptedModules.append(local)
             }
@@ -938,6 +1002,9 @@ final class PlannerStore: ObservableObject {
                 replaceSpaceModules(acceptedModules)
                 refreshDatabaseChangeToken()
             }
+            pendingSpaceIDs = remainingPendingSpaces
+            pendingModuleIDs = remainingPendingModules
+            persistPendingWorkspaceSync()
             rejectedSpaceIDs.subtract(acceptedSpaces.map(\.id))
             rejectedModuleIDs.subtract(acceptedModules.map(\.id))
             rejectedSpaceIDs.formUnion((result.spaceRejected ?? []).compactMap { $0.id.flatMap(UUID.init(uuidString:)) })
