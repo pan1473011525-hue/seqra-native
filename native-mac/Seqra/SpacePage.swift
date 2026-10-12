@@ -51,29 +51,11 @@ struct SpacePage: View {
     @State private var branchNameDraft = ""
     /// 分支列 "+ 添加任务" 弹窗目标（v2-2：二选一 sheet，替代内联输入）。
     @State private var addTaskTarget: BranchAddTaskTarget?
-    /// 画布缩放独立于任务数据，仅影响当前工作区的观察尺度。
-    @State private var canvasScale: CGFloat = 1
-    @State private var canvasScaleAtGestureStart: CGFloat = 1
-    @State private var isMagnifyingCanvas = false
-    /// 无边界画布的内容原点；仅由触控板双指滚动和鼠标中键拖动更新，不修改任务数据。
-    @State private var canvasOffset = CGSize.zero
-    /// 中部画布视口尺寸。全览读取它，但全览本身不挂在画布内容层上。
-    @State private var canvasViewportSize = CGSize.zero
-    @State private var canvasCenterRequest = 0
+    // Keep zoom across canvas/list navigation without observing camera changes in the data page.
+    @State private var canvasCamera = SpaceCanvasScale()
     /// The actively highlighted canvas drop target. This is presentation-only;
     /// assignment is still validated by PlannerStore before it reaches SQLite.
     @State private var canvasDropTargetKey: String?
-
-    // MARK: - 画布几何常量
-
-    /// 缩放采用重新布局与重新排版，而非位图/图层缩放，确保文字和边框在高倍率下仍然清晰。
-    private func canvasValue(_ value: CGFloat) -> CGFloat { value * canvasScale }
-    private var columnWidth: CGFloat { canvasValue(240) }
-    private var columnSpacing: CGFloat { canvasValue(16) }
-    private var rootCardWidth: CGFloat { canvasValue(300) }
-    private var connectorHeight: CGFloat { canvasValue(48) }
-    /// 连接曲线灰（规范允许的局部常量 #D8DAE6）。
-    private let connectorColor = Color(hexString: "D8DAE6") ?? Color.gray
 
     // MARK: - Body
 
@@ -93,10 +75,6 @@ struct SpacePage: View {
                 viewModeRaw = SpacePageViewMode.list.rawValue
             } else if arguments.contains("--seqra-space-canvas") {
                 viewModeRaw = SpacePageViewMode.canvas.rawValue
-            }
-            if let zoomArgument = arguments.first(where: { $0.hasPrefix("--seqra-space-zoom=") }),
-               let percent = Double(zoomArgument.replacingOccurrences(of: "--seqra-space-zoom=", with: "")) {
-                canvasScale = min(1.6, max(0.5, percent / 100))
             }
             #endif
         }
@@ -340,44 +318,25 @@ struct SpacePage: View {
     // MARK: - 详情（选中 Space）
 
     private func detailView(space: ProjectRecord) -> some View {
-        let metrics = canvasMetrics(for: space)
-
-        return VStack(spacing: 0) {
-            detailHeader(space: space)
+        Group {
             if viewMode == .canvas {
-                canvasHost(space: space)
+                let snapshot = canvasMetrics(for: space)
+                SpaceCanvasCamera(camera: canvasCamera, spaceID: space.id, metrics: snapshot.metrics,
+                    isInputEnabled: appState.selectedTask == nil,
+                    header: { scale, center in detailHeader(space: space, scale: scale, onCenter: center) },
+                    content: { scale in canvasView(space: space, snapshot: snapshot, scale: scale) })
             } else {
-                listView(space: space)
+                VStack(spacing: 0) {
+                    detailHeader(space: space)
+                    listView(space: space)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
             }
         }
-        // 画布是工作区的视口，而不是内容高度的容器。没有这一层约束时，
-        // GeometryReader 会随分支内容收缩，导致下方被截断且右下角全览失去锚点。
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // 全览属于中部详情区域的 HUD，而不是无限画布内容的一部分：
-        // 它固定在工作区右下角，只从画布读取坐标与视口数据。
-        .overlay(alignment: .bottomTrailing) {
-            if viewMode == .canvas {
-                CanvasOverviewMap(
-                    branchCount: metrics.branchCount,
-                    contentSize: metrics.contentSize,
-                    viewportSize: canvasViewportSize,
-                    canvasOffset: canvasOffset,
-                    canvasScale: canvasScale,
-                    onNavigate: { worldPoint in
-                        canvasOffset = CGSize(
-                            width: canvasViewportSize.width / 2 - worldPoint.x * canvasScale,
-                            height: canvasViewportSize.height / 2 - worldPoint.y * canvasScale
-                        )
-                    }
-                )
-                .padding(SeqraTheme.spacing16)
-                .zIndex(1)
-            }
-        }
-        .clipped()
     }
 
-    private func detailHeader(space: ProjectRecord) -> some View {
+    private func detailHeader(space: ProjectRecord, scale: Binding<CGFloat> = .constant(1), onCenter: @escaping () -> Void = {}) -> some View {
         HStack(spacing: 8) {
             Button {
                 appState.selectSpace(nil)
@@ -409,7 +368,7 @@ struct SpacePage: View {
                     .font(.system(size: 11))
                     .fixedSize()
                     .help("仅切换画布中的已完成任务；空间统计保留全部任务")
-                canvasZoomControls
+                canvasZoomControls(scale: scale, onCenter: onCenter)
             }
 
             viewModeToggle
@@ -418,10 +377,10 @@ struct SpacePage: View {
         .padding(.vertical, SeqraTheme.spacing12)
     }
 
-    private var canvasZoomControls: some View {
+    private func canvasZoomControls(scale: Binding<CGFloat>, onCenter: @escaping () -> Void) -> some View {
         HStack(spacing: 8) {
             Button {
-                canvasCenterRequest += 1
+                onCenter()
             } label: {
                 LucideIcon(symbol: "viewfinder", size: 11)
             }
@@ -433,15 +392,15 @@ struct SpacePage: View {
             LucideIcon(symbol: "magnifyingglass", size: 10)
                 .foregroundStyle(SeqraTheme.textTertiary)
 
-            Slider(value: $canvasScale, in: 0.5...1.6)
+            Slider(value: scale, in: 0.5...1.6)
                 .tint(SeqraTheme.accent)
                 .frame(width: 82)
                 .accessibilityLabel("画布缩放")
 
             Button {
-                canvasScale = 1
+                scale.wrappedValue = 1
             } label: {
-                Text("\(Int((canvasScale * 100).rounded()))%")
+                Text("\(Int((scale.wrappedValue * 100).rounded()))%")
                     .monospacedDigit()
                     .frame(width: 34, alignment: .trailing)
             }
@@ -464,140 +423,70 @@ struct SpacePage: View {
 
     // MARK: - 画布视图
 
-    private func canvasHost(space: ProjectRecord) -> some View {
-        return GeometryReader { proxy in
-            ZStack(alignment: .topLeading) {
-                canvasView(space: space, viewportSize: proxy.size)
+    private func canvasView(space: ProjectRecord, snapshot: CanvasSnapshot, scale: CGFloat) -> some View {
+        let columnWidth = 240 * scale
+        let columnSpacing = 16 * scale
+        let rootCardWidth = 300 * scale
+        let connectorHeight = 48 * scale
+        let contentSize = CGSize(width: snapshot.metrics.contentSize.width * scale, height: snapshot.metrics.contentSize.height * scale)
+        let columnCount = snapshot.metrics.branchCount - 1
+        let stackWidth = CGFloat(snapshot.metrics.branchCount) * columnWidth
+            + CGFloat(max(0, snapshot.metrics.branchCount - 1)) * columnSpacing
+        let stackOffset = (contentSize.width - stackWidth) / 2
+        return VStack(alignment: .center, spacing: 0) {
+            rootCard(space: space, stats: snapshot.stats, scale: scale)
+                .frame(width: rootCardWidth)
+                .padding(.top, SeqraTheme.spacing8 * scale)
+
+            connectorCanvas(columnCount: columnCount, stackOffset: stackOffset, scale: scale)
+                .frame(width: contentSize.width, height: connectorHeight)
+
+            HStack(alignment: .top, spacing: columnSpacing) {
+                ForEach(Array(snapshot.modules.enumerated()), id: \.element.id) { index, module in
+                    branchColumn(space: space, module: module, index: index,
+                        tasks: snapshot.tasksByModule[module.id] ?? [],
+                        counts: snapshot.countsByModule[module.id] ?? (0, 0), scale: scale)
+                }
+                if !snapshot.unassigned.isEmpty {
+                    unassignedColumn(space: space, tasks: snapshot.unassigned, counts: snapshot.unassignedCounts, scale: scale)
+                }
+                addBranchColumn(space: space, scale: scale)
             }
-            .background(
-                CanvasInputMonitor(
-                    isEnabled: appState.selectedTask == nil,
-                    onPan: { delta in
-                        canvasOffset.width += delta.width
-                        canvasOffset.height += delta.height
-                    },
-                    onZoomIn: { canvasScale = min(1.6, canvasScale + 0.1) },
-                    onZoomOut: { canvasScale = max(0.5, canvasScale - 0.1) },
-                    onResetZoom: { canvasScale = 1 }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            )
-            .onAppear {
-                canvasViewportSize = proxy.size
-            }
-            .onChange(of: proxy.size) {
-                canvasViewportSize = proxy.size
-            }
+            .padding(.bottom, SeqraTheme.spacing24 * scale)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
+        .frame(width: contentSize.width, height: contentSize.height, alignment: .top)
+        .animation(.easeOut(duration: 0.22), value: store.canvasTaskLayoutRevision)
     }
 
-    private func canvasView(space: ProjectRecord, viewportSize: CGSize) -> some View {
+    private func canvasMetrics(for space: ProjectRecord) -> CanvasSnapshot {
         let modules = modulesFor(space)
         let unassigned = unassignedTasks(for: space)
-        let columnCount = modules.count + (unassigned.isEmpty ? 0 : 1)
-        // "+ 添加分支" 虚框列也占一列宽度（不参与连线）。
-        let stackColumnCount = columnCount + 1
-        let stackWidth = CGFloat(stackColumnCount) * columnWidth
-            + CGFloat(max(0, stackColumnCount - 1)) * columnSpacing
-        let contentWidth = max(stackWidth, rootCardWidth)
-        let stackOffset = (contentWidth - stackWidth) / 2
-        let largestColumn = max(
-            modules.map { tasksFor($0).count }.max() ?? 0,
-            unassigned.count
-        )
-        // 任务卡为内容驱动高度；这是无限画布上结构本身的实际范围，而非滚动边界。
-        let contentHeight = max(canvasValue(CGFloat(largestColumn) * 96 + 190), canvasValue(360))
-
-        return ZStack(alignment: .topLeading) {
-                VStack(alignment: .center, spacing: 0) {
-                    rootCard(space: space)
-                        .frame(width: rootCardWidth)
-                        .padding(.top, canvasValue(SeqraTheme.spacing8))
-
-                    connectorCanvas(columnCount: columnCount, stackOffset: stackOffset)
-                        .frame(width: contentWidth, height: connectorHeight)
-
-                    HStack(alignment: .top, spacing: columnSpacing) {
-                        ForEach(Array(modules.enumerated()), id: \.element.id) { index, module in
-                            branchColumn(space: space, module: module, index: index)
-                        }
-                        if !unassigned.isEmpty {
-                            unassignedColumn(space: space, tasks: unassigned)
-                        }
-                        addBranchColumn(space: space)
-                    }
-                    .padding(.bottom, canvasValue(SeqraTheme.spacing24))
-                }
-                .frame(width: contentWidth, height: contentHeight, alignment: .top)
-                .offset(canvasOffset)
-                .animation(.easeOut(duration: 0.22), value: store.canvasTaskLayoutRevision)
-
-            }
-            // Visual clipping and hit testing share the same viewport, including offscreen cards.
-            .frame(width: viewportSize.width, height: viewportSize.height, alignment: .topLeading)
-            .clipped()
-            .contentShape(Rectangle())
-            .simultaneousGesture(
-                MagnifyGesture()
-                    .onChanged { value in
-                        if !isMagnifyingCanvas {
-                            canvasScaleAtGestureStart = canvasScale
-                            isMagnifyingCanvas = true
-                        }
-                        canvasScale = min(1.6, max(0.5, canvasScaleAtGestureStart * value.magnification))
-                    }
-                    .onEnded { _ in
-                        canvasScaleAtGestureStart = canvasScale
-                        isMagnifyingCanvas = false
-                    }
-            )
-            .onAppear {
-                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
-            }
-            .onChange(of: space.id) {
-                var transaction = Transaction()
-                transaction.animation = nil
-                withTransaction(transaction) {
-                    canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
-                }
-            }
-            .onChange(of: canvasCenterRequest) {
-                canvasOffset = canvasCenteredOffset(viewportSize: viewportSize, contentSize: CGSize(width: contentWidth, height: contentHeight))
-            }
-    }
-
-    private func canvasMetrics(for space: ProjectRecord) -> CanvasMetrics {
-        let modules = modulesFor(space)
-        let unassigned = unassignedTasks(for: space)
+        let tasksByModule = Dictionary(uniqueKeysWithValues: modules.map { ($0.id, tasksFor($0)) })
+        let countsByModule = Dictionary(uniqueKeysWithValues: modules.map { module in
+            let all = store.executionTasks(inModule: module.id)
+            return (module.id, (total: all.count, done: all.filter { $0.status == .done }.count))
+        })
+        let unassignedAll = store.executionTasks(inSpace: space.id).filter { $0.spaceModuleID == nil }
         let branchCount = modules.count + (unassigned.isEmpty ? 0 : 1) + 1
-        // 全览使用不受观察缩放影响的逻辑布局尺寸；缩放只改变视窗框大小。
-        let overviewColumnWidth: CGFloat = 240
-        let overviewColumnSpacing: CGFloat = 16
-        let overviewRootCardWidth: CGFloat = 300
-        let stackWidth = CGFloat(branchCount) * overviewColumnWidth
-            + CGFloat(max(0, branchCount - 1)) * overviewColumnSpacing
-        let largestColumn = max(modules.map { tasksFor($0).count }.max() ?? 0, unassigned.count)
-        return CanvasMetrics(
-            branchCount: branchCount,
-            contentSize: CGSize(
-                width: max(stackWidth, overviewRootCardWidth),
-                height: max(CGFloat(largestColumn) * 96 + 190, 360)
-            )
-        )
-    }
-
-    private func canvasCenteredOffset(viewportSize: CGSize, contentSize: CGSize) -> CGSize {
-        CGSize(
-            width: (viewportSize.width - contentSize.width) / 2,
-            height: (viewportSize.height - contentSize.height) / 2
+        let stackWidth = CGFloat(branchCount) * 240 + CGFloat(max(0, branchCount - 1)) * 16
+        let largestColumn = max(tasksByModule.values.map(\.count).max() ?? 0, unassigned.count)
+        return CanvasSnapshot(
+            metrics: CanvasMetrics(branchCount: branchCount, contentSize: CGSize(
+                width: max(stackWidth, 300), height: max(CGFloat(largestColumn) * 96 + 190, 360))),
+            modules: modules, tasksByModule: tasksByModule, countsByModule: countsByModule,
+            unassigned: unassigned,
+            unassignedCounts: (unassignedAll.count, unassignedAll.filter { $0.status == .done }.count),
+            stats: store.spaceStats(for: space)
         )
     }
 
     /// 连接曲线：根卡底中点 → 各分支列顶中点，垂直 cubic bezier（固定几何计算 x 坐标）。
-    private func connectorCanvas(columnCount: Int, stackOffset: CGFloat) -> some View {
-        Canvas { context, size in
+    private func connectorCanvas(columnCount: Int, stackOffset: CGFloat, scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        let columnWidth = canvasValue(240)
+        let columnSpacing = canvasValue(16)
+        let connectorColor = Color(hexString: "D8DAE6") ?? Color.gray
+        return Canvas { context, size in
             guard columnCount > 0 else { return }
             let startX = size.width / 2
             let midY = size.height / 2
@@ -623,8 +512,8 @@ struct SpacePage: View {
 
     // MARK: - 根卡
 
-    private func rootCard(space: ProjectRecord) -> some View {
-        let stats = store.spaceStats(for: space)
+    private func rootCard(space: ProjectRecord, stats: (total: Int, active: Int, done: Int), scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
         let pending = max(0, stats.total - stats.active - stats.done)
         let progress = stats.total > 0 ? Double(stats.done) / Double(stats.total) : 0
         let color = spaceColor(space, index: spaceIndex(space))
@@ -738,18 +627,17 @@ struct SpacePage: View {
 
     // MARK: - 分支列
 
-    private func branchColumn(space: ProjectRecord, module: SpaceModuleRecord, index: Int) -> some View {
+    private func branchColumn(space: ProjectRecord, module: SpaceModuleRecord, index: Int, tasks: [PlannerTask], counts: (total: Int, done: Int), scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        let columnWidth = canvasValue(240)
         let color = branchColor(module, index: index)
-        let tasks = tasksFor(module)
-        let allTasks = store.executionTasks(inModule: module.id)
-        let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: module.id)
         return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: String(format: "%02d", index + 1),
                 name: module.name,
-                progressText: "\(done)/\(allTasks.count) 完成"
+                progressText: "\(counts.done)/\(counts.total) 完成", scale: scale
             ) {
                 Button("分支颜色…") {
                     DispatchQueue.main.async { coloringModule = module }
@@ -764,10 +652,10 @@ struct SpacePage: View {
             .popover(isPresented: branchColorPresented(module), arrowEdge: .trailing) { branchColorPicker(module) }
 
             ForEach(tasks) { task in
-                taskCard(task)
+                taskCard(task, scale: scale)
             }
 
-            addTaskRow(spaceID: space.id, moduleID: module.id)
+            addTaskRow(spaceID: space.id, moduleID: module.id, scale: scale)
         }
         .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
@@ -788,26 +676,26 @@ struct SpacePage: View {
     }
 
     /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
-    private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
+    private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask], counts: (total: Int, done: Int), scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        let columnWidth = canvasValue(240)
         let color = SeqraTheme.textSecondary
-        let allTasks = store.executionTasks(inSpace: space.id).filter { $0.spaceModuleID == nil }
-        let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: nil)
         return VStack(alignment: .leading, spacing: canvasValue(SeqraTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: "未",
                 name: "未分配分支",
-                progressText: "\(done)/\(allTasks.count) 完成"
+                progressText: "\(counts.done)/\(counts.total) 完成", scale: scale
             ) {
                 EmptyView()
             }
 
             ForEach(tasks) { task in
-                taskCard(task)
+                taskCard(task, scale: scale)
             }
 
-            addTaskRow(spaceID: space.id, moduleID: nil)
+            addTaskRow(spaceID: space.id, moduleID: nil, scale: scale)
         }
         .padding(canvasValue(SeqraTheme.spacing8))
         .frame(width: columnWidth, alignment: .top)
@@ -833,9 +721,11 @@ struct SpacePage: View {
         indexText: String,
         name: String,
         progressText: String,
+        scale: CGFloat,
         @ViewBuilder menuContent: () -> MenuContent
     ) -> some View {
-        VStack(alignment: .leading, spacing: canvasValue(4)) {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        return VStack(alignment: .leading, spacing: canvasValue(4)) {
             HStack(spacing: canvasValue(6)) {
                 Text(indexText)
                     .font(.system(size: canvasValue(12), weight: .bold))
@@ -879,16 +769,19 @@ struct SpacePage: View {
         color: Color,
         indexText: String,
         name: String,
-        progressText: String
+        progressText: String,
+        scale: CGFloat
     ) -> some View {
-        columnHeaderCard(color: color, indexText: indexText, name: name, progressText: progressText) {
+        columnHeaderCard(color: color, indexText: indexText, name: name, progressText: progressText, scale: scale) {
             EmptyView()
         }
     }
 
     /// "+ 添加分支" 虚框列。
-    private func addBranchColumn(space: ProjectRecord) -> some View {
-        Button {
+    private func addBranchColumn(space: ProjectRecord, scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        let columnWidth = canvasValue(240)
+        return Button {
             branchNameDraft = ""
             addingBranchSpaceID = space.id
         } label: {
@@ -912,7 +805,8 @@ struct SpacePage: View {
 
     // MARK: - 任务小卡（画布）
 
-    private func taskCard(_ task: PlannerTask) -> some View {
+    private func taskCard(_ task: PlannerTask, scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
         let isDone = task.status == .done
         let isSelected = appState.selectedTask?.id == task.id
         return Button {
@@ -970,8 +864,9 @@ struct SpacePage: View {
 
     // MARK: - 列底 "+ 添加任务"（v2-2：点击弹出二选一 sheet）
 
-    private func addTaskRow(spaceID: UUID, moduleID: UUID?) -> some View {
-        Button {
+    private func addTaskRow(spaceID: UUID, moduleID: UUID?, scale: CGFloat) -> some View {
+        let canvasValue: (CGFloat) -> CGFloat = { $0 * scale }
+        return Button {
             addTaskTarget = BranchAddTaskTarget(spaceID: spaceID, moduleID: moduleID)
         } label: {
             Text("＋ 添加任务")
@@ -1690,6 +1585,111 @@ private struct CanvasViewportState: Equatable {
     var documentSize: CGSize = .zero
     var viewportSize: CGSize = .zero
     var documentIsFlipped = true
+}
+
+/// Data is prepared by SpacePage only when its inputs change; camera state never owns it.
+@MainActor
+private struct CanvasSnapshot {
+    let metrics: CanvasMetrics
+    let modules: [SpaceModuleRecord]
+    let tasksByModule: [UUID: [PlannerTask]]
+    let countsByModule: [UUID: (total: Int, done: Int)]
+    let unassigned: [PlannerTask]
+    let unassignedCounts: (total: Int, done: Int)
+    let stats: (total: Int, active: Int, done: Int)
+}
+
+@MainActor
+private final class SpaceCanvasScale: ObservableObject {
+    @Published var scale: CGFloat = 1
+}
+
+/// Scale still relays out text at native resolution. Panning only moves the stored content view.
+@MainActor
+private struct SpaceCanvasCamera<Header: View, Content: View>: View {
+    @ObservedObject var camera: SpaceCanvasScale
+    let spaceID: UUID
+    let metrics: CanvasMetrics
+    let isInputEnabled: Bool
+    @ViewBuilder let header: (Binding<CGFloat>, @escaping () -> Void) -> Header
+    @ViewBuilder let content: (CGFloat) -> Content
+    @State private var centerRequest = 0
+
+    var body: some View {
+        VStack(spacing: 0) {
+            header($camera.scale, { centerRequest += 1 })
+            SpaceCanvasViewport(spaceID: spaceID, metrics: metrics, isInputEnabled: isInputEnabled,
+                scale: $camera.scale, centerRequest: centerRequest, content: content(camera.scale))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .onAppear {
+            #if DEBUG
+            if let argument = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("--seqra-space-zoom=") }),
+               let percent = Double(argument.replacingOccurrences(of: "--seqra-space-zoom=", with: "")) {
+                camera.scale = min(1.6, max(0.5, percent / 100))
+            }
+            #endif
+        }
+    }
+}
+
+@MainActor
+private struct SpaceCanvasViewport<Content: View>: View {
+    let spaceID: UUID
+    let metrics: CanvasMetrics
+    let isInputEnabled: Bool
+    @Binding var scale: CGFloat
+    let centerRequest: Int
+    let content: Content
+    @State private var offset = CGSize.zero
+    @State private var scaleAtGestureStart: CGFloat = 1
+    @State private var isMagnifying = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .topLeading) {
+                content.offset(offset)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+            .clipped()
+            .contentShape(Rectangle())
+            .simultaneousGesture(MagnifyGesture()
+                .onChanged { value in
+                    if !isMagnifying { scaleAtGestureStart = scale; isMagnifying = true }
+                    scale = min(1.6, max(0.5, scaleAtGestureStart * value.magnification))
+                }
+                .onEnded { _ in scaleAtGestureStart = scale; isMagnifying = false })
+            .background(CanvasInputMonitor(isEnabled: isInputEnabled,
+                onPan: { delta in offset.width += delta.width; offset.height += delta.height },
+                onZoomIn: { scale = min(1.6, scale + 0.1) },
+                onZoomOut: { scale = max(0.5, scale - 0.1) }, onResetZoom: { scale = 1 })
+                .frame(maxWidth: .infinity, maxHeight: .infinity))
+            .onAppear { center(in: proxy.size) }
+            .onChange(of: spaceID) {
+                var transaction = Transaction(); transaction.animation = nil
+                withTransaction(transaction) { center(in: proxy.size) }
+            }
+            .onChange(of: centerRequest) { center(in: proxy.size) }
+            .overlay(alignment: .bottomTrailing) {
+                CanvasOverviewMap(branchCount: metrics.branchCount, contentSize: metrics.contentSize,
+                    viewportSize: proxy.size, canvasOffset: offset, canvasScale: scale,
+                    onNavigate: { point in
+                        offset = CGSize(width: proxy.size.width / 2 - point.x * scale,
+                            height: proxy.size.height / 2 - point.y * scale)
+                    })
+                    .padding(SeqraTheme.spacing16)
+                    .zIndex(1)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+    }
+
+    private func center(in viewportSize: CGSize) {
+        offset = CGSize(width: (viewportSize.width - metrics.contentSize.width * scale) / 2,
+            height: (viewportSize.height - metrics.contentSize.height * scale) / 2)
+    }
 }
 
 /// 仅呈现结构关系的缩略图：避免重复绘制文字和任务内容，让它在密集项目中仍保持低干扰。
