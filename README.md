@@ -6,7 +6,9 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 ## 最新版本
 
-当前版本：`2.8.0`。macOS 构建号 `284`，iOS 构建号 `283`。
+当前 macOS 版本：`2.8.1 (285)`，已合入本地主线。iOS 保持 `2.8.0 (283)`。
+
+- macOS 2.8.1：日期文字回到今天、日历图标选日；详情操作重点调整、备注原位编辑、同一卡片展开编辑任务；画布可隐藏已完成任务。
 
 - 双端采用一致的米纸、陶橙与毛玻璃视觉语言；macOS 使用两栏工作区和居中翻转详情卡，移除右侧上下文栏。
 - iOS 连接管理集中提供“获取 Mac 更新”“同步到 Mac”、按状态出现的冲突入口、配对与高级同步选项。
@@ -15,9 +17,9 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 - 保留空间、分支、自然周期、任务、今日重点、回收站与本地备份能力。
 - Debug 使用独立数据目录 `~/Library/Application Support/Seqra-Debug`；Release 使用 `~/Library/Application Support/Seqra`。
 
-本地安装包目录为 `安装包/`；本次版本元数据整理不重新构建安装包。
+本地安装包目录为 `安装包/`；macOS 最新安装包为 `序格-2.8.1-arm64.dmg`，解包应用为 `Seqra-2.8.1/序格.app`。
 
-iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 最新构建验收见 [翻转与同步服务验证](./docs/verification/Seqra-2.8.0-Flip-Sync-Fixes/README.md)。
+iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 最新构建验收见 [2.8.1 交互验证](./docs/verification/Seqra-2.8.1-Mac-Interactions/README.md)。
 
 ## 设计与历史资料
 

@@ -101,7 +101,7 @@ final class AppState: ObservableObject {
 
     @Published var route: SeqraRoute = .today
     @Published var selectedTask: PlannerTask?
-    /// 全局任务编辑请求，由工作区外壳统一呈现编辑弹窗，避免页面各自持有 sheet 状态。
+    /// 全局任务编辑请求，在详情卡的同一容器中展开。
     @Published var editingTask: PlannerTask?
     /// 数据页双击任务后，任务页需要定位到的展示分组。
     @Published var taskPageFocus: TaskDisplayStatus?
@@ -177,6 +177,7 @@ final class AppState: ObservableObject {
     }
 
     func selectTask(_ task: PlannerTask) {
+        if editingTask?.id != task.id { editingTask = nil }
         selectedTask = task
     }
 
@@ -193,6 +194,7 @@ final class AppState: ObservableObject {
     }
 
     func clearTaskSelection() {
+        editingTask = nil
         selectedTask = nil
     }
 

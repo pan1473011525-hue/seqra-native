@@ -24,6 +24,7 @@ struct SpacePage: View {
     }
 
     @SceneStorage("SpacePage.viewMode") private var viewModeRaw = SpacePageViewMode.canvas.rawValue
+    @AppStorage("SpacePage.canvasShowsCompleted") private var canvasShowsCompleted = true
 
     private var viewMode: SpacePageViewMode {
         SpacePageViewMode(rawValue: viewModeRaw) ?? .canvas
@@ -222,7 +223,7 @@ struct SpacePage: View {
     /// all unfinished work remains visible first, with completed tasks grouped
     /// below it. Existing order keeps each group stable between refreshes.
     private func presentationSorted(_ tasks: [PlannerTask]) -> [PlannerTask] {
-        tasks.sorted { lhs, rhs in
+        tasks.filter { viewMode != .canvas || canvasShowsCompleted || $0.status != .done }.sorted { lhs, rhs in
             let lhsGroup = lhs.status == .done ? 1 : 0
             let rhsGroup = rhs.status == .done ? 1 : 0
             if lhsGroup != rhsGroup { return lhsGroup < rhsGroup }
@@ -401,6 +402,12 @@ struct SpacePage: View {
             Spacer()
 
             if viewMode == .canvas {
+                Toggle("显示已完成", isOn: $canvasShowsCompleted)
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .font(.system(size: 11))
+                    .fixedSize()
+                    .help("仅切换画布中的已完成任务；空间统计保留全部任务")
                 canvasZoomControls
             }
 
@@ -731,14 +738,15 @@ struct SpacePage: View {
     private func branchColumn(space: ProjectRecord, module: SpaceModuleRecord, index: Int) -> some View {
         let color = branchColor(module, index: index)
         let tasks = tasksFor(module)
-        let done = tasks.filter { $0.status == .done }.count
+        let allTasks = store.executionTasks(inModule: module.id)
+        let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: module.id)
         return VStack(alignment: .leading, spacing: canvasValue(CanvasTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: String(format: "%02d", index + 1),
                 name: module.name,
-                progressText: "\(done)/\(tasks.count) 完成"
+                progressText: "\(done)/\(allTasks.count) 完成"
             ) {
                 Button("分支颜色…") {
                     DispatchQueue.main.async { coloringModule = module }
@@ -779,14 +787,15 @@ struct SpacePage: View {
     /// "未分配分支" 列：spaceID 匹配但 spaceModuleID == nil 的任务（灰色系）。
     private func unassignedColumn(space: ProjectRecord, tasks: [PlannerTask]) -> some View {
         let color = CanvasTheme.textSecondary
-        let done = tasks.filter { $0.status == .done }.count
+        let allTasks = store.executionTasks(inSpace: space.id).filter { $0.spaceModuleID == nil }
+        let done = allTasks.filter { $0.status == .done }.count
         let isDropTarget = canvasDropTargetKey == canvasDropKey(moduleID: nil)
         return VStack(alignment: .leading, spacing: canvasValue(CanvasTheme.spacing8)) {
             columnHeaderCard(
                 color: color,
                 indexText: "未",
                 name: "未分配分支",
-                progressText: "\(done)/\(tasks.count) 完成"
+                progressText: "\(done)/\(allTasks.count) 完成"
             ) {
                 EmptyView()
             }

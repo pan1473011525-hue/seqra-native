@@ -18,9 +18,8 @@ import SwiftUI
 /// `SeqraMenuField` / `SeqraDateField` / `SeqraCalendarPopover`。
 struct TaskEditSheet: View {
     @EnvironmentObject private var store: PlannerStore
-    @Environment(\.dismiss) private var dismiss
-
     let task: PlannerTask
+    let onClose: () -> Void
 
     @State private var title: String
     @State private var note: String
@@ -33,8 +32,9 @@ struct TaskEditSheet: View {
     @State private var selectedSpaceID: UUID?
     @State private var selectedModuleID: UUID?
 
-    init(task: PlannerTask) {
+    init(task: PlannerTask, onClose: @escaping () -> Void) {
         self.task = task
+        self.onClose = onClose
         _title = State(initialValue: task.title)
         _note = State(initialValue: task.note)
         _status = State(initialValue: task.status)
@@ -82,7 +82,7 @@ struct TaskEditSheet: View {
             // Footer：取消 次按钮 + 保存 主按钮（同高 34，与框体同高），与内容区间距 16（v4）
             HStack(spacing: 8) {
                 Spacer()
-                Button("取消") { dismiss() }
+                Button("取消") { onClose() }
                     .buttonStyle(SecondaryButtonStyle(height: 34))
                 Button("保存修改") {
                     saveChanges()
@@ -94,9 +94,7 @@ struct TaskEditSheet: View {
             .padding(.horizontal, 28)
             .padding(.vertical, 16)
         }
-        .frame(minWidth: 680, idealWidth: 680, maxWidth: 680, minHeight: 620, idealHeight: 680, maxHeight: 720)
-        .background(SeqraTheme.panelBackground.opacity(0.88))
-        .modifier(GlassSheetSurface())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         // 截止 ≥ 开始：实时联动（保存时仍做最终钳制，双保险）
         .onChange(of: startDate) { _, newValue in
             if endDate < newValue { endDate = newValue }
@@ -288,7 +286,9 @@ struct TaskEditSheet: View {
         let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { return }
 
-        var updated = task
+        // The same detail surface can receive live subtask/sync updates while editing.
+        // Keep fields outside this form from the latest record.
+        guard var updated = store.tasks.first(where: { $0.id == task.id && !$0.isDeleted }) else { return }
         updated.title = trimmedTitle
         updated.note = note.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.status = status
@@ -302,7 +302,7 @@ struct TaskEditSheet: View {
         updated.spaceModuleID = selectedSpaceID == nil ? nil : selectedModuleID
         // cycleID 不在此读写（v2-1：周期纯按时间派生）。
 
-        if store.updateTask(updated) { dismiss() }
+        if store.updateTask(updated) { onClose() }
     }
 }
 
