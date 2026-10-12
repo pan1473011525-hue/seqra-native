@@ -244,11 +244,13 @@ final class SQLiteBackupService {
         }
     }
 
-    func pruneBackups(keepLatest count: Int = 14) throws {
+    func pruneBackups(keepLatest count: Int = 14, excluding protectedURLs: Set<URL> = []) throws {
         let allBackups = try listBackupFilesRaw()
         guard allBackups.count > count else { return }
 
-        for backup in allBackups.dropFirst(count) {
+        let protectedPaths = Set(protectedURLs.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
+        for backup in allBackups.dropFirst(max(0, count)) {
+            guard !protectedPaths.contains(backup.url.resolvingSymlinksInPath().standardizedFileURL.path) else { continue }
             try removeSQLiteFileSet(at: backup.url)
         }
     }
@@ -386,7 +388,7 @@ final class SQLiteBackupService {
 
     /// Creates a safety backup of the current main database before a restore operation.
     /// Does NOT restore or overwrite the main database — this only creates a backup.
-    func createPreRestoreBackup() throws -> BackupResult {
+    func createPreRestoreBackup(excluding protectedURLs: Set<URL> = []) throws -> BackupResult {
         guard fileManager.fileExists(atPath: database.databaseURL.path) else {
             return BackupResult(
                 status: .skippedDatabaseMissing,
@@ -398,7 +400,7 @@ final class SQLiteBackupService {
         do {
             try ensureBackupDirectory()
             let backupURL = try createBackup(prefix: Self.beforeRestorePrefix)
-            try pruneBackups(keepLatest: 14)
+            try pruneBackups(keepLatest: 14, excluding: protectedURLs.union([backupURL]))
             return BackupResult(
                 status: .created,
                 backupURL: backupURL,
@@ -415,18 +417,21 @@ final class SQLiteBackupService {
 
     // MARK: - Restore
 
+    /// Currently has no UI entry point. Restore is deliberately kept internal
+    /// until the application can reload every store and coordinate the sync service.
     /// Restores the main SQLite database from a validated backup.
     ///
     /// Strict 6-step flow:
     /// 1. Validate the target backup (read-only, immutable).
     /// 2. Create a pre-restore safety backup of the current main database.
     /// 3. Close the current SQLite connection.
-    /// 4. Replace the main database file with the validated backup, cleaning old WAL/SHM.
+    /// 4. Copy the validated snapshot through SQLite's atomic backup transaction.
+    ///    Never unlink the main file, WAL or SHM while other connections exist.
     /// 5. Reopen the SQLite database.
     /// 6. Validate the restored database (integrity_check, required tables, row counts).
     ///
     /// If any step fails, the method stops and returns a descriptive RestoreResult.
-    /// The backups directory is never modified by this operation.
+    /// Retention may prune older files but always excludes the selected restore source.
     func restoreFromBackup(at backupURL: URL) -> RestoreResult {
         // Step 1: Validate target backup
         let validation = validateBackup(at: backupURL)
@@ -437,7 +442,7 @@ final class SQLiteBackupService {
         // Step 2: Create pre-restore safety backup
         let preRestoreResult: BackupResult
         do {
-            preRestoreResult = try createPreRestoreBackup()
+            preRestoreResult = try createPreRestoreBackup(excluding: [backupURL])
         } catch {
             return .preRestoreBackupFailed(detail: error.localizedDescription)
         }
@@ -452,12 +457,18 @@ final class SQLiteBackupService {
             return .closeFailed(detail: error.localizedDescription)
         }
 
-        // Step 4: Replace main database file
+        // Step 4: Restore main database pages atomically in place
         let mainDBURL = database.databaseURL
         do {
             try replaceMainDatabase(with: backupURL, mainDBURL: mainDBURL)
         } catch {
-            return .replaceFailed(detail: error.localizedDescription, preRestoreBackupURL: preRestoreURL)
+            let failure = error.localizedDescription
+            // SQLite rolled back an incomplete copy. Keep the injected
+            // repository usable against the unchanged main database as well.
+            do { try database.open() } catch {
+                return .reopenFailed(detail: "恢复未完成：\(failure)；重新打开失败：\(error.localizedDescription)", preRestoreBackupURL: preRestoreURL)
+            }
+            return .replaceFailed(detail: failure, preRestoreBackupURL: preRestoreURL)
         }
 
         // Step 5: Reopen SQLite
@@ -490,50 +501,39 @@ final class SQLiteBackupService {
         return .restored(from: backupURL, preRestoreBackupURL: preRestoreURL, taskCount: taskCount, moduleCount: moduleCount)
     }
 
-    /// Replaces the main database file with the backup file.
-    /// Replaces the main database file with the backup file using a safe move-then-copy strategy:
-    /// 1. Remove old WAL/SHM files.
-    /// 2. Move current main DB to a timestamped temporary file.
-    /// 3. Copy the validated backup to the main DB location.
-    /// 4. If copy succeeds, delete the temporary file.
-    /// 5. If copy fails, move the temporary file back to the main DB location.
+    /// SQLite holds the destination write transaction until backup_finish. An
+    /// interrupted copy rolls back via the SQLite journal on the next open; the
+    /// main pathname is never absent. Other app/Node connections retain the same
+    /// inode and observe restored pages in their next read transaction. This is
+    /// not a UI workflow: before exposing it, pause business writes/sync for the
+    /// entire safety-backup/restore interval and reload in-memory stores.
     private func replaceMainDatabase(with backupURL: URL, mainDBURL: URL) throws {
-        let walURL = URL(fileURLWithPath: mainDBURL.path + "-wal")
-        let shmURL = URL(fileURLWithPath: mainDBURL.path + "-shm")
-
-        for url in [walURL, shmURL] {
-            if fileManager.fileExists(atPath: url.path) {
-                try fileManager.removeItem(at: url)
-            }
+        var source: OpaquePointer?
+        let uri = backupURL.absoluteString + "?mode=ro&immutable=1"
+        let sourceCode = sqlite3_open_v2(uri, &source, SQLITE_OPEN_READONLY | SQLITE_OPEN_URI | SQLITE_OPEN_PRIVATECACHE, nil)
+        guard sourceCode == SQLITE_OK, let source else {
+            if let source { sqlite3_close(source) }
+            throw SQLiteBackupError.sourceUnavailable
         }
-
-        let tempURL = URL(fileURLWithPath: mainDBURL.path + ".replacing-backup-\(timestampFormatter.string(from: Date()))")
-
-        var movedTemp = false
-        if fileManager.fileExists(atPath: mainDBURL.path) {
-            try fileManager.moveItem(at: mainDBURL, to: tempURL)
-            movedTemp = true
+        defer { sqlite3_close(source) }
+        var destination: OpaquePointer?
+        let destinationCode = sqlite3_open_v2(mainDBURL.path, &destination, SQLITE_OPEN_READWRITE | SQLITE_OPEN_PRIVATECACHE, nil)
+        guard destinationCode == SQLITE_OK, let destination else {
+            let message = destination.map { lastErrorMessage(from: $0) } ?? "主数据库不可用"
+            if let destination { sqlite3_close(destination) }
+            throw SQLiteBackupError.destinationOpenFailed(message)
         }
-
-        do {
-            try fileManager.copyItem(at: backupURL, to: mainDBURL)
-            if movedTemp {
-                try? fileManager.removeItem(at: tempURL)
-            }
-        } catch {
-            if movedTemp {
-                do {
-                    try fileManager.moveItem(at: tempURL, to: mainDBURL)
-                } catch let rollbackErr {
-                    throw SQLiteBackupError.replaceRollbackFailed(
-                        copyError: error.localizedDescription,
-                        tempURL: tempURL,
-                        targetURL: mainDBURL,
-                        rollbackError: rollbackErr.localizedDescription
-                    )
-                }
-            }
-            throw error
+        defer { sqlite3_close(destination) }
+        sqlite3_busy_timeout(destination, 5_000)
+        guard let backup = sqlite3_backup_init(destination, "main", source, "main") else {
+            throw SQLiteBackupError.backupFailed(lastErrorMessage(from: destination))
+        }
+        let stepCode = sqlite3_backup_step(backup, -1)
+        let finishCode = sqlite3_backup_finish(backup)
+        guard stepCode == SQLITE_DONE, finishCode == SQLITE_OK else {
+            let failureCode = stepCode == SQLITE_DONE ? finishCode : stepCode
+            let message = sqlite3_errstr(failureCode).map { String(cString: $0) } ?? "Unknown SQLite backup error"
+            throw SQLiteBackupError.backupFailed("\(message) (step=\(stepCode), finish=\(finishCode))")
         }
     }
 
@@ -553,18 +553,19 @@ final class SQLiteBackupService {
 
         let urls = try fileManager.contentsOfDirectory(
             at: backupDirectoryURL,
-            includingPropertiesForKeys: [.fileSizeKey, .contentModificationDateKey],
+            includingPropertiesForKeys: [.fileSizeKey],
             options: [.skipsHiddenFiles]
         )
 
-        return urls.compactMap { url in
+        return try urls.compactMap { url in
             let fileName = url.lastPathComponent
             guard fileName.hasSuffix(Self.fileExtension) else { return nil }
             guard let kind = Self.backupKind(from: fileName) else { return nil }
 
-            let resourceValues = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
-            let fileSize = Int64(resourceValues?.fileSize ?? 0)
-            let createdAt = resourceValues?.contentModificationDate
+            let resourceValues = try url.resourceValues(forKeys: [.fileSizeKey])
+            let fileSize = Int64(resourceValues.fileSize ?? 0)
+            // Copying/touching a backup must not make an old snapshot look newer.
+            let createdAt = backupDate(from: fileName)
 
             return BackupInfo(
                 url: url,
@@ -575,8 +576,21 @@ final class SQLiteBackupService {
             )
         }
         .sorted { lhs, rhs in
-            (lhs.createdAt ?? Date.distantPast) > (rhs.createdAt ?? Date.distantPast)
+            let leftDate = lhs.createdAt ?? Date.distantPast
+            let rightDate = rhs.createdAt ?? Date.distantPast
+            if leftDate != rightDate { return leftDate > rightDate }
+            let leftSequence = backupSequence(from: lhs.fileName)
+            let rightSequence = backupSequence(from: rhs.fileName)
+            if leftSequence != rightSequence { return leftSequence > rightSequence }
+            return lhs.fileName > rhs.fileName
         }
+    }
+
+    /// uniqueBackupURL appends -2, -3, ... for snapshots created in one second.
+    private func backupSequence(from fileName: String) -> Int {
+        guard let stamp = fileName.range(of: #"\d{8}-\d{6}"#, options: .regularExpression) else { return 1 }
+        let suffix = fileName[stamp.upperBound...].replacingOccurrences(of: Self.fileExtension, with: "")
+        return suffix.hasPrefix("-") ? (Int(suffix.dropFirst()) ?? 1) : 1
     }
 
     private static func backupKind(from fileName: String) -> BackupKind? {
@@ -686,6 +700,10 @@ final class SQLiteBackupService {
     private func backupDate(from fileName: String) -> Date? {
         guard fileName.hasSuffix(Self.fileExtension) else { return nil }
 
+        if fileName.hasPrefix(Self.beforeMigrationPrefix) {
+            return parseTimestamp(from: fileName, prefix: Self.beforeMigrationPrefix)
+        }
+
         if fileName.hasPrefix(Self.beforeRestorePrefix) {
             return parseTimestamp(from: fileName, prefix: Self.beforeRestorePrefix)
         }
@@ -761,7 +779,6 @@ private enum SQLiteBackupError: LocalizedError {
     case sourceUnavailable
     case destinationOpenFailed(String)
     case backupFailed(String)
-    case replaceRollbackFailed(copyError: String, tempURL: URL, targetURL: URL, rollbackError: String)
 
     var errorDescription: String? {
         switch self {
@@ -771,10 +788,6 @@ private enum SQLiteBackupError: LocalizedError {
             return "SQLite backup destination could not be opened: \(message)"
         case .backupFailed(let message):
             return "SQLite backup API failed: \(message)"
-        case .replaceRollbackFailed(let copyError, let tempURL, let targetURL, let rollbackError):
-            return "备份 copy 失败 (\(copyError))，且原主库恢复也失败 (\(rollbackError))。"
-                + " 临时文件: \(tempURL.path)，目标路径: \(targetURL.path)。"
-                + " 请手动检查临时文件并恢复到主库位置。"
         }
     }
 }
