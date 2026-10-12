@@ -369,11 +369,14 @@ enum CoreReliabilityTests {
         func mount() async throws -> NSHostingView<some View> {
             let host = NSHostingView(rootView: ScrollView {
                 InlineTaskNote(taskID: task.id).padding(16)
-            }.environmentObject(store).environmentObject(ThemeManager.shared).background(SeqraTheme.panelBackground))
+            }.seqraPlainScroll().environmentObject(store).environmentObject(ThemeManager.shared).background(SeqraTheme.panelBackground))
             window.contentView = host
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             try await Task.sleep(for: .milliseconds(180))
+            host.layoutSubtreeIfNeeded()
+            // The production app installs this through SeqraWindowConfigurator.
+            SeqraScrollAppearance.apply(to: window)
             return host
         }
         var host = try await mount()
@@ -411,6 +414,7 @@ enum CoreReliabilityTests {
             try await Task.sleep(for: .milliseconds(16))
         }
         try check(stableSamples >= 3, "note preview layout settles before measuring editing")
+        try check(noteScroll?.scrollerStyle == .overlay, "note fixture uses production overlay scroll style")
         let originalFrame = preview.frame
         let originalFont = preview.font
         let originalGlyphs = glyphPositions(preview)

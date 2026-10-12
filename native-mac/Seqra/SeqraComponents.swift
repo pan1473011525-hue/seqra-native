@@ -1107,6 +1107,7 @@ private final class SeqraScrollActivityController {
 
 /// 无轨道、细圆角的原生滚动滑块，纵向与横向共用同一绘制逻辑。
 final class SeqraLightScroller: NSScroller {
+    override class var isCompatibleWithOverlayScrollers: Bool { true }
     override var isOpaque: Bool { false }
     private(set) var isActivityVisible = false
 
@@ -1142,7 +1143,10 @@ final class SeqraLightScroller: NSScroller {
         return super.hitTest(point)
     }
 
-    override func draw(_ dirtyRect: NSRect) {
+    // AppKit requires parts-based drawing for custom overlay scrollers.
+    override func drawKnobSlot(in slotRect: NSRect, highlight flag: Bool) {}
+
+    override func drawKnob() {
         guard isActivityVisible else { return }
         let knob = rect(for: .knob)
         guard !knob.isEmpty else { return }
