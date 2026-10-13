@@ -2,16 +2,23 @@ import AppKit
 import SwiftUI
 
 /// Coordinates belong to the entire application content area, never to a column.
+@MainActor
+struct TaskSourceAnchor {
+    let bounds: Anchor<CGRect>
+    // Keep the original card's layout and appearance. Only the selected face is mounted.
+    let face: AnyView
+}
+
 struct TaskSourceAnchors: PreferenceKey {
-    static let defaultValue: [UUID: Anchor<CGRect>] = [:]
-    static func reduce(value: inout [UUID: Anchor<CGRect>], nextValue: () -> [UUID: Anchor<CGRect>]) {
+    static let defaultValue: [UUID: TaskSourceAnchor] = [:]
+    static func reduce(value: inout [UUID: TaskSourceAnchor], nextValue: () -> [UUID: TaskSourceAnchor]) {
         value.merge(nextValue(), uniquingKeysWith: { _, next in next })
     }
 }
 
 extension View {
-    func taskPresentationSource(_ id: UUID) -> some View {
-        anchorPreference(key: TaskSourceAnchors.self, value: .bounds) { [id: $0] }
+    @MainActor func taskPresentationSource(_ id: UUID) -> some View {
+        anchorPreference(key: TaskSourceAnchors.self, value: .bounds) { [id: TaskSourceAnchor(bounds: $0, face: AnyView(self))] }
     }
     func glassSurface(radius: CGFloat = 24) -> some View {
         background {
@@ -135,6 +142,7 @@ struct GlassTaskPresentation: ViewModifier {
     @EnvironmentObject private var store: PlannerStore
     @State private var presented: PlannerTask?
     @State private var source = CGRect.zero
+    @State private var sourceFace: AnyView?
     @State private var expanded = false
     @State private var turn: Double = 0
     @State private var closing = false
@@ -160,10 +168,24 @@ struct GlassTaskPresentation: ViewModifier {
                     let width = min(720, proxy.size.width - 48)
                     let isEditing = appState.editingTask?.id == presented.id
                     let height = min(isEditing ? 680 : 400, proxy.size.height - 48)
+                    let cardWidth = expanded || SeqraMotion.isReduced ? width : source.width
+                    let cardHeight = expanded || SeqraMotion.isReduced ? height : source.height
+                    let sourceSize = source.size
                     let live = store.tasks.first { $0.id == presented.id } ?? presented
                     ZStack {
                         if !SeqraMotion.isReduced {
-                            GlassFocusCard(task: live, onSelect: {}, onToggle: {})
+                            Group {
+                                if let sourceFace { sourceFace }
+                                else { GlassFocusCard(task: live, onSelect: {}, onToggle: {}) }
+                            }
+                                // The anchor includes ancestor transforms; a fixed-height source may still lay out at its local size.
+                                .visualEffect { face, geometry in
+                                    face.scaleEffect(x: sourceSize.width / max(1, geometry.size.width),
+                                                     y: sourceSize.height / max(1, geometry.size.height))
+                                }
+                                .frame(width: source.width, height: source.height)
+                                .scaleEffect(x: cardWidth / source.width, y: cardHeight / source.height)
+                                .disabled(true)
                                 .allowsHitTesting(false)
                                 .modifier(CardFace(angle: turn, front: true))
                                 .accessibilityHidden(true)
@@ -183,11 +205,13 @@ struct GlassTaskPresentation: ViewModifier {
                         }
                             .glassSurface()
                             .shadow(color: Color.black.opacity(0.18), radius: 28, y: 18)
+                            // Lay out detail once at its readable size; animate the surface, not every text row.
+                            .frame(width: width, height: height)
+                            .scaleEffect(x: cardWidth / width, y: cardHeight / height)
                             .modifier(CardFace(angle: SeqraMotion.isReduced ? 180 : turn, front: false))
                             .allowsHitTesting(expanded && !closing)
                     }
-                    .frame(width: expanded || SeqraMotion.isReduced ? width : max(180, source.width),
-                           height: expanded || SeqraMotion.isReduced ? height : max(120, source.height))
+                    .frame(width: cardWidth, height: cardHeight)
                     .background(CardFocusRestoration())
                     .position(x: expanded || SeqraMotion.isReduced ? proxy.size.width / 2 : source.midX,
                               y: expanded || SeqraMotion.isReduced ? proxy.size.height / 2 : source.midY)
@@ -216,18 +240,29 @@ struct GlassTaskPresentation: ViewModifier {
                         if let id, let task = store.tasks.first(where: { $0.id == id }) {
                             closing = false
                             presented = task
-                            source = anchors[id].map { proxy[$0] } ?? CGRect(x: proxy.size.width / 2 - 240, y: proxy.size.height / 2 - 108, width: 480, height: 216)
+                            let fallback = CGRect(x: proxy.size.width / 2 - 240, y: proxy.size.height / 2 - 108, width: 480, height: 216)
+                            source = anchors[id].map { proxy[$0.bounds] } ?? fallback
+                            sourceFace = anchors[id]?.face
+                            if !source.width.isFinite || !source.height.isFinite || source.width <= 0 || source.height <= 0 {
+                                source = fallback; sourceFace = nil
+                            }
                             expanded = false; turn = 0
                             DispatchQueue.main.async {
                                 withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .spring(duration: 0.42, bounce: 0.04)) {
                                     expanded = true; turn = 180
                                 }
                             }
-                        } else { close() }
+                        } else {
+                            if let presented, let face = anchors[presented.id]?.face { sourceFace = face }
+                            close()
+                        }
                     }
-            }
-            .onChange(of: store.tasks) { _, tasks in
-                if let presented, !tasks.contains(where: { $0.id == presented.id && !$0.isDeleted }) { close() }
+                    .onChange(of: store.tasks) { _, tasks in
+                        if let presented {
+                            if !tasks.contains(where: { $0.id == presented.id && !$0.isDeleted }) { close() }
+                            else if let face = anchors[presented.id]?.face { sourceFace = face }
+                        }
+                    }
             }
         }
     }
@@ -240,10 +275,10 @@ struct GlassTaskPresentation: ViewModifier {
         }
         closing = true
         NSApp.keyWindow?.makeFirstResponder(nil)
-        withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.28), completionCriteria: .logicallyComplete) {
+        withAnimation(SeqraMotion.isReduced ? .easeOut(duration: 0.12) : .easeInOut(duration: 0.28), completionCriteria: .removed) {
             expanded = false; turn = 0
         } completion: {
-            presented = nil; closing = false
+            presented = nil; sourceFace = nil; closing = false
             appState.clearTaskSelection()
         }
     }

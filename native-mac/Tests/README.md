@@ -43,6 +43,7 @@ Run these serially on a macOS graphical session. They compile temporary copies o
 
 - `npm run verify:mac-space-performance`: fixed 600-task scene; asserts camera isolation, virtualized mounting, layout invalidation and canvas/list geometry. Before/after timings and limitations are in `AuditContinuationReport.md`.
 - `npm run verify:mac-frame-capture`: native click/open/close and source/fallback geometry. Add `-- --baseline e93292c` to compare the previous production implementation with the same fixture.
+- `bash scripts/verify-mac-card-flip.sh`: real small canvas cards at 100%/50%, a 44-point task row, a large focus card and missing-source fallback. Add `--baseline 3222545` to reproduce the old geometry failures with the same fixture, or `--reduced` to check reduced motion. See `SmallCardFlipReport.md`; screenshots are taken only before/after animation so capture does not stall its main-thread samples.
 - `npm run verify:mac-summary-persistence`: actual SwiftUI lifecycle, native text focus, Escape, save-failure cancellation, successful quit, second-process reload.
 - `npm run verify:mac-ui-smoke`: requires the invoking terminal/Codex to have Accessibility and Screen Recording permission; only the unique audit app is controlled. Routes, six themes, screenshots and isolated native JSON file panels.
 

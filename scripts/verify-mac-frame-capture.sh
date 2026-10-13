@@ -50,9 +50,10 @@ if 'struct TaskSourceFrames: PreferenceKey' in s:
         '.onPreferenceChange(TaskSourceFrames.self) { frames = $0 }',
         '.onPreferenceChange(TaskSourceFrames.self) { GlassFrameAuditMetrics.publish($0.count); frames = $0 }')
 elif 'struct TaskSourceAnchors: PreferenceKey' in s:
+    projection = 'proxy[$0.bounds]' if 'proxy[$0.bounds]' in s else 'proxy[$0]'
     s = replace_once(s,
-        'anchors[id].map { proxy[$0] }',
-        'anchors[id].map { GlassFrameAuditMetrics.resolve(); return proxy[$0] }')
+        'anchors[id].map { ' + projection + ' }',
+        'anchors[id].map { GlassFrameAuditMetrics.resolve(); return ' + projection + ' }')
 else:
     raise SystemExit('Unrecognized source geometry implementation; update the runtime observer.')
 lines = s.splitlines(keepends=True)

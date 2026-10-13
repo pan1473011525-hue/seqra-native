@@ -182,5 +182,7 @@ if 'struct TaskSourceAnchors:' in (root/'native-mac/Seqra/GlassWorkspace.swift')
                     Color.clear.allowsHitTesting(false)
                 }
             })""",1)
+ if 'struct TaskSourceAnchor {' in (root/'native-mac/Seqra/GlassWorkspace.swift').read_text():
+  fixture=fixture.replace('anchors.mapValues { proxy[$0] }', 'anchors.mapValues { proxy[$0.bounds] }', 1)
 s+='\n'+fixture
 p.write_text(s)
