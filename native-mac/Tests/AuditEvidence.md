@@ -40,6 +40,24 @@ User-approved product-file archive is separate, at the parent archive directory:
 
 Durable evidence: `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence-p2`. 168 curated files / 16862407 bytes; every copy SHA256-matched its source. `SHA256MANIFEST.json` SHA256: `7b32a50461183de01b143ca1afd9da001613b68c94663cc9ddc742a3b5d8871d`. Includes fixed-fixture before/after logs, geometry frames, E8 real-process saves, original failing runs, lock-screen rejection, Core focus diagnostic and isolated UI screenshots. Excludes DerivedData, app binaries, real preference contents and the earlier file-panel AX dump containing unrelated Documents filenames.
 
-Current outcome/limitations and exact commands: `AuditContinuationReport.md`. Production fixes are committed separately; the Core/menu and genuine mouse/drag/AX checks must be rerun in an unlocked session. The archive is an immutable evidence snapshot, not a shipped app.
+Current outcome/limitations and exact commands: `AuditContinuationReport.md`. Production fixes are committed separately. This snapshot records the initial locked-session limitations; the unlocked Core/menu, mouse/drag and AX reruns are recorded in the new immutable archive below. The archive is an immutable evidence snapshot, not a shipped app.
 
 Supplement `final-entry/`: 4 files / 92638 bytes, manifest SHA256 `11f499ca6904f2a236b6fcc4e53631be98d5fe7cb27b40a73946db3d2b1ac56d`. Final integrated space entry passes; original manifest remains unchanged.
+
+
+## Unlocked native verification — 2026-10-13
+
+Durable evidence: `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence-unlocked-2026-10-13`. **110 files / 50034312 bytes**, each copy checked against its source SHA256. `SHA256MANIFEST.json` SHA256: `b51dad0ccc25e2c902bbd7b07d030a43a5a4689f79f18be0a1f746d94bb0f893`. The earlier archives and failed experiments remain unchanged.
+
+| Result | Archive relative path |
+| --- | --- |
+| Core and native Undo/Redo menu pass | `unlocked/core.log`, `core-lsoMX8/` |
+| Complete fresh UI entry pass: six routes/themes and native JSON export/cancel/import/error | `unlocked/ui-smoke-complete.log`, `ui-final-l3465b/` |
+| Visually inspected UI/theme/JSON screenshots | `ui-reviewed-OVirPM/` |
+| Complete fresh canvas performance + native input pass | `unlocked/canvas-input-complete.log`, `canvas-final-qdb5CB/` |
+| Actual offscreen source retention/drop and eager comparison | `canvas-diagnostics/`; exact original paths and outcomes in its `E4-native-input-evidence.md` |
+| End unchanged in eager/lazy: diagnostic failures retained | `canvas-diagnostics/`, both `list-end.png` and run logs |
+| Initial sandbox macro-plugin build failure, before successful approved rerun | `canvas-sandbox-build-failure-jRH8yn/build.log` |
+| Protected boundaries and metadata-only preference comparison | `unlocked/final-boundaries.log`, `unlocked/product-preferences-final-comparison.log` |
+
+No app binaries, DerivedData, source copies, database files, actual product preference contents or AX file listings were archived. PageDown/PageUp passed; bare End was observed not to scroll in either implementation, Home and keyboard reachability of the last row are unverified. Native synthesized events and screenshot inspection do not constitute human VoiceOver or iPhone testing. Release preference metadata changed while a pre-existing installed app process was running; attribution is unknown, and no guessed restore was performed. See `AuditContinuationReport.md` for the complete scope and limitations.

@@ -26,9 +26,9 @@ The first final core run failed the pre-existing note geometry assertion (`final
 
 [E2] 完成 | PlannerStore、SpacePage、CanvasLayoutRevisionTests | X `-only-testing:SeqraTests/CanvasLayoutRevisionTests` | 1,000任务、300次比较98.86925→0.018334ms；仅备注修改引发画布动画300→0；2 tests/0 failures | E2/tests-final.log；布局关键字段revision替代数组比较，数据索引原有重建中计算；未测整页滚动帧率。
 
-[E3] 部分 | SpacePage相机子视图及固定600任务原生fixture | verify-mac-space-performance.sh | 30次平移body/布局30→0，分支查询1080→0，卡片body18000→0 | 本轮完整指标、真实输入及限制见AuditContinuationReport.md；本行替代旧unhosted资源缺失时的未做状态，旧失败证据保留。
+[E3] 完成 | SpacePage相机子视图及固定600任务原生fixture | verify-mac-space-performance.sh | 30次平移body/布局30→0，分支查询1080→0，卡片body18000→0 | 本轮完整指标、真实输入及限制见AuditContinuationReport.md；本行替代旧unhosted资源缺失时的未做状态，旧失败证据保留。
 
-[E4] 部分 | SpacePage可视区裁剪、等尺寸slot、列表LazyVStack | verify-mac-space-performance.sh --virtualized | 600重卡→初始96/平移后113，首屏列表body1200→28；11阶段逐卡frame一致 | 冷启动473→707ms，失效测量有额外成本；详见AuditContinuationReport.md。
+[E4] 完成 | SpacePage可视区裁剪、等尺寸slot、列表LazyVStack | verify-mac-space-performance.sh --virtualized | 600重卡→初始96/平移后113，首屏列表body1200→28；11阶段逐卡frame一致 | 冷启动473→707ms，失效测量有额外成本；解锁后真实离屏拖放落库/保活、滑块显隐、PageDown/PageUp通过；End新旧均不响应，Home未验证。详见AuditContinuationReport.md。
 
 [E5] 完成 | GlassWorkspace anchor按需解析 | verify-mac-frame-capture.sh前后同fixture | CGRect读取3840→0、状态发布60→0；SEQRA_FRAME_CAPTURE_VERIFIED | preference归约仍3840，非FPS；前次无效实验保留，正式原生实验见AuditContinuationReport.md。
 
@@ -86,7 +86,7 @@ The first final core run failed the pre-existing note geometry assertion (`final
 
 ## Remaining manual/device checks
 
-`Tests/README.md`中的全部外观验收要求继续有效。自动化窗口测试不是人工VoiceOver或真实iPhone同步。本报告只在获得对应证据后把行改成通过；当前未验证包括：真实iPhone Space改名同步、真实Release共存、Space中键平移/缩放/小地图、Settings JSON面板与确认、全路由视觉和VoiceOver、主题截图对照、备份进程强杀恢复。
+`Tests/README.md`中的全部外观验收要求继续有效。自动化窗口测试不是人工VoiceOver或真实iPhone同步。本报告只在获得对应证据后把行改成通过；解锁后Space中键平移/缩放/小地图、普通及离屏拖放、Settings JSON原生面板/确认/错误均已通过；六路由/六主题可见区域截图已检查，详见AuditContinuationReport.md。仍未验证：真实iPhone Space改名同步、真实Release共存、完整VoiceOver/Tab焦点链、Home及键盘到列表末行、备份进程强杀恢复；截图不等于全状态视觉验收。
 
 
 ## Smoke status and repository boundary
