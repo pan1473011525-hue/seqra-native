@@ -31,6 +31,9 @@ enum SpaceCanvasPerformanceProbe {
     static var dragFeedbackURL: URL?
     static var frames: [UUID: CGRect] = [:] {
         didSet {
+            if let initialLayout {
+                initialLayout.observe(framesChanged: oldValue != frames)
+            }
             guard let id = observedDragSource, NSEvent.pressedMouseButtons & 1 != 0, let frame = frames[id],
                 let window = dragWindow, let host = dragHost, let feedback = dragFeedbackURL else { return }
             // Compare the actual rendered source with the camera's viewport and 160-point overscan.
@@ -71,6 +74,129 @@ enum SpaceCanvasPerformanceProbe {
     static var nativeMiddleCount = 0
     static var camera = ""
     static var connectors = ""
+    private static var initialLayout: InitialLayoutMeasurement?
+    static var isInitialLayoutRecording: Bool { initialLayout != nil }
+
+    static func beginInitialLayout(expectedSources: Int) {
+        initialLayout = InitialLayoutMeasurement(expectedSources: expectedSources)
+    }
+    static func recordInitialViewport(_ rect: CGRect) {
+        guard let initialLayout, rect.width > 0, rect.height > 0, initialLayout.viewport != rect else { return }
+        initialLayout.viewport = rect
+        initialLayout.observe(viewportChanged: true)
+    }
+    static func measurementCompleted(count: Int) {
+        guard let initialLayout, count == initialLayout.expectedSources else { return }
+        initialLayout.markFirst("measurement_complete")
+    }
+    static func measurementFreeze(count: Int) {
+        guard let initialLayout, count == initialLayout.expectedSources else { return }
+        initialLayout.hasFrozen = true
+        initialLayout.markFirst("measurement_freeze")
+        initialLayout.observe()
+    }
+    static func measurementReaderAppeared(_ id: UUID) {
+        guard let initialLayout else { return }
+        if initialLayout.marks["readers_detached"] != nil { initialLayout.readerReappearances += 1 }
+        initialLayout.seenReaders.insert(id)
+        initialLayout.activeReaders.insert(id)
+        initialLayout.observe()
+    }
+    static func measurementReaderDisappeared(_ id: UUID) {
+        guard let initialLayout else { return }
+        initialLayout.activeReaders.remove(id)
+        initialLayout.observe()
+    }
+    static func cardAppeared(_ id: UUID) {
+        if active { mounted.insert(id) }
+        initialLayout?.observe()
+    }
+    static func cardDisappeared(_ id: UUID) {
+        mounted.remove(id)
+        initialLayout?.observe()
+    }
+    @discardableResult
+    static func finishInitialLayout() -> Bool {
+        guard let initialLayout else { return false }
+        initialLayout.observe()
+        let geometry = initialLayout.freezeGeometryComparison()
+        let keys = ["first_sources", "last_geometry_change", "measurement_complete", "measurement_freeze", "freeze_sources", "readers_detached", "first_culled", "first_ready", "last_ready"]
+        let timings = keys.map { key in
+            "\(key)_ns=\(initialLayout.marks[key].map { String($0 - initialLayout.startedAt) } ?? "unavailable")"
+        }.joined(separator: " ")
+        print("SPACE_STARTUP t0=before_host sources=\(initialLayout.expectedSources) \(timings) observed_at_ns=\(DispatchTime.now().uptimeNanoseconds - initialLayout.startedAt) readers_seen=\(initialLayout.seenReaders.count) readers_active=\(initialLayout.activeReaders.count) reader_reappearances=\(initialLayout.readerReappearances) mounted=\(mounted.count) visible=\(initialLayout.visibleCount) freeze_frame_count=\(initialLayout.freezeFrames?.count ?? 0) freeze_frame_mismatches=\(geometry.mismatches) freeze_frame_max_drift=\(geometry.maxDrift) ready=\(initialLayout.isReady)")
+        let ready = initialLayout.isReady && geometry.mismatches == 0 && initialLayout.readerReappearances == 0
+        self.initialLayout = nil
+        return ready
+    }
+
+    /// Milestones come from actual preference/lifecycle callbacks, never the fixture's fixed sleeps.
+    /// `last_ready` is the last observed transition to a complete layout; `observed_at` includes settling.
+    @MainActor
+    private final class InitialLayoutMeasurement {
+        let expectedSources: Int
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+        var marks: [String: UInt64] = [:]
+        var viewport: CGRect?
+        var seenReaders: Set<UUID> = []
+        var activeReaders: Set<UUID> = []
+        var hasFrozen = false
+        var isReady = false
+        var visibleCount = 0
+        var readerReappearances = 0
+        var freezeFrames: [UUID: CGRect]?
+        private var completeFrames = false
+        private var expectedVisible: Set<UUID>?
+
+        init(expectedSources: Int) { self.expectedSources = expectedSources }
+        func markFirst(_ key: String) {
+            if marks[key] == nil { marks[key] = DispatchTime.now().uptimeNanoseconds }
+        }
+        func observe(framesChanged: Bool = false, viewportChanged: Bool = false) {
+            // Cache the geometry projection; 600 lifecycle callbacks must not each scan 600 frames.
+            if framesChanged || viewportChanged {
+                completeFrames = frames.count == expectedSources && frames.values.allSatisfy {
+                    $0.minX.isFinite && $0.minY.isFinite && $0.width.isFinite && $0.height.isFinite && $0.width > 0 && $0.height > 0
+                }
+                if completeFrames, let viewport {
+                    expectedVisible = Set(frames.filter { $0.value.intersects(viewport.insetBy(dx: -160, dy: -160)) }.keys)
+                    visibleCount = expectedVisible?.count ?? 0
+                } else { expectedVisible = nil }
+            }
+            if framesChanged { marks["last_geometry_change"] = DispatchTime.now().uptimeNanoseconds }
+            if completeFrames { markFirst("first_sources") }
+            if hasFrozen && completeFrames && freezeFrames == nil {
+                freezeFrames = frames
+                markFirst("freeze_sources")
+            }
+            let detached = hasFrozen && seenReaders.count == expectedSources && activeReaders.isEmpty
+            if detached { markFirst("readers_detached") }
+            guard completeFrames, let expectedVisible else { isReady = false; return }
+            let culled = mounted == expectedVisible
+            if culled { markFirst("first_culled") }
+            let ready = culled && detached
+            if ready {
+                markFirst("first_ready")
+                if !isReady || framesChanged { marks["last_ready"] = DispatchTime.now().uptimeNanoseconds }
+            }
+            isReady = ready
+        }
+        func freezeGeometryComparison() -> (mismatches: Int, maxDrift: CGFloat) {
+            guard let freezeFrames, freezeFrames.count == expectedSources, frames.count == expectedSources else {
+                return (expectedSources, .infinity)
+            }
+            var mismatches = 0
+            var maxDrift: CGFloat = 0
+            for (id, frozen) in freezeFrames {
+                guard let final = frames[id] else { mismatches += 1; continue }
+                let drift = max(max(abs(final.minX - frozen.minX), abs(final.minY - frozen.minY)),
+                    max(abs(final.width - frozen.width), abs(final.height - frozen.height)))
+                maxDrift = max(maxDrift, drift)
+                if drift >= 0.01 { mismatches += 1 }
+            }
+            return (mismatches, maxDrift)
+        }
+    }
     static func recordBody() { if active { bodies += 1 } }
     static func reset() { bodies = 0; metrics = 0; queries = 0; cards = 0; rowBuilds = 0; metricsNanos = 0; worldReads = 0 }
     static func counts(_ phase: String, nanos: UInt64 = 0) {
@@ -82,12 +208,12 @@ enum SpaceCanvasPerformanceProbe {
 struct SpaceCanvasPerformanceCardProbe: ViewModifier {
     let id: UUID
     func body(content: Content) -> some View {
-        content.onAppear { if SpaceCanvasPerformanceProbe.active { SpaceCanvasPerformanceProbe.mounted.insert(id) } }
+        content.onAppear { SpaceCanvasPerformanceProbe.cardAppeared(id) }
             .onDisappear {
                 if SpaceCanvasPerformanceProbe.observedDragSource == id && NSEvent.pressedMouseButtons & 1 != 0 {
                     SpaceCanvasPerformanceProbe.dragSourceUnmountedWhilePressed = true
                 }
-                SpaceCanvasPerformanceProbe.mounted.remove(id)
+                SpaceCanvasPerformanceProbe.cardDisappeared(id)
             }
     }
 }
@@ -108,10 +234,20 @@ enum SpaceCanvasPerformanceValidation {
         guard let bundleID = Bundle.main.bundleIdentifier, bundleID.hasPrefix("com.seqra.audit.") else {
             throw NSError(domain: "Performance fixture requires an isolated audit bundle ID", code: 1)
         }
+        // Repeated fresh processes reuse only this guarded audit bundle, never product preferences.
+        UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        UserDefaults.standard.set(true, forKey: "SpacePage.canvasShowsCompleted")
+        UserDefaults.standard.set("画布视图", forKey: "SpacePage.viewMode")
+        UserDefaults.standard.set("{}", forKey: BranchColorPreferences.key)
+        UserDefaults.standard.set(false, forKey: "seqra.settings.reduceMotion")
+        UserDefaults.standard.set(ThemeOption.seqraPurple.id, forKey: "theme.presetID")
+        ThemeManager.shared.applyTheme(.seqraPurple)
         let domain = bundleID + ".status"
         guard let defaults = UserDefaults(suiteName: domain) else { throw NSError(domain: "Cannot open fixture preferences", code: 1) }
+        defaults.removePersistentDomain(forName: domain)
         defer { defaults.removePersistentDomain(forName: domain); UserDefaults.standard.removePersistentDomain(forName: bundleID) }
         print("SPACE_ISOLATION bundle_id=\(bundleID) database=\(database.databaseURL.path)")
+        print("SPACE_INITIAL_STATE theme=\(ThemeManager.shared.presetID) mode=canvas completed=true branchColors=automatic appReduceMotion=false effectiveReduceMotion=\(SeqraMotion.isReduced)")
         let store = PlannerStore(repository: repository, writeFailureReporter: { message in print("WRITE_FAILURE \(message)") }, statusPreferences: defaults)
         func id(_ value: Int) throws -> UUID {
             guard let result = UUID(uuidString: String(format: "00000000-0000-4000-8000-%012d", value)) else {
@@ -138,6 +274,7 @@ enum SpaceCanvasPerformanceValidation {
         let state = AppState(); state.selectSpace(space.id)
         SpaceCanvasPerformanceProbe.active = true
         defer { SpaceCanvasPerformanceProbe.active = false; SpaceCanvasPerformanceProbe.pan = nil; SpaceCanvasPerformanceProbe.setMode = nil }
+        SpaceCanvasPerformanceProbe.beginInitialLayout(expectedSources: tasks.count)
         let host = NSHostingView(rootView: SpacePage().environmentObject(store).environmentObject(state)
             .coordinateSpace(name: "glass-window")
             .onPreferenceChange(TaskSourceFrames.self) { SpaceCanvasPerformanceProbe.frames = $0 })
@@ -153,12 +290,20 @@ enum SpaceCanvasPerformanceValidation {
         if ProcessInfo.processInfo.arguments.contains("--expect-virtualized-canvas") {
             try require(SpaceCanvasPerformanceProbe.lastMeasuredCount == 600, "all 600 current-generation layouts are cached before measuring views detach")
         }
+        let initialLayoutReady = SpaceCanvasPerformanceProbe.finishInitialLayout()
+        if ProcessInfo.processInfo.arguments.contains("--expect-virtualized-canvas") {
+            try require(initialLayoutReady, "initial viewport cards and detached measuring backgrounds match all 600 source frames without post-freeze drift or reader reappearance")
+        }
         guard let pan = SpaceCanvasPerformanceProbe.pan, let zoomIn = SpaceCanvasPerformanceProbe.zoomIn,
               let zoomOut = SpaceCanvasPerformanceProbe.zoomOut, let reset = SpaceCanvasPerformanceProbe.resetZoom else {
             throw NSError(domain: "Canvas input monitor missing", code: 1)
         }
         let initialFrames = SpaceCanvasPerformanceProbe.frames
         try dumpFrames("initial", root: root)
+        if ProcessInfo.processInfo.arguments.contains("--seqra-space-startup-only") {
+            print("SEQRA_SPACE_STARTUP_TESTS_PASSED")
+            return
+        }
         SpaceCanvasPerformanceProbe.reset()
         let panStart = DispatchTime.now().uptimeNanoseconds
         for _ in 0..<30 {

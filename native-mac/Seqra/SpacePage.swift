@@ -1794,10 +1794,15 @@ private final class CanvasVisibilityController {
         guard !observers.isEmpty, measured.isSuperset(of: observers.keys) else { return }
         let expectedGeneration = generation
         settleTask = Task { @MainActor [weak self] in
-            // Finish the existing 220 ms layout animation before detaching every measuring view.
-            do { try await Task.sleep(for: .milliseconds(260)) }
-            catch { return } // A newer layout or registration superseded this measurement pass.
-            guard let self, self.generation == expectedGeneration else { return }
+            if expectedGeneration == 0 {
+                // Initial layout has no value-change animation; finish this preference pass first.
+                await Task.yield()
+            } else {
+                // Subsequent layouts still finish the existing 220 ms animation before detaching.
+                do { try await Task.sleep(for: .milliseconds(260)) }
+                catch { return } // A newer layout or registration superseded this measurement pass.
+            }
+            guard !Task.isCancelled, let self, self.generation == expectedGeneration else { return }
             let measured = Set(self.geometry.filter { $0.value.generation == self.generation }.keys)
             guard measured.isSuperset(of: self.observers.keys) else { return }
             self.isMeasuring = false

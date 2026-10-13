@@ -61,3 +61,16 @@ Durable evidence: `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026
 | Protected boundaries and metadata-only preference comparison | `unlocked/final-boundaries.log`, `unlocked/product-preferences-final-comparison.log` |
 
 No app binaries, DerivedData, source copies, database files, actual product preference contents or AX file listings were archived. PageDown/PageUp passed; bare End was observed not to scroll in either implementation, Home and keyboard reachability of the last row are unverified. Native synthesized events and screenshot inspection do not constitute human VoiceOver or iPhone testing. Release preference metadata changed while a pre-existing installed app process was running; attribution is unknown, and no guessed restore was performed. See `AuditContinuationReport.md` for the complete scope and limitations.
+
+
+## E4 initial-layout settlement — 2026-10-13
+
+Durable evidence: `/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence-e4-startup-2026-10-13`. **96 files / 4776014 bytes**, each checked against its source SHA256. `SHA256MANIFEST.json` SHA256: `f555da361e89cbcfacf1a01ba3e223e545f0a26603103f86d5327c9ab6c49750`. New archive; prior snapshots unchanged.
+
+- `startup-before-TyuKns/`, `startup-after-yPkw1Y/`: same 600-task fixture, 5 fresh processes each, source/fixture/instrument hashes, logs and initial frames.
+- `cold-start/comparison.json`: all samples, medians and ranges; original timing 733.471→528.365ms, heavy mounted cards remain 96.
+- `full-before-al9T9t/`, `native-after-KY5hIT/`: complete behavior runs; all 11 geometry phases match exactly, native offscreen drag/drop and list input pass.
+- `controller-mutation/`: actual production controller source extraction; original passes, removal of cancellation guard produces the intended failing assertion.
+- `core-pYP4l9/`: Core/menu pass; `cold-start/boundaries.log` and preference metadata record protected paths and unchanged product preference files for this follow-up.
+
+Definitions, commands, honest limits and the per-item delivery row are in `E4StartupFollowup.md`. This improves settlement latency, not a measured reduction of the initial 600-card rendering work or a measured first-pixel/FPS improvement. Old 473/707ms samples are retained separately and not mixed into this fixed-theme comparison.

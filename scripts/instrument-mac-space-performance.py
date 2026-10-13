@@ -50,7 +50,14 @@ if 'CanvasVisibilityController' in s:
  assert s.count('proxy.frame(in: .named("space-canvas-world"))') == 1, "Expected one actual world-frame lookup"
  s=s.replace('proxy.frame(in: .named("space-canvas-world"))','SpaceCanvasPerformanceProbe.worldFrame(proxy)',1)
  s=s.replace('        isMeasuring = true', '        isMeasuring = true\n        SpaceCanvasPerformanceProbe.measurementsActive = true',1)
- s=s.replace('            self.isMeasuring = false','            SpaceCanvasPerformanceProbe.lastMeasuredCount = measured.count\n            SpaceCanvasPerformanceProbe.freezeEvents += 1\n            SpaceCanvasPerformanceProbe.measurementsActive = false\n            self.isMeasuring = false',1)
+ s=s.replace('        let expectedGeneration = generation', '        SpaceCanvasPerformanceProbe.measurementCompleted(count: measured.count)\n        let expectedGeneration = generation',1)
+ s=s.replace('            self.isMeasuring = false','            SpaceCanvasPerformanceProbe.lastMeasuredCount = measured.count\n            SpaceCanvasPerformanceProbe.freezeEvents += 1\n            SpaceCanvasPerformanceProbe.measurementsActive = false\n            SpaceCanvasPerformanceProbe.measurementFreeze(count: measured.count)\n            self.isMeasuring = false',1)
+ reader_end='''                            frame: SpaceCanvasPerformanceProbe.worldFrame(proxy), size: proxy.size)])
+                }'''
+ assert s.count(reader_end) == 1, "Expected one measuring background"
+ s=s.replace(reader_end,reader_end+'''
+                .onAppear { SpaceCanvasPerformanceProbe.measurementReaderAppeared(id) }
+                .onDisappear { SpaceCanvasPerformanceProbe.measurementReaderDisappeared(id) }''',1)
 # Snapshot the drawing inputs, not independently reconstructed expected coordinates.
 s=s.replace('''            let midY = size.height / 2
             for index''','''            let midY = size.height / 2
@@ -63,7 +70,9 @@ s=s.replace('''            let midY = size.height / 2
 if 'private struct SpaceCanvasViewport' in s:
  a=s.index('private struct SpaceCanvasViewport');b=s.index('        GeometryReader { proxy in\n',a)+len('        GeometryReader { proxy in\n')
  s=s[:b]+'''            #if DEBUG
-            let _ = { if SpaceCanvasPerformanceProbe.active { SpaceCanvasPerformanceProbe.camera = "offset=\\(offset),scale=\\(scale),viewport=\\(proxy.size),content=\\(metrics.contentSize)" } }()
+            let _ = { if SpaceCanvasPerformanceProbe.active { SpaceCanvasPerformanceProbe.camera = "offset=\\(offset),scale=\\(scale),viewport=\\(proxy.size),content=\\(metrics.contentSize)" }
+                if SpaceCanvasPerformanceProbe.isInitialLayoutRecording { SpaceCanvasPerformanceProbe.recordInitialViewport(proxy.frame(in: .named("glass-window"))) }
+            }()
             #endif
 '''+s[b:]
 else:
@@ -99,6 +108,47 @@ enum SpaceCanvasControllerValidation {
         controller.remove(second)
         try await Task.sleep(for: .milliseconds(300))
         try SpaceCanvasPerformanceValidation.require(firstGeneration == nil, "removing an unmeasured observer allows the complete remainder to freeze")
+        let interrupted = CanvasVisibilityController()
+        let item = UUID()
+        var currentGeneration: UInt64?
+        var detachCount = 0
+        interrupted.observe(item) { _, _, generation in
+            currentGeneration = generation
+            if generation == nil { detachCount += 1 }
+        }
+        guard let coldGeneration = currentGeneration else { throw NSError(domain: "Cold generation missing", code: 1) }
+        interrupted.update([item: geometry(coldGeneration)])
+        interrupted.update([item: CanvasItemGeometry(generation: coldGeneration,
+            frame: CGRect(x: 0, y: 0, width: 240, height: 80), size: CGSize(width: 240, height: 80))])
+        try await Task.sleep(for: .milliseconds(300))
+        try SpaceCanvasPerformanceValidation.require(detachCount == 1,
+            "superseded same-generation freeze tasks detach only once")
+        let registering = CanvasVisibilityController()
+        var registeringGeneration: UInt64?
+        registering.observe(first) { _, _, generation in registeringGeneration = generation }
+        guard let registeringInitial = registeringGeneration else { throw NSError(domain: "Registration generation missing", code: 1) }
+        registering.update([first: geometry(registeringInitial)])
+        registering.observe(second) { _, _, _ in }
+        try await Task.sleep(for: .milliseconds(300))
+        try SpaceCanvasPerformanceValidation.require(registeringGeneration == registeringInitial,
+            "late unmeasured observer cancels a pending initial freeze")
+        registering.update([second: geometry(registeringInitial)])
+        try await Task.sleep(for: .milliseconds(300))
+        try SpaceCanvasPerformanceValidation.require(registeringGeneration == nil,
+            "initial freeze waits for every registered observer")
+        interrupted.invalidate()
+        guard let animatedGeneration = currentGeneration else { throw NSError(domain: "Invalidated generation missing", code: 1) }
+        interrupted.update([item: geometry(coldGeneration)])
+        try await Task.sleep(for: .milliseconds(300))
+        try SpaceCanvasPerformanceValidation.require(currentGeneration == animatedGeneration,
+            "stale initial geometry cannot complete an invalidated layout")
+        interrupted.update([item: geometry(animatedGeneration)])
+        try await Task.sleep(for: .milliseconds(80))
+        try SpaceCanvasPerformanceValidation.require(currentGeneration == animatedGeneration,
+            "subsequent layout keeps measuring during its animation")
+        try await Task.sleep(for: .milliseconds(300))
+        try SpaceCanvasPerformanceValidation.require(currentGeneration == nil,
+            "subsequent layout detaches after the animation settlement window")
     }
 }
 #endif

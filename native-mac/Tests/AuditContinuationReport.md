@@ -125,3 +125,5 @@ UI断言覆盖：导出所有任务字段按既有JSON日精度格式相等；�
 新增验证提交：`7a6c4e5 test(mac): verify native canvas gestures and offscreen drag persistence`。解锁补验没有新增生产代码改动。最终边界复查仍为1067个交付文件size/mtime未变、126个归档文件SHA256匹配、其他平台及安装包路径diff为空、main保持c548e75、无新增生产try!/try?/fatalError、diff空白检查通过。这里的交付文件检查是size/mtime比较，不冒充全部文件的密码学内容校验。最终产品偏好元数据对照与前文一致：Debug未变，Release变化来源不能确定。
 
 解锁补验持久证据：`/Users/monarch/Documents/Seqra-项目归档/native-audit-2026-10-12/verification-evidence-unlocked-2026-10-13`，110文件 / 50034312字节，每份源与归档SHA256一致；`SHA256MANIFEST.json`的SHA256为`b51dad0ccc25e2c902bbd7b07d030a43a5a4689f79f18be0a1f746d94bb0f893`。新建独立归档，未覆盖旧证据。包含Core/menu、最终UI与canvas完整输出、人工检查截图、新旧End诊断及失败实验，排除构建缓存、应用二进制、SQLite、真实偏好内容和早期AX文件名列表。
+
+E4首次布局后续优化：见[E4StartupFollowup.md](E4StartupFollowup.md)。新的同主题5+5样本原口径733.471→528.365ms，96张首屏重卡收益保持；本报告473/707ms保留为历史样本，不混入新组。
