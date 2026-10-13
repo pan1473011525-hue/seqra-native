@@ -27,11 +27,26 @@ enum NativeUISmoke {
         throw NSError(domain: "Timed out waiting for AX helper", code: 1)
     }
     static func press(_ name: String) async throws { print(try await ax("press", name).trimmingCharacters(in: .newlines)) }
+    static func pressSheet(_ name: String) async throws { print(try await ax("press-sheet", name).trimmingCharacters(in: .newlines)) }
     static func snapshot(_ name: String, window: NSWindow, directory: URL) async throws {
         try await ax("snapshot").write(to: directory.appendingPathComponent(name + "-ax.txt"), atomically: true, encoding: .utf8)
         print(try await ax("screenshot", name))
         try check(FileManager.default.fileExists(atPath: directory.appendingPathComponent(name + ".png").path), "screenshot " + name)
     }
+    /// Configure the temporary panel before runModal. On macOS a collapsed
+    /// panel can retain its old URL when directoryURL is changed after display.
+    /// The real AX selection/confirmation and exact URL guard still run below.
+    static func prepare(panel: NSSavePanel) {
+        guard let work = ProcessInfo.processInfo.environment["SEQRA_SMOKE_OUTPUT"], work.hasPrefix("/tmp/seqra-ui-smoke."),
+              Bundle.main.bundleIdentifier?.hasPrefix("com.seqra.audit.ui.") == true else {
+            print("SEQRA_NATIVE_UI_SMOKE_FAILED refused nonisolated panel preparation")
+            exit(1)
+        }
+        panel.directoryURL = URL(fileURLWithPath: work).appendingPathComponent("json-panel", isDirectory: true)
+        panel.nameFieldStringValue = "Seqra-tasks.json"
+        panel.prompt = panel is NSOpenPanel ? "导入隔离测试文件" : "导出隔离测试文件"
+    }
+
     static func filePanel(importing: Bool, directory: URL) async throws {
         guard let work = ProcessInfo.processInfo.environment["SEQRA_SMOKE_OUTPUT"], work.hasPrefix("/tmp/seqra-ui-smoke."),
               Bundle.main.bundleIdentifier?.hasPrefix("com.seqra.audit.ui.") == true else {
@@ -66,11 +81,6 @@ enum NativeUISmoke {
                     if driver.panel == nil {
                         guard let panel = NSApp.modalWindow as? NSSavePanel else { return }
                         driver.panel = panel
-                        panel.directoryURL = isolatedDirectory
-                        panel.nameFieldStringValue = "Seqra-tasks.json"
-                        // A unique test-only button title keeps the AX prefix
-                        // matcher away from Settings' "打开备份目录" button.
-                        panel.prompt = importing ? "导入隔离测试文件" : "导出隔离测试文件"
                         return
                     }
                     guard let panel = driver.panel else { return }
@@ -147,11 +157,13 @@ enum NativeUISmoke {
         try await filePanel(importing: true, directory: files)
         try await pause()
         try await snapshot("json-confirmation", window: window, directory: directory)
-        try await press("取消"); try await pause()
+        try await pressSheet("取消"); try await pause()
+        let afterCancelAX = try await ax("snapshot")
+        try check(window.attachedSheet == nil && !afterCancelAX.contains("导入 JSON 任务"), "JSON cancellation dismisses the confirmation sheet")
         try check(store.tasks.sorted { $0.id.uuidString < $1.id.uuidString } == before, "JSON import cancellation keeps every task unchanged")
         try await filePanel(importing: true, directory: files)
         try await pause()
-        try await press("备份并替换任务"); try await pause()
+        try await pressSheet("备份并替换任务"); try await pause()
         let afterImport = store.tasks.sorted { $0.id.uuidString < $1.id.uuidString }
         let canonicalImport = try JSONEncoder.planner.encode(PlannerData(tasks: afterImport))
         try check(canonicalImport == canonicalFixture, "confirmed JSON import matches the legacy day-format fixture")
@@ -162,11 +174,12 @@ enum NativeUISmoke {
             try Data("{ invalid audit JSON".utf8).write(to: url, options: .atomic)
             try await filePanel(importing: true, directory: files)
             try await pause()
-            try await press("备份并替换任务"); try await pause()
+            try await pressSheet("备份并替换任务"); try await pause()
             let failureAX = try await ax("snapshot")
             try check(failureAX.contains("未能保存修改") && failureAX.contains("JSON 导入失败"), "malformed JSON produces a visible error")
             try await snapshot("json-invalid-error", window: window, directory: directory)
-            try await press("知道了"); try await pause()
+            try await pressSheet("知道了"); try await pause()
+            try check(window.attachedSheet == nil, "JSON failure acknowledgment dismisses the error sheet")
             try check(store.tasks.sorted { $0.id.uuidString < $1.id.uuidString } == afterImport, "malformed JSON leaves every task unchanged")
         } catch {
             try data.write(to: url, options: .atomic)

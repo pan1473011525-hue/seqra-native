@@ -15,6 +15,13 @@ needle = 'HistoryMenuController.shared.install(store: store)'
 assert s.count(needle) == 1
 s = s.replace(needle, needle + '\n                    await NativeUISmoke.run(store: store, state: appState)')
 app.write_text(s)
+settings = root / 'Seqra/SettingsView.swift'
+s = settings.read_text()
+for kind in ['NSSavePanel', 'NSOpenPanel']:
+    needle = f'        let panel = {kind}()'
+    assert s.count(needle) == 1
+    s = s.replace(needle, needle + '\n        NativeUISmoke.prepare(panel: panel)')
+settings.write_text(s)
 with (root / 'Seqra/CoreReliabilityTests.swift').open('a') as f:
     f.write('\n#if DEBUG\n' + Path(sys.argv[2]).read_text() + '\n#endif\n')
 PY

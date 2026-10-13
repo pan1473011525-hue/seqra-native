@@ -46,9 +46,12 @@ if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.login
     print("SESSION_LOCKED: unlock the macOS session before native interaction checks")
     exit(10)
 }
-if ["press", "select-file"].contains(arguments[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
+if ["press", "press-sheet", "select-file"].contains(arguments[2]), NSWorkspace.shared.frontmostApplication?.processIdentifier != pid {
     runningApp.activate(options: [.activateAllWindows])
-    Thread.sleep(forTimeInterval: 0.2)
+    for _ in 0..<20 {
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == pid { break }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    }
     guard NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else { print("AUDIT_APP_NOT_FRONTMOST"); exit(11) }
 }
 var rawWindows: [AXUIElement] = []
@@ -73,21 +76,61 @@ let nodes = windows.flatMap { tree($0) }
 switch arguments[2] {
 case "snapshot":
     for node in nodes { print("\(string(node, kAXRoleAttribute))|\(name(node))") }
-case "press":
-    guard arguments.count > 3, let node = nodes.first(where: {
-        [kAXButtonRole, kAXRadioButtonRole, kAXCheckBoxRole].contains(string($0, kAXRoleAttribute)) && name($0).hasPrefix(arguments[3])
-    }) else {
-        print("BUTTON_MISSING prefix=\(arguments.count > 3 ? arguments[3] : "")")
-        for node in nodes { print("AVAILABLE \(string(node, kAXRoleAttribute))|\(name(node))") }
-        exit(4)
-    }
+case "press", "press-sheet":
+    guard arguments.count > 3 else { print("BUTTON_NAME_MISSING"); exit(4) }
+    let sheetTitles = ["取消": "导入 JSON 任务", "备份并替换任务": "导入 JSON 任务", "知道了": "未能保存修改"]
+    let sheetTitle = arguments[2] == "press-sheet" ? sheetTitles[arguments[3]] : nil
+    let buttonNodes: [AXUIElement]
+    if arguments[2] == "press-sheet" {
+        guard let sheetTitle, let sheet = nodes.first(where: {
+            string($0, kAXRoleAttribute) == kAXSheetRole && tree($0).contains(where: { name($0) == sheetTitle })
+        }) else { print("EXPECTED_SHEET_MISSING"); exit(4) }
+        buttonNodes = tree(sheet)
+    } else { buttonNodes = nodes }
+    guard let node = buttonNodes.first(where: {
+        [kAXButtonRole, kAXRadioButtonRole, kAXCheckBoxRole].contains(string($0, kAXRoleAttribute)) &&
+            (sheetTitle != nil ? name($0) == arguments[3] : name($0).hasPrefix(arguments[3]))
+    }) else { print("BUTTON_MISSING prefix=\(arguments[3])"); exit(4) }
+    let pressedName = name(node)
     let result = AXUIElementPerformAction(node, kAXPressAction as CFString)
-    print("AX_PRESS \(name(node)) result=\(result.rawValue)")
+    print("AX_PRESS \(pressedName) result=\(result.rawValue)")
+    if let sheetTitle {
+        // Some SwiftUI alert actions destroy their AX element before replying.
+        // A non-success code is never enough: independently verify dismissal.
+        guard result == .success || result == .attributeUnsupported else { exit(5) }
+        let deadline = Date().addingTimeInterval(3)
+        repeat {
+            let currentWindows = (attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { string($0, kAXRoleAttribute) == kAXWindowRole }
+            let current = currentWindows.flatMap { tree($0) }
+            let remains = current.contains(where: {
+                string($0, kAXRoleAttribute) == kAXSheetRole && tree($0).contains(where: { name($0) == sheetTitle })
+            })
+            let readableBackground = ["导入 JSON", "导出 JSON"].allSatisfy { label in
+                current.contains(where: { string($0, kAXRoleAttribute) == kAXButtonRole && name($0) == label })
+            }
+            if !currentWindows.isEmpty && readableBackground && !remains && NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+                print("AX_SHEET_DISMISSED title=\(sheetTitle) originalResult=\(result.rawValue)")
+                exit(0)
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        } while Date() < deadline
+        print("EXPECTED_SHEET_STILL_PRESENT_OR_UNREADABLE"); exit(5)
+    }
     if result != .success && !(result == .cannotComplete && ["导入 JSON", "导出 JSON"].contains(arguments[3])) { exit(5) }
 case "select-file":
-    guard arguments.count > 3, let row = nodes.first(where: {
-        string($0, kAXRoleAttribute) == kAXRowRole && tree($0).contains(where: { name($0) == arguments[3] })
-    }) else { print("FILE_ROW_MISSING"); exit(6) }
+    guard arguments.count > 3 else { print("FILE_NAME_MISSING"); exit(6) }
+    // The file browser populates asynchronously after the modal window appears.
+    var fileRow: AXUIElement?
+    let deadline = Date().addingTimeInterval(3)
+    repeat {
+        let currentWindows = (attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []).filter { string($0, kAXRoleAttribute) == kAXWindowRole }
+        fileRow = currentWindows.flatMap { tree($0) }.first(where: {
+            string($0, kAXRoleAttribute) == kAXRowRole && tree($0).contains(where: { name($0) == arguments[3] })
+        })
+        if fileRow != nil { break }
+        Thread.sleep(forTimeInterval: 0.1)
+    } while Date() < deadline
+    guard let row = fileRow else { print("FILE_ROW_MISSING"); exit(6) }
     let result = AXUIElementSetAttributeValue(row, kAXSelectedAttribute as CFString, kCFBooleanTrue)
     print("AX_SELECT_FILE result=\(result.rawValue)"); if result != .success { exit(7) }
 default: exit(8)
