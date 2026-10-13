@@ -21,7 +21,42 @@ enum SpaceCanvasPerformanceProbe {
         return proxy.frame(in: .named("space-canvas-world"))
     }
     static var mounted: Set<UUID> = []
-    static var frames: [UUID: CGRect] = [:]
+    static var nativeDropTarget: UUID?
+    static var observedDragSource: UUID?
+    static var dragSourceReachedOutside = false
+    static var dragSourceUnmountedWhilePressed = false
+    static var dragModuleByID: [UUID: UUID] = [:]
+    static weak var dragWindow: NSWindow?
+    static weak var dragHost: NSView?
+    static var dragFeedbackURL: URL?
+    static var frames: [UUID: CGRect] = [:] {
+        didSet {
+            guard let id = observedDragSource, NSEvent.pressedMouseButtons & 1 != 0, let frame = frames[id],
+                let window = dragWindow, let host = dragHost, let feedback = dragFeedbackURL else { return }
+            // Compare the actual rendered source with the camera's viewport and 160-point overscan.
+            let viewport = CGRect(x: 0, y: 53, width: host.bounds.width, height: host.bounds.height - 53)
+            let outside = !frame.intersects(viewport.insetBy(dx: -160, dy: -160))
+            if outside {
+                dragSourceReachedOutside = true
+                if !mounted.contains(id) { dragSourceUnmountedWhilePressed = true }
+            }
+            let candidates = frames.filter { entry in
+                entry.key != id && dragModuleByID[entry.key] != nil && dragModuleByID[entry.key] != dragModuleByID[id] &&
+                    mounted.contains(entry.key) && viewport.insetBy(dx: 30, dy: 30).contains(CGPoint(x: entry.value.midX, y: entry.value.midY))
+            }.sorted { $0.key.uuidString < $1.key.uuidString }
+            var result: [String: Any] = ["source": id.uuidString, "outside": outside, "mounted": mounted.contains(id), "sourceX": frame.minX, "sourceY": frame.minY]
+            if let target = candidates.first {
+                let screen = window.convertPoint(toScreen: host.convert(CGPoint(x: target.value.midX, y: target.value.midY), to: nil))
+                result["target"] = target.key.uuidString
+                result["targetModule"] = dragModuleByID[target.key]?.uuidString
+                result["targetedModule"] = nativeDropTarget?.uuidString
+                result["x"] = screen.x
+                result["y"] = (NSScreen.screens.first?.frame.maxY ?? 0) - screen.y
+            }
+            do { try JSONSerialization.data(withJSONObject: result, options: [.sortedKeys]).write(to: feedback, options: .atomic) }
+            catch { print("NATIVE_DRAG_FEEDBACK_WRITE_FAILED: \(error)") }
+        }
+    }
     static var pan: ((CGSize) -> Void)?
     static var zoomIn: (() -> Void)?
     static var zoomOut: (() -> Void)?
@@ -48,7 +83,12 @@ struct SpaceCanvasPerformanceCardProbe: ViewModifier {
     let id: UUID
     func body(content: Content) -> some View {
         content.onAppear { if SpaceCanvasPerformanceProbe.active { SpaceCanvasPerformanceProbe.mounted.insert(id) } }
-            .onDisappear { SpaceCanvasPerformanceProbe.mounted.remove(id) }
+            .onDisappear {
+                if SpaceCanvasPerformanceProbe.observedDragSource == id && NSEvent.pressedMouseButtons & 1 != 0 {
+                    SpaceCanvasPerformanceProbe.dragSourceUnmountedWhilePressed = true
+                }
+                SpaceCanvasPerformanceProbe.mounted.remove(id)
+            }
     }
 }
 

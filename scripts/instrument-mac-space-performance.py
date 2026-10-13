@@ -1,6 +1,7 @@
 from pathlib import Path
 import sys
 root=Path(sys.argv[1]); p=root/'native-mac/Seqra/SpacePage.swift'; s=p.read_text()
+s=s.replace('        }, isTargeted: { isTargeted in\n', '        }, isTargeted: { isTargeted in\n            if isTargeted { SpaceCanvasPerformanceProbe.nativeDropTarget = module.id }\n            else if SpaceCanvasPerformanceProbe.nativeDropTarget == module.id { SpaceCanvasPerformanceProbe.nativeDropTarget = nil }\n', 1)
 s=s.replace('    private var viewMode: SpacePageViewMode {', '    #if DEBUG\n    @State private var performanceListMode: Bool?\n    #endif\n\n    private var viewMode: SpacePageViewMode {\n        #if DEBUG\n        if let performanceListMode { return performanceListMode ? .list : .canvas }\n        #endif',1)
 s=s.replace('        SpacePageViewMode(rawValue: viewModeRaw)', '        return SpacePageViewMode(rawValue: viewModeRaw)',1)
 s=s.replace('    var body: some View {\n        Group {','    var body: some View {\n        #if DEBUG\n        let _ = SpaceCanvasPerformanceProbe.recordBody()\n        #endif\n        Group {',1)
@@ -102,8 +103,8 @@ enum SpaceCanvasControllerValidation {
 }
 #endif
 """
-s=s.replace('                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))', '                SpaceCanvasPerformanceProbe.nativeScrollCount += 1\n                SpaceCanvasPerformanceProbe.nativeScrollDelta = CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY)\n                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))',1)
-s=s.replace('                onPan?(CGSize(width: event.deltaX, height: event.deltaY))', '                SpaceCanvasPerformanceProbe.nativeMiddleCount += 1\n                SpaceCanvasPerformanceProbe.nativeMiddleDelta = CGSize(width: event.deltaX, height: event.deltaY)\n                onPan?(CGSize(width: event.deltaX, height: event.deltaY))',1)
+s=s.replace('                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))', '                SpaceCanvasPerformanceProbe.nativeScrollCount += 1\n                SpaceCanvasPerformanceProbe.nativeScrollDelta.width += event.scrollingDeltaX\n                SpaceCanvasPerformanceProbe.nativeScrollDelta.height += event.scrollingDeltaY\n                onPan?(CGSize(width: event.scrollingDeltaX, height: event.scrollingDeltaY))',1)
+s=s.replace('                onPan?(CGSize(width: event.deltaX, height: event.deltaY))', '                SpaceCanvasPerformanceProbe.nativeMiddleCount += 1\n                SpaceCanvasPerformanceProbe.nativeMiddleDelta.width += event.deltaX\n                SpaceCanvasPerformanceProbe.nativeMiddleDelta.height += event.deltaY\n                onPan?(CGSize(width: event.deltaX, height: event.deltaY))',1)
 # Native input instrumentation is separate from the measured callback benchmark.
 s=s.replace('SpaceCanvasPerformanceProbe.camera = "offset=\\(offset)', 'SpaceCanvasPerformanceProbe.nativeOffset = offset; SpaceCanvasPerformanceProbe.nativeScale = scale; SpaceCanvasPerformanceProbe.camera = "offset=\\(offset)')
 s=s.replace('SpaceCanvasPerformanceProbe.camera = "offset=\\(canvasOffset)', 'SpaceCanvasPerformanceProbe.nativeOffset = canvasOffset; SpaceCanvasPerformanceProbe.nativeScale = canvasScale; SpaceCanvasPerformanceProbe.camera = "offset=\\(canvasOffset)')
