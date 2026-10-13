@@ -2,6 +2,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d /tmp/seqra-ui-smoke.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/build/Build" "$WORK/build/ModuleCache.noindex" \
+  "$WORK/build/Index.noindex" "$WORK/build/SDKStatCaches.noindex" \
+  "$WORK/build/SDKExplicitPrecompiledModules" "$WORK/build/CompilationCache.noindex"
 echo "Native UI smoke evidence: $WORK"
 mkdir -p "$WORK/source" "$WORK/home" "$WORK/data"
 rsync -a --exclude build "$ROOT/native-mac/" "$WORK/source/native-mac/"

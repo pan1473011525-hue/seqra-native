@@ -10,6 +10,7 @@
     "verify:version-tools": "node scripts/verify-version-tools.cjs",
     "verify:contrast": "node scripts/verify-theme-contrast.js",
     "verify:mac-tests": "bash scripts/verify-mac-tests.sh",
+    "verify:mac-artifact-cleanup": "/usr/bin/python3 -I scripts/verify-mac-artifact-cleanup.py",
     "verify:mac-space-performance": "bash scripts/verify-mac-space-performance.sh --virtualized",
     "verify:mac-frame-capture": "bash scripts/verify-mac-frame-capture.sh",
     "verify:mac-summary-persistence": "bash scripts/verify-mac-summary-persistence.sh",

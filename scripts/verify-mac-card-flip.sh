@@ -13,6 +13,11 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 WORK="$(mktemp -d /tmp/seqra-card-flip.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/DerivedData/Build" "$WORK/DerivedData/ModuleCache.noindex" \
+  "$WORK/DerivedData/Index.noindex" "$WORK/DerivedData/SDKStatCaches.noindex" \
+  "$WORK/DerivedData/SDKExplicitPrecompiledModules" "$WORK/DerivedData/CompilationCache.noindex"
 AUDIT_BUNDLE_ID="com.seqra.audit.flip.$(basename "$WORK" | tr '[:upper:]' '[:lower:]')"
 mkdir -p "$WORK/source" "$WORK/home" "$WORK/data"
 echo "Card flip evidence: $WORK"

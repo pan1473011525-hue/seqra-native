@@ -2,11 +2,20 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-MODULE_CACHE="$ROOT/.swift-module-cache"
+MODULE_CACHE="$ROOT/native-mac/build/.swift-module-cache"
 DERIVED_DATA="$ROOT/native-mac/build/DerivedData"
 APP_PATH="$ROOT/native-mac/build/Debug/Seqra.app"
 KEEP_NATIVE_APP="${KEEP_NATIVE_APP:-0}"
 NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$ROOT/native-mac/build" \
+  "$MODULE_CACHE" "$ROOT/native-mac/build/Intermediates" \
+  "$DERIVED_DATA/Build" "$DERIVED_DATA/ModuleCache.noindex" \
+  "$DERIVED_DATA/Index.noindex" "$DERIVED_DATA/SDKStatCaches.noindex" \
+  "$DERIVED_DATA/SDKExplicitPrecompiledModules" "$DERIVED_DATA/CompilationCache.noindex"
+if [[ "$KEEP_NATIVE_APP" != "1" ]]; then
+  SEQRA_CLEANUP_TARGETS+=("$ROOT/native-mac/build/Debug")
+fi
 
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA"
 
@@ -40,8 +49,7 @@ codesign \
   "$APP_PATH"
 
 if [[ "$KEEP_NATIVE_APP" != "1" ]]; then
-  rm -rf "$APP_PATH"
-  echo "Cleaned Debug app bundle: $APP_PATH"
+  echo "Debug build verified; temporary app and build caches will be cleaned on exit."
 else
   echo "Kept Debug app bundle: $APP_PATH"
 fi

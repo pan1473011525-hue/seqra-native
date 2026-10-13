@@ -17,13 +17,15 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 - 保留空间、分支、自然周期、任务、今日重点、回收站与本地备份能力。
 - Debug 使用独立数据目录 `~/Library/Application Support/Seqra-Debug`；Release 使用 `~/Library/Application Support/Seqra`。
 
-本地安装包目录为 `安装包/`；macOS 最新交付目录为 `Seqra-2.8.3/`，包含 `序格-2.8.3-arm64.dmg`、`序格.app` 和目录内校验清单。已交付的 2.8.1、2.8.2 保留原样。
+本地安装包目录为 `安装包/`；macOS 最新交付目录为 `Seqra-2.8.3/`，包含 `序格-2.8.3-arm64.dmg` 和目录内校验清单。旧版本 DMG 与历史校验记录保留，额外提取的 `.app` 已按用户要求清理。
 
 iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 审核修复验收见 [证据索引](./native-mac/Tests/AuditEvidence.md) 和 [首次布局优化验证](./native-mac/Tests/E4StartupFollowup.md)。
 
 版本与 build 的权威来源为 `native-mac/version.json`。修改后运行 `npm run sync:version` 同步源码元数据，并为新发布添加 CHANGELOG 标题；`npm run verify:version` 校验各配置，打包前也会自动执行。历史版本记录与已交付安装包不会由同步命令改写。
 
 未来交付请将校验清单与被校验文件放在同一交付根目录，运行 `node scripts/package-manifest.cjs create <交付根目录> <相对文件名...>`；接收方运行 `node scripts/package-manifest.cjs verify <交付根目录>`。清单不允许 `..`、绝对路径或符号链接，生成命令也不会覆盖已有清单。
+
+macOS 构建、打包和验证入口在退出时注销并删除临时应用及构建缓存，保留日志、截图与测试结果；详见 [产物清理规则](./docs/seqra-development-rules.md#8-macos-构建打包与验证产物清理)。运行 `npm run verify:mac-artifact-cleanup` 验证清理边界与退出行为。
 
 ## 设计与历史资料
 

@@ -2,6 +2,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d /tmp/seqra-mac-tests.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/DerivedData/Build" "$WORK/DerivedData/ModuleCache.noindex" \
+  "$WORK/DerivedData/Index.noindex" "$WORK/DerivedData/SDKStatCaches.noindex" \
+  "$WORK/DerivedData/SDKExplicitPrecompiledModules" "$WORK/DerivedData/CompilationCache.noindex"
 mkdir -p "$WORK/home" "$WORK/data"
 echo "XCTest evidence: $WORK"
 # A logic-test bundle loads production code without launching SeqraApp. Xcode

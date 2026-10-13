@@ -19,8 +19,15 @@ OUTPUT_DIR="$ROOT/安装包"
 DMG_PATH="$OUTPUT_DIR/$INSTALL_APP_NAME-$VERSION-arm64.dmg"
 NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
 "$NODE_SOURCE" "$ROOT/scripts/verify-version.cjs"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$ROOT/native-mac/build" \
+  "$PRODUCTS_ROOT" "$OBJ_ROOT" "$MODULE_CACHE" "$STAGING" \
+  "$DERIVED_DATA/Build" "$DERIVED_DATA/ModuleCache.noindex" \
+  "$DERIVED_DATA/Index.noindex" "$DERIVED_DATA/SDKStatCaches.noindex" \
+  "$DERIVED_DATA/SDKExplicitPrecompiledModules" "$DERIVED_DATA/CompilationCache.noindex"
 
-rm -rf "$PACKAGE_WORK" "$DMG_PATH"
+seqra_cleanup_registered
+rm -f "$DMG_PATH"
 mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
 # All packaging intermediates are confined to PACKAGE_WORK and removed below.
 # Do not delete Xcode's global DerivedData: it can contain unrelated projects.
@@ -72,7 +79,7 @@ codesign \
   --sign - \
   "$APP_PATH"
 
-rm -rf "$STAGING" "$DMG_PATH"
+rm -f "$DMG_PATH"
 mkdir -p "$STAGING"
 ditto "$APP_PATH" "$STAGING/$INSTALL_APP_NAME.app"
 ln -s /Applications "$STAGING/Applications"
@@ -86,5 +93,4 @@ hdiutil create \
 
 hdiutil verify "$DMG_PATH"
 
-rm -rf "$PACKAGE_WORK"
 echo "$DMG_PATH"

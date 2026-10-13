@@ -2,6 +2,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d /tmp/seqra-frame-capture.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/DerivedData/Build" "$WORK/DerivedData/ModuleCache.noindex" \
+  "$WORK/DerivedData/Index.noindex" "$WORK/DerivedData/SDKStatCaches.noindex" \
+  "$WORK/DerivedData/SDKExplicitPrecompiledModules" "$WORK/DerivedData/CompilationCache.noindex"
 AUDIT_BUNDLE_ID="com.seqra.audit.frames.$(basename "$WORK" | tr '[:upper:]' '[:lower:]')"
 MODE=after
 BASELINE=""

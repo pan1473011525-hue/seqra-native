@@ -41,6 +41,8 @@ Run `bash scripts/verify-mac-sync-restart.sh` for the additional cross-process p
 
 Run these serially on a macOS graphical session. They compile temporary copies of the actual application with its real icon resources and a unique `com.seqra.audit.*` bundle ID. Temporary source instrumentation is never added to the shipping target. `CFFIXED_USER_HOME`/`SEQRA_DATA_DIR` isolate files; unique bundle and suite IDs isolate preferences from the product domains. Audit preferences may be written under the account Library/Preferences by cfprefsd.
 
+Each runner unregisters its temporary macOS apps and removes build products/caches on exit, including failure. Console logs, screenshots, JSON, source snapshots, `.xcresult` and DerivedData/Logs remain at the printed evidence path. A cleanup failure stays visible and does not turn a failed test into success. See `docs/seqra-development-rules.md` section 8 for the artifact policy.
+
 - `npm run verify:mac-space-performance`: fixed 600-task scene; asserts camera isolation, virtualized mounting, layout invalidation and canvas/list geometry. Before/after timings and limitations are in `AuditContinuationReport.md`.
 - `npm run verify:mac-frame-capture`: native click/open/close and source/fallback geometry. Add `-- --baseline e93292c` to compare the previous production implementation with the same fixture.
 - `bash scripts/verify-mac-card-flip.sh`: real small canvas cards at 100%/50%, a 44-point task row, a large focus card and missing-source fallback. Add `--baseline 3222545` to reproduce the old geometry failures with the same fixture, or `--reduced` to check reduced motion. See `SmallCardFlipReport.md`; screenshots are taken only before/after animation so capture does not stall its main-thread samples.

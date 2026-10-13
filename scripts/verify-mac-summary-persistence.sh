@@ -2,6 +2,11 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="$(mktemp -d /tmp/seqra-summary-gui.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/DerivedData/Build" "$WORK/DerivedData/ModuleCache.noindex" \
+  "$WORK/DerivedData/Index.noindex" "$WORK/DerivedData/SDKStatCaches.noindex" \
+  "$WORK/DerivedData/SDKExplicitPrecompiledModules" "$WORK/DerivedData/CompilationCache.noindex"
 QA_BUNDLE_ID="com.seqra.audit.summary.$(uuidgen | tr '[:upper:]' '[:lower:]')"
 mkdir -p "$WORK/home" "$WORK/data" "$WORK/source/native-mac"
 echo "Summary application evidence: $WORK"

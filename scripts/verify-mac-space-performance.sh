@@ -30,6 +30,11 @@ done
 [[ "$NATIVE_INPUT" == 0 || -z "$STARTUP_RUNS" ]] || argument_error "--native-input cannot be combined with --startup-runs"
 SOURCE_COMMIT="$(git -C "$ROOT" rev-parse --verify --end-of-options "${SOURCE_REF:-HEAD}^{commit}")"
 WORK="$(mktemp -d /tmp/seqra-space-performance.XXXXXX)"
+source "$ROOT/scripts/mac-artifact-cleanup.sh"
+seqra_register_cleanup "$WORK" \
+  "$WORK/DerivedData/Build" "$WORK/DerivedData/ModuleCache.noindex" \
+  "$WORK/DerivedData/Index.noindex" "$WORK/DerivedData/SDKStatCaches.noindex" \
+  "$WORK/DerivedData/SDKExplicitPrecompiledModules" "$WORK/DerivedData/CompilationCache.noindex"
 AUDIT_BUNDLE_ID="com.seqra.audit.canvas.$(uuidgen | tr '[:upper:]' '[:lower:]')"
 export SEQRA_PERF_OUTPUT="$WORK/frames"
 export SEQRA_DATA_DIR="$WORK/data"
@@ -86,7 +91,7 @@ if [[ "$NATIVE_INPUT" == 1 ]]; then
   swiftc -swift-version 6 -parse-as-library "$ROOT/native-mac/Tests/Manual/NativeEventRelay.swift" -o "$WORK/native-event-relay"
   "$WORK/native-event-relay" "$SEQRA_NATIVE_EVENT_RELAY" > "$WORK/relay.log" 2>&1 &
   RELAY_PID=$!
-  trap 'if [[ -n "$RELAY_PID" ]]; then kill "$RELAY_PID" 2>/dev/null || true; fi' EXIT
+  SEQRA_CLEANUP_RELAY_PID="$RELAY_PID"
 fi
 if [[ -n "$STARTUP_RUNS" ]]; then
   for ((RUN_INDEX=1; RUN_INDEX<=STARTUP_RUNS; RUN_INDEX++)); do

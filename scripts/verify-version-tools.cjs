@@ -19,7 +19,7 @@ async function run() {
     }
     const packageScript = fs.readFileSync(path.join(source, "scripts/package-native-mac.sh"), "utf8");
     const preflight = packageScript.indexOf('"$NODE_SOURCE" "$ROOT/scripts/verify-version.cjs"');
-    const firstCleanup = packageScript.indexOf('rm -rf "$PACKAGE_WORK" "$DMG_PATH"');
+    const firstCleanup = packageScript.indexOf('seqra_cleanup_registered\n');
     assert.ok(preflight >= 0 && firstCleanup > preflight, "Version preflight must run before any packaging cleanup");
     console.log("PASS packaging preflight precedes all artifact cleanup");
     const { version, build } = verifyVersions(fixture);
