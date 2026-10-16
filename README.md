@@ -6,9 +6,9 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 
 ## 最新版本
 
-当前 macOS 版本：`2.8.3 (287)`，已合入本地主线。iOS 保持 `2.8.0 (283)`。
+当前 macOS 版本：`2.8.4 (288)`，已合入本地主线。iOS 保持 `2.8.0 (283)`。
 
-- macOS 2.8.3：修复小任务卡翻转与收回末尾的尺寸跳变，保留原有界面、打开/关闭交互及减弱动态效果。
+- macOS 2.8.4：优化今日重点拖动排序反馈，加入源卡占位、左右落点与位置提示、保存后的高亮，并完善取消拖动后的状态恢复。
 
 - 双端采用一致的米纸、陶橙与毛玻璃视觉语言；macOS 使用两栏工作区和居中翻转详情卡，移除右侧上下文栏。
 - iOS 连接管理集中提供“获取 Mac 更新”“同步到 Mac”、按状态出现的冲突入口、配对与高级同步选项。
@@ -17,7 +17,7 @@ Seqra（序格）是一款本地优先的 macOS 工作排期工具。它围绕�
 - 保留空间、分支、自然周期、任务、今日重点、回收站与本地备份能力。
 - Debug 使用独立数据目录 `~/Library/Application Support/Seqra-Debug`；Release 使用 `~/Library/Application Support/Seqra`。
 
-本地安装包目录为 `安装包/`；macOS 最新交付目录为 `Seqra-2.8.3/`，包含 `序格-2.8.3-arm64.dmg` 和目录内校验清单。旧版本 DMG 与历史校验记录保留，额外提取的 `.app` 已按用户要求清理。
+本地安装包目录为 `安装包/`；macOS 最新交付目录为 `Seqra-2.8.4/`，包含 `序格-2.8.4-arm64.dmg` 和目录内校验清单。旧版本 DMG 与历史校验记录保留，额外提取的 `.app` 已按用户要求清理。
 
 iOS 源码独立维护于 [seqra-ios](https://github.com/pan1473011525-hue/seqra-ios)。版本记录见 [CHANGELOG.md](./CHANGELOG.md)，macOS 审核修复验收见 [证据索引](./native-mac/Tests/AuditEvidence.md) 和 [首次布局优化验证](./native-mac/Tests/E4StartupFollowup.md)。
 
