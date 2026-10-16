@@ -138,6 +138,10 @@
 		98202B47F4B5D1073D5451FA /* SyncInFlightEditTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E16A80DA8640F36329705CB1; };
 		25C658CFE2D5E4BD11D4EA4C /* ScrollOverlayMetricsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6B765715EAF6790639E0D1D9; };
 		E80000000000000000000001 /* SummaryPersistenceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E80000000000000000000002; };
+		959CD45F09864C1898485942 /* TodayReordering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206DF80DCCE14817B61BD486; };
+		DC405736AF624ED29679C981 /* TodayReordering.swift in Sources */ = {isa = PBXBuildFile; fileRef = 206DF80DCCE14817B61BD486; };
+		2A8C8D97AEB642F8956AB280 /* TodayReorderingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E40EBF5C7F5445059A4DF8C9; };
+		18E3912C4A9C45D585B7F361 /* TodayRegularOrderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BA4D27B84924A7A9A9FE77F; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -228,6 +232,9 @@
 		E16A80DA8640F36329705CB1 /* SyncInFlightEditTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncInFlightEditTests.swift; sourceTree = "<group>"; };
 		6B765715EAF6790639E0D1D9 /* ScrollOverlayMetricsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScrollOverlayMetricsTests.swift; sourceTree = "<group>"; };
 		E80000000000000000000002 /* SummaryPersistenceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SummaryPersistenceTests.swift; sourceTree = "<group>"; };
+		206DF80DCCE14817B61BD486 /* TodayReordering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReordering.swift; sourceTree = "<group>"; };
+		E40EBF5C7F5445059A4DF8C9 /* TodayReorderingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayReorderingTests.swift; sourceTree = "<group>"; };
+		5BA4D27B84924A7A9A9FE77F /* TodayRegularOrderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayRegularOrderTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -261,6 +268,7 @@
 				B1000000000000000000009F /* TaskCreationSheet.swift */,
 				B100000000000000000000A2 /* LucideIcon.swift */,
 				B10000000000000000000093 /* TodayPage.swift */,
+				206DF80DCCE14817B61BD486 /* TodayReordering.swift */,
 				B10000000000000000000095 /* CyclePage.swift */,
 				B10000000000000000000097 /* TaskPage.swift */,
 				B10000000000000000000099 /* SpacePage.swift */,
@@ -326,6 +334,8 @@
 				CFADC05EE48B54A9973C8FF0,
 				3F127264FFA0EF752C7FF917,
 				65E1119427C717D3DD25087E,
+				5BA4D27B84924A7A9A9FE77F /* TodayRegularOrderTests.swift */,
+				E40EBF5C7F5445059A4DF8C9 /* TodayReorderingTests.swift */,
 				9E55489FED3F78E316F7E8C7,
 				7752C4E5E590EC77F016D0BF,
 				2FB98B215407EB44B41F5362,
@@ -429,6 +439,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				959CD45F09864C1898485942 /* TodayReordering.swift in Sources */,
 				C09110000000000000000004,
 				C09110000000000000000002,
 				F02800000000000000000002 /* CanvasAppearance.swift in Sources */,
@@ -482,6 +493,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				18E3912C4A9C45D585B7F361 /* TodayRegularOrderTests.swift in Sources */,
+				2A8C8D97AEB642F8956AB280 /* TodayReorderingTests.swift in Sources */,
+				DC405736AF624ED29679C981 /* TodayReordering.swift in Sources */,
 				25C658CFE2D5E4BD11D4EA4C,
 				98202B47F4B5D1073D5451FA,
 				31A9580FC06D53644E118999,
@@ -570,7 +584,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 288;
+				CURRENT_PROJECT_VERSION = 289;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "序格";
@@ -583,7 +597,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.8.4;
+				MARKETING_VERSION = 2.8.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native.debug;
 				PRODUCT_NAME = Seqra;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
@@ -598,7 +612,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 288;
+				CURRENT_PROJECT_VERSION = 289;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "序格";
@@ -611,7 +625,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.8.4;
+				MARKETING_VERSION = 2.8.5;
 				PRODUCT_BUNDLE_IDENTIFIER = com.local.xiaomaplan.native;
 				PRODUCT_NAME = Seqra;
 				SWIFT_VERSION = 6.0;

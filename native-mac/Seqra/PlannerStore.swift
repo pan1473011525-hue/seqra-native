@@ -99,6 +99,11 @@ final class PlannerStore: ObservableObject {
     @Published var currentCycleID: UUID?
     /// 今日重点任务 ID（P0-4，持久化在 daily_task_placements 表，重启保留）。
     @Published private(set) var todayFocusTaskIDs: [UUID] = []
+    /// Ordinary Today order is a device-local, per-day presentation preference.
+    /// Publishing a revision refreshes Today without changing any task record.
+    @Published private(set) var regularTodayOrderRevision: UInt64 = 0
+    private static let regularTodayOrderKey = "seqra.today.regularTaskOrder.v1"
+    private var regularTodayOrders: [String: [UUID]] = [:]
 
     private static let demoSeedKey = "seqra2_seed_data_v2"
     private let trashRetentionDays = 15
@@ -142,6 +147,10 @@ final class PlannerStore: ObservableObject {
     init(repository: PlannerRepository, dailyBoardRepository: DailyBoardRepository? = nil,
          writeFailureReporter: ((String) -> Void)? = nil, statusPreferences: UserDefaults = .standard) {
         self.statusPreferences = statusPreferences
+        if let data = statusPreferences.data(forKey: Self.regularTodayOrderKey),
+           let orders = try? JSONDecoder().decode([String: [UUID]].self, from: data) {
+            self.regularTodayOrders = orders
+        }
         self.rejectedSpaceIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedSpaceIDs") ?? []).compactMap(UUID.init(uuidString:)))
         self.rejectedModuleIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.rejectedModuleIDs") ?? []).compactMap(UUID.init(uuidString:)))
         self.pendingSpaceIDs = Set((statusPreferences.stringArray(forKey: "seqra.sync.pendingSpaceIDs") ?? []).compactMap(UUID.init(uuidString:)))
@@ -394,6 +403,87 @@ final class PlannerStore: ObservableObject {
 
         guard persistTasks({ try $0.saveTasks(affected) }) else { return }
         replaceTasks(affected)
+    }
+
+    /// Projects the ordinary tasks already filtered by Today. Saved identities
+    /// come first; newly visible tasks follow the stable default priority order.
+    /// Nothing is persisted while rendering, so hidden/completed/focused tasks
+    /// can return to their former position without rewriting other dates.
+    func regularTodayTasks(date: Date, tasks: [PlannerTask]) -> [PlannerTask] {
+        let key = DateFormatter.plannerDay.string(from: date.startOfDay)
+        var rank: [UUID: Int] = [:]
+        for id in regularTodayOrders[key] ?? [] where rank[id] == nil {
+            rank[id] = rank.count
+        }
+        return tasks.sorted { lhs, rhs in
+            switch (rank[lhs.id], rank[rhs.id]) {
+            case let (left?, right?): return left < right
+            case (_?, nil): return true
+            case (nil, _?): return false
+            case (nil, nil): return Self.regularTodayDefaultOrder(lhs, rhs)
+            }
+        }
+    }
+
+    /// Reorders one visible subset (for example unfinished tasks) in its current
+    /// slots, retaining all other identities and dates. This deliberately does
+    /// not use reorderTasks: task.order is shared by other pages and sync.
+    @discardableResult
+    func saveRegularTodayOrder(date: Date, orderedIDs: [UUID], visibleIDs: [UUID]) -> Bool {
+        let visibleSet = Set(visibleIDs)
+        guard !visibleIDs.isEmpty, visibleSet.count == visibleIDs.count,
+              orderedIDs.count == visibleIDs.count, Set(orderedIDs) == visibleSet else { return false }
+
+        let day = date.startOfDay
+        let focusIDs: Set<UUID>
+        do {
+            if let dailyBoardRepository {
+                focusIDs = Set(try dailyBoardRepository.fetchDailyPlacements(date: day)
+                    .compactMap { UUID(uuidString: $0.taskId) })
+            } else {
+                focusIDs = focusDate == day ? Set(todayFocusTaskIDs) : []
+            }
+        } catch {
+            NSLog("Failed to validate ordinary Today order: \(error.localizedDescription)")
+            return false
+        }
+        let eligible = executionTasks().filter {
+            !$0.isDeleted && !focusIDs.contains($0.id)
+                && $0.start.startOfDay <= day && $0.end.startOfDay >= day
+        }.sorted { Self.regularTodayDefaultOrder($0, $1) }
+        guard visibleSet.isSubset(of: Set(eligible.map(\.id))) else { return false }
+
+        let key = DateFormatter.plannerDay.string(from: day)
+        var seen: Set<UUID> = []
+        var combined = ((regularTodayOrders[key] ?? []) + eligible.map(\.id))
+            .filter { seen.insert($0).inserted }
+        var replacementIndex = 0
+        for index in combined.indices where visibleSet.contains(combined[index]) {
+            combined[index] = orderedIDs[replacementIndex]
+            replacementIndex += 1
+        }
+        guard replacementIndex == orderedIDs.count else { return false }
+        guard combined != regularTodayOrders[key] else { return true }
+        var updated = regularTodayOrders
+        updated[key] = combined
+        guard let data = try? JSONEncoder().encode(updated) else { return false }
+        statusPreferences.set(data, forKey: Self.regularTodayOrderKey)
+        regularTodayOrders = updated
+        regularTodayOrderRevision &+= 1
+        return true
+    }
+
+    private static func regularTodayDefaultOrder(_ lhs: PlannerTask, _ rhs: PlannerTask) -> Bool {
+        func priorityRank(_ priority: TaskPriority) -> Int {
+            switch priority {
+            case .high: return 0
+            case .medium: return 1
+            case .low: return 2
+            }
+        }
+        // Swift's stable sort preserves the existing execution-task order for
+        // equal priorities; introducing another tie-break changes untouched days.
+        return priorityRank(lhs.priority) < priorityRank(rhs.priority)
     }
 
     /// 对同一父任务下的子任务重新排序。重排后的 stepOrder 使用间隔值，便于

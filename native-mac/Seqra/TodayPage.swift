@@ -1,6 +1,4 @@
-import AppKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// Seqra 2.0 Today — personal daily workspace（spec §2.3 + v2 第 3/5/11 条）。
 ///
@@ -17,8 +15,7 @@ struct TodayPage: View {
     @State private var datePickerOpen = false
     /// 待确认移入回收站的任务（右键菜单触发）。
     @State private var taskPendingTrash: PlannerTask?
-    @StateObject private var focusDrag = FocusDragSession()
-    @State private var settledFocusTaskID: UUID?
+    @StateObject private var taskDrag = TodayReorderSession()
     @State private var focusInheritanceNotice: FocusInheritanceNotice?
     var body: some View {
         ScrollView {
@@ -40,14 +37,10 @@ struct TodayPage: View {
         }
         .animation(SeqraMotion.selection, value: focusInheritanceNotice)
         .onAppear { store.loadTodayFocus(date: appState.todayDate) }
-        .onDisappear { focusDrag.end() }
+        .onDisappear { taskDrag.end() }
         .onChange(of: appState.todayDate) { _, _ in
-            focusDrag.end()
-            settledFocusTaskID = nil
+            taskDrag.end()
             focusInheritanceNotice = nil
-        }
-        .onChange(of: store.todayFocusTaskIDs) { _, ids in
-            if let id = focusDrag.taskID, !ids.contains(id) { focusDrag.end() }
         }
         .alert(
             "移到回收站？",
@@ -149,15 +142,15 @@ struct TodayPage: View {
             } else {
                 HStack(spacing: 6) {
                     Image(systemName: "arrow.left.arrow.right")
-                    Text(focusDrag.taskID == nil ? "拖动卡片调整顺序" : "移到卡片左侧或右侧，松手放置 · Esc 取消")
+                    Text(taskDrag.group == .focus ? "拖动时自动让位 · Esc 取消" : "拖动卡片调整顺序")
                 }
                 .font(.system(size: 11))
                 .foregroundStyle(SeqraTheme.textSecondary)
                 // 保持提示行高度不变，拖动时不挤动网格。
                 .frame(height: 18)
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 24), GridItem(.flexible(), spacing: 24)], spacing: 24) {
-                    ForEach(focusTasks) { task in focusCard(task) }
-                }
+                TodayReorderCollection(tasks: focusTasks, group: .focus, columns: 2,
+                    itemHeight: GlassFocusCard.height, spacing: 24, session: taskDrag,
+                    onCommit: reorderFocus, card: focusCard)
             }
         }
         .animation(SeqraMotion.listChange, value: store.todayFocusTaskIDs)
@@ -196,7 +189,6 @@ struct TodayPage: View {
             guard focusInheritanceNotice?.id == notice.id else { return }
             withAnimation(SeqraMotion.selection) {
                 focusInheritanceNotice = nil
-                settledFocusTaskID = nil
             }
         }
     }
@@ -222,88 +214,30 @@ struct TodayPage: View {
         return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
     }
 
-    /// 两列网格按从左到右、从上到下排序；命中区域使用卡片实际宽度。
     private func focusCard(_ task: PlannerTask) -> some View {
-        GeometryReader { geometry in
-            let isSource = focusDrag.taskID == task.id
-            let target = focusDrag.target.flatMap { $0.taskID == task.id ? $0 : nil }
-            GlassFocusCard(task: task, onSelect: { appState.selectTask(task) }, onToggle: { toggleCompletion(task) })
-                .taskPresentationSource(task.id)
-                .opacity(isSource ? 0.35 : 1)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 24)
-                        .strokeBorder(
-                            SeqraTheme.accent.opacity(isSource || target != nil || settledFocusTaskID == task.id ? 1 : 0),
-                            style: StrokeStyle(lineWidth: 2, dash: isSource ? [6, 5] : [])
-                        )
-                        .allowsHitTesting(false)
-                }
-                .overlay {
-                    if isSource {
-                        focusDragLabel("正在移动", symbol: "arrow.up.and.down.and.arrow.left.and.right")
-                            .allowsHitTesting(false)
-                    }
-                }
-                .overlay {
-                    if let target, let position = focusDropPosition(target) {
-                        FocusDropIndicator(placement: target.placement, position: position)
-                            .allowsHitTesting(false)
-                    }
-                }
-                .contentShape(RoundedRectangle(cornerRadius: 24))
-                .onDrag {
-                    settledFocusTaskID = nil
-                    focusInheritanceNotice = nil
-                    return focusDrag.itemProvider(for: task.id)
-                } preview: {
-                    // 紧凑拖影保留任务身份，让目标卡的落点文字持续可见。
-                    HStack(spacing: 10) {
-                        Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
-                            .foregroundStyle(SeqraTheme.accentDeep)
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(task.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                            Text("移动重点任务").font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(SeqraTheme.textPrimary)
-                    .padding(16)
-                    .frame(width: min(300, geometry.size.width), height: 76)
-                    .background(SeqraTheme.cardBackground, in: RoundedRectangle(cornerRadius: 16))
-                    .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(SeqraTheme.accent, lineWidth: 2))
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                }
-                .onDrop(of: [.text], delegate: FocusReorderDropDelegate(
-                    targetTaskID: task.id,
-                    cardWidth: geometry.size.width,
-                    session: focusDrag,
-                    onReorder: reorderFocus
-                ))
-                .onTapGesture {
-                    withAnimation(SeqraMotion.detail) { appState.selectTask(task) }
-                }
-                .contextMenu { focusContextMenu(task) }
-        }
-        .frame(height: GlassFocusCard.height)
+        GlassFocusCard(task: task, onSelect: { appState.selectTask(task) }, onToggle: { toggleCompletion(task) })
+            .taskPresentationSource(task.id)
+            .contentShape(RoundedRectangle(cornerRadius: 24))
+            .onTapGesture {
+                withAnimation(SeqraMotion.detail) { appState.selectTask(task) }
+            }
+            .contextMenu { focusContextMenu(task) }
     }
 
-    private func focusDropPosition(_ target: FocusDropTarget) -> Int? {
-        guard let id = focusDrag.taskID else { return nil }
-        return target.destinationIndex(in: focusTasks.map(\.id), dragging: id).map { $0 + 1 }
+    private func reorderFocus(_ draggedID: UUID, _ orderedIDs: [UUID]) {
+        guard let index = orderedIDs.firstIndex(of: draggedID), orderedIDs.count > 1,
+              Set(orderedIDs) == Set(focusTasks.map(\.id)) else { return }
+        let target = index == 0 ? orderedIDs[1] : orderedIDs[index - 1]
+        store.reorderTodayFocus(date: appState.todayDate, dragging: draggedID,
+                                target: target, placingAfterTarget: index != 0)
+        if focusTasks.map(\.id) != orderedIDs {
+            presentFocusInheritanceNotice(FocusInheritanceNotice(message: "排序未保存，请重试", kind: .error))
+        }
     }
 
-    private func reorderFocus(_ draggedID: UUID, _ target: FocusDropTarget) {
-        guard let position = target.destinationIndex(in: focusTasks.map(\.id), dragging: draggedID) else { return }
-        if focusTasks.firstIndex(where: { $0.id == draggedID }) == position { return }
-        let previous = store.todayFocusTaskIDs
-        withAnimation(SeqraMotion.listChange) {
-            store.reorderTodayFocus(date: appState.todayDate, dragging: draggedID,
-                                    target: target.taskID, placingAfterTarget: target.placement == .after)
-        }
-        if store.todayFocusTaskIDs != previous {
-            settledFocusTaskID = draggedID
-            presentFocusInheritanceNotice(FocusInheritanceNotice(message: "已移到第 \(position + 1) 位", kind: .success))
-        } else {
+    private func reorderRegular(_ draggedID: UUID, _ orderedIDs: [UUID]) {
+        let visibleIDs = taskDrag.group == .completed ? completedTodayTasks.map(\.id) : activeTodayTasks.map(\.id)
+        if !store.saveRegularTodayOrder(date: appState.todayDate, orderedIDs: orderedIDs, visibleIDs: visibleIDs) {
             presentFocusInheritanceNotice(FocusInheritanceNotice(message: "排序未保存，请重试", kind: .error))
         }
     }
@@ -411,10 +345,9 @@ struct TodayPage: View {
                     .font(.system(size: 11))
                     .foregroundStyle(SeqraTheme.textTertiary)
             } else {
-                ForEach(activeTodayTasks) { task in
-                    todayTaskRow(task)
-                        .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
-                }
+                TodayReorderCollection(tasks: activeTodayTasks, group: .regular, columns: 1,
+                    itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
+                    onCommit: reorderRegular, card: todayTaskRow)
 
                 if !completedTodayTasks.isEmpty {
                     Button {
@@ -431,10 +364,9 @@ struct TodayPage: View {
                     .buttonStyle(.plain)
 
                     if showsCompleted {
-                        ForEach(completedTodayTasks) { task in
-                            todayTaskRow(task)
-                                .transition(.opacity.combined(with: .offset(x: 0, y: 4)))
-                        }
+                        TodayReorderCollection(tasks: completedTodayTasks, group: .completed, columns: 1,
+                            itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
+                            onCommit: reorderRegular, card: todayTaskRow)
                     }
                 }
             }
@@ -444,18 +376,18 @@ struct TodayPage: View {
     }
 
     /// 今日任务 = 起止日期覆盖查看日（appState.todayDate）的执行任务（未删除），
-    /// 按优先级 高→中→低；v2-3 去重：排除已是今日重点的任务。
+    /// 默认按优先级排序；手动顺序仅作用于本机该日期的普通任务。
     private var todayTasks: [PlannerTask] {
         let day = appState.todayDate
         let focusIDs = Set(store.todayFocusTaskIDs)
-        return store.executionTasks()
+        let tasks = store.executionTasks()
             .filter {
                 !$0.isDeleted
                     && !focusIDs.contains($0.id)
                     && $0.start.startOfDay <= day
                     && $0.end.startOfDay >= day
             }
-            .sorted { priorityRank($0.priority) < priorityRank($1.priority) }
+        return store.regularTodayTasks(date: day, tasks: tasks)
     }
 
     private var activeTodayTasks: [PlannerTask] {
@@ -513,22 +445,6 @@ struct TodayPage: View {
         }
     }
 
-    private func focusDragLabel(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(SeqraTheme.textPrimary)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(SeqraTheme.cardBackground, in: Capsule())
-    }
-
-    private func priorityRank(_ priority: TaskPriority) -> Int {
-        switch priority {
-        case .high: return 0
-        case .medium: return 1
-        case .low: return 2
-        }
-    }
-
     private func monthDay(_ date: Date) -> String {
         let calendar = Calendar.planner
         return "\(calendar.component(.month, from: date))月\(calendar.component(.day, from: date))日"
@@ -561,144 +477,6 @@ struct TodayPage: View {
               (1...12).contains(month), (1...30).contains(day) else { return "" }
         let leap = components.isLeapMonth == true ? "闰" : ""
         return "\(leap)\(Self.lunarMonthNames[month - 1])\(Self.lunarDayNames[day - 1])"
-    }
-}
-
-struct FocusDropTarget: Equatable {
-    enum Placement: Equatable { case before, after }
-
-    let taskID: UUID
-    let placement: Placement
-
-    static func placement(at location: CGPoint, cardWidth: CGFloat) -> Placement {
-        location.x < cardWidth / 2 ? .before : .after
-    }
-
-    /// 去掉源卡后再计算落点，与持久化层的插入语义一致。
-    func destinationIndex(in ids: [UUID], dragging id: UUID) -> Int? {
-        guard id != taskID, ids.contains(id) else { return nil }
-        let remaining = ids.filter { $0 != id }
-        guard let index = remaining.firstIndex(of: taskID) else { return nil }
-        return index + (placement == .after ? 1 : 0)
-    }
-}
-
-struct FocusDropIndicator: View {
-    let placement: FocusDropTarget.Placement
-    let position: Int
-
-    var body: some View {
-        ZStack(alignment: placement == .before ? .leading : .trailing) {
-            // 落点线保持在可接收拖放的卡片内，避免诱导用户松手到卡间空隙。
-            Capsule().fill(SeqraTheme.accent)
-                .frame(width: 4)
-                .padding(.vertical, 16)
-                .overlay(alignment: .top) {
-                    Circle().fill(SeqraTheme.accent).frame(width: 8, height: 8).offset(y: 12)
-                }
-                .padding(placement == .before ? .leading : .trailing, 8)
-            Label("松手移到第 \(position) 位", systemImage: placement == .before ? "arrow.left" : "arrow.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(SeqraTheme.textPrimary)
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(SeqraTheme.cardBackground, in: Capsule())
-                .overlay(Capsule().strokeBorder(SeqraTheme.accent, lineWidth: 1.5))
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                .padding(.bottom, 14)
-        }
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// 原生拖动释放 provider 时统一结束会话，避免轮询鼠标状态抢在 performDrop
-/// 之前清空来源。会话 token 阻止上一轮的释放回调影响新一轮拖动。
-@MainActor
-final class FocusDragSession: ObservableObject {
-    @Published private(set) var taskID: UUID?
-    @Published var target: FocusDropTarget?
-    private var token = UUID()
-    private var escapeMonitor: Any?
-
-    func itemProvider(for taskID: UUID) -> NSItemProvider {
-        begin(taskID: taskID)
-        let currentToken = token
-        let provider = FocusDragItemProvider(object: taskID.uuidString as NSString)
-        provider.onEnd = { [weak self] in
-            guard let self, self.token == currentToken else { return }
-            self.end()
-        }
-        return provider
-    }
-
-    func begin(taskID: UUID) {
-        end()
-        token = UUID()
-        self.taskID = taskID
-        escapeMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            if event.keyCode == 53 { self?.end() }
-            return event
-        }
-    }
-
-    func end() {
-        token = UUID()
-        if let escapeMonitor { NSEvent.removeMonitor(escapeMonitor) }
-        escapeMonitor = nil
-        taskID = nil
-        target = nil
-    }
-}
-
-private final class FocusDragItemProvider: NSItemProvider, @unchecked Sendable {
-    var onEnd: (@MainActor () -> Void)?
-
-    deinit {
-        let onEnd = onEnd
-        DispatchQueue.main.async { onEnd?() }
-    }
-}
-
-struct FocusReorderDropDelegate: DropDelegate {
-    let targetTaskID: UUID
-    let cardWidth: CGFloat
-    let session: FocusDragSession
-    let onReorder: (UUID, FocusDropTarget) -> Void
-
-    func validateDrop(info: DropInfo) -> Bool {
-        // 排序仅接受本页发起的拖动，不把任意外部文本当作重点任务。
-        session.taskID != nil
-    }
-
-    func dropEntered(info: DropInfo) {
-        updateTarget(info)
-    }
-
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        guard let id = session.taskID, id != targetTaskID else {
-            if session.target?.taskID == targetTaskID { session.target = nil }
-            return DropProposal(operation: .forbidden)
-        }
-        updateTarget(info)
-        return DropProposal(operation: .move)
-    }
-
-    func performDrop(info: DropInfo) -> Bool {
-        defer { session.end() }
-        guard let id = session.taskID, id != targetTaskID else { return false }
-        onReorder(id, FocusDropTarget(taskID: targetTaskID,
-            placement: FocusDropTarget.placement(at: info.location, cardWidth: cardWidth)))
-        return true
-    }
-
-    func dropExited(info: DropInfo) {
-        if session.target?.taskID == targetTaskID { session.target = nil }
-    }
-
-    private func updateTarget(_ info: DropInfo) {
-        guard let id = session.taskID, id != targetTaskID else { return }
-        let target = FocusDropTarget(taskID: targetTaskID,
-            placement: FocusDropTarget.placement(at: info.location, cardWidth: cardWidth))
-        if session.target != target { session.target = target }
     }
 }
 
