@@ -208,17 +208,37 @@ struct TodayReorderCollection<Card: View>: View {
     }
 }
 
-private struct TodayReorderWiggle: ViewModifier {
+/// A time sample, not a repeating SwiftUI animation. Ending a drag must render
+/// the identity transform immediately, even when reordered views keep identity.
+struct TodayReorderWigglePose: Equatable {
+    let angle: Double
+    let offset: CGFloat
+
+    static let idle = Self(angle: 0, offset: 0)
+
+    static func sample(active: Bool, reducedMotion: Bool, time: TimeInterval, phase: Double) -> Self {
+        guard active, !reducedMotion else { return .idle }
+        let wave = sin(time.truncatingRemainder(dividingBy: 0.38) * 2 * .pi / 0.38)
+        return Self(angle: wave * 0.35 * phase, offset: wave * 0.55)
+    }
+}
+
+struct TodayReorderWiggle: ViewModifier {
     let active: Bool
     let phase: Double
-    @State private var tilted = false
 
     func body(content: Content) -> some View {
         let moving = active && !SeqraMotion.isReduced
-        content
-            .rotationEffect(.degrees(moving ? (tilted ? 0.35 : -0.35) * phase : 0))
-            .offset(y: moving ? (tilted ? 0.55 : -0.55) : 0)
-            .animation(moving ? .easeInOut(duration: 0.19).repeatForever(autoreverses: true) : .easeOut(duration: 0.12), value: tilted)
-            .onChange(of: moving, initial: true) { _, value in tilted = value }
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { timeline in
+            let pose = TodayReorderWigglePose.sample(active: moving, reducedMotion: false,
+                time: timeline.date.timeIntervalSinceReferenceDate, phase: phase)
+            content
+                .rotationEffect(.degrees(pose.angle))
+                .offset(y: pose.offset)
+                // Do not interpolate time samples or inherit the grid's reorder
+                // animation when resetting to zero after drop / cancellation.
+                .animation(nil, value: pose)
+                .animation(nil, value: moving)
+        }
     }
 }

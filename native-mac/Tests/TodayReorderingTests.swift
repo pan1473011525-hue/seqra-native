@@ -1,8 +1,73 @@
 import Foundation
+import AppKit
+import SwiftUI
 import XCTest
 
 @MainActor
 final class TodayReorderingTests: XCTestCase {
+    func testRenderedWiggleStopsAfterSessionEndsWhileProviderRemainsAlive() async throws {
+        let workspace = try TestWorkspace()
+        defer { workspace.cleanUp() }
+        try XCTSkipIf(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
+                      "Active-motion rendering requires system Reduce Motion to be off")
+        let previousReducedMotion = UserDefaults.standard.object(forKey: AppSettings.Keys.reduceMotion)
+        UserDefaults.standard.set(false, forKey: AppSettings.Keys.reduceMotion)
+        defer {
+            if let previousReducedMotion {
+                UserDefaults.standard.set(previousReducedMotion, forKey: AppSettings.Keys.reduceMotion)
+            } else {
+                UserDefaults.standard.removeObject(forKey: AppSettings.Keys.reduceMotion)
+            }
+        }
+
+        _ = NSApplication.shared
+        let session = TodayReorderSession()
+        let host = NSHostingView(rootView: TodayWiggleRenderFixture(session: session))
+        let window = NSWindow(contentRect: NSRect(x: 80, y: 80, width: 360, height: 180),
+                              styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "Seqra isolated wiggle render test"
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        defer { session.end(); window.orderOut(nil); window.close() }
+        try await Task.sleep(for: .milliseconds(250))
+        let baseline = try wiggleBitmap(host)
+        attachWiggleFrame(baseline.png, name: "wiggle-idle-baseline")
+        try await Task.sleep(for: .milliseconds(61))
+        XCTAssertEqual(try wiggleBitmap(host).pixels, baseline.pixels,
+                       "The capture fixture must be stable before starting the timeline")
+
+        let ids = makeIDs(5)
+        let provider = autoreleasepool { session.itemProvider(for: ids[0], group: .focus, ids: ids) }
+        session.move(at: CGPoint(x: 580, y: 500), in: focusLayout(), group: .focus)
+        XCTAssertNotEqual(session.previewIDs, ids)
+        var activeFrames: Set<Data> = []
+        for index in 0..<8 {
+            try await Task.sleep(for: .milliseconds(61))
+            let frame = try wiggleBitmap(host)
+            activeFrames.insert(frame.pixels)
+            if index == 0 || index == 4 { attachWiggleFrame(frame.png, name: "wiggle-active-\(index)") }
+        }
+        XCTAssertGreaterThan(activeFrames.count, 1,
+                             "The real TimelineView must refresh rendered pixels while the drag is active")
+        XCTAssertTrue(activeFrames.contains { $0 != baseline.pixels })
+
+        session.end()
+        let endedAt = ProcessInfo.processInfo.systemUptime
+        for offset in [0.35, 0.51, 0.79, 1.14] {
+            let remaining = offset - (ProcessInfo.processInfo.systemUptime - endedAt)
+            if remaining > 0 { try await Task.sleep(for: .seconds(remaining)) }
+            let frame = try wiggleBitmap(host)
+            attachWiggleFrame(frame.png, name: "wiggle-ended-\(offset)")
+            XCTAssertEqual(frame.pixels, baseline.pixels,
+                           "At \(offset)s after ending, pixels must match the horizontal idle card with no residual motion")
+        }
+        withExtendedLifetime(provider) {
+            XCTAssertNil(session.taskID, "The provider remains retained throughout all post-end frames")
+        }
+    }
+
     func testGridPlacementUsesActualCardWidthsAndBothSides() async {
         for width in [CGFloat(264), 600, 1_100] {
             let layout = TodayReorderLayout(width: width, columns: 2, itemHeight: 216, spacing: 24, count: 5)
@@ -208,5 +273,43 @@ final class TodayReorderingTests: XCTestCase {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             DispatchQueue.main.async { continuation.resume() }
         }
+    }
+
+    private func wiggleBitmap(_ host: NSView) throws -> (pixels: Data, png: Data) {
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+        let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        XCTAssertFalse(bitmap.isPlanar)
+        let bytes = try XCTUnwrap(bitmap.bitmapData)
+        let rowLength = bitmap.pixelsWide * bitmap.bitsPerPixel / 8
+        var pixels = Data(capacity: rowLength * bitmap.pixelsHigh)
+        for row in 0..<bitmap.pixelsHigh {
+            pixels.append(bytes.advanced(by: row * bitmap.bytesPerRow), count: rowLength)
+        }
+        return (pixels, try XCTUnwrap(bitmap.representation(using: .png, properties: [:])))
+    }
+
+    private func attachWiggleFrame(_ png: Data, name: String) {
+        let attachment = XCTAttachment(data: png, uniformTypeIdentifier: "public.png")
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
+/// The production modifier drives this fixed black rectangle. Pixel equality
+/// with its idle baseline checks both stopped motion and restored horizontal
+/// edges; no model pose or injected clock is used as a substitute for rendering.
+private struct TodayWiggleRenderFixture: View {
+    @ObservedObject var session: TodayReorderSession
+
+    var body: some View {
+        Color.white.overlay {
+            Rectangle().fill(Color.black)
+                .frame(width: 280, height: 72)
+                .modifier(TodayReorderWiggle(active: session.group == .focus, phase: 1))
+        }
+        .frame(width: 360, height: 180)
     }
 }

@@ -140,14 +140,6 @@ struct TodayPage: View {
                     detail: "可继承前一天，或在任务上右键设为今日重点"
                 )
             } else {
-                HStack(spacing: 6) {
-                    Image(systemName: "arrow.left.arrow.right")
-                    Text(taskDrag.group == .focus ? "拖动时自动让位 · Esc 取消" : "拖动卡片调整顺序")
-                }
-                .font(.system(size: 11))
-                .foregroundStyle(SeqraTheme.textSecondary)
-                // 保持提示行高度不变，拖动时不挤动网格。
-                .frame(height: 18)
                 TodayReorderCollection(tasks: focusTasks, group: .focus, columns: 2,
                     itemHeight: GlassFocusCard.height, spacing: 24, session: taskDrag,
                     onCommit: reorderFocus, card: focusCard)
