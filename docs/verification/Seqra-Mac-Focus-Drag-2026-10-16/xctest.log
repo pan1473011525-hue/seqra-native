@@ -1,0 +1,50 @@
+XCTest evidence: /tmp/seqra-mac-tests.c8vM71
+Test Suite 'Selected tests' started at 2026-10-16 12:33:42.412.
+Test Suite 'SeqraTests.xctest' started at 2026-10-16 12:33:42.412.
+Test Suite 'CrossPageFocusTests' started at 2026-10-16 12:33:42.412.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragProviderKeepsSessionAliveUntilItIsReleased]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragProviderKeepsSessionAliveUntilItIsReleased]' passed (0.186 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragSessionRestartAndCancellationClearSourceAndTarget]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragSessionRestartAndCancellationClearSourceAndTarget]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropDestinationFollowsGridReadingOrderAcrossRowsAndEdges]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropDestinationFollowsGridReadingOrderAcrossRowsAndEdges]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropPlacementUsesActualCardWidthAndIgnoresVerticalPosition]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropPlacementUsesActualCardWidthAndIgnoresVerticalPosition]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusReorderPersistsOnlyViewedDateAndPreservesTaskOrder]' started.
+2026-10-16 12:33:42.621917+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusReorderPersistsOnlyViewedDateAndPreservesTaskOrder]' passed (0.035 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testPageActionUsesViewedDateEvenWhenFocusCacheBelongsToToday]' started.
+2026-10-16 12:33:42.647198+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.CrossPageFocusTests testPageActionUsesViewedDateEvenWhenFocusCacheBelongsToToday]' passed (0.011 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testReleasedOldProviderCannotCancelNewDragOfTheSameTask]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testReleasedOldProviderCannotCancelNewDragOfTheSameTask]' passed (0.001 seconds).
+Test Suite 'CrossPageFocusTests' passed at 2026-10-16 12:33:42.655.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.239 (0.243) seconds
+Test Suite 'DailyFocusRepositoryValidation' started at 2026-10-16 12:33:42.655.
+Test Case '-[SeqraTests.DailyFocusRepositoryValidation testRepositoryBehavior]' started.
+2026-10-16 12:33:42.658660+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.DailyFocusRepositoryValidation testRepositoryBehavior]' passed (0.007 seconds).
+Test Suite 'DailyFocusRepositoryValidation' passed at 2026-10-16 12:33:42.663.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'SeqraTests.xctest' passed at 2026-10-16 12:33:42.663.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.246 (0.250) seconds
+Test Suite 'Selected tests' passed at 2026-10-16 12:33:42.663.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.246 (0.251) seconds
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 1.689 elapsed -- Testing started completed.
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 1.689 sec, +1.689 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/seqra-mac-tests.c8vM71/SeqraTests.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
+SEQRA_XCTEST_PASSED
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/Build
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/CompilationCache.noindex
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/Index.noindex
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules
+SEQRA_ARTIFACT_REMOVED /private/tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex
+SEQRA_ARTIFACT_CLEANUP_PASSED targets=6

@@ -1,0 +1,743 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj -scheme Seqra -configuration Debug -derivedDataPath /tmp/seqra-focus-drag-ui/DerivedData CODE_SIGNING_ALLOWED=NO PRODUCT_BUNDLE_IDENTIFIER=com.seqra.audit.focusdrag.20261016 build
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+    PRODUCT_BUNDLE_IDENTIFIER = com.seqra.audit.focusdrag.20261016
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00006050-000568EA21F9401C, name:My Mac }
+{ platform:macOS, arch:x86_64, id:00006050-000568EA21F9401C, name:My Mac }
+{ platform:macOS, name:Any Mac }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'Seqra' in project 'Seqra' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 99c3150891db5eb268dbf7d23463c163
+Build description path: /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/XCBuildData/99c3150891db5eb268dbf7d23463c163.xcbuilddata
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/CompilationCache.noindex
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/CompilationCache.noindex
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk /tmp/seqra-focus-drag-ui/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -o /tmp/seqra-focus-drag-ui/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Products
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Products
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra-685aa4286ff11dfaa0f10770e88d9e02-VFS/all-product-headers.yaml
+    cd /tmp/seqra-focus-drag-ui/source/native-mac/Seqra.xcodeproj
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra-685aa4286ff11dfaa0f10770e88d9e02-VFS/all-product-headers.yaml
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-target-headers.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-generated-files.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibPath-normal-arm64.txt (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibInstallName-normal-arm64.txt (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibInstallName-normal-arm64.txt
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-non-framework-target-headers.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-project-headers.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-own-target-headers.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.hmap (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.hmap
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/empty-Seqra.plist (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/empty-Seqra.plist
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyStaticMetadataFileList (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyMetadataFileList (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyMetadataFileList
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_const_extract_protocols.json (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.LinkFileList (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.LinkFileList
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-OutputFileMap.json (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftConstValuesFileList (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    write-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftConstValuesFileList
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents
+
+Ld /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/__preview.dylib normal (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -install_name @rpath/Seqra.debug.dylib -Xlinker -dependency_info -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_dependency_info.dat -o /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/__preview.dylib
+
+CpResource /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources/LucideIcons /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/LucideIcons (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/LucideIcons /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/unthinned (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/unthinned
+
+GenerateAssetSymbols /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Assets.xcassets (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Assets.xcassets --compile /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources --output-format human-readable-text --notices --warnings --export-dependency-info /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_dependencies --output-partial-info-plist /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist --app-icon AppIcon --enable-on-demand-resources NO --development-region zh_CN --target-device mac --minimum-deployment-target 14.0 --platform macosx --bundle-identifier com.seqra.audit.focusdrag.20261016 --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.h
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+MkDir /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /bin/mkdir -p /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned
+
+CompileAssetCatalogVariant thinned /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Assets.xcassets (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/usr/bin/actool /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Assets.xcassets --compile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_dependencies_thinned --output-partial-info-plist /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --enable-on-demand-resources NO --development-region zh_CN --target-device mac --minimum-deployment-target 14.0 --platform macosx
+/* com.apple.actool.compilation-results */
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist_thinned
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned/AppIcon.icns
+/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned/Assets.car
+
+
+SwiftDriver Seqra normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra -Onone @/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList -DDEBUG -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-focus-drag-ui/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-focus-drag-ui/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-generated-files.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-own-target-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-project-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-Swift.h -working-directory /tmp/seqra-focus-drag-ui/source/native-mac -experimental-emit-module-separately -disable-cmo
+
+LinkAssetCatalog /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Assets.xcassets (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-linkAssetCatalog --thinned /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/thinned --thinned-dependencies /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist_thinned --unthinned /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_output/unthinned --unthinned-dependencies /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist_unthinned --output /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources --plist-output /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist
+note: Emplaced /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources/Assets.car (in target 'Seqra' from project 'Seqra')
+note: Emplaced /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources/AppIcon.icns (in target 'Seqra' from project 'Seqra')
+
+ProcessInfoPlistFile /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Info.plist /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/empty-Seqra.plist (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-infoPlistUtility /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/empty-Seqra.plist -producttype com.apple.product-type.application -genpkginfo /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/PkgInfo -expandbuildsettings -platform macosx -additionalcontentfile /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/assetcatalog_generated_info.plist -o /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Info.plist
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_float-D7M5M3IXGZFHKBTOW7J4QF3MK.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-AV3QT140PORU8TS5YSZAPKIAB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/DeveloperToolsSupport-DIRY1K5CDDGSAYS7JY6MYVKDM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ptrauth-FCSALJ7L19TEKP51MBMZZCBG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stddef-25DFRT8RSJND62UT0Q7ASQ2CT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdbool-4HK12GS6QZLB7VPRQ3P7UTQUC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ptrcheck-18793XVX16BU14THK6PW531CP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/SwiftShims-2DXGJ6Y42U5EKH1NQD3PI6FIV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_AvailabilityInternal-508QIFEL39BJBM5VYV6KEH1MN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdarg-E2P1WZV23011QWSE7IKEO2LUU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation1-14S2FKYBAHQKJ1WDRNMOUIEEN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation2-1FSRQY1HT1QKH57825QGIJP2B.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/SQLite3-4ZN8J8A7REGBF0ZL5WTCMTB58.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_limits-4N1D0QEZI4SWMCCZYPZQMVQCL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_tgmath-1FR3YEVAJ3JSO9Q53MD5K6AWS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/sys_types-4LDRADJPX59AGQZ2J777IZUU1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/string_h-6LZ7AF1JEZHLEGPAQDHAH0WSA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdint-E4A4E70QY6IZFWTC3FFM4CAN1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdatomic-76HQAUPWKVKEZII4A8SQWPNXG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_intrinsics-9X1DY1T6GQ9AKS2MAH7MXOE40.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/libDER-6KYAMO46JZH1TELAAGX6NGZFS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation3-ELOPDKSEWO7S30KU0S10WWVUR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/_Builtin_inttypes-9T2UFDVWVF6OUK1IEO2W6I0AD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Darwin-9V7CPME155JM0AFIZIBVZ0RAJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/simd-5GK4HTDLL64TF1F2OJP8USJK1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/libkern-4S5ZHQBALAC34D909RUM9OSS6.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/MachO-D93TP28AUWQN4LGJ6XYRIIXUR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/launch-5CMLDVGJ6RNFKY5L3Y2OGKB5F.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CUPS-56UWUXMRU3AH0F46AT1C0NCP7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Spatial-ATH5SCJLCAOVT888Z0LNYA0FR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ObjectiveC-7D0NRGA4BJKYRLV5BMX7TEEUV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/os_object-11E58PYY56FEVY5TR5PK0RWWI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/os_workgroup-22B0Q34AGN4C2CVLQWGQ6SQCZ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Dispatch-950K32FYRQI9DNXDY3O64BKK7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/XPC-ACKDZ0RMK8RKQ1Y1EUKF6H4V5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreFoundation-AD7N2C63BGUNP6L2M7WAOLTF3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/os-ELX85TNUINC0XWUSEFA030K9D.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CFNetwork-6KNS2SYNPSWM2NLX2EAS3MT35.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreAudioTypes-26HU4XYU4SGO5I5TD0PIBCWW4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Security-BRX4Z7OAB86BZJZ2JJAWS7HS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/IOKit-4PG6NEGGPJDR1XBT2VV1UBGFN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ColorSync-A9243IX9MS95NSXXV0ZO1I02Y.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/DiskArbitration-EP0WHA69YXNCFVJWIO77BSPQF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreGraphics-2YT0L7WM3RE24YURSV6RPWQNB.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreServices-2X585SIANMLMVE280DY2IT792.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreText-C49I0CWI8U64QRDLXPBEYK9RX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ImageIO-68MS050OEI74X3YKOEW73AO8Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Foundation-1HTHH0G7Q67XDMR3T7O80XTC7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/IOSurface-4647P1BHYHZHGDD4ROY4ZUH2G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreData-70HP9T1TGAR0XSQVVYFKSD3XA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-DS3PB72L1ESK3Z4XUJLW2BRH5.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreAudio-47XLDYCF52HW8KAHFRLOY2UTI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Symbols-6GZOJLY2F1U76S0PC0RRSYBEC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Accessibility-DRPCSO7WIQKBT2J853RZLREE7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreWLAN-1RKBNUQWK825XYIAPN7SO9OKG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ServiceManagement-8CUGM2SDJPED09DYZHH86HQNO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/OSLog-45LVPMMAOYRSUK4Z5TICUMI4J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/DataDetection-CXPM9Z0PVJPUYWKFHNUFPEPAY.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreTransferable-13FBYLOZEZ9XGE2NMJEL7H2PU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/ApplicationServices-78BTJ9JAX2CRGL6O6SFCW6EQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/OpenGL-2N27AYRUD8DMQP6XIL9KKVI5K.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/Metal-6FVSPBF1RA1ZPC7RH5RK4M7TA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreVideo-2ZLT12NVG72A6A63CAAGQ6QOM.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreImage-1QAPGV9472GZXX8DZ4BX6I10C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/CoreMedia-CLQ4PYTMSKEXLRTMTCE6HDNOX.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/QuartzCore-BKTTAZ0KQJM7A0VCLEJ9XLTAF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/SwiftUICore-9WPS02RQUBG2OIWB72RUFTIED.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/AppKit-AF6SYI3OUIZGJBY56TFP0JBIL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules/SwiftUI-15URB9MZ4NJP8MRUYM1K95Y94.pcm
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ Seqra (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    
+
+SwiftCompile normal arm64 Compiling\ SQLiteDailyBoardRepository.swift,\ AppShell.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteDailyBoardRepository.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppShell.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteDailyBoardRepository.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SQLiteDailyBoardRepository.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppShell.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile AppShell.swift
+
+SwiftCompile normal arm64 Compiling\ SidebarView.swift,\ ContextPanelView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SidebarView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ContextPanelView.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SidebarView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SidebarView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ContextPanelView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile ContextPanelView.swift
+
+SwiftCompile normal arm64 Compiling\ SettingsView.swift,\ DailyBoardRepository.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SettingsView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/DailyBoardRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SettingsView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SettingsView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/DailyBoardRepository.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile DailyBoardRepository.swift
+
+SwiftCompile normal arm64 Compiling\ AppState.swift,\ GeneratedAssetSymbols.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppState.swift /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppState.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile AppState.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile GeneratedAssetSymbols.swift
+
+SwiftCompile normal arm64 Compiling\ PlannerStore.swift,\ CoreReliabilityTests.swift,\ ContentView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerStore.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CoreReliabilityTests.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ContentView.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerStore.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile PlannerStore.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CoreReliabilityTests.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile CoreReliabilityTests.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ContentView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile ContentView.swift
+
+SwiftCompile normal arm64 Compiling\ SeqraMotion.swift,\ SeqraTheme.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraMotion.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraTheme.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraMotion.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SeqraMotion.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraTheme.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SeqraTheme.swift
+
+SwiftCompile normal arm64 Compiling\ RouteWorkspaceView.swift,\ WorkspaceHeaderView.swift,\ TaskCreationSheet.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/RouteWorkspaceView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkspaceHeaderView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskCreationSheet.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/RouteWorkspaceView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile RouteWorkspaceView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkspaceHeaderView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile WorkspaceHeaderView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskCreationSheet.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile TaskCreationSheet.swift
+
+SwiftCompile normal arm64 Compiling\ AppBrand.swift,\ AppSettings.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppBrand.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppSettings.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppBrand.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile AppBrand.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/AppSettings.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile AppSettings.swift
+
+SwiftCompile normal arm64 Compiling\ DatabaseModels.swift,\ SQLiteDatabase.swift,\ SQLitePlannerRepository.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/DatabaseModels.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteDatabase.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLitePlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/DatabaseModels.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile DatabaseModels.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteDatabase.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SQLiteDatabase.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLitePlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SQLitePlannerRepository.swift
+
+SwiftCompile normal arm64 Compiling\ WorkSummaryViews.swift,\ WorkSummaryService.swift,\ CanvasAppearance.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryViews.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryService.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CanvasAppearance.swift (in target 'Seqra' from project 'Seqra')
+/tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryViews.swift:21:18: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 19 |             }
+ 20 |             TextField("API 基础地址", text: $configuration.endpoint)
+ 21 |                 .onChange(of: configuration.endpoint) { _ in key = ""; message = "" }
+    |                  `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 22 |             TextField("模型名称（以服务商控制台为准）", text: $configuration.model)
+ 23 |             SecureField("API 密钥（留空保留此地址已存密钥）", text: $key)
+
+/tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryViews.swift:256:10: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+254 |         .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
+255 |         .onAppear { restore(preferredID: requestedHistoryID) }
+256 |         .onChange(of: requestedHistoryID) { value in if value != nil { restore(preferredID: value) } }
+    |          `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+257 |         .onDisappear {
+258 |             operation?.cancel()
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryViews.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile WorkSummaryViews.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkSummaryService.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile WorkSummaryService.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CanvasAppearance.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile CanvasAppearance.swift
+
+SwiftCompile normal arm64 Compiling\ CycleDerivation.swift,\ SeqraComponents.swift,\ ThemeManager.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CycleDerivation.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraComponents.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ThemeManager.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CycleDerivation.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile CycleDerivation.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraComponents.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SeqraComponents.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/ThemeManager.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile ThemeManager.swift
+
+SwiftCompile normal arm64 Compiling\ LegacyJSONPlannerRepository.swift,\ PlannerMigration.swift,\ SQLiteBackupService.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/LegacyJSONPlannerRepository.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/PlannerMigration.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteBackupService.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/LegacyJSONPlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile LegacyJSONPlannerRepository.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/PlannerMigration.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile PlannerMigration.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/SQLiteBackupService.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SQLiteBackupService.swift
+
+SwiftCompile normal arm64 Compiling\ TaskPage.swift,\ SpacePage.swift,\ DataPage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskPage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SpacePage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/DataPage.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskPage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile TaskPage.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SpacePage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SpacePage.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/DataPage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile DataPage.swift
+
+/tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskPage.swift:197:9: warning: result of call to 'withAnimation' is unused [#NoUsage]
+195 |         var updated = task
+196 |         updated.status = task.status == .done ? .todo : .done
+197 |         withAnimation(SeqraMotion.completion) {
+    |         `- warning: result of call to 'withAnimation' is unused [#NoUsage]
+198 |             store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+199 |         }
+
+/tmp/seqra-focus-drag-ui/source/native-mac/Seqra/DataPage.swift:65:14: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 63 |             }
+ 64 |             .seqraPlainScroll()
+ 65 |             .onChange(of: appState.summaryScrollRequest) { _ in
+    |              `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 66 |                 showsSummary = true
+ 67 |                 DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+SwiftCompile normal arm64 Compiling\ SeqraSidebarView.swift,\ WorkspaceRouterView.swift,\ PlannerGlass.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraSidebarView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkspaceRouterView.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerGlass.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraSidebarView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SeqraSidebarView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/WorkspaceRouterView.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile WorkspaceRouterView.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerGlass.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile PlannerGlass.swift
+
+SwiftCompile normal arm64 Compiling\ TrashPage.swift,\ TaskEditSheet.swift,\ PlannerRepository.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TrashPage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskEditSheet.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/PlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TrashPage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile TrashPage.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TaskEditSheet.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile TaskEditSheet.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/PlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile PlannerRepository.swift
+
+SwiftCompile normal arm64 Compiling\ GlassWorkspace.swift,\ SeqraApp.swift,\ PlannerModels.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/GlassWorkspace.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraApp.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerModels.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/GlassWorkspace.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile GlassWorkspace.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/SeqraApp.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile SeqraApp.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/PlannerModels.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile PlannerModels.swift
+
+SwiftCompile normal arm64 Compiling\ ServerConnectionModels.swift,\ ServerConnectionService.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/ServerConnectionModels.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/ServerConnectionService.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/ServerConnectionModels.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile ServerConnectionModels.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/Data/ServerConnectionService.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile ServerConnectionService.swift
+
+SwiftCompile normal arm64 Compiling\ LucideIcon.swift,\ TodayPage.swift,\ CyclePage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/LucideIcon.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TodayPage.swift /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CyclePage.swift (in target 'Seqra' from project 'Seqra')
+/tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TodayPage.swift:520:9: warning: result of call to 'withAnimation' is unused [#NoUsage]
+518 |         var updated = task
+519 |         updated.status = task.status == .done ? .todo : .done
+520 |         withAnimation(SeqraMotion.completion) {
+    |         `- warning: result of call to 'withAnimation' is unused [#NoUsage]
+521 |             store.updateTask(updated)
+522 |         }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/LucideIcon.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile LucideIcon.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/TodayPage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile TodayPage.swift
+
+SwiftCompile normal arm64 /tmp/seqra-focus-drag-ui/source/native-mac/Seqra/CyclePage.swift (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-SwiftPerFileCompile CyclePage.swift
+
+SwiftDriverJobDiscovery normal arm64 Compiling ServerConnectionModels.swift, ServerConnectionService.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling LegacyJSONPlannerRepository.swift, PlannerMigration.swift, SQLiteBackupService.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for Seqra (in target 'Seqra' from project 'Seqra')
+
+SwiftDriver\ Compilation\ Requirements Seqra normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra -Onone @/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList -DDEBUG -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-focus-drag-ui/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-focus-drag-ui/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-generated-files.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-own-target-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-project-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-Swift.h -working-directory /tmp/seqra-focus-drag-ui/source/native-mac -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/Seqra-Swift.h /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-Swift.h (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-swiftHeaderTool -arch arm64 /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-Swift.h -o /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/Seqra-Swift.h
+
+Copy /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.swiftmodule /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.swiftdoc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftdoc (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftdoc /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.abi.json /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.abi.json (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.abi.json /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/arm64-apple-macos.abi.json
+
+Copy /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftsourceinfo (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftsourceinfo /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling DatabaseModels.swift, SQLiteDatabase.swift, SQLitePlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SQLiteDailyBoardRepository.swift, AppShell.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TrashPage.swift, TaskEditSheet.swift, PlannerRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling AppState.swift, GeneratedAssetSymbols.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SeqraSidebarView.swift, WorkspaceRouterView.swift, PlannerGlass.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RouteWorkspaceView.swift, WorkspaceHeaderView.swift, TaskCreationSheet.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SidebarView.swift, ContextPanelView.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling CycleDerivation.swift, SeqraComponents.swift, ThemeManager.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SeqraMotion.swift, SeqraTheme.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling AppBrand.swift, AppSettings.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling WorkSummaryViews.swift, WorkSummaryService.swift, CanvasAppearance.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling GlassWorkspace.swift, SeqraApp.swift, PlannerModels.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SettingsView.swift, DailyBoardRepository.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling LucideIcon.swift, TodayPage.swift, CyclePage.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling PlannerStore.swift, CoreReliabilityTests.swift, ContentView.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TaskPage.swift, SpacePage.swift, DataPage.swift (in target 'Seqra' from project 'Seqra')
+
+SwiftDriver\ Compilation Seqra normal arm64 com.apple.xcode.tools.swift.compiler (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name Seqra -Onone @/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList -DDEBUG -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-focus-drag-ui/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-focus-drag-ui/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-focus-drag-ui/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-generated-files.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-own-target-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-project-headers.hmap -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra-Swift.h -working-directory /tmp/seqra-focus-drag-ui/source/native-mac -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra.debug.dylib normal (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -dynamiclib -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -L/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F/tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -F/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -filelist /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.LinkFileList -install_name @rpath/Seqra.debug.dylib -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @executable_path/../Frameworks -Xlinker -object_path_lto -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_lto.o -rdynamic -Xlinker -dependency_info -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.swiftmodule -Xlinker -alias -Xlinker _main -Xlinker ___debug_main_executable_dylib_entry_point -o /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra.debug.dylib
+
+ConstructStubExecutorLinkFileList /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-ExecutorLinkFileList-normal-arm64.txt (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    construct-stub-executor-link-file-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra.debug.dylib /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/libPreviewsJITStubExecutor_no_swift_entry_point.a /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/libPreviewsJITStubExecutor.a --output /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-ExecutorLinkFileList-normal-arm64.txt
+note: Using stub executor library with Swift entry point. (in target 'Seqra' from project 'Seqra')
+
+Ld /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra normal (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -F/tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug -Xlinker -rpath -Xlinker @executable_path -Xlinker -rpath -Xlinker @executable_path/../Frameworks -rdynamic -e ___debug_blank_executor_main -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_dylib -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibPath-normal-arm64.txt -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __debug_instlnm -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-DebugDylibInstallName-normal-arm64.txt -Xlinker -filelist -Xlinker /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra-ExecutorLinkFileList-normal-arm64.txt /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra.debug.dylib -o /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra
+
+CopySwiftLibs /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra.debug.dylib --scan-folder /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Frameworks --scan-folder /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/PlugIns --scan-folder /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Library/SystemExtensions --scan-folder /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Extensions --platform macosx --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Frameworks --strip-bitcode --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name Seqra --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk --xcode-version 27A266a --platform-family macOS --deployment-target 14.0 --bundle-identifier com.seqra.audit.focusdrag.20261016 --output /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/Resources --target-triple arm64-apple-macos14.0 --binary-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app/Contents/MacOS/Seqra --dependency-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra_dependency_info.dat --stringsdata-file /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftFileList --metadata-file-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyMetadataFileList --static-metadata-file-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Seqra.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra.build/Objects-normal/arm64/Seqra.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-10-16 12:34:18.948 appintentsmetadataprocessor[93836:3406123] Starting appintentsmetadataprocessor export
+2026-10-16 12:34:18.949 appintentsmetadataprocessor[93836:3406123] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+RegisterExecutionPolicyException /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-RegisterExecutionPolicyException /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app
+
+Validate /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-validationUtility /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app -no-validate-extension -infoplist-subpath Contents/Info.plist
+
+Touch /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    /usr/bin/touch -c /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app
+
+RegisterWithLaunchServices /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app (in target 'Seqra' from project 'Seqra')
+    cd /tmp/seqra-focus-drag-ui/source/native-mac
+    builtin-lsregisterurl --record-path /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/XCBuildData/registered-launchservices.txt -- /System/Library/Frameworks/CoreServices.framework/Versions/Current/Frameworks/LaunchServices.framework/Versions/Current/Support/lsregister -f -R -trusted /tmp/seqra-focus-drag-ui/DerivedData/Build/Products/Debug/Seqra.app
+
+PruneExplicitPrecompiledModules /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-focus-drag-ui/DerivedData/SDKExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-focus-drag-ui/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+note: Disabling hardened runtime with ad-hoc codesigning. (in target 'Seqra' from project 'Seqra')
+** BUILD SUCCEEDED **
+

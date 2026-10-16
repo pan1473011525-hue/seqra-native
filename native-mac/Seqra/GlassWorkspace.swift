@@ -47,6 +47,7 @@ struct GlassStatusPill: View {
 }
 
 struct GlassFocusCard: View {
+    static let height: CGFloat = 216
     @EnvironmentObject private var store: PlannerStore
     @EnvironmentObject private var appState: AppState
     let task: PlannerTask
@@ -100,7 +101,7 @@ struct GlassFocusCard: View {
             }
             .font(.system(size: 11)).foregroundStyle(SeqraTheme.textSecondary)
         }
-        .padding(24).frame(maxWidth: .infinity).frame(height: 216)
+        .padding(24).frame(maxWidth: .infinity).frame(height: Self.height)
         .glassSurface()
         .brightness(hovered ? 0.008 : 0)
         .contentShape(RoundedRectangle(cornerRadius: 24))

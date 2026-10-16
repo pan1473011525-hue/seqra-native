@@ -1,0 +1,901 @@
+Command line invocation:
+    /Applications/Xcode.app/Contents/Developer/usr/bin/xcodebuild -project /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj -scheme SeqraTests -configuration Debug -destination platform=macOS -derivedDataPath /tmp/seqra-mac-tests.c8vM71/DerivedData -resultBundlePath /tmp/seqra-mac-tests.c8vM71/SeqraTests.xcresult CODE_SIGNING_ALLOWED=NO test "-only-testing:SeqraTests/CrossPageFocusTests" "-only-testing:SeqraTests/DailyFocusRepositoryValidation"
+
+Build settings from command line:
+    CODE_SIGNING_ALLOWED = NO
+
+Writing result bundle at path:
+	/tmp/seqra-mac-tests.c8vM71/SeqraTests.xcresult
+
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:macOS, arch:arm64, id:00006050-000568EA21F9401C, name:My Mac }
+{ platform:macOS, arch:x86_64, id:00006050-000568EA21F9401C, name:My Mac }
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'SeqraTests' in project 'Seqra' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: b7cb0a1c612a2694c3a0f14735603a02
+Build description path: /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/XCBuildData/b7cb0a1c612a2694c3a0f14735603a02.xcbuilddata
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/CompilationCache.noindex
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/CompilationCache.noindex
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules
+
+ClangStatCache /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -o /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/PrecompiledHeaders
+
+CreateBuildDirectory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    builtin-create-build-directory /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra-685aa4286ff11dfaa0f10770e88d9e02-VFS/all-product-headers.yaml
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra.xcodeproj
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/Seqra-685aa4286ff11dfaa0f10770e88d9e02-VFS/all-product-headers.yaml
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-generated-files.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-generated-files.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-non-framework-target-headers.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/empty-SeqraTests.plist (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/empty-SeqraTests.plist
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-own-target-headers.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-own-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-target-headers.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-target-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyStaticMetadataFileList (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-project-headers.hmap (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-project-headers.hmap
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyMetadataFileList (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyMetadataFileList
+
+MkDir /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /bin/mkdir -p /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftConstValuesFileList (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftConstValuesFileList
+
+MkDir /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /bin/mkdir -p /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-OutputFileMap.json (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-OutputFileMap.json
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_const_extract_protocols.json (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_const_extract_protocols.json
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.LinkFileList (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.LinkFileList
+
+WriteAuxiliaryFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    write-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList
+
+MkDir /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /bin/mkdir -p /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS
+
+ProcessInfoPlistFile /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Info.plist /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/empty-SeqraTests.plist (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-infoPlistUtility /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/empty-SeqraTests.plist -producttype com.apple.product-type.bundle.unit-test -expandbuildsettings -platform macosx -o /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Info.plist
+
+SwiftDriver SeqraTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftDriver -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SeqraTests -Onone @/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-generated-files.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-own-target-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-project-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-Swift.h -working-directory /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac -experimental-emit-module-separately -disable-cmo
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_AvailabilityInternal-232KW7XC3F5ORP8I1C60ZGCLD.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ptrcheck-EVPNVSYZH42P24VLPXCPGU4RO.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/DeveloperToolsSupport-DL41392BP8LVCCV0KA7XVU0FN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stddef-63ACBBEAGQKQQJO3KNCUCR6B9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdbool-D82CLZKUS2O84RWQ839HBON43.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_SwiftConcurrencyShims-474MMVIS9YEFJPT9KPGL39P5W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdarg-3SVKSL98V2SVDJJSW2LKNTZA7.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/SwiftShims-7AJYKQ9VG007Z09BA03XCEFB4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_float-15ZPQ3R9JQB2DYKFMCGXBR9BQ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ptrauth-5BFAMH54OOEQG5O7GRWAOXJRW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation1-6H8TL3R5AQSFE6I73CH4KYNYC.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/SQLite3-CHUQGOB6FG7H0F1PR6VN7CHPW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation2-6B2TGNYEKCZRYFXP1RQWTSY24.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_limits-1LVX08ESV5E5V25R8G1USJ8R2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_tgmath-E3BZQPRKMZ9BSS6O0PV20J768.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/sys_types-5MSYSYL1P2KJ0YEEVTQSJUN8A.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdint-9EZEYG2CD0W12VM9K86HU9BHG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/string_h-9PAY487SXEL5XJSB4XT24AR4S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_intrinsics-7UO50XJAIUVLONTOODOZC8VND.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/libDER-OH2T74HYN79BXN5PSP7LUU51.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_DarwinFoundation3-EDZGEWRSAKC9H9LEMGOTLI418.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_stdatomic-1VM4QT9AO9512CUGSUCJVRL5J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/_Builtin_inttypes-2S8SLL37XW51CC0MIIZYT7FKJ.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Darwin-CKD46NKACJP6YHSA4A3K3XKRF.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/simd-A5VRO9PIJO7R0RQWOKGILKFA2.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CUPS-DJ0NDZSU29FEU66AL7I2TWIAH.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/libkern-AIW5QPGNM4RQT7F21Y240UY0Q.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/MachO-4FAHE0DRIRHXZOGDHU61S1X9P.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/launch-C67TMAYVRHHKCJZEMAQZYYIBI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Spatial-DV5BS8ONS4ADC5CQJJSJGIQXV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ObjectiveC-8V9BEDNILV06UVNL29ZVL1K1N.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/os_object-97CGQ0B0P34T65IEZAY96ANIL.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/os_workgroup-9ST08PNQ8KBCN7P59QZ7SSFT4.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Dispatch-F4L2OPWH0EMPX0TI7M04O4KVR.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/XPC-74L2OY5I5KVZ30HGJWA53756C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreFoundation-QP2848M9LLII02I7DTOJFQ0W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/os-31WXMUWIKMKG40CBQMLDMUFFW.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreAudioTypes-AD2O1GBE2VHJGBDRGO7ZVVX0W.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Security-7IPHDILON175JYE0KY15HMVG.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ColorSync-B1OLPVT9VPZJFPC3MMSRLB02G.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/IOKit-612DRMU53SHZZJSWT6XBSHI99.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CFNetwork-9RT7W9UL9YLIJTL1M7VVCBLT1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/DiskArbitration-1C349O88SBYAAGK558MCVQ1C0.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreGraphics-7KXH9H5NXP3V7KIRC5X95PVSE.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreServices-BZW4S4NEU67NTCS31C5F4U76X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ImageIO-19S1ZZLW1J86V2CSYW9F8XV8U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreText-E4U3KUGIY3S174JAD0H9UBQWV.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Foundation-TAPW7X4EWJISG92NUJZXVU4U.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreData-7NV58ZCCJ7K7JPS39MKGAT5E9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/OSLog-C8R20Y3IKC925UB1JY57D1O3C.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreAudio-58J1WAIVDKQ0P1X4QYOSU3P5J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/IOSurface-B3O4OT34U3EDX28QDL324PLB1.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Accessibility-DF9911VF1D1KIO7QSTPXXMV5X.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/DataDetection-3LIWTB9ARTID0A1VNG3UNHDER.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/UniformTypeIdentifiers-2ZPFRTFT9PG6CTWOAHQ5K3R7S.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ApplicationServices-5CEK2J6H3IIYGYTFRS5CZ0OYP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Symbols-4HB67X217DEK3FE2MULV6KLYP.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreTransferable-C09WEZ88E9RB2KHHN1LUATR07.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/ServiceManagement-DLMEB0FB5XJF1GEQFPC2W4MYU.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreWLAN-29P4YRMBY085YRJJ5AW6XRL5J.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/OpenGL-A1CJH8TFYZ9EEFOPO8G4W84JI.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/Metal-6Y2VV7HOHDD1ZKLNL2RMXZWGS.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreVideo-5ZIQQBO1420W904QCC8RHIR5E.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreMedia-B67UERBXSXFSMBEZERH7L5WLT.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/QuartzCore-CQLC7B22ET3N0ZSBQ9GY2VJ25.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/CoreImage-1XZV7CRMLGG2OUR440DDTRRJ9.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/SwiftUICore-4JDAVODRP96H5KKBDA74F13D3.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/AppKit-46824ONTEWLAHO0DZV83AJXA.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules/SwiftUI-9C3KV86JRE26P9TF4VC4MBIDN.pcm
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-3918Z97UYCFBM006L42Q1GCU8.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCUIAutomation-2FCVK439L3Y5O.swiftmodule
+
+SwiftExplicitDependencyGeneratePcm arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-6JTX80D6O2JVBJ5O9UU1Y0J3E.pcm
+
+SwiftExplicitDependencyCompileModuleFromInterface arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules/XCTest-2ONNR75AALU6Z.swiftmodule
+
+SwiftCompile normal arm64 Compiling\ SettingsView.swift,\ DailyBoardRepository.swift,\ SQLiteDailyBoardRepository.swift,\ AppShell.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SettingsView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/DailyBoardRepository.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteDailyBoardRepository.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppShell.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SettingsView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SettingsView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/DailyBoardRepository.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile DailyBoardRepository.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteDailyBoardRepository.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SQLiteDailyBoardRepository.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppShell.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile AppShell.swift
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ SeqraTests (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    
+
+SwiftCompile normal arm64 Compiling\ SidebarView.swift,\ ContextPanelView.swift,\ AppState.swift,\ TestWorkspace.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SidebarView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ContextPanelView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppState.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TestWorkspace.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SidebarView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SidebarView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ContextPanelView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ContextPanelView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppState.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile AppState.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TestWorkspace.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TestWorkspace.swift
+
+SwiftCompile normal arm64 Compiling\ AppBrand.swift,\ AppSettings.swift,\ SeqraMotion.swift,\ SeqraTheme.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppBrand.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppSettings.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraMotion.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraTheme.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppBrand.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile AppBrand.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/AppSettings.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile AppSettings.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraMotion.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SeqraMotion.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraTheme.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SeqraTheme.swift
+
+SwiftCompile normal arm64 Compiling\ PlannerMigration.swift,\ SQLiteBackupService.swift,\ ServerConnectionModels.swift,\ ServerConnectionService.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/PlannerMigration.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteBackupService.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/ServerConnectionModels.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/ServerConnectionService.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/PlannerMigration.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PlannerMigration.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteBackupService.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SQLiteBackupService.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/ServerConnectionModels.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ServerConnectionModels.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/ServerConnectionService.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ServerConnectionService.swift
+
+SwiftCompile normal arm64 Compiling\ DatabaseModels.swift,\ SQLiteDatabase.swift,\ SQLitePlannerRepository.swift,\ LegacyJSONPlannerRepository.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/DatabaseModels.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteDatabase.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLitePlannerRepository.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/LegacyJSONPlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/DatabaseModels.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile DatabaseModels.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLiteDatabase.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SQLiteDatabase.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/SQLitePlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SQLitePlannerRepository.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/LegacyJSONPlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile LegacyJSONPlannerRepository.swift
+
+SwiftCompile normal arm64 Compiling\ CycleCalculatorBoundaryValidation.swift,\ DailyFocusRepositoryValidation.swift,\ TaskFolderLinkRepositoryValidation.swift,\ MacUIDataBoundaryValidation.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CycleCalculatorBoundaryValidation.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/DailyFocusRepositoryValidation.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskFolderLinkRepositoryValidation.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/MacUIDataBoundaryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CycleCalculatorBoundaryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CycleCalculatorBoundaryValidation.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/DailyFocusRepositoryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile DailyFocusRepositoryValidation.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskFolderLinkRepositoryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskFolderLinkRepositoryValidation.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/MacUIDataBoundaryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile MacUIDataBoundaryValidation.swift
+
+SwiftCompile normal arm64 Compiling\ TaskCreationSheet.swift,\ LucideIcon.swift,\ TodayPage.swift,\ CyclePage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskCreationSheet.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/LucideIcon.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TodayPage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CyclePage.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskCreationSheet.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskCreationSheet.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/LucideIcon.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile LucideIcon.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TodayPage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TodayPage.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CyclePage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CyclePage.swift
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TodayPage.swift:511:9: warning: result of call to 'withAnimation' is unused [#NoUsage]
+509 |         var updated = task
+510 |         updated.status = task.status == .done ? .todo : .done
+511 |         withAnimation(SeqraMotion.completion) {
+    |         `- warning: result of call to 'withAnimation' is unused [#NoUsage]
+512 |             store.updateTask(updated)
+513 |         }
+
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+SwiftCompile normal arm64 Compiling\ ThemeManager.swift,\ TrashPage.swift,\ TaskEditSheet.swift,\ PlannerRepository.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ThemeManager.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TrashPage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskEditSheet.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/PlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ThemeManager.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ThemeManager.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TrashPage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TrashPage.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskEditSheet.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskEditSheet.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/Data/PlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PlannerRepository.swift
+
+SwiftCompile normal arm64 Compiling\ SchemaMigrationTests.swift,\ WorkSummaryViews.swift,\ WorkSummaryService.swift,\ CanvasAppearance.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SchemaMigrationTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryViews.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryService.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CanvasAppearance.swift (in target 'SeqraTests' from project 'Seqra')
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryViews.swift:21:18: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 19 |             }
+ 20 |             TextField("API 基础地址", text: $configuration.endpoint)
+ 21 |                 .onChange(of: configuration.endpoint) { _ in key = ""; message = "" }
+    |                  `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 22 |             TextField("模型名称（以服务商控制台为准）", text: $configuration.model)
+ 23 |             SecureField("API 密钥（留空保留此地址已存密钥）", text: $key)
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryViews.swift:256:10: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+254 |         .environment(\.colorScheme, theme.glassPalette.isDark ? .dark : .light)
+255 |         .onAppear { restore(preferredID: requestedHistoryID) }
+256 |         .onChange(of: requestedHistoryID) { value in if value != nil { restore(preferredID: value) } }
+    |          `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+257 |         .onDisappear {
+258 |             operation?.cancel()
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SchemaMigrationTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SchemaMigrationTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryViews.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkSummaryViews.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkSummaryService.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkSummaryService.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CanvasAppearance.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CanvasAppearance.swift
+
+SwiftCompile normal arm64 Compiling\ RemoteIdentityTests.swift,\ InvalidIdentityTests.swift,\ SQLiteReadFailureTests.swift,\ SyncDataIsolationTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/RemoteIdentityTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/InvalidIdentityTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SQLiteReadFailureTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SyncDataIsolationTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/RemoteIdentityTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile RemoteIdentityTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/InvalidIdentityTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile InvalidIdentityTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SQLiteReadFailureTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SQLiteReadFailureTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SyncDataIsolationTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SyncDataIsolationTests.swift
+
+SwiftCompile normal arm64 Compiling\ GlassWorkspace.swift,\ SeqraApp.swift,\ PlannerModels.swift,\ PlannerStore.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/GlassWorkspace.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraApp.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerModels.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerStore.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/GlassWorkspace.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile GlassWorkspace.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraApp.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SeqraApp.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerModels.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PlannerModels.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerStore.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PlannerStore.swift
+
+SwiftCompile normal arm64 Compiling\ CrossPageFocusTests.swift,\ QuarterGanttBoundaryTests.swift,\ JSONImportSideDataTests.swift,\ PermanentDeletionTests.swift,\ LegacyMigrationTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CrossPageFocusTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/QuarterGanttBoundaryTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/JSONImportSideDataTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/PermanentDeletionTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/LegacyMigrationTests.swift (in target 'SeqraTests' from project 'Seqra')
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CrossPageFocusTests.swift:61:18: warning: weak variable 'observedProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 59 |         let target = FocusDropTarget(taskID: UUID(), placement: .after)
+ 60 |         var provider: NSItemProvider? = autoreleasepool { session.itemProvider(for: taskID) }
+ 61 |         weak var observedProvider = provider
+    |                  `- warning: weak variable 'observedProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 62 |         session.target = target
+ 63 | 
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CrossPageFocusTests.swift:83:18: warning: weak variable 'observedOldProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 81 |         let taskID = UUID()
+ 82 |         var oldProvider: NSItemProvider? = autoreleasepool { session.itemProvider(for: taskID) }
+ 83 |         weak var observedOldProvider = oldProvider
+    |                  `- warning: weak variable 'observedOldProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 84 |         session.target = FocusDropTarget(taskID: UUID(), placement: .before)
+ 85 | 
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CrossPageFocusTests.swift:89:18: warning: weak variable 'observedCurrentProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 87 |         // not merely on checking which task the old provider represents.
+ 88 |         var currentProvider: NSItemProvider? = autoreleasepool { session.itemProvider(for: taskID) }
+ 89 |         weak var observedCurrentProvider = currentProvider
+    |                  `- warning: weak variable 'observedCurrentProvider' was never mutated; consider changing to 'let' constant [#VariableNeverMutated::WeakMutability]
+ 90 |         XCTAssertNil(session.target)
+ 91 |         let currentTarget = FocusDropTarget(taskID: UUID(), placement: .after)
+
+[#VariableNeverMutated]: <https://docs.swift.org/compiler/documentation/diagnostics/variable-never-mutated>
+[#WeakMutability]: <https://docs.swift.org/compiler/documentation/diagnostics/weak-mutability>
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CrossPageFocusTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CrossPageFocusTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/QuarterGanttBoundaryTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile QuarterGanttBoundaryTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/JSONImportSideDataTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile JSONImportSideDataTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/PermanentDeletionTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PermanentDeletionTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/LegacyMigrationTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile LegacyMigrationTests.swift
+
+SwiftCompile normal arm64 Compiling\ TimestampRegressionTests.swift,\ WorkspaceBatchTests.swift,\ WorkspaceVersionTests.swift,\ SummaryPersistenceTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TimestampRegressionTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/WorkspaceBatchTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/WorkspaceVersionTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SummaryPersistenceTests.swift (in target 'SeqraTests' from project 'Seqra')
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SummaryPersistenceTests.swift:35:16: warning: 'reject' mutated after capture by sendable closure
+ 11 |         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+ 12 |         defer { defaults.removePersistentDomain(forName: suite) }
+ 13 |         var reject = false
+    |             `- note: variable defined here
+ 14 |         var writes = 0
+ 15 |         let history = SummaryHistory(defaults: defaults, write: { data in
+    |                                                                 `- note: variable captured by sendable closure
+ 16 |             if reject { throw SummaryError.message("injected disk failure") }
+    |                `- note: capturing use
+ 17 |             defaults.set(data, forKey: "seqra.summary.history.v1")
+ 18 |             XCTAssertTrue(defaults.synchronize())
+    :
+ 33 |         XCTAssertEqual(history.entries.first?.saved.text, "写盘失败也必须保留的正文")
+ 34 |         XCTAssertFalse(history.saveError.isEmpty)
+ 35 |         reject = false
+    |                `- warning: 'reject' mutated after capture by sendable closure
+ 36 |         XCTAssertEqual(delegate.applicationShouldTerminate(NSApplication.shared), .terminateNow)
+ 37 |         XCTAssertEqual(SummaryHistory(defaults: defaults).entries.first?.saved.text, "写盘失败也必须保留的正文")
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SummaryPersistenceTests.swift:77:16: warning: 'reject' mutated after capture by sendable closure
+ 46 |         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+ 47 |         defer { defaults.removePersistentDomain(forName: suite) }
+ 48 |         var reject = false
+    |             `- note: variable defined here
+ 49 |         let history = SummaryHistory(defaults: defaults, write: { data in
+    |                                                                 `- note: variable captured by sendable closure
+ 50 |             if reject { throw SummaryError.message("injected disk failure") }
+    |                `- note: capturing use
+ 51 |             defaults.set(data, forKey: "seqra.summary.history.v1")
+ 52 |         })
+    :
+ 75 |         XCTAssertNil(history.entryForSelection(second.id))
+ 76 |         XCTAssertEqual(history.entries.first?.saved.text, "失败时不要切走")
+ 77 |         reject = false
+    |                `- warning: 'reject' mutated after capture by sendable closure
+ 78 |         XCTAssertTrue(history.commit(), "page disappearance uses the same immediate commit")
+ 79 |         XCTAssertEqual(SummaryHistory(defaults: defaults).entries.first?.saved.text, "失败时不要切走")
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TimestampRegressionTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TimestampRegressionTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/WorkspaceBatchTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkspaceBatchTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/WorkspaceVersionTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkspaceVersionTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SummaryPersistenceTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SummaryPersistenceTests.swift
+
+SwiftCompile normal arm64 Compiling\ CoreReliabilityTests.swift,\ ContentView.swift,\ RouteWorkspaceView.swift,\ WorkspaceHeaderView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CoreReliabilityTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ContentView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/RouteWorkspaceView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkspaceHeaderView.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CoreReliabilityTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CoreReliabilityTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/ContentView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ContentView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/RouteWorkspaceView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile RouteWorkspaceView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkspaceHeaderView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkspaceHeaderView.swift
+
+SwiftCompile normal arm64 Compiling\ TaskPage.swift,\ SpacePage.swift,\ DataPage.swift,\ SeqraSidebarView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskPage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SpacePage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/DataPage.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraSidebarView.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskPage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskPage.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SpacePage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SpacePage.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/DataPage.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile DataPage.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraSidebarView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SeqraSidebarView.swift
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/TaskPage.swift:197:9: warning: result of call to 'withAnimation' is unused [#NoUsage]
+195 |         var updated = task
+196 |         updated.status = task.status == .done ? .todo : .done
+197 |         withAnimation(SeqraMotion.completion) {
+    |         `- warning: result of call to 'withAnimation' is unused [#NoUsage]
+198 |             store.updateTask(updated, actionName: task.status == .done ? "标记任务为未完成" : "完成任务")
+199 |         }
+
+/Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/DataPage.swift:65:14: warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 63 |             }
+ 64 |             .seqraPlainScroll()
+ 65 |             .onChange(of: appState.summaryScrollRequest) { _ in
+    |              `- warning: 'onChange(of:perform:)' was deprecated in macOS 14.0: Use `onChange` with a two or zero parameter action closure instead. [#DeprecatedDeclaration]
+ 66 |                 showsSummary = true
+ 67 |                 DispatchQueue.main.async { scroll.scrollTo("work-summary", anchor: .top) }
+
+[#DeprecatedDeclaration]: <https://docs.swift.org/compiler/documentation/diagnostics/deprecated-declaration>
+[#NoUsage]: <https://docs.swift.org/compiler/documentation/diagnostics/no-usage>
+SwiftCompile normal arm64 Compiling\ WorkspaceRouterView.swift,\ PlannerGlass.swift,\ CycleDerivation.swift,\ SeqraComponents.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkspaceRouterView.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerGlass.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CycleDerivation.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraComponents.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/WorkspaceRouterView.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile WorkspaceRouterView.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/PlannerGlass.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile PlannerGlass.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/CycleDerivation.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CycleDerivation.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Seqra/SeqraComponents.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SeqraComponents.swift
+
+SwiftCompile normal arm64 Compiling\ ScrollOverlayMetricsTests.swift,\ SyncInFlightEditTests.swift,\ JSONSettingsTests.swift,\ ScrollAppearanceCoalescingTests.swift,\ ChangeTokenPerformanceTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ScrollOverlayMetricsTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SyncInFlightEditTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/JSONSettingsTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ScrollAppearanceCoalescingTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ChangeTokenPerformanceTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ScrollOverlayMetricsTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ScrollOverlayMetricsTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/SyncInFlightEditTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile SyncInFlightEditTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/JSONSettingsTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile JSONSettingsTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ScrollAppearanceCoalescingTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ScrollAppearanceCoalescingTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/ChangeTokenPerformanceTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile ChangeTokenPerformanceTests.swift
+
+SwiftCompile normal arm64 Compiling\ TaskPagePerformanceTests.swift,\ CanvasLayoutRevisionTests.swift,\ TaskMutationPerformanceTests.swift,\ BackupRestoreSafetyTests.swift,\ CalendarRolloverTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskPagePerformanceTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CanvasLayoutRevisionTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskMutationPerformanceTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/BackupRestoreSafetyTests.swift /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CalendarRolloverTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskPagePerformanceTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskPagePerformanceTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CanvasLayoutRevisionTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CanvasLayoutRevisionTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/TaskMutationPerformanceTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile TaskMutationPerformanceTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/BackupRestoreSafetyTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile BackupRestoreSafetyTests.swift
+
+SwiftCompile normal arm64 /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac/Tests/CalendarRolloverTests.swift (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-SwiftPerFileCompile CalendarRolloverTests.swift
+
+SwiftDriverJobDiscovery normal arm64 Compiling PlannerMigration.swift, SQLiteBackupService.swift, ServerConnectionModels.swift, ServerConnectionService.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling DatabaseModels.swift, SQLiteDatabase.swift, SQLitePlannerRepository.swift, LegacyJSONPlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling RemoteIdentityTests.swift, InvalidIdentityTests.swift, SQLiteReadFailureTests.swift, SyncDataIsolationTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling CycleCalculatorBoundaryValidation.swift, DailyFocusRepositoryValidation.swift, TaskFolderLinkRepositoryValidation.swift, MacUIDataBoundaryValidation.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling CrossPageFocusTests.swift, QuarterGanttBoundaryTests.swift, JSONImportSideDataTests.swift, PermanentDeletionTests.swift, LegacyMigrationTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for SeqraTests (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriver\ Compilation\ Requirements SeqraTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SeqraTests -Onone @/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-generated-files.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-own-target-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-project-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-Swift.h -working-directory /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac -experimental-emit-module-separately -disable-cmo
+
+SwiftMergeGeneratedHeaders /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources/SeqraTests-Swift.h /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-Swift.h (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-swiftHeaderTool -arch arm64 /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-Swift.h -o /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources/SeqraTests-Swift.h
+
+Copy /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.swiftdoc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftdoc (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftdoc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.swiftdoc
+
+Copy /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.swiftmodule /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.swiftmodule
+
+Copy /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.abi.json /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.abi.json (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.abi.json /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/arm64-apple-macos.abi.json
+
+Copy /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftsourceinfo (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftsourceinfo /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.swiftmodule/Project/arm64-apple-macos.swiftsourceinfo
+
+SwiftDriverJobDiscovery normal arm64 Compiling TaskPagePerformanceTests.swift, CanvasLayoutRevisionTests.swift, TaskMutationPerformanceTests.swift, BackupRestoreSafetyTests.swift, CalendarRolloverTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling ScrollOverlayMetricsTests.swift, SyncInFlightEditTests.swift, JSONSettingsTests.swift, ScrollAppearanceCoalescingTests.swift, ChangeTokenPerformanceTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling WorkspaceRouterView.swift, PlannerGlass.swift, CycleDerivation.swift, SeqraComponents.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SidebarView.swift, ContextPanelView.swift, AppState.swift, TestWorkspace.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling ThemeManager.swift, TrashPage.swift, TaskEditSheet.swift, PlannerRepository.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SchemaMigrationTests.swift, WorkSummaryViews.swift, WorkSummaryService.swift, CanvasAppearance.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TimestampRegressionTests.swift, WorkspaceBatchTests.swift, WorkspaceVersionTests.swift, SummaryPersistenceTests.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling AppBrand.swift, AppSettings.swift, SeqraMotion.swift, SeqraTheme.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling SettingsView.swift, DailyBoardRepository.swift, SQLiteDailyBoardRepository.swift, AppShell.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TaskCreationSheet.swift, LucideIcon.swift, TodayPage.swift, CyclePage.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling GlassWorkspace.swift, SeqraApp.swift, PlannerModels.swift, PlannerStore.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling CoreReliabilityTests.swift, ContentView.swift, RouteWorkspaceView.swift, WorkspaceHeaderView.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriverJobDiscovery normal arm64 Compiling TaskPage.swift, SpacePage.swift, DataPage.swift, SeqraSidebarView.swift (in target 'SeqraTests' from project 'Seqra')
+
+SwiftDriver\ Compilation SeqraTests normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-Swift-Compilation -- /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SeqraTests -Onone @/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList -DDEBUG -plugin-path /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins/testing -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -target arm64-apple-macos14.0 -g -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -Xfrontend -serialize-debugging-options -index-store-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Index.noindex/DataStore -swift-version 6 -I /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -Isystem /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -F /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -c -j18 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKStatCaches.noindex/macosx27.0-26A425-7231f6df4def33e022ae2eb8f782df1a.sdkstatcache -output-file-map /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-OutputFileMap.json -save-temps -no-color-diagnostics -explicit-module-build -module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules -clang-scanner-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex -sdk-module-cache-path /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules -emit-dependencies -emit-module -emit-module-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule -serialize-diagnostics -dependency-scan-serialize-diagnostics-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-dependency-scan.dia -validate-clang-modules-once -clang-build-session-file /tmp/seqra-mac-tests.c8vM71/DerivedData/ModuleCache.noindex/Session.modulevalidation -Xcc -fmodules-prune-interval\=86400 -Xcc -fmodules-prune-after\=345600 -emit-const-values -const-gather-protocols-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_const_extract_protocols.json -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-generated-files.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-own-target-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-all-target-headers.hmap -Xcc -iquote -Xcc /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests-project-headers.hmap -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/include -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources-normal/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources/arm64 -Xcc -I/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/DerivedSources -emit-objc-header -emit-objc-header-path /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests-Swift.h -working-directory /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac -experimental-emit-module-separately -disable-cmo
+
+Ld /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS/SeqraTests normal (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-macos14.0 -bundle -isysroot /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk -Os -Xlinker -no_warn_duplicate_libraries -L/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -L/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -L/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib -F/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/EagerLinkingTBDs/Debug -F/tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug -iframework /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/Library/Frameworks -filelist /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.LinkFileList -Xlinker -rpath -Xlinker /usr/lib/swift -Xlinker -rpath -Xlinker @loader_path/../Frameworks -Xlinker -object_path_lto -Xlinker /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_lto.o -Xlinker -dependency_info -Xlinker /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_dependency_info.dat -fobjc-link-runtime -L/Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/macosx -L/usr/lib/swift -Xlinker -add_ast_path -Xlinker /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.swiftmodule -Xlinker -needed_framework -Xlinker XCTest -framework XCTest -Xlinker -needed-lXCTestSwiftSupport -lXCTestSwiftSupport -o /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS/SeqraTests
+
+CopySwiftLibs /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-swiftStdLibTool --copy --verbose --scan-executable /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS/SeqraTests --scan-folder /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Frameworks --scan-folder /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/PlugIns --scan-folder /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Library/SystemExtensions --scan-folder /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Extensions --platform macosx --toolchain /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --destination /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Frameworks --strip-bitcode --scan-executable /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib --strip-bitcode-tool /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/bitcode_strip --emit-dependency-info /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SwiftStdLibToolInputDependencies.dep --filter-for-swift-os --back-deploy-swift-span
+Ignoring --strip-bitcode because --sign was not passed
+
+ExtractAppIntentsMetadata (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/appintentsmetadataprocessor --toolchain-dir /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain --module-name SeqraTests --sdk-root /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX27.0.sdk --xcode-version 27A266a --platform-family macOS --deployment-target 14.0 --bundle-identifier com.local.seqra.tests --output /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/Resources --target-triple arm64-apple-macos14.0 --binary-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest/Contents/MacOS/SeqraTests --dependency-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests_dependency_info.dat --stringsdata-file /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/ExtractedAppShortcutsMetadata.stringsdata --source-file-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftFileList --metadata-file-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyMetadataFileList --static-metadata-file-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/SeqraTests.DependencyStaticMetadataFileList --swift-const-vals-list /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/Seqra.build/Debug/SeqraTests.build/Objects-normal/arm64/SeqraTests.SwiftConstValuesFileList --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization
+2026-10-16 12:33:41.189 appintentsmetadataprocessor[93593:3403861] Starting appintentsmetadataprocessor export
+2026-10-16 12:33:41.191 appintentsmetadataprocessor[93593:3403861] warning: Metadata extraction skipped, no AppIntents.framework dependency found
+
+RegisterExecutionPolicyException /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    builtin-RegisterExecutionPolicyException /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest
+
+Touch /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest (in target 'SeqraTests' from project 'Seqra')
+    cd /Users/monarch/.codex/worktrees/mac-focus-drag-feedback/工作快速排期/native-mac
+    /usr/bin/touch -c /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Products/Debug/SeqraTests.xctest
+
+PruneExplicitPrecompiledModules /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/ExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-mac-tests.c8vM71/DerivedData/Build/Intermediates.noindex/SwiftExplicitPrecompiledModules
+
+PruneExplicitPrecompiledModules /tmp/seqra-mac-tests.c8vM71/DerivedData/SDKExplicitPrecompiledModules
+
+2026-10-16 12:33:41.264 xcodebuild[93458:3403081]  DVTAssertions: Warning in IDEFrameworks/IDEFoundation/Execution/LaunchSystem/IDELaunchSession.m:395
+Details:  setRunnablePIDWithDiagnostics:logSection:andCompletionHandler: called without a completion handler - blocking until diagnostics setup completes. Callers should migrate to using a completion handler for better performance.
+Object:   <IDELaunchSession: 0x7646c27900>
+Method:   -setRunnablePIDWithDiagnostics:logSection:andCompletionHandler:
+Thread:   <NSThread: 0x764922c100>{number = 7, name = (null)}
+Please file a bug at https://feedbackassistant.apple.com with this warning message and any useful information you can provide.
+Test Suite 'Selected tests' started at 2026-10-16 12:33:42.412.
+Test Suite 'SeqraTests.xctest' started at 2026-10-16 12:33:42.412.
+Test Suite 'CrossPageFocusTests' started at 2026-10-16 12:33:42.412.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragProviderKeepsSessionAliveUntilItIsReleased]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragProviderKeepsSessionAliveUntilItIsReleased]' passed (0.186 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragSessionRestartAndCancellationClearSourceAndTarget]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDragSessionRestartAndCancellationClearSourceAndTarget]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropDestinationFollowsGridReadingOrderAcrossRowsAndEdges]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropDestinationFollowsGridReadingOrderAcrossRowsAndEdges]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropPlacementUsesActualCardWidthAndIgnoresVerticalPosition]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusDropPlacementUsesActualCardWidthAndIgnoresVerticalPosition]' passed (0.002 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusReorderPersistsOnlyViewedDateAndPreservesTaskOrder]' started.
+2026-10-16 12:33:42.621917+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.CrossPageFocusTests testFocusReorderPersistsOnlyViewedDateAndPreservesTaskOrder]' passed (0.035 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testPageActionUsesViewedDateEvenWhenFocusCacheBelongsToToday]' started.
+2026-10-16 12:33:42.647198+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.CrossPageFocusTests testPageActionUsesViewedDateEvenWhenFocusCacheBelongsToToday]' passed (0.011 seconds).
+Test Case '-[SeqraTests.CrossPageFocusTests testReleasedOldProviderCannotCancelNewDragOfTheSameTask]' started.
+Test Case '-[SeqraTests.CrossPageFocusTests testReleasedOldProviderCannotCancelNewDragOfTheSameTask]' passed (0.001 seconds).
+Test Suite 'CrossPageFocusTests' passed at 2026-10-16 12:33:42.655.
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.239 (0.243) seconds
+Test Suite 'DailyFocusRepositoryValidation' started at 2026-10-16 12:33:42.655.
+Test Case '-[SeqraTests.DailyFocusRepositoryValidation testRepositoryBehavior]' started.
+2026-10-16 12:33:42.658660+0800 xctest[93595:3403878] [SQLiteMigration] user_version 0 → 6，迁移完成。
+Test Case '-[SeqraTests.DailyFocusRepositoryValidation testRepositoryBehavior]' passed (0.007 seconds).
+Test Suite 'DailyFocusRepositoryValidation' passed at 2026-10-16 12:33:42.663.
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.007 (0.007) seconds
+Test Suite 'SeqraTests.xctest' passed at 2026-10-16 12:33:42.663.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.246 (0.250) seconds
+Test Suite 'Selected tests' passed at 2026-10-16 12:33:42.663.
+	 Executed 8 tests, with 0 failures (0 unexpected) in 0.246 (0.251) seconds
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 1.689 elapsed -- Testing started completed.
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-10-16 12:33:42.932 xcodebuild[93458:3402991] [MT] IDETestOperationsObserverDebug: 1.689 sec, +1.689 sec -- end
+
+Test session results, code coverage, and logs:
+	/tmp/seqra-mac-tests.c8vM71/SeqraTests.xcresult
+
+** TEST SUCCEEDED **
+
+Testing started
