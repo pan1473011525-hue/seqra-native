@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PACKAGE_WORK="$ROOT/native-mac/build/package-work"
+ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
+# Each run owns a private build area. Keep its logs after all intermediates are
+# removed; never clean a reused directory containing another run's installer.
+PACKAGE_WORK="$(mktemp -d /tmp/seqra-mac-package.XXXXXX)"
+PACKAGE_WORK="$(cd "$PACKAGE_WORK" && pwd -P)"
+RUN_LOG="$PACKAGE_WORK/package.log"
+exec > >(tee -a "$RUN_LOG") 2>&1
+echo "Package evidence: $RUN_LOG"
 MODULE_CACHE="$PACKAGE_WORK/module-cache"
 DERIVED_DATA="$PACKAGE_WORK/DerivedData"
 OBJ_ROOT="$PACKAGE_WORK/Intermediates"
@@ -15,21 +21,23 @@ INSTALL_APP_NAME="序格"
 VERSION="$(awk -F'"' '/static let version =/ { print $2; exit }' "$ROOT/native-mac/Seqra/AppBrand.swift")"
 APP_PATH="$PRODUCTS_ROOT/$CONFIGURATION/$APP_NAME.app"
 STAGING="$PACKAGE_WORK/dmg-staging"
-OUTPUT_DIR="$ROOT/安装包"
-DMG_PATH="$OUTPUT_DIR/$INSTALL_APP_NAME-$VERSION-arm64.dmg"
+DELIVERY_HELPER="$ROOT/scripts/mac-package-delivery.py"
 NODE_SOURCE="${NODE_SOURCE:-$HOME/.local/bin/node}"
-"$NODE_SOURCE" "$ROOT/scripts/verify-version.cjs"
 source "$ROOT/scripts/mac-artifact-cleanup.sh"
-seqra_register_cleanup "$ROOT/native-mac/build" \
+seqra_register_cleanup "$PACKAGE_WORK" \
   "$PRODUCTS_ROOT" "$OBJ_ROOT" "$MODULE_CACHE" "$STAGING" \
   "$DERIVED_DATA/Build" "$DERIVED_DATA/ModuleCache.noindex" \
   "$DERIVED_DATA/Index.noindex" "$DERIVED_DATA/SDKStatCaches.noindex" \
   "$DERIVED_DATA/SDKExplicitPrecompiledModules" "$DERIVED_DATA/CompilationCache.noindex"
 
-seqra_cleanup_registered
-rm -f "$DMG_PATH"
-mkdir -p "$MODULE_CACHE" "$DERIVED_DATA" "$OUTPUT_DIR"
-# All packaging intermediates are confined to PACKAGE_WORK and removed below.
+# Resolve through Git's common directory so managed worktrees deliver into the
+# primary project's 安装包. Collision refusal happens before building anything.
+DMG_PATH="$(/usr/bin/python3 -I "$DELIVERY_HELPER" destination --source-root "$ROOT" --version "$VERSION")"
+echo "Installer destination: $DMG_PATH"
+"$NODE_SOURCE" "$ROOT/scripts/verify-version.cjs"
+mkdir -p "$MODULE_CACHE" "$DERIVED_DATA"
+# Build intermediates stay in PACKAGE_WORK; the delivery helper also owns any
+# exclusive cross-volume .partial file until atomic publication.
 # Do not delete Xcode's global DerivedData: it can contain unrelated projects.
 
 xcodebuild \
@@ -79,18 +87,16 @@ codesign \
   --sign - \
   "$APP_PATH"
 
-rm -f "$DMG_PATH"
 mkdir -p "$STAGING"
 ditto "$APP_PATH" "$STAGING/$INSTALL_APP_NAME.app"
 ln -s /Applications "$STAGING/Applications"
 
-hdiutil create \
-  -volname "$INSTALL_APP_NAME" \
-  -srcfolder "$STAGING" \
-  -ov \
-  -format UDZO \
-  "$DMG_PATH"
-
-hdiutil verify "$DMG_PATH"
+# The delivery helper owns only its registered temporary DMG and any exclusive
+# cross-volume .partial file. Shared cleanup still refuses all DMGs. Running it
+# as the cleanup relay lets interruption stop hdiutil before cleaning app/cache.
+/usr/bin/python3 -I "$DELIVERY_HELPER" deliver --source-root "$ROOT" --version "$VERSION" --work-root "$PACKAGE_WORK" &
+SEQRA_CLEANUP_RELAY_PID=$!
+wait "$SEQRA_CLEANUP_RELAY_PID"
+SEQRA_CLEANUP_RELAY_PID=""
 
 echo "$DMG_PATH"
