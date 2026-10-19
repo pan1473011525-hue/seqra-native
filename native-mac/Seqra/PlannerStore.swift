@@ -71,6 +71,9 @@ final class PlannerStore: ObservableObject {
         }
     }
 
+    private var todayCompletionEvidence = TodayCompletionEvidence()
+    private var localTodayStatusTransitions: [UUID: TodayLocalStatusTransition] = [:]
+    private static let localTodayStatusTransitionsKey = "seqra.today.localStatusTransitions.v1"
     private var executionTasksIndex: [PlannerTask] = []
     private var executionTasksByModuleID: [UUID: [PlannerTask]] = [:]
     private var executionTasksBySpaceID: [UUID: [PlannerTask]] = [:]
@@ -147,6 +150,10 @@ final class PlannerStore: ObservableObject {
     init(repository: PlannerRepository, dailyBoardRepository: DailyBoardRepository? = nil,
          writeFailureReporter: ((String) -> Void)? = nil, statusPreferences: UserDefaults = .standard) {
         self.statusPreferences = statusPreferences
+        if let data = statusPreferences.data(forKey: Self.localTodayStatusTransitionsKey),
+           let transitions = try? JSONDecoder().decode([UUID: TodayLocalStatusTransition].self, from: data) {
+            self.localTodayStatusTransitions = transitions
+        }
         if let data = statusPreferences.data(forKey: Self.regularTodayOrderKey),
            let orders = try? JSONDecoder().decode([String: [UUID]].self, from: data) {
             self.regularTodayOrders = orders
@@ -228,6 +235,74 @@ final class PlannerStore: ObservableObject {
 
     func summaryActivities() throws -> [WorkActivity] { try repository.loadWorkActivities() }
 
+    /// The focus cache is loaded by the date navigation before Today renders.
+    /// All completion evidence is cached after persistence, never read by body.
+    func todayTaskGroups(date: Date) -> TodayTaskGroups {
+        orderedTodayTaskGroups(date: date, focusIDs: focusDate == date.startOfDay ? todayFocusTaskIDs : [])
+    }
+
+    private func orderedTodayTaskGroups(date: Date, focusIDs: [UUID]) -> TodayTaskGroups {
+        var groups = TodayTaskGroups(tasks: executionTasks(), focusIDs: focusIDs, date: date,
+                                     completionEvidence: todayCompletionEvidence)
+        groups.active = regularTodayTasks(date: date, tasks: groups.active)
+        groups.overdue = regularTodayTasks(date: date, tasks: groups.overdue)
+        groups.completed = regularTodayTasks(date: date, tasks: groups.completed)
+        return groups
+    }
+
+    @discardableResult
+    private func refreshTodayCompletionEvidence() -> Bool {
+        do {
+            todayCompletionEvidence = TodayCompletionEvidence(activities: try repository.loadWorkActivities(),
+                                                               localTransitions: localTodayStatusTransitions)
+            return true
+        } catch {
+            // Retain the last good index; an activity read failure does not mean
+            // that an already committed task edit failed to save.
+            let message = "暂时无法读取任务完成记录，已保留可确认的完成归类，请稍后重新加载。\n" + error.localizedDescription
+            if let writeFailureReporter { writeFailureReporter(message) }
+            else {
+                NSLog("[TodayCompletion] %@", message)
+                DispatchQueue.main.async {
+                    let alert = NSAlert()
+                    alert.messageText = "未能读取完成记录"
+                    alert.informativeText = message
+                    alert.addButton(withTitle: "知道了")
+                    if let window = NSApp.keyWindow { alert.beginSheetModal(for: window) }
+                    else { alert.runModal() }
+                }
+            }
+            return false
+        }
+    }
+
+    private func persistLocalTodayStatusTransitions() {
+        todayCompletionEvidence.setLocalTransitions(localTodayStatusTransitions)
+        if let data = try? JSONEncoder().encode(localTodayStatusTransitions) {
+            statusPreferences.set(data, forKey: Self.localTodayStatusTransitionsKey)
+        }
+    }
+
+    /// Call only after an explicit local operation has committed. Remote merge
+    /// and push receipts share replaceTasks, so they must not create provenance.
+    private func recordLocalTodayStatusTransitions(_ updated: [PlannerTask], previous: [PlannerTask]) {
+        let before = Dictionary(previous.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var changed = false
+        for task in updated {
+            guard let old = before[task.id], old.status != task.status else { continue }
+            localTodayStatusTransitions[task.id] = TodayLocalStatusTransition(task: task)
+            todayCompletionEvidence.recordPersistedTransition(from: old, to: task)
+            changed = true
+        }
+        if changed { persistLocalTodayStatusTransitions() }
+    }
+
+    private func removeLocalTodayStatusTransitions(ids: Set<UUID>) {
+        guard ids.contains(where: { localTodayStatusTransitions[$0] != nil }) else { return }
+        for id in ids { localTodayStatusTransitions.removeValue(forKey: id) }
+        persistLocalTodayStatusTransitions()
+    }
+
     // MARK: - Task CRUD
 
     @discardableResult
@@ -256,6 +331,7 @@ final class PlannerStore: ObservableObject {
             before[parentID] = parent
         }
         guard persistTasks({ try $0.saveTaskChanges(changes, previous: before.values.compactMap { $0 }, reason: "添加任务") }) else { return false }
+        recordLocalTodayStatusTransitions(changes, previous: before.values.compactMap { $0 })
         replaceTasks(changes)
         for parent in changes.dropFirst() {
             notice = "已根据子任务安排切换为\(parent.status.rawValue)"
@@ -297,6 +373,7 @@ final class PlannerStore: ObservableObject {
             }
         }
         guard persistTasks({ try $0.saveTaskChanges(changes, previous: old, reason: actionName) }) else { return false }
+        recordLocalTodayStatusTransitions(changes, previous: old)
         replaceTasks(changes)
         let followedBefore = followsProgress(task.id)
         if manualChange { setFollowsProgress(false, taskID: task.id) }
@@ -447,10 +524,10 @@ final class PlannerStore: ObservableObject {
             NSLog("Failed to validate ordinary Today order: \(error.localizedDescription)")
             return false
         }
-        let eligible = executionTasks().filter {
-            !$0.isDeleted && !focusIDs.contains($0.id)
-                && $0.start.startOfDay <= day && $0.end.startOfDay >= day
-        }.sorted { Self.regularTodayDefaultOrder($0, $1) }
+        let groups = orderedTodayTaskGroups(date: day, focusIDs: Array(focusIDs))
+        let eligibleIDs = Set((groups.active + groups.overdue + groups.completed).map(\.id))
+        let eligible = executionTasks().filter { eligibleIDs.contains($0.id) }
+            .sorted { Self.regularTodayDefaultOrder($0, $1) }
         guard visibleSet.isSubset(of: Set(eligible.map(\.id))) else { return false }
 
         let key = DateFormatter.plannerDay.string(from: day)
@@ -618,6 +695,7 @@ final class PlannerStore: ObservableObject {
     func permanentlyDelete(_ task: PlannerTask) {
         let affectedIDs = Set([task.id] + tasks.filter { $0.parentTaskID == task.id }.map(\.id))
         guard persistTasks({ try $0.permanentlyDeleteTasks(ids: affectedIDs) }) else { return }
+        removeLocalTodayStatusTransitions(ids: affectedIDs)
         tasks.removeAll { affectedIDs.contains($0.id) }
     }
 
@@ -714,6 +792,8 @@ final class PlannerStore: ObservableObject {
         do {
             if !removals.isEmpty { try repository.permanentlyDeleteTasks(ids: removals) }
             if !saved.isEmpty { try repository.saveTasks(saved) }
+            recordLocalTodayStatusTransitions(saved, previous: tasks)
+            removeLocalTodayStatusTransitions(ids: removals)
             replaceTasks(saved, removing: removals)
             refreshDatabaseChangeToken()
             return true
@@ -952,6 +1032,18 @@ final class PlannerStore: ObservableObject {
             } else {
                 indices[task.id] = next.count
                 next.append(task)
+            }
+        }
+        // Status evidence changes only on status/identity changes. Reordering
+        // and note edits must not scan the activity history on every keystroke.
+        let previousByID = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        if !removedIDs.isEmpty || updated.contains(where: { previousByID[$0.id]?.status != $0.status }) {
+            if !refreshTodayCompletionEvidence() {
+                for task in updated {
+                    if let previous = previousByID[task.id] {
+                        todayCompletionEvidence.recordPersistedTransition(from: previous, to: task)
+                    }
+                }
             }
         }
         // Publish once after persistence, so one batch rebuilds the full task
@@ -1393,6 +1485,8 @@ final class PlannerStore: ObservableObject {
             let loadedSpaces = try repository.loadSpaces()
             let loadedModules = try repository.loadSpaceModules(spaceID: nil)
             let loadedCycles = try repository.loadCycles(spaceID: nil)
+            removeLocalTodayStatusTransitions(ids: Set(localTodayStatusTransitions.keys).subtracting(loadedTasks.map(\.id)))
+            refreshTodayCompletionEvidence()
             tasks = loadedTasks
             spaces = loadedSpaces
             spaceModules = loadedModules
@@ -1500,6 +1594,7 @@ final class PlannerStore: ObservableObject {
     func save() {
         do {
             try repository.importLegacyJSON(PlannerData(tasks: tasks))
+            refreshTodayCompletionEvidence()
             refreshDatabaseChangeToken()
         } catch {
             NSLog("Failed to save planner data: \(String(reflecting: error))")
@@ -1588,7 +1683,10 @@ final class PlannerStore: ObservableObject {
                 }
             }
             try repository.importLegacyJSON(from: url)
-            tasks = try repository.loadTasks()
+            let importedTasks = try repository.loadTasks()
+            removeLocalTodayStatusTransitions(ids: Set(localTodayStatusTransitions.keys).subtracting(importedTasks.map(\.id)))
+            refreshTodayCompletionEvidence()
+            tasks = importedTasks
             undoHistory.removeAll()
             redoHistory.removeAll()
             refreshHistoryLabels()

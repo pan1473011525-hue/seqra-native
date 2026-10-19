@@ -270,6 +270,8 @@ struct TaskRow<ContextMenuContent: View>: View {
     var chipKey: String = "default"
     /// 右侧日期文案；nil 时默认显示 task.end 的 "M/d"。
     var dateText: String? = nil
+    /// Optional Today overdue annotation; other rows keep their existing date layout.
+    var dateSubtitle: String? = nil
     var showsPriorityDot: Bool = true
     var isSelected: Bool = false
     /// checkbox 圆环优先级；nil 时用 task.priority（子任务等可显式传 nil 按中）。
@@ -286,6 +288,7 @@ struct TaskRow<ContextMenuContent: View>: View {
         chipText: String? = nil,
         chipKey: String = "default",
         dateText: String? = nil,
+        dateSubtitle: String? = nil,
         showsPriorityDot: Bool = true,
         isSelected: Bool = false,
         checkboxPriority: TaskPriority? = nil,
@@ -297,6 +300,7 @@ struct TaskRow<ContextMenuContent: View>: View {
         self.chipText = chipText
         self.chipKey = chipKey
         self.dateText = dateText
+        self.dateSubtitle = dateSubtitle
         self.showsPriorityDot = showsPriorityDot
         self.isSelected = isSelected
         self.checkboxPriority = checkboxPriority
@@ -328,9 +332,7 @@ struct TaskRow<ContextMenuContent: View>: View {
                             .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
                             .frame(width: 180, alignment: .leading).lineLimit(1)
                     }
-                    Text(dateText ?? Self.monthDay(task.end))
-                        .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
-                        .frame(width: 110, alignment: .trailing).monospacedDigit()
+                    dateMetadata
                 }.frame(maxWidth: .infinity, minHeight: 44)
                     .contentShape(Rectangle())
             }.buttonStyle(.plain)
@@ -343,6 +345,23 @@ struct TaskRow<ContextMenuContent: View>: View {
         .taskPresentationSource(task.id)
         .onHover { isHovered = $0 }
         .animation(SeqraMotion.hover, value: isHovered)
+    }
+
+    @ViewBuilder
+    private var dateMetadata: some View {
+        if let dateSubtitle {
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(dateText ?? Self.monthDay(task.end))
+                    .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+                Text(dateSubtitle)
+                    .font(.system(size: 11)).foregroundStyle(SeqraTheme.danger)
+            }
+            .frame(width: 110, alignment: .trailing).monospacedDigit()
+        } else {
+            Text(dateText ?? Self.monthDay(task.end))
+                .font(.system(size: 12)).foregroundStyle(SeqraTheme.textSecondary)
+                .frame(width: 110, alignment: .trailing).monospacedDigit()
+        }
     }
 
     /// "M/d" 短日期。

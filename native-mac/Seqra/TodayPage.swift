@@ -18,17 +18,28 @@ struct TodayPage: View {
     @StateObject private var taskDrag = TodayReorderSession()
     @State private var focusInheritanceNotice: FocusInheritanceNotice?
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                titleRow
-                dailyContent
+        ScrollViewReader { scroll in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    titleRow
+                    dailyContent
+                }
+                .frame(maxWidth: .infinity)
+                // 与共享顶栏使用同一边距，保留现有对齐线。
+                .padding(.horizontal, 32)
+                .padding(.vertical, SeqraTheme.spacing12)
             }
-            .frame(maxWidth: .infinity)
-            // 与共享顶栏使用同一 20pt 右边距，使“继承重点”和“新建任务”共用右侧对齐线。
-            .padding(.horizontal, 32)
-            .padding(.vertical, SeqraTheme.spacing12)
+            .seqraPlainScroll()
+            .onChange(of: appState.todayOverdueScrollRequest) { _, _ in
+                withAnimation(SeqraMotion.listChange) {
+                    if !overdueTasks.isEmpty {
+                        scroll.scrollTo("today-overdue", anchor: .top)
+                    } else if let task = todayGroups.allOverdue.first {
+                        scroll.scrollTo(task.id, anchor: .top)
+                    }
+                }
+            }
         }
-        .seqraPlainScroll()
         .background(GlassWorkspaceBackground())
         .overlay(alignment: .bottom) {
             if let notice = focusInheritanceNotice {
@@ -202,12 +213,13 @@ struct TodayPage: View {
 
     /// 今日重点：按 todayFocusTaskIDs 顺序引用原任务（不复制，已随 todayDate 自动刷新）。
     private var focusTasks: [PlannerTask] {
-        let alive = store.executionTasks().filter { !$0.isDeleted }
-        return store.todayFocusTaskIDs.compactMap { id in alive.first { $0.id == id } }
+        todayGroups.focus
     }
 
     private func focusCard(_ task: PlannerTask) -> some View {
-        GlassFocusCard(task: task, onSelect: { appState.selectTask(task) }, onToggle: { toggleCompletion(task) })
+        GlassFocusCard(task: task, onSelect: { appState.selectTask(task) }, onToggle: { toggleCompletion(task) },
+                       overdueText: TodayTaskGroups.overdueText(for: task, on: appState.todayDate))
+            .id(task.id)
             .taskPresentationSource(task.id)
             .contentShape(RoundedRectangle(cornerRadius: 24))
             .onTapGesture {
@@ -228,7 +240,12 @@ struct TodayPage: View {
     }
 
     private func reorderRegular(_ draggedID: UUID, _ orderedIDs: [UUID]) {
-        let visibleIDs = taskDrag.group == .completed ? completedTodayTasks.map(\.id) : activeTodayTasks.map(\.id)
+        let visibleIDs: [UUID]
+        switch taskDrag.group {
+        case .completed: visibleIDs = completedTodayTasks.map(\.id)
+        case .overdue: visibleIDs = overdueTasks.map(\.id)
+        default: visibleIDs = activeTodayTasks.map(\.id)
+        }
         if !store.saveRegularTodayOrder(date: appState.todayDate, orderedIDs: orderedIDs, visibleIDs: visibleIDs) {
             presentFocusInheritanceNotice(FocusInheritanceNotice(message: "排序未保存，请重试", kind: .error))
         }
@@ -315,7 +332,7 @@ struct TodayPage: View {
         }
     }
 
-    // MARK: - 4. 今日任务（与查看日重叠，排除今日重点）
+    // MARK: - 4. 接下来、已逾期与已完成
 
     private var todayTasksSection: some View {
         VStack(alignment: .leading, spacing: SeqraTheme.spacing12) {
@@ -323,7 +340,7 @@ struct TodayPage: View {
                 Text("接下来")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(SeqraTheme.textPrimary)
-                Text("\(activeTodayTasks.count + completedTodayTasks.count)")
+                Text("\(activeTodayTasks.count)")
                     .font(.system(size: 12))
                     .foregroundStyle(SeqraTheme.textSecondary)
                 Spacer()
@@ -332,69 +349,92 @@ struct TodayPage: View {
                 }.buttonStyle(QuietActionButtonStyle())
             }
 
-            if activeTodayTasks.isEmpty && completedTodayTasks.isEmpty {
+            if activeTodayTasks.isEmpty && completedTodayTasks.isEmpty && overdueTasks.isEmpty {
                 Text("这一天没有安排任务。")
                     .font(.system(size: 11))
                     .foregroundStyle(SeqraTheme.textTertiary)
-            } else {
+            }
+            if !activeTodayTasks.isEmpty {
                 TodayReorderCollection(tasks: activeTodayTasks, group: .regular, columns: 1,
                     itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
                     onCommit: reorderRegular, card: todayTaskRow)
+            }
 
-                if !completedTodayTasks.isEmpty {
-                    Button {
-                        withAnimation(SeqraMotion.listChange) { showsCompleted.toggle() }
-                    } label: {
-                        HStack(spacing: 4) {
-                            Text("已完成 \(completedTodayTasks.count)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(SeqraTheme.textSecondary)
-                            LucideIcon(symbol: showsCompleted ? "chevron.up" : "chevron.down", size: 10)
-                                .foregroundStyle(SeqraTheme.textTertiary)
-                        }
-                    }
-                    .buttonStyle(.plain)
+            if !overdueTasks.isEmpty {
+                HStack(spacing: 6) {
+                    Text("已逾期")
+                        .font(.system(size: 13, weight: .semibold))
+                    Text("\(overdueTasks.count)")
+                        .font(.system(size: 12))
+                }
+                .foregroundStyle(SeqraTheme.danger)
+                .padding(.top, 16)
+                .id("today-overdue")
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("today-overdue-heading")
 
-                    if showsCompleted {
-                        TodayReorderCollection(tasks: completedTodayTasks, group: .completed, columns: 1,
-                            itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
-                            onCommit: reorderRegular, card: todayTaskRow)
+                TodayReorderCollection(tasks: overdueTasks, group: .overdue, columns: 1,
+                    itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
+                    onCommit: reorderRegular, card: overdueTaskRow)
+            }
+
+            if !completedTodayTasks.isEmpty {
+                Button {
+                    withAnimation(SeqraMotion.listChange) { showsCompleted.toggle() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text("已完成 \(completedTodayTasks.count)")
+                            .font(.system(size: 12))
+                            .foregroundStyle(SeqraTheme.textSecondary)
+                        LucideIcon(symbol: showsCompleted ? "chevron.up" : "chevron.down", size: 10)
+                            .foregroundStyle(SeqraTheme.textTertiary)
                     }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("today-completed-toggle")
+
+                if showsCompleted {
+                    TodayReorderCollection(tasks: completedTodayTasks, group: .completed, columns: 1,
+                        itemHeight: 44, spacing: SeqraTheme.spacing12, session: taskDrag,
+                        onCommit: reorderRegular, card: todayTaskRow)
                 }
             }
         }
         .animation(SeqraMotion.listChange, value: activeTodayTasks.map(\.id))
+        .animation(SeqraMotion.listChange, value: overdueTasks.map(\.id))
         .animation(SeqraMotion.listChange, value: completedTodayTasks.map(\.id))
     }
 
-    /// 今日任务 = 起止日期覆盖查看日（appState.todayDate）的执行任务（未删除），
-    /// 默认按优先级排序；手动顺序仅作用于本机该日期的普通任务。
-    private var todayTasks: [PlannerTask] {
-        let day = appState.todayDate
-        let focusIDs = Set(store.todayFocusTaskIDs)
-        let tasks = store.executionTasks()
-            .filter {
-                !$0.isDeleted
-                    && !focusIDs.contains($0.id)
-                    && $0.start.startOfDay <= day
-                    && $0.end.startOfDay >= day
-            }
-        return store.regularTodayTasks(date: day, tasks: tasks)
+    private var todayGroups: TodayTaskGroups {
+        store.todayTaskGroups(date: appState.todayDate)
     }
 
     private var activeTodayTasks: [PlannerTask] {
-        todayTasks.filter { $0.status != .done }
+        todayGroups.active
+    }
+
+    private var overdueTasks: [PlannerTask] {
+        todayGroups.overdue
     }
 
     private var completedTodayTasks: [PlannerTask] {
-        todayTasks.filter { $0.status == .done }
+        todayGroups.completed
     }
 
     private func todayTaskRow(_ task: PlannerTask) -> some View {
+        taskRow(task, overdueText: nil)
+    }
+
+    private func overdueTaskRow(_ task: PlannerTask) -> some View {
+        taskRow(task, overdueText: TodayTaskGroups.overdueText(for: task, on: appState.todayDate))
+    }
+
+    private func taskRow(_ task: PlannerTask, overdueText: String?) -> some View {
         TaskRow(
             task: task,
             chipText: spaceName(for: task),
             chipKey: spaceName(for: task) ?? "default",
+            dateSubtitle: overdueText,
             isSelected: appState.selectedTask?.id == task.id,
             onToggle: { toggleCompletion(task) },
             onSelect: {
@@ -408,8 +448,8 @@ struct TodayPage: View {
 
     @ViewBuilder
     private func todayTaskContextMenu(_ task: PlannerTask) -> some View {
-        // 今日任务列表已排除重点任务（v2-3），此处只会是"设为今日重点"。
-        Button("设为今日重点") {
+        // 完成的逾期任务可能仍保留原有重点安排。
+        Button(store.isFocus(task.id) ? "取消今日重点" : "设为今日重点") {
             appState.toggleFocusOnViewedDate(taskID: task.id, store: store)
         }
         Button("编辑") {
@@ -433,7 +473,11 @@ struct TodayPage: View {
         var updated = task
         updated.status = task.status == .done ? .todo : .done
         withAnimation(SeqraMotion.completion) {
-            store.updateTask(updated)
+            if store.updateTask(updated), updated.status == .done,
+               TodayTaskGroups.overdueText(for: task, on: Date()) != nil,
+               isViewingToday {
+                showsCompleted = true
+            }
         }
     }
 

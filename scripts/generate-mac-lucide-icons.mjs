@@ -19,7 +19,7 @@ const destination = join(root, "native-mac", "Seqra", "LucideIcons");
 const icons = [
   "archive", "arrow-down", "arrow-up", "book-open", "braces", "briefcase", "building-2", "code", "compass",
   "calendar", "calendar-days", "calendar-plus", "camera", "chart-bar", "check", "chevron-down",
-  "chevron-left", "chevron-right", "chevron-up", "chevrons-up-down", "circle", "circle-check",
+  "chevron-left", "chevron-right", "chevron-up", "chevrons-up-down", "circle", "circle-alert", "circle-check",
   "circle-ellipsis", "circle-play", "circle-x", "clock", "copy", "database", "file-text", "flag", "flame",
   "folder", "folder-plus", "git-branch", "hammer", "heart", "house", "image", "inbox",
   "layout-grid", "lightbulb", "link-2-off", "list-checks", "map", "megaphone", "monitor", "more-horizontal", "palette",

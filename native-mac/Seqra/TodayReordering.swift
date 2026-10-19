@@ -3,7 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum TodayReorderGroup: Equatable {
-    case focus, regular, completed
+    case focus, regular, overdue, completed
 }
 
 /// Hit testing uses stationary layout slots, never an animating card's frame.

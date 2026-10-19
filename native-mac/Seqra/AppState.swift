@@ -149,6 +149,8 @@ final class AppState: ObservableObject {
 
     /// 今日页当前查看的日期（startOfDay）。今日重点按此日期隔离加载。
     @Published var todayDate: Date = Date().startOfDay
+    /// Requests from the shared header are handled by Today's own scroll view.
+    @Published var todayOverdueScrollRequest: UInt64 = 0
     /// Real day for calendar rollover, distinct from the date being viewed.
     @Published private(set) var realTodayDate: Date = Date().startOfDay
 

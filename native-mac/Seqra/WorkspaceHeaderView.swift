@@ -23,6 +23,22 @@ struct WorkspaceHeaderView: View {
                 .foregroundStyle(SeqraTheme.textPrimary)
                 .lineLimit(1)
 
+            if appState.route == .today {
+                let count = store.todayTaskGroups(date: appState.todayDate).allOverdue.count
+                if count > 0 {
+                    Button {
+                        appState.todayOverdueScrollRequest &+= 1
+                    } label: {
+                        LucideLabel("已逾期 \(count)", symbol: "circle-alert", iconSize: 12)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(SeqraTheme.danger)
+                    }
+                    .buttonStyle(.plain)
+                    .help("查看逾期任务，包含已加入今日重点的任务")
+                    .accessibilityIdentifier("today-overdue-summary")
+                }
+            }
+
             Spacer()
 
             searchField

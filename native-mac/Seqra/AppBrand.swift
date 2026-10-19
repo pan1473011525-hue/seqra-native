@@ -4,7 +4,7 @@ enum AppBrand {
     static let nameCN = "序格"
     static let nameEN = "Seqra"
     // Generated from native-mac/version.json by npm run sync:version.
-    static let version = "2.8.4"
+    static let version = "2.8.6"
 
     // Debug builds use an isolated store. This prevents exploratory debug tests
     // from mutating the Release user's database and its sync tombstones.

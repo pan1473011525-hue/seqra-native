@@ -53,12 +53,19 @@ struct GlassFocusCard: View {
     let task: PlannerTask
     let onSelect: () -> Void
     let onToggle: () -> Void
+    var overdueText: String? = nil
     @State private var hovered = false
     var body: some View {
         let progress = store.stepProgress(for: task)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 GlassStatusPill(status: task.status)
+                if let overdueText {
+                    Text(overdueText)
+                        .font(.system(size: 11))
+                        .foregroundStyle(SeqraTheme.danger)
+                        .lineLimit(1)
+                }
                 Spacer()
                 Menu {
                     Button("查看详情", action: onSelect)
