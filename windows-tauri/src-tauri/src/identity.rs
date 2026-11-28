@@ -8,9 +8,8 @@
 //!
 //! The private key never leaves this module: the frontend only receives the
 //! device id + public key (for pairing) and asks this module to sign each
-//! request. Key material is stored plaintext under the app data dir, matching
-//! the product decision that pairing is QR-based within a trusted LAN (no
-//! at-rest encryption, same as the macOS client).
+//! request. Private key bytes are protected by Windows DPAPI for the current
+//! user. Existing plaintext identities are migrated without changing the key.
 
 use base64::Engine;
 use ecdsa::signature::Signer;
@@ -23,6 +22,7 @@ use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const IDENTITY_FILE: &str = "device-identity.json";
+static IDENTITY_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 #[derive(Serialize, Clone)]
 #[serde(rename_all = "camelCase")]
@@ -43,7 +43,10 @@ pub struct SeqraSignature {
 #[derive(Serialize, Deserialize)]
 struct StoredIdentity {
     device_id: String,
+    #[serde(default)]
     private_key_base64: String,
+    #[serde(default)]
+    protected_key_base64: String,
 }
 
 fn seqra_data_dir() -> Result<PathBuf, String> {
@@ -79,7 +82,14 @@ fn load_stored() -> Result<Option<StoredIdentity>, String> {
         return Ok(None);
     }
     let text = std::fs::read_to_string(&path).map_err(|e| format!("读取设备身份失败: {e}"))?;
-    serde_json::from_str(&text).map(Some).map_err(|e| format!("设备身份文件损坏: {e}"))
+    let mut stored: StoredIdentity = serde_json::from_str(&text).map_err(|e| format!("设备身份文件损坏: {e}"))?;
+    if stored.protected_key_base64.is_empty() && !stored.private_key_base64.is_empty() {
+        let key = base64_decode(&stored.private_key_base64)?;
+        stored.protected_key_base64 = base64_encode(&protect_key(&key)?);
+        stored.private_key_base64.clear();
+        save_stored(&stored)?;
+    }
+    Ok(Some(stored))
 }
 
 fn save_stored(identity: &StoredIdentity) -> Result<(), String> {
@@ -88,26 +98,38 @@ fn save_stored(identity: &StoredIdentity) -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| format!("创建设备身份目录失败: {e}"))?;
     }
     let json = serde_json::to_string_pretty(identity).map_err(|e| format!("序列化设备身份失败: {e}"))?;
-    std::fs::write(&path, json).map_err(|e| format!("写入设备身份失败: {e}"))
+    let temporary = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+    let result = (|| {
+        use std::io::Write;
+        let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(&temporary)?;
+        file.write_all(json.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temporary, &path)
+    })();
+    if result.is_err() { let _ = std::fs::remove_file(&temporary); }
+    result.map_err(|e| format!("写入设备身份失败: {e}"))
 }
 
 /// Returns the stable device identity, creating and persisting a fresh
 /// P-256 key pair on first use.
 pub fn get_or_create_identity() -> Result<DeviceIdentity, String> {
+    let _guard = IDENTITY_LOCK.lock().map_err(|_| "设备身份锁定失败")?;
     let stored = match load_stored()? {
         Some(stored) => stored,
         None => {
             let secret = SecretKey::random(&mut OsRng);
             let stored = StoredIdentity {
                 device_id: uuid::Uuid::new_v4().to_string(),
-                private_key_base64: base64_encode(&secret.to_bytes()),
+                private_key_base64: String::new(),
+                protected_key_base64: base64_encode(&protect_key(&secret.to_bytes())?),
             };
             save_stored(&stored)?;
             stored
         }
     };
 
-    let secret_bytes = base64_decode(&stored.private_key_base64)?;
+    let secret_bytes = unprotect_key(&base64_decode(&stored.protected_key_base64)?)?;
     let secret = SecretKey::from_slice(&secret_bytes).map_err(|_| "设备私钥无法解析".to_string())?;
     let signing_key = SigningKey::from(&secret);
     // Uncompressed P-256 point: 0x04 || X(32) || Y(32) — 65 bytes.
@@ -135,9 +157,10 @@ fn now_millis() -> i64 {
 /// Signs a Seqra request per `server/src/security.js` canonicalRequest:
 /// `METHOD\npath\ntimestamp\nnonce\nsha256Base64(body)`.
 pub fn sign_request(method: &str, path: &str, body: &str) -> Result<SeqraSignature, String> {
+    let _guard = IDENTITY_LOCK.lock().map_err(|_| "设备身份锁定失败")?;
     let stored = load_stored()?
         .ok_or_else(|| "设备身份未初始化，请先获取设备身份".to_string())?;
-    let secret_bytes = base64_decode(&stored.private_key_base64)?;
+    let secret_bytes = unprotect_key(&base64_decode(&stored.protected_key_base64)?)?;
     let secret = SecretKey::from_slice(&secret_bytes).map_err(|_| "设备私钥无法解析".to_string())?;
     let signing_key = SigningKey::from(&secret);
 
@@ -154,3 +177,28 @@ pub fn sign_request(method: &str, path: &str, body: &str) -> Result<SeqraSignatu
         signature: base64_encode(der.as_bytes()),
     })
 }
+
+#[cfg(windows)]
+fn protect_key(bytes: &[u8]) -> Result<Vec<u8>, String> { crypt_key(bytes, true) }
+#[cfg(windows)]
+fn unprotect_key(bytes: &[u8]) -> Result<Vec<u8>, String> { crypt_key(bytes, false) }
+#[cfg(windows)]
+fn crypt_key(bytes: &[u8], protect: bool) -> Result<Vec<u8>, String> {
+    use windows_sys::Win32::Security::Cryptography::{CryptProtectData, CryptUnprotectData, CRYPT_INTEGER_BLOB, CRYPTPROTECT_UI_FORBIDDEN};
+    use windows_sys::Win32::Foundation::LocalFree;
+    let input = CRYPT_INTEGER_BLOB { cbData: bytes.len() as u32, pbData: bytes.as_ptr() as *mut u8 };
+    let mut output = CRYPT_INTEGER_BLOB { cbData: 0, pbData: std::ptr::null_mut() };
+    let ok = unsafe {
+        if protect { CryptProtectData(&input, std::ptr::null(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut output) }
+        else { CryptUnprotectData(&input, std::ptr::null_mut(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null(), CRYPTPROTECT_UI_FORBIDDEN, &mut output) }
+    };
+    if ok == 0 { return Err(format!("Windows 设备密钥保护失败: {}", std::io::Error::last_os_error())); }
+    let value = unsafe { std::slice::from_raw_parts(output.pbData, output.cbData as usize).to_vec() };
+    unsafe { LocalFree(output.pbData as *mut std::ffi::c_void); }
+    Ok(value)
+}
+// Only used by the isolated host-side protocol test harness, never shipped.
+#[cfg(not(windows))]
+fn protect_key(bytes: &[u8]) -> Result<Vec<u8>, String> { Ok(bytes.to_vec()) }
+#[cfg(not(windows))]
+fn unprotect_key(bytes: &[u8]) -> Result<Vec<u8>, String> { Ok(bytes.to_vec()) }

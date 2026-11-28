@@ -1,0 +1,5 @@
+
+> seqra-lan-server@2.4.0 verify:v2-security
+> node scripts/verify-v2-security.js
+
+Seqra v2 security verification passed.

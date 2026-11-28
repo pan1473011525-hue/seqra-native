@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "name": "six Mac titles and light/dark hex values are exact",
+      "pass": true
+    },
+    {
+      "name": "preferences persist by branch identity independently",
+      "pass": true
+    },
+    {
+      "name": "explicit color survives reorder and applies current light/dark palette",
+      "pass": true
+    },
+    {
+      "name": "reset removes only selected override and restores automatic six-color order",
+      "pass": true
+    },
+    {
+      "name": "damaged and unknown preferences fall back without crashing",
+      "pass": true
+    },
+    {
+      "name": "read failures fall back and write failures do not report success",
+      "pass": true
+    },
+    {
+      "name": "invalid choices cannot overwrite preferences",
+      "pass": true
+    },
+    {
+      "name": "all supported dark presets use dark branch palette",
+      "pass": true
+    }
+  ],
+  "scope": "Production preference module with isolated storage"
+}

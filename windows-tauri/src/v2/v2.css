@@ -442,7 +442,7 @@ input, textarea { font-family: inherit; font-size: inherit; color: inherit; }
 .v2-space-list-name { font-size: 15px; font-weight: 600; }
 .v2-list-branch { display: flex; flex-direction: column; gap: 6px; }
 .v2-list-branch-head { display: flex; align-items: center; gap: 8px; }
-.v2-list-branch-name { font-size: 13px; font-weight: 600; flex: 0; }
+.v2-list-branch-name { font-size: 13px; font-weight: 600; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .v2-list-branch-head .v2-branch-count { padding: 0; flex: 1; }
 .v2-list-branch-tasks { padding-left: 24px; display: flex; flex-direction: column; gap: 6px; }
 .v2-list-add { margin-top: 2px; }

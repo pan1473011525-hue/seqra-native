@@ -1,0 +1,70 @@
+{
+  "results": [
+    {
+      "name": "server identity change persisted",
+      "pass": true
+    },
+    {
+      "name": "source switch seeds legacy focus and discards old-source removals",
+      "pass": true
+    },
+    {
+      "name": "new authority resets unmatched server revisions",
+      "pass": true
+    },
+    {
+      "name": "same content reuses new server version",
+      "pass": true
+    },
+    {
+      "name": "pull preserves pending text and reports conflict",
+      "pass": true
+    },
+    {
+      "name": "workspace acceptance survives subsequent focus failure",
+      "pass": true
+    },
+    {
+      "name": "partial focus acknowledgements retain failed mutation",
+      "pass": true
+    },
+    {
+      "name": "retry clears only successful focus mutations",
+      "pass": true
+    },
+    {
+      "name": "accept remote preserves authoritative revision and timestamp",
+      "pass": true
+    },
+    {
+      "name": "keep local advances base revision without discarding content",
+      "pass": true
+    },
+    {
+      "name": "resolved local edit pushes using correct server base",
+      "pass": true
+    },
+    {
+      "name": "queued edit after delayed pull retains remote independent fields",
+      "pass": true
+    },
+    {
+      "name": "local sync failure never publishes pairing QR",
+      "pass": true
+    },
+    {
+      "name": "refresh on already-running service cannot bypass failed sync",
+      "pass": true
+    },
+    {
+      "name": "busy synchronization cannot falsely authorize a pairing QR",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Real React app store with isolated native/server command mocks"
+}

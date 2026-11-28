@@ -2,7 +2,7 @@ use serde::Serialize;
 use std::os::windows::process::CommandExt;
 use std::process::Command;
 
-const DEFAULT_SERVER_PORT: u16 = 3100;
+const DEFAULT_SERVER_PORT: u16 = 3101;
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 #[derive(Serialize, Clone)]
@@ -94,7 +94,7 @@ fn parse_ipconfig(report: &str, port: u16) -> Option<LocalNetworkInfo> {
     eprintln!("{}", logs.join("\n"));
 
     selected.map(|candidate| LocalNetworkInfo {
-        resolved_server_url: format!("http://{}:{}", candidate.address, port),
+        resolved_server_url: format!("https://{}:{}", candidate.address, port),
         interface_name: candidate.interface_name,
         interface_type: candidate.interface_type.to_string(),
         address: candidate.address,
@@ -191,7 +191,7 @@ Ethernet adapter Ethernet:
 "#;
         let selected = parse_ipconfig(report, 3100).expect("expected a LAN address");
         assert_eq!(selected.address, "192.168.3.174");
-        assert_eq!(selected.resolved_server_url, "http://192.168.3.174:3100");
+        assert_eq!(selected.resolved_server_url, "https://192.168.3.174:3100");
     }
 
     #[test]

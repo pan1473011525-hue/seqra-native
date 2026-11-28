@@ -1,0 +1,74 @@
+{
+  "results": [
+    {
+      "name": "automatic canvas colors match Mac first two presets",
+      "pass": true
+    },
+    {
+      "name": "picker exposes six named Mac choices",
+      "pass": true
+    },
+    {
+      "name": "keyboard selection applies and persists stable branch ID",
+      "pass": true
+    },
+    {
+      "name": "failed preference write preserves selected color and reports error",
+      "pass": true
+    },
+    {
+      "name": "color dialog Escape restores source branch menu focus",
+      "pass": true
+    },
+    {
+      "name": "independent branches keep their own selections",
+      "pass": true
+    },
+    {
+      "name": "list uses same saved colors as canvas",
+      "pass": true
+    },
+    {
+      "name": "list menu reopens current selection",
+      "pass": true
+    },
+    {
+      "name": "rename retains stable ID color",
+      "pass": true
+    },
+    {
+      "name": "page reload restores saved preferences",
+      "pass": true
+    },
+    {
+      "name": "dark theme uses Mac dark counterparts",
+      "pass": true
+    },
+    {
+      "name": "restore automatic removes only target override",
+      "pass": true
+    },
+    {
+      "name": "restored automatic obeys current dark palette",
+      "pass": true
+    },
+    {
+      "name": "color picker fits supported 1040 viewport",
+      "pass": true
+    },
+    {
+      "name": "appearance selections do not issue task or branch database writes",
+      "pass": true
+    },
+    {
+      "name": "corrupt preferences safely restore automatic palette",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated Tauri mock; actual browser localStorage persistence and failure injection; no user data"
+}

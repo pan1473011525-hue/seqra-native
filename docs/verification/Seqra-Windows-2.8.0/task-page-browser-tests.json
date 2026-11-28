@@ -1,0 +1,118 @@
+{
+  "results": [
+    {
+      "name": "overdue precedes todo, planning, active and completed",
+      "pass": true
+    },
+    {
+      "name": "overdue priority takes precedence over due date; equal priority uses due date",
+      "pass": true
+    },
+    {
+      "name": "overdue tasks are removed from their underlying status groups",
+      "pass": true
+    },
+    {
+      "name": "completed group starts collapsed",
+      "pass": true
+    },
+    {
+      "name": "all eight root tasks appear exactly once and never show child tasks",
+      "pass": true
+    },
+    {
+      "name": "past-due completed tasks remain only in completed",
+      "pass": true
+    },
+    {
+      "name": "relations show space and branch, space alone, or unclassified fallback",
+      "pass": true
+    },
+    {
+      "name": "task rows use the relation column rather than an inline chip",
+      "pass": true
+    },
+    {
+      "name": "compact 486px review filter at 1040",
+      "pass": true
+    },
+    {
+      "name": "relation and right-aligned dates remain fixed across rows at 1040",
+      "pass": true
+    },
+    {
+      "name": "long titles do not overflow at 1040",
+      "pass": true
+    },
+    {
+      "name": "compact 486px review filter at 1248",
+      "pass": true
+    },
+    {
+      "name": "relation and right-aligned dates remain fixed across rows at 1248",
+      "pass": true
+    },
+    {
+      "name": "long titles do not overflow at 1248",
+      "pass": true
+    },
+    {
+      "name": "compact 486px review filter at 1600",
+      "pass": true
+    },
+    {
+      "name": "relation and right-aligned dates remain fixed across rows at 1600",
+      "pass": true
+    },
+    {
+      "name": "long titles do not overflow at 1600",
+      "pass": true
+    },
+    {
+      "name": "planning review preserves overdue todo and ordinary todo only",
+      "pass": true
+    },
+    {
+      "name": "ready review includes overdue tasks and ignores deleted unfinished children",
+      "pass": true
+    },
+    {
+      "name": "review follows Penpot flat results and explains unfinished parent semantics",
+      "pass": true
+    },
+    {
+      "name": "stale review respects local midnight, newest child activity and excluded statuses",
+      "pass": true
+    },
+    {
+      "name": "empty overdue group moves below workflow and above completed",
+      "pass": true
+    },
+    {
+      "name": "review with no matches shows explanatory empty state and retains filter",
+      "pass": true
+    },
+    {
+      "name": "opening a completed task from Data automatically expands its group",
+      "pass": true
+    },
+    {
+      "name": "completed task remains visible after flipping back from detail",
+      "pass": true
+    },
+    {
+      "name": "manual completion-group collapse survives unrelated filter changes",
+      "pass": true
+    },
+    {
+      "name": "one application shell and header after navigation and resizing",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Production TaskPage with isolated Tauri mock; Asia/Shanghai; no user data"
+}

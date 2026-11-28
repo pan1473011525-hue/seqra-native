@@ -1,0 +1,82 @@
+{
+  "results": [
+    {
+      "name": "local summary uses actual completion evidence",
+      "pass": true
+    },
+    {
+      "name": "generation creates version",
+      "pass": true
+    },
+    {
+      "name": "editing persists selected version",
+      "pass": true
+    },
+    {
+      "name": "failed edit preserves draft",
+      "pass": true
+    },
+    {
+      "name": "edit retry persists exactly current draft",
+      "pass": true
+    },
+    {
+      "name": "test connection sends only test sentence",
+      "pass": true
+    },
+    {
+      "name": "saved key field cleared",
+      "pass": true
+    },
+    {
+      "name": "smart version preserves earlier edited history",
+      "pass": true
+    },
+    {
+      "name": "summary layout stays within 1040px viewport",
+      "pass": true
+    },
+    {
+      "name": "summary layout stays within 1600px viewport",
+      "pass": true
+    },
+    {
+      "name": "summary renders exactly one app shell and header",
+      "pass": true
+    },
+    {
+      "name": "invalid citations do not replace existing text",
+      "pass": true
+    },
+    {
+      "name": "cancel discards delayed model response",
+      "pass": true
+    },
+    {
+      "name": "history content search selects earlier version",
+      "pass": true
+    },
+    {
+      "name": "history opens editable persisted version",
+      "pass": true
+    },
+    {
+      "name": "delete only removes chosen version",
+      "pass": true
+    },
+    {
+      "name": "navigation cancels generation without adding history",
+      "pass": true
+    },
+    {
+      "name": "no plaintext key stored in localStorage",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated renderer mocks; no model billing or native credential access"
+}

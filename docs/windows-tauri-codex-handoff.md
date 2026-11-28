@@ -1,5 +1,9 @@
 # Seqra Windows Tauri — Codex 交接文档
 
+## 2026-10-12 当前状态
+
+Windows 开发分支为 `codex/windows-2.8-desktop-parity`，版本 2.8.1，已合并本地 `main@c548e75` 并同步 Mac 本轮五项交互。当前实现与验证以 [Windows README](../windows-tauri/README.md) 和 [2.8.1 交付记录](verification/Seqra-Windows-2.8.1/README.md) 为准。以下旧环境表保留作历史记录。
+
 ## 一、环境速览
 
 | 项目 | 值 |

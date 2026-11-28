@@ -1,0 +1,16 @@
+
+> seqra-windows-tauri@2.8.0 build
+> tsc && vite build
+
+vite v8.0.16 building client environment for production...
+[2Ktransforming...✓ 1605 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.39 kB │ gzip:   0.27 kB
+dist/assets/seqra-icon-DAkAP_ni.png   13.23 kB
+dist/assets/index-Dtr-0rWp.css        65.57 kB │ gzip:  11.56 kB
+dist/assets/index-ojB1G7SU.js        368.12 kB │ gzip: 117.64 kB
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/core.js is dynamically imported by src/services/localNetworkService.ts but also statically imported by node_modules/@tauri-apps/plugin-dialog/dist-js/index.js, src/domain/plannerV2.ts, src/services/lanSyncV2.ts, src/services/seqraRequest.ts, src/services/workSummary.ts, ..., dynamic import will not move module into another chunk.
+
+✓ built in 125ms

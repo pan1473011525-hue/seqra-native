@@ -99,6 +99,21 @@ async function run() {
     assert.equal(push.data.moduleAccepted.length, 1);
     assert.match(db.prepare("SELECT cycle_id FROM tasks WHERE id = ?").pluck().get(ids.task), /^[0-9a-f-]{36}$/i);
 
+    // Space and branch edits also require the last server version; omitting it
+    // must not silently overwrite another device, and conflicts include the row.
+    const missingVersions = await fetch(`${baseURL}/api/v1/sync/push`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ syncProtocolVersion: 5, tasks: [],
+        spaces: [{ id: ids.space, name: "Unsafe overwrite" }],
+        spaceModules: [{ id: ids.module, project_id: ids.space, name: "Unsafe overwrite" }],
+      }),
+    });
+    const missingVersionBody = await missingVersions.json();
+    assert.equal(missingVersionBody.data.spaceAccepted.length, 0);
+    assert.equal(missingVersionBody.data.moduleAccepted.length, 0);
+    assert.equal(missingVersionBody.data.spaceRejected[0].entity.name, "Verification Space");
+    assert.equal(missingVersionBody.data.moduleRejected[0].entity.name, "Verification Module");
+
     // Workspace edits echo only the last server-issued token. Two successive
     // renames advance 1 -> 2 -> 3; a stale client cannot overwrite either row.
     assert.equal(push.data.spaceAccepted[0].version, 1);
@@ -224,6 +239,7 @@ async function run() {
     assert.equal(stalePhonePayload.data.accepted.length, 0);
     assert.equal(stalePhonePayload.data.rejected.length, 1);
     assert.equal(stalePhonePayload.data.rejected[0].reason, "version_conflict");
+    assert.equal(stalePhonePayload.data.rejected[0].task.title, "Desktop edit wins pending resolution");
     assert.equal(db.prepare("SELECT title FROM tasks WHERE id = ?").pluck().get(ids.task), "Desktop edit wins pending resolution");
 
     // Tombstones and restores are existing-task mutations too: a stale phone

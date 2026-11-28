@@ -1,0 +1,17 @@
+[package]
+name = "seqra-windows-summary-validation"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+tokio = { version = "1", features = ["sync", "macros", "time", "rt"] }
+tauri = { version = "2", default-features = false }
+
+# Match the shipping app: reqwest enables AWS-LC, pinned LAN adds ring.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }

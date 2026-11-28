@@ -1,0 +1,18 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.01s
+     Running unittests src/lib.rs (/private/tmp/seqra-desktop-validation-target/debug/deps/seqra_desktop_preferences_validation-5caef86256e5af2b)
+
+running 5 tests
+test desktop_preferences_core::tests::offscreen_edges_and_huge_dimensions_are_clamped ... ok
+test desktop_preferences_core::tests::disconnected_display_returns_to_primary ... ok
+test desktop_preferences_core::tests::negative_display_and_dpi_keep_logical_size ... ok
+test desktop_preferences_core::tests::corrupt_geometry_is_ignored ... ok
+test desktop_preferences_core::tests::defaults_match_mac_and_partial_preferences_migrate ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests seqra_desktop_preferences_validation
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

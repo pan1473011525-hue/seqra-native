@@ -1,0 +1,21 @@
+/* Penpot 14-data: transparent statistics followed by two 230px panels. */
+.v2-data-page { --data-todo: #B3ACA3; --data-planning: #DAD4CB; }
+:root[data-dark="true"] .v2-data-page { --data-todo: #92958F; --data-planning: #676E68; }
+.v2-data-page .v2-data-stat-grid { margin: 20px 0; }
+.v2-data-page .v2-stat-card { background: transparent; border-color: transparent; border-radius: 0; box-shadow: none; padding: 14px 8px; }
+.v2-data-page .v2-stat-card:hover { background: transparent; box-shadow: none; transform: none; }
+.v2-data-page .v2-stat-value { font-size: 30px; }
+.v2-data-page .v2-stat-unit { font-size: inherit; font-weight: inherit; color: inherit; }
+.v2-data-page .v2-stat-card:last-child .v2-stat-value { color: var(--danger); }
+.v2-data-page .v2-data-content-grid .v2-data-card { height: 230px; min-height: 230px; padding: 24px; gap: 24px; border-radius: 24px; overflow: auto; box-shadow: 0 10px 25px #3728180c; }
+.v2-data-page .v2-context-heading { margin: 0; font-size: 14px; }
+.v2-data-status-list { display: flex; flex-direction: column; gap: 18px; }
+.v2-data-status-row { display: grid; grid-template-columns: 64px minmax(0,1fr) 24px; gap: 16px; align-items: center; color: var(--text-secondary); font-size: 12px; }
+.v2-data-status-count { text-align: right; color: var(--text-primary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.v2-data-page .v2-data-space-name { width: 82px; flex-shrink: 0; }
+.v2-data-page .v2-data-space-row { min-height: 24px; flex-shrink: 0; }
+.v2-data-metric-heading { display: flex; align-items: center; gap: 8px; }
+.v2-data-metric-count { margin-left: auto; color: var(--text-tertiary); font-size: 11px; font-weight: 400; }
+.v2-data-metric-task { display: flex; flex: 1; min-width: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
+.v2-data-metric-task .v2-stat-popover-title, .v2-data-metric-task .v2-stat-popover-meta { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-data-metric-task .v2-stat-popover-meta { font-size: 10px; }

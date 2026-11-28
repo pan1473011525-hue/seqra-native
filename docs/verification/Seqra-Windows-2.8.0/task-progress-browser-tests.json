@@ -1,0 +1,94 @@
+{
+  "results": [
+    {
+      "name": "note advances automatic parent to planning",
+      "pass": true
+    },
+    {
+      "name": "manual parent does not advance from completed child",
+      "pass": true
+    },
+    {
+      "name": "completed child records real start and completion times",
+      "pass": true
+    },
+    {
+      "name": "resume follow derives child activity",
+      "pass": true
+    },
+    {
+      "name": "undo restores follow preference",
+      "pass": true
+    },
+    {
+      "name": "redo restores follow preference",
+      "pass": true
+    },
+    {
+      "name": "failed undo retains current state",
+      "pass": true
+    },
+    {
+      "name": "failed undo retains history for retry",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 1",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 2",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 3",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 4",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 5",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 6",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 7",
+      "pass": true
+    },
+    {
+      "name": "central completion keeps Tab focus 8",
+      "pass": true
+    },
+    {
+      "name": "Escape cancels only top completion dialog",
+      "pass": true
+    },
+    {
+      "name": "cancel leaves unfinished parent and child untouched",
+      "pass": true
+    },
+    {
+      "name": "explicit confirmation completes parent without falsely completing child",
+      "pass": true
+    },
+    {
+      "name": "preference storage failure does not leave committed task state stale",
+      "pass": true
+    },
+    {
+      "name": "rapid independent focus saves retain both tasks",
+      "pass": true
+    },
+    {
+      "name": "no uncaught errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated Tauri in-memory repository mock"
+}

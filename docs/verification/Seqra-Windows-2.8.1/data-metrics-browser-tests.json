@@ -1,0 +1,170 @@
+{
+  "results": [
+    {
+      "name": "Penpot data overview has four separate status bars",
+      "pass": true
+    },
+    {
+      "name": "status bars count raw status separately from overdue",
+      "pass": true
+    },
+    {
+      "name": "data statistics have transparent backgrounds",
+      "pass": true
+    },
+    {
+      "name": "both data distribution panels are 230px high",
+      "pass": true
+    },
+    {
+      "name": "data panels fit 1040px viewport",
+      "pass": true
+    },
+    {
+      "name": "data panels fit 1600px viewport",
+      "pass": true
+    },
+    {
+      "name": "data panels fit 1248px viewport",
+      "pass": true
+    },
+    {
+      "name": "keyboard opens modal statistics dialog",
+      "pass": true
+    },
+    {
+      "name": "dialog receives focus",
+      "pass": true
+    },
+    {
+      "name": "modal blocks global search shortcut",
+      "pass": true
+    },
+    {
+      "name": "modal blocks global settings shortcut",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 1",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 2",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 3",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 4",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 5",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 6",
+      "pass": true
+    },
+    {
+      "name": "forward Tab stays in statistic dialog 7",
+      "pass": true
+    },
+    {
+      "name": "reverse Tab wraps to last task",
+      "pass": true
+    },
+    {
+      "name": "metric tasks sort by earliest deadline",
+      "pass": true
+    },
+    {
+      "name": "row shows space and localized due date",
+      "pass": true
+    },
+    {
+      "name": "completed status dot ignores high priority",
+      "pass": true
+    },
+    {
+      "name": "overdue status is explicit and colored",
+      "pass": true
+    },
+    {
+      "name": "nested menu Escape leaves metric dialog open",
+      "pass": true
+    },
+    {
+      "name": "menu Escape restores originating row focus",
+      "pass": true
+    },
+    {
+      "name": "context edit opens real task form while preserving data page",
+      "pass": true
+    },
+    {
+      "name": "nested edit Escape preserves metric dialog and row focus",
+      "pass": true
+    },
+    {
+      "name": "editing from metric persists task and updates row",
+      "pass": true
+    },
+    {
+      "name": "single click opens detail without changing data route",
+      "pass": true
+    },
+    {
+      "name": "detail Escape returns to metric row",
+      "pass": true
+    },
+    {
+      "name": "keyboard row activation stays on data route",
+      "pass": true
+    },
+    {
+      "name": "Escape restores source metric focus",
+      "pass": true
+    },
+    {
+      "name": "completion rate explains all tasks, not only done",
+      "pass": true
+    },
+    {
+      "name": "completed metric filters tasks",
+      "pass": true
+    },
+    {
+      "name": "overdue metric filters tasks",
+      "pass": true
+    },
+    {
+      "name": "double click explicitly opens task route and closes metric",
+      "pass": true
+    },
+    {
+      "name": "context open task page changes route explicitly",
+      "pass": true
+    },
+    {
+      "name": "empty metric keeps accessible close control",
+      "pass": true
+    },
+    {
+      "name": "empty metric traps focus on close",
+      "pass": true
+    },
+    {
+      "name": "only one app shell and header exist",
+      "pass": true
+    },
+    {
+      "name": "no uncaught errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Fixed-date mock state; no native database"
+}

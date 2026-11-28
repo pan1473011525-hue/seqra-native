@@ -1,0 +1,15 @@
+{
+  "browserSuites": 16,
+  "browserAssertions": 345,
+  "browserErrors": 0,
+  "unitNumberedAssertions": 46,
+  "networkContractSuite": "PASS",
+  "productionBuild": "PASS",
+  "windowsTargetCheck": "PASS",
+  "windowsExecution": "NOT TESTED",
+  "crossBuild": "PASS",
+  "savedPackageVerification": "PASS",
+  "packageFiles": 957,
+  "matchingSourceFiles": 57,
+  "matchingServerFiles": 14
+}

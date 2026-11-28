@@ -1,0 +1,15 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.20s
+     Running unittests src/lib.rs (/private/tmp/seqra-summary-validation-target/debug/deps/seqra_windows_summary_validation-30758871174be3dc)
+
+running 2 tests
+test native_model_transport_enforces_tls_redirect_and_response_contract ... ok
+test summary_endpoint_and_version_storage_contract ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+   Doc-tests seqra_windows_summary_validation
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

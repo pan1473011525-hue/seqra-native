@@ -1,0 +1,333 @@
+
+> seqra-windows-tauri@2.8.0 dist:win:mac-cross
+> ./scripts/package-windows-from-macos.sh
+
+[pack] project path contains non-ASCII chars -> building in ASCII mirror: /private/tmp/seqra-windows-2.8-build/windows-tauri
+
+added 38 packages, and audited 39 packages in 1s
+
+10 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+npm warn allow-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn allow-scripts   esbuild@0.28.1 (postinstall: node install.js)
+npm warn allow-scripts   fsevents@2.3.3 (install: (install scripts present))
+npm warn allow-scripts   fsevents@2.3.2 (install: (install scripts present))
+npm warn allow-scripts
+npm warn allow-scripts Run `npm approve-scripts --allow-scripts-pending` to review, or `npm approve-scripts <pkg>` to allow.
+npm warn deprecated prebuild-install@7.1.3: No longer maintained. Please contact the author of the relevant native addon; alternatives are available.
+
+added 100 packages, and audited 101 packages in 709ms
+
+34 packages are looking for funding
+  run `npm fund` for details
+
+found 0 vulnerabilities
+Prepared Windows LAN server runtime at /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/resources/lan-server
+info: component rust-std for target x86_64-pc-windows-msvc is up to date
+
+> seqra-windows-tauri@2.8.0 tauri:build
+> tauri build --runner cargo-xwin --target x86_64-pc-windows-msvc
+
+        Info Looking up installed tauri packages to check mismatched versions...
+     Running beforeBuildCommand `npm run build`
+
+> seqra-windows-tauri@2.8.0 build
+> tsc && vite build
+
+vite v8.0.16 building client environment for production...
+[2Ktransforming...✓ 1605 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                        0.39 kB │ gzip:   0.27 kB
+dist/assets/seqra-icon-DAkAP_ni.png   13.23 kB
+dist/assets/index-Dtr-0rWp.css        65.57 kB │ gzip:  11.56 kB
+dist/assets/index-ojB1G7SU.js        368.12 kB │ gzip: 117.64 kB
+
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] [0mnode_modules/@tauri-apps/api/core.js is dynamically imported by src/services/localNetworkService.ts but also statically imported by node_modules/@tauri-apps/plugin-dialog/dist-js/index.js, src/domain/plannerV2.ts, src/services/lanSyncV2.ts, src/services/seqraRequest.ts, src/services/workSummary.ts, ..., dynamic import will not move module into another chunk.
+
+✓ built in 253ms
+   Compiling windows-sys v0.61.2
+   Compiling syn v2.0.118
+   Compiling jobserver v0.1.35
+   Compiling zeroize v1.9.0
+   Compiling smallvec v1.15.2
+   Compiling syn v3.0.8
+   Compiling fs_extra v1.3.0
+   Compiling tracing-core v0.1.36
+   Compiling futures-core v0.3.32
+   Compiling aws-lc-rs v1.18.1
+   Compiling untrusted v0.9.0
+   Compiling windows-sys v0.59.0
+   Compiling http-body v1.0.1
+   Compiling httparse v1.10.1
+   Compiling rustls v0.23.45
+   Compiling slab v0.4.12
+   Compiling futures-task v0.3.32
+   Compiling tower-service v0.3.3
+   Compiling try-lock v0.2.5
+   Compiling futures-channel v0.3.32
+   Compiling generic-array v0.14.7
+   Compiling der v0.7.10
+   Compiling rustls-pki-types v1.15.1
+   Compiling futures-util v0.3.32
+   Compiling parking_lot_core v0.9.12
+   Compiling want v0.3.1
+   Compiling atomic-waker v1.1.2
+   Compiling cc v1.2.65
+   Compiling windows-sys v0.60.2
+   Compiling sync_wrapper v1.0.2
+   Compiling tower-layer v0.3.3
+   Compiling ipnet v2.12.0
+   Compiling http-body-util v0.1.3
+   Compiling parking_lot v0.12.5
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling crypto-bigint v0.5.5
+   Compiling digest v0.10.7
+   Compiling hmac v0.12.1
+   Compiling signature v2.2.0
+   Compiling sha2 v0.10.9
+   Compiling embed-resource v3.0.9
+   Compiling cmake v0.1.58
+   Compiling rfc6979 v0.4.0
+   Compiling spki v0.7.3
+   Compiling ring v0.17.14
+   Compiling tauri-winres v0.3.6
+   Compiling libsqlite3-sys v0.30.1
+   Compiling pkcs8 v0.10.2
+   Compiling aws-lc-sys v0.45.0
+   Compiling sec1 v0.7.3
+   Compiling elliptic-curve v0.13.8
+   Compiling primeorder v0.13.6
+   Compiling ecdsa v0.16.9
+   Compiling tokio-macros v2.7.2
+   Compiling rfd v0.16.0
+   Compiling p256 v0.13.2
+   Compiling window-vibrancy v0.6.0
+   Compiling winreg v0.55.0
+   Compiling synstructure v0.13.2
+   Compiling darling_core v0.23.0
+   Compiling serde_derive_internals v0.29.1
+   Compiling zerofrom-derive v0.1.7
+   Compiling yoke-derive v0.8.2
+   Compiling serde_derive v1.0.228
+   Compiling zerovec-derive v0.11.3
+   Compiling displaydoc v0.2.6
+   Compiling thiserror-impl v2.0.18
+   Compiling phf_macros v0.13.1
+   Compiling thiserror-impl v1.0.69
+   Compiling cssparser-macros v0.6.1
+   Compiling derive_more-impl v2.1.1
+   Compiling schemars_derive v0.8.22
+   Compiling windows-interface v0.59.3
+   Compiling windows-implement v0.60.2
+   Compiling tracing-attributes v0.1.31
+   Compiling webview2-com-macros v0.8.1
+   Compiling phf v0.13.1
+   Compiling derive_more v2.1.1
+   Compiling serialize-to-javascript-impl v0.1.2
+   Compiling serde_repr v0.1.20
+   Compiling zerofrom v0.1.8
+   Compiling thiserror v1.0.69
+   Compiling windows-core v0.61.2
+   Compiling thiserror v2.0.18
+   Compiling web_atoms v0.2.5
+   Compiling cssparser v0.36.0
+   Compiling darling_macro v0.23.0
+   Compiling tracing v0.1.44
+   Compiling markup5ever v0.38.0
+   Compiling yoke v0.8.3
+   Compiling darling v0.23.0
+   Compiling html5ever v0.38.0
+   Compiling mio v1.2.1
+   Compiling socket2 v0.6.4
+   Compiling webview2-com-sys v0.38.2
+   Compiling winapi-util v0.1.11
+   Compiling dirs-sys v0.5.0
+   Compiling softbuffer v0.4.8
+   Compiling serde_with_macros v3.21.0
+   Compiling zerovec v0.11.6
+   Compiling zerotrie v0.2.4
+   Compiling same-file v1.0.6
+   Compiling serde v1.0.228
+   Compiling windows-numerics v0.2.0
+   Compiling windows-future v0.2.1
+   Compiling windows-collections v0.2.0
+   Compiling tokio v1.52.3
+   Compiling walkdir v2.5.0
+   Compiling windows v0.61.3
+   Compiling dirs v6.0.0
+   Compiling serde_with v3.21.0
+   Compiling swift-rs v1.0.7
+   Compiling jsonptr v0.6.3
+   Compiling cargo-platform v0.1.9
+   Compiling tinystr v0.8.3
+   Compiling potential_utf v0.1.5
+   Compiling indexmap v1.9.3
+   Compiling json-patch v3.0.1
+   Compiling cargo_metadata v0.19.2
+   Compiling icu_collections v2.2.0
+   Compiling icu_locale_core v2.2.0
+   Compiling plist v1.9.0
+   Compiling cargo_toml v0.22.3
+   Compiling dpi v0.1.2
+   Compiling selectors v0.36.1
+   Compiling keyboard-types v0.7.0
+   Compiling serialize-to-javascript v0.1.2
+   Compiling icu_provider v2.2.0
+   Compiling icu_normalizer v2.2.0
+   Compiling icu_properties v2.2.0
+   Compiling dom_query v0.27.0
+   Compiling muda v0.19.3
+   Compiling idna_adapter v1.2.2
+   Compiling idna v1.1.0
+   Compiling tray-icon v0.24.1
+   Compiling url v2.5.8
+   Compiling schemars v0.8.22
+   Compiling urlpattern v0.3.0
+   Compiling hyper v1.10.1
+   Compiling tower v0.5.3
+   Compiling tower-http v0.6.11
+   Compiling tauri-utils v2.9.3
+   Compiling hyper-util v0.1.20
+   Compiling tauri-build v2.6.3
+   Compiling tauri-plugin v2.6.3
+   Compiling tauri-codegen v2.6.3
+   Compiling tauri v2.11.3
+   Compiling tauri-plugin-fs v2.5.1
+   Compiling tauri-macros v2.6.3
+   Compiling tauri-plugin-dialog v2.7.1
+   Compiling seqra-windows-tauri v2.8.0 (/private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri)
+   Compiling rusqlite v0.32.1
+   Compiling rustls-webpki v0.103.15
+   Compiling tao v0.35.3
+   Compiling webview2-com v0.38.2
+   Compiling tokio-rustls v0.26.6
+   Compiling rustls-platform-verifier v0.7.1
+   Compiling hyper-rustls v0.27.10
+   Compiling reqwest v0.13.4
+   Compiling tauri-runtime v2.11.3
+   Compiling wry v0.55.1
+   Compiling tauri-runtime-wry v2.11.3
+   Compiling tauri-plugin-single-instance v2.4.5
+warning: function `export_planner_json` is never used
+   --> src/lib.rs:389:4
+    |
+389 | fn export_planner_json(state: tauri::State<'_, Mutex<AppState>>) -> Result<String, String> {
+    |    ^^^^^^^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `import_planner_json` is never used
+   --> src/lib.rs:403:4
+    |
+403 | fn import_planner_json(
+    |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `restore_sqlite_backup` is never used
+   --> src/lib.rs:436:4
+    |
+436 | fn restore_sqlite_backup(
+    |    ^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `export_planner_json_to_file` is never used
+   --> src/lib.rs:856:4
+    |
+856 | fn export_planner_json_to_file(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `import_planner_json_from_file` is never used
+   --> src/lib.rs:876:4
+    |
+876 | fn import_planner_json_from_file(
+    |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: multiple methods are never used
+    --> src/db.rs:893:12
+     |
+  10 | impl Database {
+     | ------------- methods in this implementation
+...
+ 893 |     pub fn backup_to_path(&self, backup_path: &std::path::Path) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^
+...
+ 921 |     pub fn create_manual_backup(&self) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^^^^^^^
+...
+ 955 |     pub fn restore_sqlite_backup(&self, backup_path: &str) -> Result<BackupInfo, String> {
+     |            ^^^^^^^^^^^^^^^^^^^^^
+...
+ 998 |     pub fn list_backups(&self) -> Result<Vec<BackupInfo>, String> {
+     |            ^^^^^^^^^^^^
+...
+1032 |     fn create_pre_restore_backup(&self) -> Result<BackupInfo, String> {
+     |        ^^^^^^^^^^^^^^^^^^^^^^^^^
+...
+1062 |     fn validate_backup_file(&self, path: &Path) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^^^^^^^^
+...
+1079 |     fn validate_main_database(&self) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^^^^^^^^^^
+...
+1084 |     fn prune_backups(&self, keep: usize) -> Result<(), String> {
+     |        ^^^^^^^^^^^^^
+
+warning: function `validate_connection` is never used
+    --> src/db.rs:1096:4
+     |
+1096 | fn validate_connection(conn: &Connection) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_extended_connection` is never used
+    --> src/db.rs:1110:4
+     |
+1110 | fn validate_extended_connection(conn: &Connection) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `validate_backup_extended_tables` is never used
+    --> src/db.rs:1118:4
+     |
+1118 | fn validate_backup_extended_tables(path: &Path) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+warning: function `require_table` is never used
+    --> src/db.rs:1127:4
+     |
+1127 | fn require_table(conn: &Connection, table: &str) -> Result<(), String> {
+     |    ^^^^^^^^^^^^^
+
+warning: function `sibling_with_suffix` is never used
+    --> src/db.rs:1141:4
+     |
+1141 | fn sibling_with_suffix(path: &Path, suffix: &str) -> PathBuf {
+     |    ^^^^^^^^^^^^^^^^^^^
+
+warning: function `format_system_time` is never used
+    --> src/db.rs:1147:4
+     |
+1147 | fn format_system_time(value: std::time::SystemTime) -> String {
+     |    ^^^^^^^^^^^^^^^^^^
+
+warning: struct `BackupInfo` is never constructed
+    --> src/db.rs:1153:12
+     |
+1153 | pub struct BackupInfo {
+     |            ^^^^^^^^^^
+
+warning: `seqra-windows-tauri` (lib) generated 13 warnings
+    Finished `release` profile [optimized] target(s) in 36.36s
+       Built application at: /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/seqra-windows-tauri.exe
+        Warn Cross-platform compilation is experimental and does not support all features. Please use a matching host system for full compatibility.
+        Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+        Info Patching /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/seqra-windows-tauri.exe with bundle type information: nsis
+        Info Target: x64
+     Running makensis to produce /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Seqra_2.8.0_x64-setup.exe
+warning 5202: -OUTPUTCHARSET is disabled for non Win32 platforms.
+        Warn Signing, by default, is only supported on Windows hosts, but you can specify a custom signing command in `bundler > windows > sign_command`, for now, skipping signing the installer...
+    Finished 1 bundle at:
+        /private/tmp/seqra-windows-2.8-build/windows-tauri/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/Seqra_2.8.0_x64-setup.exe
+
+Created portable package: /Users/monarch/Documents/工作快速排期/安装包/Seqra-2.8.0-windows-portable.zip
+Copied installer: /Users/monarch/Documents/工作快速排期/安装包/Seqra-2.8.0-windows-installer.exe

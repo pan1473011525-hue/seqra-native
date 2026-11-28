@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "name": "DeepSeek template restores canonical endpoint and native key status",
+      "pass": true
+    },
+    {
+      "name": "secret field is masked and saved native secret is not returned",
+      "pass": true
+    },
+    {
+      "name": "settings header omits search and new-task actions",
+      "pass": true
+    },
+    {
+      "name": "OpenAI selection resets endpoint, model and prior unsaved secret",
+      "pass": true
+    },
+    {
+      "name": "OpenAI save uses selected endpoint and model and clears input",
+      "pass": true
+    },
+    {
+      "name": "custom template starts with explicit blank endpoint and model",
+      "pass": true
+    },
+    {
+      "name": "custom endpoint and model reach native save unchanged",
+      "pass": true
+    },
+    {
+      "name": "connection test sends only its fixed sentence without task data",
+      "pass": true
+    },
+    {
+      "name": "reopening model page restores custom configuration but no plaintext secret",
+      "pass": true
+    },
+    {
+      "name": "blank key retains only the selected endpoint credential",
+      "pass": true
+    },
+    {
+      "name": "model credentials are absent from browser persistent storage",
+      "pass": true
+    },
+    {
+      "name": "model and secret fields use the approved two-column row",
+      "pass": true
+    },
+    {
+      "name": "16-model-settings-page fits 1040px",
+      "pass": true
+    },
+    {
+      "name": "16-model-settings-page fits 1248px",
+      "pass": true
+    },
+    {
+      "name": "backup list filters legacy entries and shows latest timestamp",
+      "pass": true
+    },
+    {
+      "name": "directory buttons send distinct native destinations",
+      "pass": true
+    },
+    {
+      "name": "retention lower boundary disables decrement",
+      "pass": true
+    },
+    {
+      "name": "retention upper boundary disables increment",
+      "pass": true
+    },
+    {
+      "name": "stepper persists its actual value",
+      "pass": true
+    },
+    {
+      "name": "manual backup sends selected retention and disables concurrent actions",
+      "pass": true
+    },
+    {
+      "name": "successful backup refreshes list and recent backup timestamp",
+      "pass": true
+    },
+    {
+      "name": "enabling daily backup passes current retention",
+      "pass": true
+    },
+    {
+      "name": "canceling restore never invokes native restore",
+      "pass": true
+    },
+    {
+      "name": "failed restore preserves data and re-enables retry",
+      "pass": true
+    },
+    {
+      "name": "restore retry sends the chosen backup path",
+      "pass": true
+    },
+    {
+      "name": "returning to tasks renders reloaded backup data",
+      "pass": true
+    },
+    {
+      "name": "backup-list failure can retry without leaving settings",
+      "pass": true
+    },
+    {
+      "name": "17-backup-settings fits 1040px",
+      "pass": true
+    },
+    {
+      "name": "17-backup-settings fits 1248px",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated browser fixtures; native credential vault, filesystem explorer and SQLite restoration are mocked; no user data or paid model requests"
+}

@@ -1,0 +1,70 @@
+{
+  "results": [
+    {
+      "name": "menu trigger announces expanded listbox and focuses selection",
+      "pass": true
+    },
+    {
+      "name": "nested menu Escape preserves task sheet and restores trigger focus",
+      "pass": true
+    },
+    {
+      "name": "menu End focuses final option",
+      "pass": true
+    },
+    {
+      "name": "menu arrows and Space commit selected status",
+      "pass": true
+    },
+    {
+      "name": "calendar stays within window and overlays sheet without scrolling it",
+      "pass": true
+    },
+    {
+      "name": "calendar opens on selected day",
+      "pass": true
+    },
+    {
+      "name": "calendar ArrowRight advances one day",
+      "pass": true
+    },
+    {
+      "name": "calendar Enter commits and restores trigger",
+      "pass": true
+    },
+    {
+      "name": "calendar PageDown crosses month while retaining day",
+      "pass": true
+    },
+    {
+      "name": "end date rejects today before start",
+      "pass": true
+    },
+    {
+      "name": "calendar keyboard cannot select before minimum",
+      "pass": true
+    },
+    {
+      "name": "calendar traps reverse Tab at last enabled control",
+      "pass": true
+    },
+    {
+      "name": "calendar traps forward Tab at first control",
+      "pass": true
+    },
+    {
+      "name": "nested calendar Escape preserves sheet and restores trigger",
+      "pass": true
+    },
+    {
+      "name": "second Escape closes outer sheet",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated Tauri command mock in Chromium; nested MenuField/DateField task sheet keyboard"
+}

@@ -1,0 +1,66 @@
+{
+  "results": [
+    {
+      "name": "paper primary action uses approved white label",
+      "pass": true
+    },
+    {
+      "name": "today relation folder and branch share aligned column",
+      "pass": true
+    },
+    {
+      "name": "keyboard focus reorder persists without opening detail",
+      "pass": true
+    },
+    {
+      "name": "drag focus reorder persists and leaves detail closed",
+      "pass": true
+    },
+    {
+      "name": "quarter includes final day with no timeline overflow",
+      "pass": true
+    },
+    {
+      "name": "quarter final day bar is visible",
+      "pass": true
+    },
+    {
+      "name": "timeline title keyboard opens detail",
+      "pass": true
+    },
+    {
+      "name": "timeline bar keyboard opens detail",
+      "pass": true
+    },
+    {
+      "name": "timeline keyboard context menu exposes edit",
+      "pass": true
+    },
+    {
+      "name": "carryover filter only shows unfinished prior-period tasks",
+      "pass": true
+    },
+    {
+      "name": "deadline replaces carryover review filter",
+      "pass": true
+    },
+    {
+      "name": "clear review restores all timeline tasks",
+      "pass": true
+    },
+    {
+      "name": "quarter fits 1040",
+      "pass": true
+    },
+    {
+      "name": "quarter fits 1248",
+      "pass": true
+    },
+    {
+      "name": "no uncaught browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Isolated Tauri command mock in Chromium"
+}

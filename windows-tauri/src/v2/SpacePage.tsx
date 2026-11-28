@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import type * as React from "react";
-import { GitBranch, LayoutGrid, MoreHorizontal, Plus, Star } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, LayoutGrid, MoreHorizontal, Plus, Settings, Star } from "lucide-react";
 import type { SpaceModuleV2, SpaceV2, TaskV2 } from "../domain/plannerV2";
 import { useApp } from "./store";
-import { monthDay, parseDay, todayStr } from "./dates";
-import { branchColor, connectorColor, priorityColor, spaceColor, statusColor } from "./theme";
-import { ContextMenu, EmptyState, PrimaryButton, ProgressBar, Segmented, TagChip, type MenuItem } from "./ui";
+import { monthDay, todayStr } from "./dates";
+import { connectorColor, priorityColor, spaceColor, statusColor } from "./theme";
+import { ContextMenu, EmptyState, ProgressBar, TagChip, type MenuItem } from "./ui";
 import { TaskRow } from "./TaskRow";
-import { SpaceCreateSheet, SpaceEditSheet, BranchAddTaskSheet } from "./SpaceSheets";
-import { ConfirmDialog, PromptDialog } from "./ui";
+import { SpaceCreateSheet, SpaceEditSheet, SpaceNameSheet, BranchAddTaskSheet } from "./SpaceSheets";
+import { ConfirmDialog, SecondaryButton, Sheet } from "./ui";
+import { SpaceIcon } from "./spaceIcons";
+import { branchColorPreferenceKey, branchColorPresets, branchThemeIsDark, loadBranchColors, resolvedBranchColor, saveBranchColor, type BranchColorId, type BranchColors } from "./branchColorPreferences";
 
 type Dialog =
   | { kind: "createSpace" }
@@ -17,6 +19,7 @@ type Dialog =
   | { kind: "deleteSpace"; space: SpaceV2 }
   | { kind: "newBranch"; spaceId: string }
   | { kind: "renameBranch"; branch: SpaceModuleV2 }
+  | { kind: "colorBranch"; branch: SpaceModuleV2 }
   | { kind: "deleteBranch"; branch: SpaceModuleV2 }
   | { kind: "branchAddTask"; spaceId: string; branchId: string }
   | { kind: "deleteTask"; task: TaskV2 };
@@ -24,21 +27,33 @@ type Dialog =
 export function SpacePage(props: { onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
   const app = useApp();
   const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [branchColors, setBranchColors] = useState(loadBranchColors);
   const space = app.selectedSpaceId ? app.spaceById(app.selectedSpaceId) : undefined;
+  useEffect(() => {
+    const changed = (event: StorageEvent) => { if (event.key === branchColorPreferenceKey || event.key === null) setBranchColors(loadBranchColors()); };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+  const changeBranchColor = (id: string, preset: BranchColorId | null) => {
+    try { setBranchColors(saveBranchColor(id, preset)); }
+    catch { app.showToast("分支颜色保存失败，请重试", "error"); }
+  };
 
   return (
     <div className="v2-page v2-space-page">
-      {!space ? <SpaceOverview onDialog={setDialog} /> : <SpaceDetailView space={space} onDialog={setDialog} onNewTask={props.onNewTask} />}
+      {!space ? <SpaceOverview onDialog={setDialog} /> : <SpaceDetailView space={space} branchColors={branchColors} onDialog={setDialog} onNewTask={props.onNewTask} />}
       {dialog?.kind === "createSpace" ? <SpaceCreateSheet onClose={() => setDialog(null)} onCreated={id => app.selectSpace(id)} /> : null}
       {dialog?.kind === "editSpace" ? <SpaceEditSheet spaceId={dialog.spaceId} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === "renameSpace" ? <PromptDialog title="重命名空间" initialValue={dialog.space.name} confirmLabel="保存"
-        onConfirm={value => { void app.renameSpace(dialog.space, value); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
+      {dialog?.kind === "renameSpace" ? <SpaceNameSheet title="重命名空间" initialValue={dialog.space.name} confirmLabel="保存"
+        onSave={name => { const current = app.spaceById(dialog.space.id); return current ? app.updateSpace(current.id, { name, description: current.description ?? "", color: current.color, icon: current.icon ?? "folder" }) : Promise.resolve(false); }} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "deleteSpace" ? <ConfirmDialog title="删除空间" message={`「${dialog.space.name}」将被删除，空间内任务将转为暂不分类。`} confirmLabel="删除空间" danger
         onConfirm={() => { void app.deleteSpace(dialog.space); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
-      {dialog?.kind === "newBranch" ? <PromptDialog title="新建分支" placeholder="分支名称" confirmLabel="创建"
-        onConfirm={value => { void app.createBranch(dialog.spaceId, value); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
-      {dialog?.kind === "renameBranch" ? <PromptDialog title="重命名分支" initialValue={dialog.branch.name} confirmLabel="保存"
-        onConfirm={value => { void app.renameBranch(dialog.branch, value); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
+      {dialog?.kind === "newBranch" ? <SpaceNameSheet title="新建分支" placeholder="分支名称" confirmLabel="创建"
+        onSave={value => app.createBranch(dialog.spaceId, value)} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "renameBranch" ? <SpaceNameSheet title="重命名分支" initialValue={dialog.branch.name} confirmLabel="保存"
+        onSave={value => app.renameBranch(dialog.branch, value)} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "colorBranch" ? <BranchColorSheet branch={dialog.branch} selected={branchColors[dialog.branch.id] ?? null}
+        onChange={preset => changeBranchColor(dialog.branch.id, preset)} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === "deleteBranch" ? <ConfirmDialog title="删除分支" message={`「${dialog.branch.name}」将被删除，任务将保留在空间中，并移入「未分配分支」。`} confirmLabel="删除分支" danger
         onConfirm={() => { void app.deleteBranch(dialog.branch); setDialog(null); }} onCancel={() => setDialog(null)} /> : null}
       {dialog?.kind === "branchAddTask" ? <BranchAddTaskSheet spaceId={dialog.spaceId} branchId={dialog.branchId}
@@ -49,51 +64,79 @@ export function SpacePage(props: { onNewTask: (spaceId?: string | null, branchId
   );
 }
 
+function BranchColorSheet(props: { branch: SpaceModuleV2; selected: BranchColorId | null; onChange: (preset: BranchColorId | null) => void; onClose: () => void }) {
+  const app = useApp();
+  const dark = branchThemeIsDark(app.theme.presetId);
+  return <Sheet title="分支颜色" onClose={props.onClose} width={320}>
+    <p className="v2-branch-color-name">{props.branch.name}</p>
+    <div className="v2-branch-color-grid">
+      {branchColorPresets.map(preset => <button key={preset.id} type="button" className="v2-branch-color-option" aria-label={preset.title} aria-pressed={props.selected === preset.id} onClick={() => props.onChange(preset.id)}>
+        <span className="v2-branch-color-circle" style={{ "--branch-color": dark ? preset.dark : preset.light } as React.CSSProperties}>{props.selected === preset.id ? <Check size={14} /> : null}</span>
+        <span>{preset.title}</span>
+      </button>)}
+    </div>
+    <div className="v2-branch-color-reset"><SecondaryButton onClick={() => props.onChange(null)}>恢复自动配色</SecondaryButton></div>
+  </Sheet>;
+}
+
 function SpaceOverview(props: { onDialog: (d: Dialog) => void }) {
   const app = useApp();
   const spaces = app.data.spaces.filter(s => !s.deletedAt);
+  const uncategorized = app.executionTasks.filter(task => !task.spaceId);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   return (
-    <div className="v2-page-inner">
+    <div className="v2-page-inner v2-space-overview">
       <div className="v2-space-overview-head">
-        <h1 className="v2-page-title">空间</h1>
-        <PrimaryButton onClick={() => props.onDialog({ kind: "createSpace" })}>＋ 新建空间</PrimaryButton>
+        <p className="v2-space-description">把相关的事情，放在一起。</p>
+        <SecondaryButton onClick={() => props.onDialog({ kind: "createSpace" })}><Plus size={14} /> 新建空间</SecondaryButton>
       </div>
-      {spaces.length === 0 ? (
-        <EmptyState icon={<LayoutGrid size={28} />} title="还没有任何空间" detail="创建第一个项目空间，用画布组织分支与任务。"
-          action={<PrimaryButton onClick={() => props.onDialog({ kind: "createSpace" })}>＋ 新建空间</PrimaryButton>} />
-      ) : (
+      {spaces.length === 0 ? <EmptyState icon={<LayoutGrid size={28} />} title="还没有任何空间" detail="创建第一个项目空间，用画布组织分支与任务。" /> : (
         <div className="v2-space-grid">
           {spaces.map(space => {
             const tasks = app.executionTasks.filter(t => t.spaceId === space.id);
             const done = tasks.filter(t => t.status === "已完成").length;
-            const rate = tasks.length ? done / tasks.length : 0;
-            return (
-              <button key={space.id} type="button" className="v2-space-card" onClick={() => app.selectSpace(space.id)}>
-                <div className="v2-space-card-head">
-                  <span className="v2-space-icon" style={{ background: spaceColor(app.spaceIndex(space.id)) }}><GitBranch size={17} color="#fff" /></span>
-                  <div className="v2-space-card-title">
-                    <div className="v2-space-card-name">{space.name}</div>
-                    <div className="v2-space-card-desc">{space.description || "项目空间"}</div>
-                  </div>
-                </div>
-                <ProgressBar value={rate} />
-                <div className="v2-space-card-foot">
-                  <span>{tasks.length - done} 进行中 / {done} 已完成</span>
-                  <span className="v2-space-card-pct">{Math.round(rate * 100)}%</span>
-                </div>
+            const color = space.color || spaceColor(app.spaceIndex(space.id));
+            const menuItems: MenuItem[] = [
+              { label: "编辑空间", onSelect: () => props.onDialog({ kind: "editSpace", spaceId: space.id }) },
+              { label: "删除空间", danger: true, onSelect: () => props.onDialog({ kind: "deleteSpace", space }) },
+            ];
+            return <article key={space.id} className="v2-space-card">
+              <button type="button" className="v2-space-card-open" aria-label={`打开空间：${space.name}`} onClick={() => app.selectSpace(space.id)}>
+                <span className="v2-space-icon" style={{ color }}><SpaceIcon id={space.icon} size={24} /></span>
+                <span className="v2-space-card-name">{space.name}</span>
+                <span className="v2-space-card-desc">{space.description || "项目空间"}</span>
+                <span className="v2-space-card-counts">{tasks.length} 项任务 · {app.branchesOf(space.id).length} 个分支</span>
+                <ProgressBar value={tasks.length ? done / tasks.length : 0} tint={color} height={3} />
               </button>
-            );
+              <button type="button" className="v2-icon-btn v2-space-card-menu" aria-label={`${space.name}空间更多操作`} onClick={event => setMenu({ ...menuAnchor(event.currentTarget), items: menuItems })}><MoreHorizontal size={16} /></button>
+            </article>;
           })}
         </div>
       )}
+      {uncategorized.length ? <section className="v2-space-open-list v2-space-unclassified">
+        <h2>暂不分类</h2>
+        {uncategorized.map(task => <TaskRow key={task.id} task={task} relationLabel="暂不分类" dateText={monthDay(task.end)}
+          selected={app.selectedTaskId === task.id} onClick={() => app.selectTask(task.id)} onToggle={() => void app.toggleTaskDone(task)}
+          onContextMenu={(x, y) => setMenu({ x, y, items: spaceTaskMenu(app, task, props.onDialog) })} />)}
+      </section> : null}
+      {menu ? <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }
 
-function SpaceDetailView(props: { space: SpaceV2; onDialog: (d: Dialog) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
+function SpaceDetailView(props: { space: SpaceV2; branchColors: BranchColors; onDialog: (d: Dialog) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
   const app = useApp();
   const { space } = props;
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
+
+  const [showCompleted, setShowCompleted] = useState(() => {
+    try { return localStorage.getItem("seqra.canvas.showCompleted") !== "false"; } catch { return true; }
+  });
+  const toggleCompleted = () => {
+    const next = !showCompleted;
+    setShowCompleted(next);
+    try { localStorage.setItem("seqra.canvas.showCompleted", String(next)); } catch { /* Keep the current session usable. */ }
+  };
 
   const spaceMenu: MenuItem[] = [
     { label: "重命名空间", onSelect: () => props.onDialog({ kind: "renameSpace", space }) },
@@ -103,25 +146,36 @@ function SpaceDetailView(props: { space: SpaceV2; onDialog: (d: Dialog) => void;
 
   return (
     <div className="v2-space-detail">
-      <header className="v2-space-header">
-        <div className="v2-breadcrumb">
+      <header className={`v2-space-header${app.spaceViewMode === "list" ? " v2-space-list-toolbar" : ""}`}>
+        {app.spaceViewMode === "canvas" ? <div className="v2-breadcrumb">
           <button type="button" className="v2-breadcrumb-back" onClick={() => app.selectSpace(null)}>空间</button>
           <span className="v2-breadcrumb-sep">›</span>
           <span className="v2-breadcrumb-current">{space.name}</span>
           <Star size={15} className="v2-breadcrumb-star" />
+        </div> : <p className="v2-space-description">{space.description || "项目空间"}</p>}
+        <div className="v2-space-view-actions">
+          {app.spaceViewMode === "canvas" ? <button type="button" className="v2-btn v2-canvas-completed" role="switch" aria-checked={showCompleted} aria-label="显示已完成任务" onClick={toggleCompleted}>
+            <span className="v2-switch-track"><span /></span>显示已完成
+          </button> : null}
+          <div className="v2-segmented" aria-label="空间视图">
+            <button type="button" aria-label="画布视图" aria-pressed={app.spaceViewMode === "canvas"} className={app.spaceViewMode === "canvas" ? "selected" : ""} onClick={() => app.setSpaceViewMode("canvas")}>画布</button>
+            <button type="button" aria-label="列表视图" aria-pressed={app.spaceViewMode === "list"} className={app.spaceViewMode === "list" ? "selected" : ""} onClick={() => app.setSpaceViewMode("list")}>列表</button>
+          </div>
+          {app.spaceViewMode === "list" ? <>
+            <SecondaryButton onClick={() => props.onDialog({ kind: "newBranch", spaceId: space.id })}><Plus size={14} /> 新建分支</SecondaryButton>
+            <SecondaryButton onClick={() => props.onDialog({ kind: "editSpace", spaceId: space.id })}><Settings size={15} /> 空间设置</SecondaryButton>
+          </> : null}
         </div>
-        <Segmented options={[{ value: "canvas", label: "画布视图" }, { value: "list", label: "列表视图" }]}
-          value={app.spaceViewMode} onChange={app.setSpaceViewMode} />
       </header>
       {app.spaceViewMode === "canvas"
-        ? <CanvasView space={space} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />
-        : <ListView space={space} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} />}
+        ? <CanvasView showCompleted={showCompleted} space={space} branchColors={props.branchColors} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />
+        : <ListView space={space} branchColors={props.branchColors} spaceMenu={spaceMenu} onDialog={props.onDialog} onMenu={setMenu} onNewTask={props.onNewTask} />}
       {menu ? <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} /> : null}
     </div>
   );
 }
 
-function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
+function CanvasView(props: { showCompleted: boolean; space: SpaceV2; branchColors: BranchColors; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
   const app = useApp();
   const { space } = props;
   const branches = app.branchesOf(space.id);
@@ -178,27 +232,36 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
 
   const columnCount = branches.length + (unassigned.length > 0 ? 1 : 0);
 
-  // 连接曲线使用布局坐标（offset*），不受 CSS transform 缩放影响。
+  // Express both endpoints in the connector SVG's own coordinate system.
+  // Subtracting the root card's offset displaced lines when the workspace widened.
   useLayoutEffect(() => {
     const compute = () => {
       const root = rootRef.current;
-      if (!root) return;
-      const startX = root.offsetWidth / 2;
+      const connector = connectorsRef.current;
+      if (!root || !connector) return;
+      const origin = connector.getBoundingClientRect();
+      const rect = root.getBoundingClientRect();
+      const zoom = scaleRef.current;
+      const startX = (rect.left + rect.width / 2 - origin.left) / zoom;
+      const startY = (rect.bottom - origin.top) / zoom;
       const next: string[] = [];
       for (let i = 0; i < columnCount; i++) {
         const col = columnRefs.current[i];
         if (!col) continue;
-        const endX = col.offsetLeft - root.offsetLeft + col.offsetWidth / 2;
-        const endY = col.offsetTop - root.offsetTop - root.offsetHeight;
-        const midY = endY / 2;
-        next.push(`M ${startX} 0 C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`);
+        const target = col.getBoundingClientRect();
+        const endX = (target.left + target.width / 2 - origin.left) / zoom;
+        const endY = (target.top - origin.top) / zoom;
+        const midY = (startY + endY) / 2;
+        next.push(`M ${startX} ${startY} C ${startX} ${midY}, ${endX} ${midY}, ${endX} ${endY}`);
       }
       setPaths(next);
     };
     compute();
+    const observer = new ResizeObserver(compute);
+    if (worldRef.current) observer.observe(worldRef.current);
     window.addEventListener("resize", compute);
-    return () => window.removeEventListener("resize", compute);
-  }, [columnCount, branches.length, tasks.length, unassigned.length]);
+    return () => { observer.disconnect(); window.removeEventListener("resize", compute); };
+  }, [columnCount, branches.length, tasks.length, unassigned.length, scale]);
 
   // 测量世界与视口尺寸（逻辑坐标，除以缩放还原），供全览图使用。
   useLayoutEffect(() => {
@@ -268,7 +331,7 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
       return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (isEditable(e.target)) return;
+      if (e.defaultPrevented || document.querySelector('[role="dialog"]') || isEditable(e.target)) return;
       if (e.ctrlKey || e.metaKey) {
         if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomAroundCenter(0.1); }
         else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomAroundCenter(-0.1); }
@@ -278,7 +341,7 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
       if (e.code === "Space") {
         const t = e.target instanceof HTMLElement ? e.target : null;
         const interactive = t && (t.tagName === "BUTTON" || t.tagName === "A" || t.tagName === "LABEL"
-          || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
+          || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.getAttribute("role") === "button");
         if (interactive || t?.isContentEditable) return;
         e.preventDefault();
         spaceHeldRef.current = true;
@@ -373,10 +436,10 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
         <div className="v2-canvas-root-wrap">
           <div ref={rootRef} className="v2-canvas-root" onClick={() => app.selectTask(null)}>
             <div className="v2-canvas-root-top">
-              <span className="v2-space-icon" style={{ background: spaceColor(app.spaceIndex(space.id)) }}><GitBranch size={17} color="#fff" /></span>
+              <span className="v2-space-icon" style={{ background: space.color || spaceColor(app.spaceIndex(space.id)), color: "#fff" }}><SpaceIcon id={space.icon} size={17} /></span>
               <span className="v2-canvas-root-name">{space.name}</span>
               <TagChip label="项目空间" color="var(--accent-deep)" />
-              <button type="button" className="v2-icon-btn v2-canvas-menu-btn" onClick={event => { event.stopPropagation(); props.onMenu({ x: event.clientX, y: event.clientY, items: props.spaceMenu }); }}><MoreHorizontal size={15} /></button>
+              <button type="button" className="v2-icon-btn v2-canvas-menu-btn" aria-label="空间更多操作" onClick={event => { event.stopPropagation(); props.onMenu({ ...menuAnchor(event.currentTarget), items: props.spaceMenu }); }}><MoreHorizontal size={15} /></button>
             </div>
             {space.description ? <div className="v2-canvas-root-desc">{space.description}</div> : null}
             <ProgressBar value={rate} />
@@ -387,18 +450,16 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
         <div className="v2-canvas-connectors" ref={connectorsRef}>
           <svg className="v2-canvas-svg">
             {paths.map((d, i) => <path key={i} d={d} fill="none" stroke={connectorColor} strokeWidth={1.5} />)}
-            {paths.map((_, i) => {
-              const col = columnRefs.current[i];
-              const root = rootRef.current;
-              if (!col || !root) return null;
-              return <circle key={`dot-${i}`} cx={col.offsetLeft - root.offsetLeft + col.offsetWidth / 2} cy={col.offsetTop - root.offsetTop - root.offsetHeight} r={3} fill={connectorColor} />;
+            {paths.map((d, i) => {
+              const endpoint = d.substring(d.lastIndexOf(",") + 1).trim().split(" ").map(Number);
+              return <circle key={`dot-${i}`} cx={endpoint[0]} cy={endpoint[1]} r={3} fill={connectorColor} />;
             })}
           </svg>
         </div>
         <div className="v2-canvas-columns">
           {columns.map((column, index) => (
             <BranchColumn key={column.branch?.id ?? "__unassigned"} refEl={el => { columnRefs.current[index] = el; }}
-              column={column} index={index} space={space} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask}
+              column={column} showCompleted={props.showCompleted} index={index} space={space} branchColors={props.branchColors} onDialog={props.onDialog} onMenu={props.onMenu} onNewTask={props.onNewTask}
               dropActive={dropKey === (column.branch?.id ?? "__unassigned")} onDropKey={setDropKey} onDropTask={handleDropTask} />
           ))}
           <button type="button" className="v2-add-branch" onClick={() => props.onDialog({ kind: "newBranch", spaceId: space.id })}>
@@ -428,8 +489,10 @@ function CanvasView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d
 
 function BranchColumn(props: {
   refEl: (el: HTMLDivElement | null) => void;
+  showCompleted: boolean;
   column: { branch: SpaceModuleV2 | null; tasks: TaskV2[] };
   index: number; space: SpaceV2;
+  branchColors: BranchColors;
   onDialog: (d: Dialog) => void;
   onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void;
   onNewTask: (spaceId?: string | null, branchId?: string | null) => void;
@@ -439,9 +502,10 @@ function BranchColumn(props: {
 }) {
   const app = useApp();
   const { column, index, space } = props;
-  const color = column.branch ? branchColor(index) : "var(--text-tertiary)";
+  const color = column.branch ? resolvedBranchColor(props.branchColors, column.branch.id, index, branchThemeIsDark(app.theme.presetId)) : "var(--text-tertiary)";
   const doneCount = column.tasks.filter(t => t.status === "已完成").length;
   const branchMenu: MenuItem[] = column.branch ? [
+    { label: "分支颜色…", onSelect: () => props.onDialog({ kind: "colorBranch", branch: column.branch! }) },
     { label: "重命名分支", onSelect: () => props.onDialog({ kind: "renameBranch", branch: column.branch! }) },
     { label: "删除分支", danger: true, onSelect: () => props.onDialog({ kind: "deleteBranch", branch: column.branch! }) },
   ] : [];
@@ -481,14 +545,15 @@ function BranchColumn(props: {
           <span className="v2-branch-index" style={{ color }}>{column.branch ? String(index + 1).padStart(2, "0") : "未"}</span>
           <span className="v2-branch-name">{column.branch?.name ?? "未分配分支"}</span>
           {column.branch ? (
-            <button type="button" className="v2-icon-btn v2-canvas-menu-btn" onClick={event => props.onMenu({ x: event.clientX, y: event.clientY, items: branchMenu })}><MoreHorizontal size={14} /></button>
+            <button type="button" className="v2-icon-btn v2-canvas-menu-btn" aria-label={`${column.branch.name}更多操作`} onClick={event => props.onMenu({ ...menuAnchor(event.currentTarget), items: branchMenu })}><MoreHorizontal size={14} /></button>
           ) : null}
         </div>
         <div className="v2-branch-count">{doneCount}/{column.tasks.length} 完成</div>
       </div>
       <div className="v2-branch-tasks">
-        {column.tasks.map(task => (
+        {column.tasks.filter(task => props.showCompleted || task.status !== "已完成").map(task => (
           <MiniTaskCard key={task.id} task={task}
+            onMenu={(x, y) => props.onMenu({ x, y, items: spaceTaskMenu(app, task, props.onDialog) })}
             onDragStart={e => { e.dataTransfer.setData("text/plain", task.id); e.dataTransfer.effectAllowed = "move"; }}
             onDragOver={handleDragOver} onDragLeave={handleDragLeave} onDrop={handleDrop} />
         ))}
@@ -503,6 +568,7 @@ function BranchColumn(props: {
 
 function MiniTaskCard(props: {
   task: TaskV2;
+  onMenu: (x: number, y: number) => void;
   onDragStart?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragOver?: (e: React.DragEvent<HTMLDivElement>) => void;
   onDragLeave?: (e: React.DragEvent<HTMLDivElement>) => void;
@@ -515,8 +581,16 @@ function MiniTaskCard(props: {
   return (
     <div
       className={`v2-mini-card${app.selectedTaskId === task.id ? " selected" : ""}`}
-      onClick={() => app.selectTask(task.id)}
-      onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}
+      tabIndex={0} role="button" data-task-id={task.id} aria-label={`查看任务：${task.title}`}
+      onClick={event => { event.currentTarget.focus(); app.selectTask(task.id); }}
+      onKeyDown={event => {
+        if (event.target !== event.currentTarget) return;
+        if (event.key === "Enter" || event.key === " ") { event.preventDefault(); app.selectTask(task.id); }
+        else if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); props.onMenu(rect.x, rect.bottom);
+        }
+      }}
+      onContextMenu={event => { event.preventDefault(); event.stopPropagation(); event.currentTarget.focus(); props.onMenu(event.clientX, event.clientY); }}
       draggable
       onDragStart={props.onDragStart}
       onDragOver={props.onDragOver}
@@ -535,85 +609,58 @@ function MiniTaskCard(props: {
   );
 }
 
-function ListView(props: { space: SpaceV2; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void }) {
+function ListView(props: { space: SpaceV2; branchColors: BranchColors; spaceMenu: MenuItem[]; onDialog: (d: Dialog) => void; onMenu: (m: { x: number; y: number; items: MenuItem[] } | null) => void; onNewTask: (spaceId?: string | null, branchId?: string | null) => void }) {
   const app = useApp();
   const { space } = props;
   const branches = app.branchesOf(space.id);
   const tasks = app.executionTasks.filter(t => t.spaceId === space.id);
-  const done = tasks.filter(t => t.status === "已完成").length;
-  const unassigned = tasks.filter(t => !t.spaceModuleId);
-  const uncategorized = app.executionTasks.filter(t => !t.spaceId);
-  const isToday = (day: string) => day === todayStr();
-  const dateText = (task: TaskV2) => isToday(task.end) ? "今天" : monthDay(task.end);
-
-  return (
-    <div className="v2-space-list-scroll">
-      <div className="v2-space-list-card">
-        <div className="v2-space-list-head">
-          <span className="v2-space-icon" style={{ background: spaceColor(app.spaceIndex(space.id)), width: 28, height: 28 }}><GitBranch size={14} color="#fff" /></span>
-          <span className="v2-space-list-name">{space.name}</span>
-          <TagChip label="项目空间" color="var(--accent-deep)" />
-          <span className="v2-branch-count">{done}/{tasks.length} 完成</span>
-          <button type="button" className="v2-icon-btn" onClick={event => props.onMenu({ x: event.clientX, y: event.clientY, items: [...props.spaceMenu, { label: "新建分支", onSelect: () => props.onDialog({ kind: "newBranch", spaceId: space.id }) }] })}><MoreHorizontal size={15} /></button>
+  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const groups = [...branches.map((branch, index) => ({ branch, index, tasks: tasks.filter(t => t.spaceModuleId === branch.id) })),
+    { branch: null, index: -1, tasks: tasks.filter(t => !t.spaceModuleId) }];
+  const toggle = (id: string) => setCollapsed(current => { const next = new Set(current); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  return <div className="v2-space-list-scroll v2-space-open-list">
+    {groups.map(group => {
+      const { branch } = group;
+      const key = branch?.id ?? "__unassigned";
+      const name = branch?.name ?? "未分配分支";
+      const open = !collapsed.has(key);
+      const color = branch ? resolvedBranchColor(props.branchColors, branch.id, group.index, branchThemeIsDark(app.theme.presetId)) : "var(--text-tertiary)";
+      const branchMenu: MenuItem[] = branch ? [
+        { label: "分支颜色…", onSelect: () => props.onDialog({ kind: "colorBranch", branch }) },
+        { label: "重命名分支", onSelect: () => props.onDialog({ kind: "renameBranch", branch }) },
+        { label: "删除分支", danger: true, onSelect: () => props.onDialog({ kind: "deleteBranch", branch }) },
+      ] : [];
+      return <section key={key} className="v2-list-branch" data-branch-id={key}>
+        <div className="v2-list-branch-head">
+          <button type="button" className="v2-list-branch-toggle" aria-label={`${open ? "收起" : "展开"}${name}`} aria-expanded={open} onClick={() => toggle(key)}>
+            {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+            {branch ? <span className="v2-dot" style={{ background: color }} /> : null}
+            <span className="v2-list-branch-name">{name}</span>
+          </button>
+          <button type="button" className="v2-list-add" aria-label={`向${name}添加任务`} onClick={() => branch ? props.onDialog({ kind: "branchAddTask", spaceId: space.id, branchId: branch.id }) : props.onNewTask(space.id, null)}><Plus size={14} /> 添加任务</button>
+          {branch ? <button type="button" className="v2-icon-btn" aria-label={`${branch.name}更多操作`} onClick={event => props.onMenu({ ...menuAnchor(event.currentTarget), items: branchMenu })}><MoreHorizontal size={14} /></button> : null}
         </div>
-        {branches.map((branch, index) => {
-          const branchTasks = tasks.filter(t => t.spaceModuleId === branch.id);
-          const branchDone = branchTasks.filter(t => t.status === "已完成").length;
-          const branchMenu: MenuItem[] = [
-            { label: "重命名分支", onSelect: () => props.onDialog({ kind: "renameBranch", branch }) },
-            { label: "删除分支", danger: true, onSelect: () => props.onDialog({ kind: "deleteBranch", branch }) },
-          ];
-          return (
-            <section key={branch.id} className="v2-list-branch">
-              <div className="v2-list-branch-head">
-                <span className="v2-dot" style={{ background: branchColor(index) }} />
-                <span className="v2-list-branch-name">{branch.name}</span>
-                <span className="v2-branch-count">{branchDone}/{branchTasks.length} 完成</span>
-                <button type="button" className="v2-icon-btn" onClick={event => props.onMenu({ x: event.clientX, y: event.clientY, items: branchMenu })}><MoreHorizontal size={14} /></button>
-              </div>
-              <div className="v2-list-branch-tasks">
-                {branchTasks.map(task => (
-                  <TaskRow key={task.id} task={task} dateText={dateText(task)} selected={app.selectedTaskId === task.id}
-                    onClick={() => app.selectTask(task.id)} onToggle={() => void app.toggleTaskDone(task)} />
-                ))}
-                <button type="button" className="v2-add-task v2-list-add" onClick={() => props.onDialog({ kind: "branchAddTask", spaceId: space.id, branchId: branch.id })}>＋ 添加任务</button>
-              </div>
-            </section>
-          );
-        })}
-        {unassigned.length > 0 ? (
-          <section className="v2-list-branch">
-            <div className="v2-list-branch-head">
-              <span className="v2-dot" style={{ background: "var(--text-tertiary)" }} />
-              <span className="v2-list-branch-name">未分配分支</span>
-              <span className="v2-branch-count">{unassigned.length} 个任务</span>
-            </div>
-            <div className="v2-list-branch-tasks">
-              {unassigned.map(task => (
-                <TaskRow key={task.id} task={task} dateText={dateText(task)} selected={app.selectedTaskId === task.id}
-                  onClick={() => app.selectTask(task.id)} onToggle={() => void app.toggleTaskDone(task)} />
-              ))}
-            </div>
-          </section>
-        ) : null}
-      </div>
-      {uncategorized.length > 0 ? (
-        <section className="v2-list-branch v2-uncategorized">
-          <div className="v2-list-branch-head">
-            <span className="v2-dot" style={{ background: "var(--text-tertiary)" }} />
-            <span className="v2-list-branch-name">暂不分类</span>
-            <span className="v2-branch-count">{uncategorized.length} 个任务</span>
-          </div>
-          <div className="v2-list-branch-tasks">
-            {uncategorized.map(task => (
-              <TaskRow key={task.id} task={task} dateText={dateText(task)} selected={app.selectedTaskId === task.id}
-                onClick={() => app.selectTask(task.id)} onToggle={() => void app.toggleTaskDone(task)} />
-            ))}
-          </div>
-        </section>
-      ) : null}
-    </div>
-  );
+        {open ? <div className="v2-list-branch-tasks">
+          {group.tasks.length ? group.tasks.map(task => <TaskRow key={task.id} task={task} relationLabel={`${space.name} / ${name}`} dateText={monthDay(task.end)}
+            selected={app.selectedTaskId === task.id} onClick={() => app.selectTask(task.id)} onToggle={() => void app.toggleTaskDone(task)}
+            onContextMenu={(x, y) => props.onMenu({ x, y, items: spaceTaskMenu(app, task, props.onDialog) })} />)
+            : <p className="v2-space-list-empty">暂无任务</p>}
+        </div> : null}
+      </section>;
+    })}
+  </div>;
+}
+
+function menuAnchor(button: HTMLElement): { x: number; y: number } {
+  const rect = button.getBoundingClientRect();
+  return { x: rect.right, y: rect.bottom };
+}
+
+function spaceTaskMenu(app: ReturnType<typeof useApp>, task: TaskV2, onDialog: (dialog: Dialog) => void): MenuItem[] {
+  return [
+    { label: app.isFocus(task.id) ? "取消今日重点" : "设为今日重点", onSelect: () => app.toggleFocus(task.id) },
+    { label: "移到回收站", danger: true, onSelect: () => onDialog({ kind: "deleteTask", task }) },
+  ];
 }
 
 // ── 画布全览（minimap）──

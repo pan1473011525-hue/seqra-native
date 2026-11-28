@@ -1,0 +1,94 @@
+{
+  "results": [
+    {
+      "name": "two-column shell",
+      "pass": true
+    },
+    {
+      "name": "sidebar is 200px",
+      "pass": true
+    },
+    {
+      "name": "inherit preserves existing order and skips duplicate",
+      "pass": true
+    },
+    {
+      "name": "detail 720x400 centered at 1040",
+      "pass": true
+    },
+    {
+      "name": "detail 720x400 centered at 1248",
+      "pass": true
+    },
+    {
+      "name": "detail 720x400 centered at 1600",
+      "pass": true
+    },
+    {
+      "name": "two independent overflow regions",
+      "pass": true
+    },
+    {
+      "name": "inline note persists through repository",
+      "pass": true
+    },
+    {
+      "name": "queued edits do not overwrite one another",
+      "pass": true
+    },
+    {
+      "name": "parent move atomically updates all steps",
+      "pass": true
+    },
+    {
+      "name": "focus restored to origin",
+      "pass": true
+    },
+    {
+      "name": "text undo does not mutate application history",
+      "pass": true
+    },
+    {
+      "name": "save error retains task editor",
+      "pass": true
+    },
+    {
+      "name": "retry saves exactly one task",
+      "pass": true
+    },
+    {
+      "name": "周期 has no page overflow",
+      "pass": true
+    },
+    {
+      "name": "任务 has no page overflow",
+      "pass": true
+    },
+    {
+      "name": "数据 has no page overflow",
+      "pass": true
+    },
+    {
+      "name": "设置 has no page overflow",
+      "pass": true
+    },
+    {
+      "name": "回收站 has no page overflow",
+      "pass": true
+    },
+    {
+      "name": "space canvas remains available",
+      "pass": true
+    },
+    {
+      "name": "night theme uses light text",
+      "pass": true
+    },
+    {
+      "name": "no uncaught errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Chromium with isolated in-memory Tauri command mock; not Windows runtime validation"
+}

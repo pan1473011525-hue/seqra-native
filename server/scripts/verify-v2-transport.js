@@ -62,7 +62,7 @@ async function run() {
   const desktopPort = await reservePort();
   const lanPort = await reservePort();
   const child = spawn(process.execPath, [path.join(__dirname, "../src/index.js")], {
-    env: { ...process.env, SEQRA_DATA_DIR: dataDirectory, PORT: String(desktopPort), LAN_PORT: String(lanPort) },
+    env: { ...process.env, PATH: "", SEQRA_DATA_DIR: dataDirectory, PORT: String(desktopPort), LAN_PORT: String(lanPort) },
     stdio: ["ignore", "pipe", "pipe"],
   });
 

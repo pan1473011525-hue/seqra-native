@@ -1,0 +1,98 @@
+{
+  "results": [
+    {
+      "name": "previous day navigation works",
+      "pass": true
+    },
+    {
+      "name": "date text returns today without picker",
+      "pass": true
+    },
+    {
+      "name": "calendar icon selects another date",
+      "pass": true
+    },
+    {
+      "name": "note starts read only",
+      "pass": true
+    },
+    {
+      "name": "double click keeps note DOM and enters editing",
+      "pass": true
+    },
+    {
+      "name": "note geometry typography and scroll do not jump",
+      "pass": true
+    },
+    {
+      "name": "Escape ends note editing while keeping details",
+      "pass": true
+    },
+    {
+      "name": "complete task is top right and finish editing bottom right",
+      "pass": true
+    },
+    {
+      "name": "one finish click awaits delayed note save and closes",
+      "pass": true
+    },
+    {
+      "name": "editor reuses one surface without another overlay",
+      "pass": true
+    },
+    {
+      "name": "editor expands upward and downward at same width",
+      "pass": true
+    },
+    {
+      "name": "failed save retains editor and draft",
+      "pass": true
+    },
+    {
+      "name": "short window keeps editor footer visible",
+      "pass": true
+    },
+    {
+      "name": "save persists and returns to same detail surface",
+      "pass": true
+    },
+    {
+      "name": "Escape cancels editor and preserves saved title",
+      "pass": true
+    },
+    {
+      "name": "canvas shows completed by default",
+      "pass": true
+    },
+    {
+      "name": "toggle hides only completed cards",
+      "pass": true
+    },
+    {
+      "name": "filter preserves completion statistics and task data",
+      "pass": true
+    },
+    {
+      "name": "canvas filter does not remove completed list rows",
+      "pass": true
+    },
+    {
+      "name": "canvas preference survives reload",
+      "pass": true
+    },
+    {
+      "name": "toggle restores completed visibility",
+      "pass": true
+    },
+    {
+      "name": "reduced motion disables expansion animation",
+      "pass": true
+    },
+    {
+      "name": "no browser errors",
+      "pass": true
+    }
+  ],
+  "errors": [],
+  "scope": "Chromium, isolated Tauri command mocks; no Windows runtime verification"
+}

@@ -1,0 +1,56 @@
+{
+  "results": [
+    {
+      "name": "metadata edit does not start task",
+      "pass": true
+    },
+    {
+      "name": "note edit advances planning",
+      "pass": true
+    },
+    {
+      "name": "starting step advances parent and stamps start",
+      "pass": true
+    },
+    {
+      "name": "child completion does not complete parent",
+      "pass": true
+    },
+    {
+      "name": "undo restores timing and leaves server version intact",
+      "pass": true
+    },
+    {
+      "name": "reopening child clears completion without regressing parent",
+      "pass": true
+    },
+    {
+      "name": "manual parent status disables automation",
+      "pass": true
+    },
+    {
+      "name": "resume follows existing child activity",
+      "pass": true
+    },
+    {
+      "name": "completed parent remains completed",
+      "pass": true
+    },
+    {
+      "name": "changing parent ownership cascades children",
+      "pass": true
+    },
+    {
+      "name": "history leaves unrelated remote change intact",
+      "pass": true
+    },
+    {
+      "name": "undo create produces tombstone preventing remote resurrection",
+      "pass": true
+    },
+    {
+      "name": "blank task and missing parent edits rejected",
+      "pass": true
+    }
+  ]
+}
